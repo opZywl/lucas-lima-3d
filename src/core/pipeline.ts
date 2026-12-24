@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, builtinAOContext, clamp, dot, exp, float, fract, length, max, mix, mrt, normalize, output, pass, pow, renderOutput, screenUV, sin, smoothstep, uniform, vec2, vec3, vec4, velocity } from 'three/tsl'
+import { Fn, builtinAOContext, clamp, dot, exp, float, fract, interleavedGradientNoise, length, max, min, mix, mrt, normalize, output, pass, pow, renderOutput, rtt, screenCoordinate, screenUV, sin, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
 import { traa } from 'three/addons/tsl/display/TRAANode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
@@ -8,6 +8,8 @@ import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
 import type { Quality } from '../types'
 import { uSunColor, uSunDirection, uTime } from './uniforms'
+
+const sight = new THREE.Vector3()
 
 export class Pipeline {
   readonly #renderer: THREE.WebGPURenderer
@@ -27,6 +29,10 @@ export class Pipeline {
   readonly #tint = uniform(new THREE.Vector3(1, 1, 1))
   readonly #vignette = uniform(0.2)
   readonly #bloomPower = uniform(0.2)
+  readonly #shaft = uniform(0)
+  readonly #sunSpot = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly #aspect = uniform(1.6)
+  readonly #aim = new THREE.Vector3()
   readonly fade = uniform(1)
   readonly scenePass: any
 
@@ -57,6 +63,8 @@ export class Pipeline {
       lit = vec4(beauty.rgb.mul(mix(float(1), shade, 0.85)), beauty.a)
     }
 
+    const shafts = quality.tier === 'low' ? null : this.#rays(beauty, depth)
+
     const fogged = (Fn as any)(() => {
       const z = depth.sample(screenUV).r
       const ndc = vec4(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1), quality.webgpu ? z : z.mul(2).sub(1), 1)
@@ -71,11 +79,13 @@ export class Pipeline {
       const steady = climb.abs().lessThan(0.01).select(float(0.01), climb).toVar()
       const spread = float(1).sub(exp(steady.negate())).div(steady)
       const amount = exp(low.negate()).mul(spread.max(0)).mul(distance).mul(this.#haze)
-      const veil = float(1).sub(exp(amount.negate())).mul(z.lessThan(0.99999).select(1, 0)).toVar()
+      const veil = float(1).sub(exp(amount.negate())).mul(z.lessThan(1).select(1, 0)).toVar()
       const horizon = normalize(vec3(direction.x, max(direction.y, 0.015), direction.z))
       const facing = max(dot(direction, uSunDirection), 0)
       const air = sky.radiance(horizon, 6).mul(this.#hazeTint as any).add((uSunColor as any).mul(pow(facing, 9)).mul(this.#glow).mul(0.16))
-      return vec4(mix(lit.rgb, air, clamp(veil, 0, 0.985)), 1)
+      const misty = mix(lit.rgb, air, clamp(veil, 0, 0.985)).toVar()
+      if (shafts) misty.addAssign(shafts.sample(screenUV).rgb.mul(this.#shaft).mul(mix(float(0.3), float(1), smoothstep(8, 260, distance))))
+      return vec4(misty, 1)
     })()
 
     let resolved: any = fogged
@@ -105,6 +115,52 @@ export class Pipeline {
     this.#pipeline.outputNode = quality.taa ? graded : (fxaa as any)(graded)
   }
 
+  #rays(beauty: any, depth: any) {
+    const scale = { type: THREE.HalfFloatType, resolutionScale: 0.25, depthBuffer: false }
+    const seed = () => (interleavedGradientNoise as any)(screenCoordinate.xy.add(fract(uTime.mul(5.31)).mul(47)))
+    const mask = (rtt as any)(
+      (Fn as any)(() => {
+        const open = depth.sample(uv()).r.greaterThanEqual(1).select(1, 0)
+        const gap = uv().sub(this.#sunSpot).mul(vec2(this.#aspect, 1))
+        const near = smoothstep(0.85, 0, length(gap))
+        return vec4(min(beauty.sample(uv()).rgb, vec3(7)).mul(near.mul(near)).mul(open), 1)
+      })(),
+      null,
+      null,
+      scale
+    )
+    const smear = (source: any, stride: number, taps: number, decay: number) =>
+      (rtt as any)(
+        (Fn as any)(() => {
+          const step = this.#sunSpot.sub(uv()).mul(0.9 * stride).toVar()
+          const start = uv().add(step.mul(seed()))
+          const sum = vec3(0).toVar()
+          let total = 0
+          for (let k = 0; k < taps; k++) {
+            const weight = decay ** k
+            total += weight
+            sum.addAssign(source.sample(clamp(start.add(step.mul(k)), 0.001, 0.999)).rgb.mul(weight))
+          }
+          return vec4(sum.div(total), 1)
+        })(),
+        null,
+        null,
+        scale
+      )
+    return smear(smear(mask, 1 / 64, 8, 1), 1 / 8, 8, 0.82)
+  }
+
+  #aimRays(strength: number) {
+    const camera = this.#camera
+    const aim = this.#aim.copy(uSunDirection.value).multiplyScalar(2000).add(this.#eye.value).project(camera)
+    camera.getWorldDirection(sight)
+    const ahead = sight.dot(uSunDirection.value)
+    const outside = Math.max(Math.abs(aim.x), Math.abs(aim.y))
+    this.#sunSpot.value.set(aim.x * 0.5 + 0.5, 0.5 - aim.y * 0.5)
+    this.#aspect.value = camera.aspect
+    this.#shaft.value = ahead > 0.05 ? strength * THREE.MathUtils.smoothstep(ahead, 0.05, 0.5) * (1 - THREE.MathUtils.smoothstep(outside, 1.1, 2)) : 0
+  }
+
   sync() {
     const { mood } = this.#sky
     this.#haze.value = mood.haze
@@ -125,6 +181,7 @@ export class Pipeline {
     this.#world.value.copy(camera.matrixWorld)
     this.#unproject.value.copy(camera.projectionMatrixInverse)
     this.#eye.value.setFromMatrixPosition(camera.matrixWorld)
+    this.#aimRays(this.#sky.mood.shafts)
     this.#pipeline.render()
   }
 

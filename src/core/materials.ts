@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { attribute, clamp, color, float, floor, hash, mix, normalMap, normalWorld, normalWorldGeometry, positionWorld, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, clamp, color, dot, float, floor, hash, mix, normalMap, normalWorld, normalWorldGeometry, normalize, output, positionView, positionWorld, pow, reflect, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
 import type { WorldMaps } from '../terrain/maps'
 import type { Surface } from '../types'
 import { solid } from './assets'
+import { flicker, traceScene } from './backdrop'
 import type { Ctx } from './context'
 import { uNight, uWet } from './uniforms'
 import table from '@shared/materials.json'
@@ -20,6 +21,7 @@ export interface MaterialSpec {
   kind?: 'glass' | 'screen' | 'mirror'
   opacity?: number
   snow?: number
+  shine?: number
   double?: boolean
   surface: Surface
 }
@@ -134,7 +136,24 @@ export class Materials {
     material.metalnessNode = metal
     material.aoNode = shade
     material.emissiveNode = glow
+    if (spec.shine && this.#ctx.quality.reflections) this.#polish(material, spec.shine)
     return material
+  }
+
+  #polish(material: THREE.MeshStandardNodeMaterial, shine: number) {
+    const view = normalize(cameraPosition.sub(positionWorld)).toVar()
+    const grain = normalWorld.sub(normalWorldGeometry).mul(0.35)
+    const face = normalize(normalWorldGeometry.add(grain)).toVar()
+    const ray = reflect(view.negate(), face)
+    const towards = normalize(cameraViewMatrix.mul(vec4(ray, 0)).xyz)
+    const scene = (traceScene as any)(positionView, towards, flicker())
+    const facing = clamp(dot(view, face), 0, 1)
+    const fresnel = float(0.05).add((pow as any)(facing.oneMinus(), 5).mul(0.95))
+    const flat = smoothstep(0.9, 0.98, normalWorldGeometry.y)
+    material.outputNode = vec4((output as any).rgb.add(scene.rgb.mul(scene.a).mul(fresnel).mul(shine).mul(flat)), 1)
+    material.transparent = true
+    material.depthWrite = true
+    material.userData.order = -30
   }
 
   dispose() {

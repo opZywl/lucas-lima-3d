@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, clamp, dot, float, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, uniform, vec3 } from 'three/tsl'
+import { Fn, If, clamp, dot, float, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, uniform, vec3, vec4 } from 'three/tsl'
 import { assetUrl } from '../core/assets'
 import type { Layout, Span } from '../core/layout'
-import { uWeights } from '../core/uniforms'
+import { uTime, uWeights, uWind } from '../core/uniforms'
 import type { Ground } from './ground'
 
 export interface LightRegion {
@@ -10,6 +10,32 @@ export interface LightRegion {
   center: [number, number]
   half: number
   gain: number
+}
+
+function traceRiver(layout: Layout) {
+  const cells = 512
+  const cell = layout.size / cells
+  const data = new Uint8Array(cells * cells)
+  for (const [x, , z, reach] of layout.river) {
+    const wide = reach + 11
+    const i0 = Math.max(0, Math.floor((x - wide + layout.size / 2) / cell))
+    const i1 = Math.min(cells - 1, Math.ceil((x + wide + layout.size / 2) / cell))
+    const j0 = Math.max(0, Math.floor((z - wide + layout.size / 2) / cell))
+    const j1 = Math.min(cells - 1, Math.ceil((z + wide + layout.size / 2) / cell))
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const distance = Math.hypot((i + 0.5) * cell - layout.size / 2 - x, (j + 0.5) * cell - layout.size / 2 - z)
+        const near = Math.min(1, Math.max(0, (wide - distance) / 9))
+        const at = j * cells + i
+        if (near * 255 > data[at]) data[at] = near * 255
+      }
+    }
+  }
+  const map = new THREE.DataTexture(data, cells, cells, THREE.RedFormat)
+  map.minFilter = map.magFilter = THREE.LinearFilter
+  map.unpackAlignment = 1
+  map.needsUpdate = true
+  return map
 }
 
 async function loadMap(path: string, mipmaps = false) {
@@ -38,10 +64,12 @@ export class WorldMaps {
   readonly layersC: THREE.Texture
   readonly lightA: THREE.Texture
   readonly lightB: THREE.Texture
+  readonly channel: THREE.DataTexture
+  readonly noise: THREE.Texture
   readonly #tunnels: { a: any; b: any; reach: any }[] = []
   readonly #regions: { center: any; half: any; gain: any; map: any }[] = []
 
-  static async create(ground: Ground, layout: Layout) {
+  static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
     const [a, b, c, la, lb] = await Promise.all([
       loadMap('terrain/layers_a.webp', true),
       loadMap('terrain/layers_b.webp', true),
@@ -49,10 +77,10 @@ export class WorldMaps {
       loadMap('terrain/light_a.webp', true),
       loadMap('terrain/light_b.webp', true)
     ])
-    return new WorldMaps(ground, layout, a, b, c, la, lb)
+    return new WorldMaps(ground, layout, noise, a, b, c, la, lb)
   }
 
-  private constructor(ground: Ground, layout: Layout, a: THREE.Texture, b: THREE.Texture, c: THREE.Texture, la: THREE.Texture, lb: THREE.Texture) {
+  private constructor(ground: Ground, layout: Layout, noise: THREE.Texture, a: THREE.Texture, b: THREE.Texture, c: THREE.Texture, la: THREE.Texture, lb: THREE.Texture) {
     this.size = layout.size
     this.samples = layout.samples
     this.layersA = a
@@ -60,6 +88,7 @@ export class WorldMaps {
     this.layersC = c
     this.lightA = la
     this.lightB = lb
+    this.noise = noise
     const n = this.samples
     const heights = ground.visual
     this.height = new THREE.DataTexture(heights, n, n, THREE.RedFormat, THREE.FloatType)
@@ -90,6 +119,7 @@ export class WorldMaps {
     this.normal.magFilter = THREE.LinearFilter
     this.normal.generateMipmaps = true
     this.normal.needsUpdate = true
+    this.channel = traceRiver(layout)
     for (const tunnel of layout.tunnels) this.#addTunnel(tunnel)
   }
 
@@ -136,7 +166,9 @@ export class WorldMaps {
     const serra = (texture as any)(this.lightB, at).r
     const lit = dot(a, uWeights.xyz).add(serra.mul(uWeights.w))
     const ground = (texture as any)(this.normal, this.texel(positionWorld.xz)).b
-    return mix(lit, float(1), smoothstep(14, 46, positionWorld.y.sub(ground)))
+    const passing = (texture as any)(this.noise, positionWorld.xz.sub((uWind as any).xz.mul(uTime.mul(7))).div(1150)).level(2).r
+    const cover = smoothstep(0.52, 0.72, passing).mul(dot(uWeights, vec4(0.2, 0.3, 0.42, 0.55)))
+    return mix(lit, float(1), smoothstep(14, 46, positionWorld.y.sub(ground))).mul(cover.oneMinus())
   })
 
   tunnel = (Fn as any)(([point]: [any]) => {
@@ -184,6 +216,6 @@ export class WorldMaps {
   }
 
   dispose() {
-    for (const map of [this.height, this.normal, this.layersA, this.layersB, this.layersC, this.lightA, this.lightB]) map.dispose()
+    for (const map of [this.height, this.normal, this.layersA, this.layersB, this.layersC, this.lightA, this.lightB, this.channel]) map.dispose()
   }
 }

@@ -58,6 +58,7 @@ export class Biome {
       const [kind, , material] = path
       if (kind === 'static') {
         const still = new THREE.Mesh(mesh.geometry, materials.get(material, { shade: true, light: lit && !extras.floor, snowy }))
+        still.renderOrder = (still.material as THREE.Material).userData.order ?? 0
         still.name = path.join('/')
         still.castShadow = !!extras.shadow
         still.receiveShadow = true

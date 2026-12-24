@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, exp2, float, fract, int, length, max, mix, normalize, positionLocal, positionWorld, pow, property, smoothstep, texture, transformNormalToView, uniform, vec3, vec4 } from 'three/tsl'
+import { Fn, If, abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, exp2, float, fract, int, length, max, mix, normalize, positionLocal, positionWorld, pow, property, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import { uWeights, uWet } from '../core/uniforms'
@@ -7,6 +7,7 @@ import type { WorldMaps } from './maps'
 const found = import.meta.glob<{ default: { layers: GroundLayer[] } }>('../../shared/ground.json', { eager: true })
 
 const LAYERS = 8
+const GRASS = 0
 const ROCK = 2
 const SNOW = 3
 
@@ -65,7 +66,9 @@ export class Terrain {
       flat.subAssign(odd.mul(spacing).mul(morph))
       const kept = clamp(flat, -outer, outer)
       const over = length(flat.sub(kept))
-      return vec3(flat.x, maps.heightAt(kept).sub(over.mul(0.4)), flat.y)
+      const coarse = smoothstep(1.4, 6, spacing.mul(morph.add(1)))
+      const river = (texture as any)(maps.channel, maps.uv(kept)).level(0).r
+      return vec3(flat.x, maps.heightAt(kept).sub(over.mul(0.4)).sub(river.mul(coarse).mul(5)), flat.y)
     })()
 
     const shaded = property('vec4', 'groundColor') as any
@@ -90,15 +93,18 @@ export class Terrain {
       const sumSurface = vec4(0).toVar()
       const total = float(0.0001).toVar()
       const jitter = near.r.sub(0.5).mul(0.35)
+      const wall = smoothstep(0.6, 0.4, smooth.y.add(near.g.sub(0.5).mul(0.12))).toVar()
+      const upright = (texture as any)(noise, vec2(positionWorld.x.sub(positionWorld.z).div(74), positionWorld.y.div(52))).toVar()
+      const choice = smoothstep(0.44, 0.56, upright.r.mul(0.6).add(wide.r.mul(0.4))).toVar()
 
       for (let layer = 0; layer < LAYERS; layer++) {
-        const raw = weights[layer].toVar()
+        const raw = (layer === ROCK ? max(weights[layer], wall) : weights[layer].mul(wall.oneMinus())).toVar()
         If(raw.greaterThan(0.012), () => {
           const size = layers[layer]?.size ?? 4
           const sharp = smoothstep(0.02, 0.98, raw.add(jitter.mul(raw).mul(raw.oneMinus()).mul(4)))
           const read = (map: THREE.Texture, u: any, ux: any, uy: any) => (texture as any)(map, u).depth(int(layer)).grad(ux, uy)
-          const pick = (scale: number) => {
-            const q = 1 / (size * scale)
+          const pick = (scale: any) => {
+            const q = (float as any)(1 / size).div(scale)
             if (layer === ROCK) {
               const side: any = (pow as any)((abs as any)(smooth), vec3(5)).toVar()
               side.divAssign(side.x.add(side.y).add(side.z))
@@ -114,7 +120,27 @@ export class Terrain {
           }
           const tone = vec4(0).toVar()
           const grain = vec4(0).toVar()
-          if (rich) {
+          if (layer === ROCK) {
+            const spread = mix(float(1), float(2.7), far)
+            const first = choice.lessThan(0.99)
+            If(first, () => {
+              const part = pick(rich ? spread : float(2))
+              tone.addAssign(part.tone.mul(choice.oneMinus()))
+              grain.addAssign(part.grain.mul(choice.oneMinus()))
+            })
+            If(choice.greaterThan(0.01), () => {
+              const part = pick(rich ? spread.mul(2.35) : float(4.6))
+              tone.addAssign(part.tone.mul(choice))
+              grain.addAssign(part.grain.mul(choice))
+            })
+            const strata = (texture as any)(noise, vec2(positionWorld.y.add(wide.r.mul(26)).div(41), positionWorld.x.add(positionWorld.z).div(610))).a
+            const stain = upright.a.mul(0.5).add(strata.mul(0.5))
+            const cool = vec3(0.7, 0.82, 0.95)
+            const warm = vec3(1.02, 0.92, 0.84)
+            const calm = mix(tone.rgb, vec3(0.186, 0.169, 0.149), far.mul(0.42))
+            const moss = smoothstep(0.42, 0.78, smooth.y.add(near.g.sub(0.45).mul(0.5))).mul(maps.snow(xz).oneMinus()).mul(0.72)
+            tone.assign(vec4(mix(calm.mul(mix(cool, warm, wide.g)).mul(mix(float(0.62), float(1.34), stain)), vec3(0.062, 0.088, 0.026), moss), tone.a))
+          } else if (rich) {
             If(far.lessThan(0.99), () => {
               const close = pick(1)
               tone.addAssign(close.tone.mul(far.oneMinus()))
@@ -130,6 +156,7 @@ export class Terrain {
             tone.assign(only.tone)
             grain.assign(only.grain)
           }
+          if (layer === GRASS) tone.assign(vec4(tone.rgb.mul(mix(vec3(0.82, 1.2, 0.62), vec3(1.02, 1.16, 0.7), wide.g.mul(0.4).add(near.r.mul(0.6)))), tone.a))
           const weight = sharp.mul(exp2(tone.a.mul(5))).toVar()
           sumColor.addAssign(vec4(tone.rgb, layer === SNOW ? 1 : 0).mul(weight))
           sumSurface.addAssign(grain.mul(weight))
@@ -140,7 +167,7 @@ export class Terrain {
       const fine = sumSurface.div(total).toVar()
       const patchy = mix(float(0.8), float(1.16), wide.r).mul(mix(float(0.9), float(1.08), near.r))
       const tone = mixed.rgb.mul(mix(patchy, float(1), mixed.a.mul(0.7))).toVar()
-      const dryness = smoothstep(0.35, 0.75, wide.g).mul(a.r).mul(0.35)
+      const dryness = smoothstep(0.35, 0.75, wide.g).mul(a.r).mul(0.18)
       tone.assign(mix(tone, tone.mul(vec3(1.25, 1.04, 0.62)), dryness))
       const damp = max(uWet.mul(0.55).mul(mixed.a.oneMinus()), smoothstep(0.75, 0.1, positionWorld.y).mul(b.g.add(b.b)).mul(uWeights.z)).toVar()
       tone.mulAssign(mix(float(1), float(0.55), damp))

@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu'
 import { Biome } from '../biomes/biome'
+import { Clouds } from '../sky/clouds'
 import { LampLight } from '../sky/lamps'
 import { RingShadows } from '../sky/shadows'
 import { Sky } from '../sky/sky'
 import { Ground } from '../terrain/ground'
 import { WorldMaps } from '../terrain/maps'
 import { Terrain } from '../terrain/terrain'
+import { Water } from '../water/water'
 import type { BiomeId, CarState, Frame, Quality, Tier } from '../types'
-import { Assets } from './assets'
+import { Assets, solid } from './assets'
 import { Climate } from './climate'
 import type { Ctx } from './context'
 import { Events } from './events'
@@ -60,6 +62,8 @@ export class Engine {
   readonly maps: WorldMaps
   readonly sky: Sky
   readonly terrain: Terrain
+  readonly water: Water
+  readonly clouds: Clouds
   readonly materials: Materials
   readonly climate: Climate
   readonly sun: THREE.DirectionalLight
@@ -83,24 +87,27 @@ export class Engine {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFShadowMap
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.15, 4200)
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.2, 5200)
     const events = new Events()
     const assets = new Assets(renderer)
     const [ground, climate, sky] = await Promise.all([Ground.create(layout), Climate.create(layout.size, events), Sky.create(renderer, quality, layout, options.first)])
     climate.settle(...options.start)
-    const maps = await WorldMaps.create(ground, layout)
+    const noise = await assets.texture('tex/noise.webp').catch(() => solid(128, 128, 128, 128))
+    const maps = await WorldMaps.create(ground, layout, noise)
     const ctx: Ctx = { renderer, scene, camera, assets, quality, events, ground, car: freshCar(), climate }
-    const [terrain, materials] = await Promise.all([Terrain.create(ctx, maps), Materials.create(ctx, maps)])
-    return new Engine(ctx, layout, ground, maps, sky, terrain, materials, climate)
+    const [terrain, water, clouds, materials] = await Promise.all([Terrain.create(ctx, maps), Water.create(ctx, layout, maps, sky), Clouds.create(ctx, layout, sky), Materials.create(ctx, maps)])
+    return new Engine(ctx, layout, ground, maps, sky, terrain, water, clouds, materials, climate)
   }
 
-  private constructor(ctx: Ctx, layout: Layout, ground: Ground, maps: WorldMaps, sky: Sky, terrain: Terrain, materials: Materials, climate: Climate) {
+  private constructor(ctx: Ctx, layout: Layout, ground: Ground, maps: WorldMaps, sky: Sky, terrain: Terrain, water: Water, clouds: Clouds, materials: Materials, climate: Climate) {
     this.ctx = ctx
     this.layout = layout
     this.ground = ground
     this.maps = maps
     this.sky = sky
     this.terrain = terrain
+    this.water = water
+    this.clouds = clouds
     this.materials = materials
     this.climate = climate
     this.#ratio = ctx.quality.pixelRatio
@@ -110,7 +117,7 @@ export class Engine {
     this.sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize)
     this.shadows = new RingShadows(this.sun, RINGS[quality.tier], (maps.sunlight as any)())
     ;(this.sun.shadow as any).shadowNode = this.shadows
-    scene.add(this.sun, this.sun.target, new LampLight(maps), sky.dome, terrain.group)
+    scene.add(this.sun, this.sun.target, new LampLight(maps), sky.dome, terrain.group, water.group, clouds.mesh)
     ;(scene as any).environmentNode = sky.environment
     this.pipeline = new Pipeline(ctx.renderer, scene, ctx.camera, quality, sky, maps)
   }
@@ -172,6 +179,8 @@ export class Engine {
     sun.position.copy(focus).addScaledVector(sky.sunDirection, 120)
     this.shadows.focus.copy(focus)
     this.terrain.update(eye.x, eye.z)
+    this.water.update(eye)
+    this.clouds.update(eye, frame.time)
     for (const biome of this.biomes.values()) biome.update(eye)
     this.pipeline.sync()
     this.pipeline.hazeFloor = Math.max(0, this.ground.height(eye.x, eye.z) - 6)

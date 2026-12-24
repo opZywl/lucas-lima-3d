@@ -73,7 +73,7 @@ export class Sky {
     this.dome = this.#makeDome()
   }
 
-  radiance(direction: any, level = 0) {
+  radiance(direction: any, level: any = 0) {
     const at = skyUv(direction)
     const a = decode(this.#pictures[0].sample(at).level(level), this.#scales[0]).mul(this.#gains[0])
     const b = decode(this.#pictures[1].sample(at).level(level), this.#scales[1]).mul(this.#gains[1])
