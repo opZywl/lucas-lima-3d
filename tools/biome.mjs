@@ -1,0 +1,20 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const root = path.resolve(import.meta.dirname, '..')
+const names = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+if (!names.length) {
+  console.error('uso: node tools/biome.mjs <nome> [outro]')
+  process.exit(2)
+}
+const out = path.join(root, 'public/assets/biomes')
+fs.mkdirSync(out, { recursive: true })
+for (const name of names) {
+  const source = path.join(root, 'blender/out/biomes', name)
+  const done = spawnSync(process.execPath, [path.join(root, 'tools/pack.mjs'), `${source}.glb`, path.join(out, `${name}.glb`), '--keep-names'], { stdio: 'inherit' })
+  if (done.status) process.exit(done.status)
+  fs.copyFileSync(`${source}.json`, path.join(out, `${name}.json`))
+  console.log(`[bioma] ${name}.json ${Math.round(fs.statSync(`${source}.json`).size / 1024)} KB`)
+}
+execFileSync('python', [path.join(root, 'tools/lightmap.py'), ...names], { stdio: 'inherit' })

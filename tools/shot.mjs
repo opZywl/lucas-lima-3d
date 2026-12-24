@@ -2,6 +2,7 @@ import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { slot } from './lock.mjs'
+import { notice } from './notice.mjs'
 
 const args = process.argv.slice(2)
 const flag = (name, fallback) => {
@@ -38,10 +39,10 @@ try {
     seen.add(line)
     console.log(line)
   }
-  tab.on('console', (m) => ['error', 'warning'].includes(m.type()) && say(m.type(), m.text()))
+  tab.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().startsWith('Failed to load resource') && say(m.type(), m.text()))
   tab.on('pageerror', (e) => say('pageerror', e.stack || e.message))
   tab.on('requestfailed', (r) => say('requestfailed', r.url()))
-  tab.on('response', (r) => r.status() >= 400 && say('http', `${r.status()} ${r.url()}`))
+  tab.on('response', (r) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && say('http', `${r.status()} ${r.url()}`))
   const start = Date.now()
   await tab.goto(url.href, { waitUntil: 'domcontentloaded' })
   await tab.waitForFunction(wait, null, { timeout, polling: 100 }).catch(() => {
@@ -59,4 +60,5 @@ try {
   await browser.close()
   free()
 }
+notice()
 process.exit(failed ? 1 : 0)
