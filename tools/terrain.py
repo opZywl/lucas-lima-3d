@@ -64,7 +64,7 @@ ROADS = {
     'south': {'width': 9.0, 'surface': 'asphalt', 'points': [(0, 112, 14), (-6, 143, 13.4), (-6, 171, 12.2), (1, 196, 10.8), (8, 219, 9.2), (14, 240, 7.2), (20, 258, 5.7), (22, 270, 5.05)], 'tunnels': [(172.5, 218.5)]},
     'west': {'width': 8.0, 'surface': 'asphalt', 'points': [(-112, 0, 14), (-142, -3, 16.4), (-172, -4, 20.0), (-200, -2, 23.0), (-223, 0, 23.6), (-246, 0, 23.9), (-262, 0, 24)], 'bridges': [(-204, -242)]},
     'east': {'width': 12.0, 'surface': 'asphalt', 'points': [(112, 0, 14), (170, 4, 15.2), (230, 8, 18.2), (300, 12, 22.0), (352, 14, 24.4), (383, 14, 25.1)]},
-    'ring_nw': {'width': 7.0, 'surface': 'asphalt', 'points': [(-60, -326, 36), (-98, -318, 36.1), (-150, -300, 36.8), (-198, -286, 37.8), (-238, -273, 38.2), (-285, -262, 37.8), (-322, -230, 36.0), (-338, -182, 32.8), (-336, -132, 29.0), (-324, -84, 25.4), (-318, -52, 24)], 'bridges': [(-222, -254)]},
+    'ring_nw': {'width': 7.0, 'surface': 'asphalt', 'points': [(-60, -326, 36), (-98, -318, 36.1), (-150, -300, 36.8), (-198, -286, 37.8), (-238, -273, 38.2), (-285, -262, 37.8), (-322, -230, 36.0), (-338, -182, 32.8), (-336, -132, 29.0), (-324, -84, 25.4), (-318, -52, 24)], 'bridges': [(-206, -262)]},
     'ring_sw': {'width': 7.0, 'surface': 'asphalt', 'points': [(-318, 52, 24), (-314, 98, 22.6), (-300, 145, 19.2), (-275, 185, 15.2), (-244, 212, 12.0), (-207, 226, 10.6), (-176, 242, 8.4), (-150, 260, 5.9), (-122, 270, 5.05)], 'bridges': [(-222, -192)]},
     'beach': {'width': 9.0, 'surface': 'asphalt', 'points': [(-122, 270, 5.05), (-90, 273, 5), (-30, 274, 5), (22, 274, 5), (80, 274, 5), (130, 272, 5.1), (170, 268, 6.0), (206, 266, 8.0)]},
     'ring_e': {'width': 8.0, 'surface': 'asphalt', 'points': [(206, 266, 8.0), (250, 256, 11.4), (294, 230, 15.0), (336, 188, 19.0), (368, 134, 22.2), (383, 70, 24.2), (383, 14, 25.1), (378, -60, 27.2), (354, -132, 30.2), (308, -196, 32.8), (250, -246, 34.8), (185, -286, 35.9), (120, -314, 36), (60, -326, 36)]},
@@ -350,19 +350,20 @@ for name, road in ROADS.items():
     line[:, 2] = ndi.gaussian_filter1d(line[:, 2], 4, mode='nearest')
     dist, t = nearest(line, 34)
     y = along(line, t, 2)
-    main = 0 if abs(np.ptp(line[:, 0])) > abs(np.ptp(line[:, 1])) else 1
     span = np.zeros((N, N), bool)
     for a, b in road.get('bridges', []):
-        coord = along(line, t, main)
+        coord = along(line, t, 0)
         span |= (coord > min(a, b)) & (coord < max(a, b))
-        sel = (line[:, main] >= min(a, b)) & (line[:, main] <= max(a, b))
+        sel = (line[:, 0] >= min(a, b)) & (line[:, 0] <= max(a, b))
+        assert sel.sum() > 4, f'ponte vazia em {name}'
         bridges.append({'road': name, 'width': road['width'], 'points': [[round(float(v), 3) for v in (p[0], p[2], p[1])] for p in line[sel]]})
     reach = 13 if road['surface'] == 'asphalt' else 6
     tunnel = np.zeros((N, N), bool)
     for a, b in road.get('tunnels', []):
-        coord = along(line, t, main)
+        coord = along(line, t, 1)
         tunnel |= (coord > min(a, b) - 3) & (coord < max(a, b) + 3)
-        sel = (line[:, main] >= min(a, b)) & (line[:, main] <= max(a, b))
+        sel = (line[:, 1] >= min(a, b)) & (line[:, 1] <= max(a, b))
+        assert sel.sum() > 4, f'tunel vazio em {name}'
         tunnels.append({'road': name, 'width': road['width'], 'points': [[round(float(v), 3) for v in (p[0], p[2], p[1])] for p in line[sel]]})
     edge = road['width'] / 2 + (1.6 if road['surface'] == 'asphalt' else 0.6)
     grow = np.where(tunnel, 5.0, reach)
@@ -379,6 +380,9 @@ for name, px, pz, radius, level_y, blend in PADS[:3]:
         d = np.hypot(X - px, Z - pz)
         height = np.where(d < radius - 3, level_y, height)
 
+clearance = level + 0.75 + (distance - width).clip(0) * 0.8
+height = np.where(distance < width + 5, np.minimum(height, clearance), height)
+height = height * (1 - inside) + np.minimum(height, bed) * inside
 height = height.astype(np.float32)
 
 log('luz do relevo')
@@ -432,13 +436,13 @@ curve = ndi.gaussian_filter(height, 6) - height
 patch = fbm(48, 4, 61)
 fine = fbm(9, 3, 62)
 moist = np.exp(-((distance - width).clip(0)) / 16) * (distance < 60)
-rock = step(33, 45, slope + patch * 9 + fine * 5)
+rock = step(41 - 5 * wn, 54 - 5 * wn, slope + patch * 9 + fine * 7)
 high = step(52 + 50 * ws, 84 + 46 * ws, height + patch * 16)
-snow = (np.clip(wn * 1.35 - 0.12, 0, 1) + high * (1 - wp) * 0.9).clip(0, 1) * (1 - step(40, 56, slope + fine * 8) * 0.85)
+snow = (np.clip(wn * 1.35 - 0.12, 0, 1) + high * (1 - wp) * 0.9).clip(0, 1) * (1 - step(42, 56, slope + fine * 8))
 sand = sandy * (1 - step(58, 84, shore + patch * 14 + fine * 5)) * (shore > -90)
 sand = np.maximum(sand, step(0, 1, 1 - np.abs(shore) / 9) * (height < 2.2) * wp)
 wet = sand * (1 - step(0.35, 0.95, height + fine * 0.22))
-forest = (ws * step(-0.24, 0.16, patch + 0.10) + moist * ws * 0.5).clip(0, 1)
+forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3).clip(0, 1)
 gravel = (wl * 1.1 * step(-0.55, -0.1, patch) + (height < -0.5) * 0.4).clip(0, 1)
 dirt = np.maximum(dirt_mask, (1 - step(width + 1, width + 5, distance)) * (distance < 40) * (1 - snow))
 layers = np.zeros((8, N, N), np.float32)
