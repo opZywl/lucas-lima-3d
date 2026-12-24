@@ -59,7 +59,7 @@ export class Pipeline {
 
     const fogged = (Fn as any)(() => {
       const z = depth.sample(screenUV).r
-      const ndc = vec4(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1), z, 1)
+      const ndc = vec4(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1), quality.webgpu ? z : z.mul(2).sub(1), 1)
       const view = this.#unproject.mul(ndc)
       const point = this.#world.mul(vec4(view.xyz.div(view.w), 1)).xyz.toVar()
       const ray = point.sub(this.#eye).toVar()
