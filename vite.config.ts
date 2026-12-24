@@ -16,7 +16,7 @@ export default defineConfig({
     port: 5199,
     strictPort: true,
     hmr: false,
-    watch: { ignored: ['**/assets-src/**', '**/blender/**', '**/notes/**', '**/dist/**', '**/public/**'] }
+    watch: { ignored: ['**/assets-src/**', '**/blender/**', '**/notes/**', '**/dist/**', '**/tools/**'] }
   },
   preview: { port: 5198, strictPort: true }
 })

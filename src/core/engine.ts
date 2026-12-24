@@ -1,0 +1,180 @@
+import * as THREE from 'three/webgpu'
+import { Biome } from '../biomes/biome'
+import { LampLight } from '../sky/lamps'
+import { RingShadows } from '../sky/shadows'
+import { Sky } from '../sky/sky'
+import { Ground } from '../terrain/ground'
+import { WorldMaps } from '../terrain/maps'
+import { Terrain } from '../terrain/terrain'
+import type { BiomeId, CarState, Frame, Quality, Tier } from '../types'
+import { Assets } from './assets'
+import { Climate } from './climate'
+import type { Ctx } from './context'
+import { Events } from './events'
+import type { Layout } from './layout'
+import { Materials } from './materials'
+import { Pipeline } from './pipeline'
+import { guessTier, makeQuality, savedTier } from './quality'
+import { uCar, uCarVelocity, uDelta, uFocus, uTime } from './uniforms'
+import layoutData from '@shared/layout.json'
+
+const RINGS: Record<Tier, { reach: number[]; every: number[] }> = {
+  low: { reach: [46], every: [1] },
+  medium: { reach: [28, 130], every: [1, 3] },
+  high: { reach: [22, 80, 300], every: [1, 2, 7] },
+  ultra: { reach: [18, 60, 190, 520], every: [1, 1, 3, 9] }
+}
+
+export const freshCar = (): CarState => ({
+  position: new THREE.Vector3(),
+  quaternion: new THREE.Quaternion(),
+  velocity: new THREE.Vector3(),
+  forward: new THREE.Vector3(0, 0, -1),
+  speed: 0,
+  steer: 0,
+  throttle: 0,
+  brake: 0,
+  reverse: false,
+  rpm: 0.1,
+  gear: 1,
+  load: 0,
+  airborne: false,
+  boost: false,
+  submerged: 0,
+  lights: false,
+  wheels: Array.from({ length: 4 }, () => ({ center: new THREE.Vector3(), contactPoint: new THREE.Vector3(), steer: 0, spin: 0, compression: 0, contact: true, surface: 'asphalt' as const, slip: 0 }))
+})
+
+export interface EngineOptions {
+  canvas: HTMLCanvasElement
+  start: [number, number]
+  first: BiomeId
+  webgl?: boolean
+  tier?: Tier
+}
+
+export class Engine {
+  readonly ctx: Ctx
+  readonly layout: Layout
+  readonly ground: Ground
+  readonly maps: WorldMaps
+  readonly sky: Sky
+  readonly terrain: Terrain
+  readonly materials: Materials
+  readonly climate: Climate
+  readonly sun: THREE.DirectionalLight
+  readonly shadows: RingShadows
+  readonly biomes = new Map<string, Biome>()
+  readonly focus = new THREE.Vector3()
+  pipeline: Pipeline
+  #tasks: ((frame: Frame) => void)[] = []
+  #frame: Frame = { dt: 0, time: 0 }
+  #ratio: number
+  #average = 1 / 60
+
+  static async create(options: EngineOptions) {
+    const layout = layoutData as unknown as Layout
+    const renderer = new THREE.WebGPURenderer({ canvas: options.canvas, antialias: false, forceWebGL: options.webgl, powerPreference: 'high-performance' } as any)
+    await renderer.init()
+    const webgpu = (renderer.backend as any).isWebGPUBackend === true
+    const quality = makeQuality(options.tier ?? savedTier() ?? guessTier(webgpu), webgpu)
+    renderer.setPixelRatio(quality.pixelRatio)
+    renderer.setSize(innerWidth, innerHeight)
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.15, 4200)
+    const events = new Events()
+    const assets = new Assets(renderer)
+    const [ground, climate, sky] = await Promise.all([Ground.create(layout), Climate.create(layout.size, events), Sky.create(renderer, quality, layout, options.first)])
+    climate.settle(...options.start)
+    const maps = await WorldMaps.create(ground, layout)
+    const ctx: Ctx = { renderer, scene, camera, assets, quality, events, ground, car: freshCar(), climate }
+    const [terrain, materials] = await Promise.all([Terrain.create(ctx, maps), Materials.create(ctx, maps)])
+    return new Engine(ctx, layout, ground, maps, sky, terrain, materials, climate)
+  }
+
+  private constructor(ctx: Ctx, layout: Layout, ground: Ground, maps: WorldMaps, sky: Sky, terrain: Terrain, materials: Materials, climate: Climate) {
+    this.ctx = ctx
+    this.layout = layout
+    this.ground = ground
+    this.maps = maps
+    this.sky = sky
+    this.terrain = terrain
+    this.materials = materials
+    this.climate = climate
+    this.#ratio = ctx.quality.pixelRatio
+    const { scene, quality } = ctx
+    this.sun = new THREE.DirectionalLight(0xffffff, 1)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize)
+    this.shadows = new RingShadows(this.sun, RINGS[quality.tier], (maps.sunlight as any)())
+    ;(this.sun.shadow as any).shadowNode = this.shadows
+    scene.add(this.sun, this.sun.target, new LampLight(maps), sky.dome, terrain.group)
+    ;(scene as any).environmentNode = sky.environment
+    this.pipeline = new Pipeline(ctx.renderer, scene, ctx.camera, quality, sky, maps)
+  }
+
+  get quality(): Quality {
+    return this.ctx.quality
+  }
+
+  onFrame(task: (frame: Frame) => void) {
+    this.#tasks.push(task)
+  }
+
+  async addBiome(id: string) {
+    const biome = await Biome.create(this.ctx, id, this.materials, this.maps)
+    this.biomes.set(id, biome)
+    this.ctx.scene.add(biome.group)
+    return biome
+  }
+
+  resize() {
+    const { camera, renderer } = this.ctx
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setSize(innerWidth, innerHeight)
+  }
+
+  set ratio(value: number) {
+    if (Math.abs(value - this.#ratio) < 0.02) return
+    this.#ratio = value
+    this.ctx.renderer.setPixelRatio(value)
+  }
+
+  get ratio() {
+    return this.#ratio
+  }
+
+  get average() {
+    return this.#average
+  }
+
+  step(dt: number) {
+    const { ctx, sun, sky, focus } = this
+    const frame = this.#frame
+    frame.dt = dt
+    frame.time += dt
+    this.#average += (dt - this.#average) * 0.04
+    uTime.value = frame.time
+    uDelta.value = dt
+    for (const task of this.#tasks) task(frame)
+    const eye = ctx.camera.position
+    this.climate.update(frame, focus.x, focus.z)
+    sky.update(this.climate, eye)
+    uCar.value.copy(ctx.car.position)
+    uCarVelocity.value.copy(ctx.car.velocity)
+    uFocus.value.copy(focus)
+    sun.color.copy(sky.sunColor)
+    sun.intensity = 1
+    sun.target.position.copy(focus)
+    sun.position.copy(focus).addScaledVector(sky.sunDirection, 120)
+    this.shadows.focus.copy(focus)
+    this.terrain.update(eye.x, eye.z)
+    for (const biome of this.biomes.values()) biome.update(eye)
+    this.pipeline.sync()
+    this.pipeline.hazeFloor = Math.max(0, this.ground.height(eye.x, eye.z) - 6)
+    this.pipeline.render()
+  }
+}

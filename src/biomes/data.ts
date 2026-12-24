@@ -1,0 +1,89 @@
+import type { BiomeId, PanelRequest, Surface } from '../types'
+
+export type Vec3 = [number, number, number]
+
+export interface ColliderData {
+  shape: 'box' | 'cylinder' | 'ball' | 'hull' | 'mesh'
+  at?: Vec3
+  quat?: [number, number, number, number]
+  half?: Vec3
+  radius?: number
+  height?: number
+  points?: number[]
+  indices?: number[]
+  surface: Surface
+}
+
+export interface PropData {
+  name: string
+  at: Vec3
+  yaw: number
+  scale: number
+  dynamic?: boolean
+  group?: string
+}
+
+export interface PointData {
+  name: string
+  at: Vec3
+  yaw: number
+  radius?: number
+  panel?: PanelRequest
+  [key: string]: unknown
+}
+
+export interface TextData {
+  text: string
+  at: Vec3
+  yaw: number
+  pitch: number
+  size: number
+  color: string
+  width: number | null
+  align: 'left' | 'center' | 'right'
+  key: string | null
+  glow: number
+}
+
+export interface ScreenData {
+  name: string
+  at: Vec3
+  yaw: number
+  pitch: number
+  width: number
+  height: number
+  [key: string]: unknown
+}
+
+export interface LampData {
+  at: Vec3
+  color: string
+  power: number
+  reach: number
+}
+
+export interface MoverData {
+  name: string
+  protos: string[]
+  kind: string
+  [key: string]: unknown
+}
+
+export interface BiomeData {
+  id: string
+  center: Vec3
+  half: number
+  instances: Record<string, [number, number, number, number, number, number][]>
+  protos: Record<string, { shadow: boolean; reach: number | null }>
+  props: PropData[]
+  plants: Record<string, [number, number, number, number, number, number][]>
+  colliders: ColliderData[]
+  lights: LampData[]
+  points: PointData[]
+  walks: { path: [number, number][]; loop: boolean; count: number; pace: 'stroll' | 'walk' | 'brisk' | 'run'; biome: BiomeId }[]
+  spots: { at: Vec3; yaw: number; pose: string; biome: BiomeId; seat?: number }[]
+  texts: TextData[]
+  screens: ScreenData[]
+  movers: MoverData[]
+  light?: { center: [number, number]; half: number; gain: number }
+}

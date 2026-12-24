@@ -1,0 +1,30 @@
+import type { BiomeId } from '../types'
+
+export type Point3 = [number, number, number]
+
+export interface Road {
+  width: number
+  surface: 'asphalt' | 'dirt'
+  points: Point3[]
+}
+
+export interface Span {
+  road: string
+  width: number
+  points: Point3[]
+}
+
+export interface Layout {
+  size: number
+  samples: number
+  height: { min: number; max: number }
+  sea: number
+  biomes: Record<BiomeId, { center: Point3 }>
+  suns: Record<BiomeId, { elevation: number; azimuth: number }>
+  pads: { name: string; x: number; z: number; radius: number; y: number }[]
+  lake: { x: number; z: number; rx: number; rz: number; level: number }
+  river: [number, number, number, number][]
+  roads: Record<string, Road>
+  bridges: Span[]
+  tunnels: Span[]
+}
