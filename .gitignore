@@ -1,0 +1,42 @@
+# dependencies
+node_modules/
+
+# env/secrets
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# local/temp/cache
+tmp/
+temp/
+.cache/
+.local/
+.capybara/
+.claude/
+notes/
+test-results/
+playwright-report/
+
+# build output
+dist/
+*.tsbuildinfo
+
+# world sources that are downloaded or generated again by the scripts
+assets-src/
+blender/out/
+blender/__pycache__/
+*.blend
+*.blend1
+__pycache__/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
