@@ -2,7 +2,6 @@ import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { slot } from './lock.mjs'
-import { notice } from './notice.mjs'
 
 const args = process.argv.slice(2)
 const flag = (name, fallback) => {
@@ -60,5 +59,4 @@ try {
   await browser.close()
   free()
 }
-notice()
 process.exit(failed ? 1 : 0)

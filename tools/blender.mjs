@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { slot } from './lock.mjs'
-import { notice } from './notice.mjs'
 
 const exe = process.env.BLENDER || 'C:/Program Files/Blender Foundation/Blender 5.1/blender.exe'
 const [script, ...args] = process.argv.slice(2)
@@ -27,6 +26,5 @@ child.on('close', (code) => {
   if (tail && !noise.test(tail)) console.log(tail)
   free()
   console.log(`[blender] ${path.basename(script)} saiu com ${code} em ${((Date.now() - start) / 1000).toFixed(1)}s`)
-  notice()
   process.exit(code ?? 1)
 })
