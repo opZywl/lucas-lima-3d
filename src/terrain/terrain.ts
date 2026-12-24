@@ -146,7 +146,7 @@ export class Terrain {
       tone.mulAssign(mix(float(1), float(0.55), damp))
       shaded.assign(vec4(tone, mixed.a))
       const rough = mix(clamp(fine.b, 0.05, 1), float(0.32), damp.mul(0.8))
-      surface.assign(vec4(rough, fine.a, damp, 0))
+      surface.assign((vec4 as any)(rough, fine.a, damp, 0))
       const tilt = fine.xy.mul(2).sub(1).mul(mix(float(1), float(0.55), far)).toVar()
       const base = smooth
       const tangent = normalize(vec3(base.y, base.x.negate(), 0))
