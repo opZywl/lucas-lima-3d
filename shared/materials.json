@@ -1,5 +1,5 @@
 {
-  "granite_black": { "tex": "granite_slabs", "size": 3, "surface": "stone" },
+  "granite_black": { "tex": "granite_slabs", "size": 3, "shine": 1.6, "surface": "stone" },
   "granite_rough": { "tex": "granite_flamed", "size": 1.5, "surface": "stone" },
   "concrete_light": { "tex": "concrete_wall_008", "size": 2.71, "surface": "stone" },
   "concrete_dark": { "tex": "concrete_wall_008", "size": 2.71, "tint": "#6b6b6d", "surface": "stone" },
@@ -11,7 +11,7 @@
   "cobble_snow": { "tex": "cobblestone_floor_08", "size": 2, "snow": 0.45, "surface": "snow" },
   "snow_fresh": { "tex": "snow_soft", "size": 3, "surface": "snow" },
   "snow_packed": { "tex": "snow_01", "size": 2.5, "surface": "snow" },
-  "ice": { "tex": "ice_rink", "size": 5, "surface": "ice" },
+  "ice": { "tex": "ice_rink", "size": 5, "shine": 1.15, "surface": "ice" },
   "log_wall": { "tex": "log_cabin", "size": 2, "surface": "wood" },
   "planks_dark": { "tex": "dark_wooden_planks", "size": 2, "surface": "wood" },
   "planks_weathered": { "tex": "old_planks_02", "size": 2, "surface": "wood" },
