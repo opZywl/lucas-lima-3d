@@ -5,12 +5,12 @@ import time
 
 from textures_common import CLOCK, PUBLIC, Paused
 
-STEPS = ('fetch', 'process', 'special', 'table', 'encode', 'extras', 'ground', 'sky')
+STEPS = ('fetch', 'process', 'special', 'table', 'encode', 'extras', 'ground')
 HELP = f'''python tools/textures.py [step] [names...] [--seconds 60]
 steps, in order: {' '.join(STEPS)}
 no step, or "all": every step; finished work is cached and skipped
 report: sizes against the budgets
-preview: extras | ground <side> <tiled> <layers...> | sky <biomes...>
+preview: extras | ground <side> <tiled> <layers...>
 --seconds: stop starting new jobs after this time and exit with code 3; run again to go on'''
 
 
@@ -20,8 +20,8 @@ def folder(path, keep=lambda file: True):
 
 
 def report():
-    sets, ground, skies = folder('tex'), folder('terrain', lambda file: file.startswith('ground_')), folder('sky')
-    rows = [(f'tex, {len(sets)} files', sum(sets.values()), 16e6), (' + '.join(ground), sum(ground.values()), 9e6), *((f'sky/{file}', size, 900e3) for file, size in skies.items())]
+    sets, ground = folder('tex'), folder('terrain', lambda file: file.startswith('ground_'))
+    rows = [(f'tex, {len(sets)} files', sum(sets.values()), 4e6), (' + '.join(ground), sum(ground.values()), 1e6)]
     for name, size, limit in rows:
         print(f'{name:34s} {size / 1e6:7.3f} MB of {limit / 1e6:.1f} {"ok" if size <= limit else "OVER"}')
     return all(size <= limit for _, size, limit in rows)

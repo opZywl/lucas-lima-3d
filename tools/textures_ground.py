@@ -8,9 +8,9 @@ import numpy as np
 
 import textures_strands
 from textures_common import CACHE, PUBLIC, ROOT, SOURCE, digest, fresh, load, pool, quantize, remember, save, to_linear, to_srgb
-from textures_encode import create, widened
+from textures_encode import create
 from textures_fetch import fetch
-from textures_field import blur, cells, encode_normal, fbm, grid_points, height_from_normal, jittered, luminance, mix, normal_from_height, normalized, occlusion, pack_normal, random_phase, rng, slopes, smoothstep, spectral
+from textures_field import blur, cells, fbm, grid_points, height_from_normal, jittered, luminance, mix, normal_from_height, normalized, occlusion, pack_normal, random_phase, rng, slopes, smoothstep, spectral
 from textures_process import RAW, contrast, flatten, level, read, saturate
 from textures_quilt import quilt
 from textures_strands import facing, gather, leaflets, paint, ribbons
@@ -19,10 +19,8 @@ SIDE = 1024
 STORE = os.path.join(CACHE, 'ground')
 TARGET = os.path.join(PUBLIC, 'terrain')
 TABLE = os.path.join(ROOT, 'shared', 'ground.json')
-COLOR_CODEC = ('etc1s', 160)
-NORMAL_CODEC = ('uastc', 2.5)
-COLOR_SIDES = tuple(1024 >> step for step in range(11))
-NORMAL_SIDES = tuple(512 >> step for step in range(8))
+CODEC = ('etc1s', 160)
+SIDES = tuple(512 >> step for step in range(10))
 
 
 def photo(name):
@@ -244,22 +242,21 @@ SHARED = (photo, spread, relief, tinted, grains, pits)
 
 
 def files(name):
-    return os.path.join(STORE, f'{name}_c.png'), os.path.join(STORE, f'{name}_n.png'), os.path.join(STORE, f'{name}.json')
+    return os.path.join(STORE, f'{name}_c.png'), os.path.join(STORE, f'{name}.json')
 
 
 def layer(name):
     maker = dict(LAYERS)[name]
-    color_file, normal_file, note = files(name)
+    color_file, note = files(name)
     parts = [inspect.getsource(part) for part in (maker, *SHARED)]
     if name in ('grass', 'forest'):
         parts.append(inspect.getsource(textures_strands))
     stamp = digest(name, *parts)
-    if fresh(color_file, stamp) and os.path.exists(normal_file) and os.path.exists(note):
+    if fresh(color_file, stamp) and os.path.exists(note):
         return name, False
     made = maker()
     height = np.clip(made['height'], 0, 1)
     save(color_file, quantize(np.dstack([to_srgb(np.clip(made['color'], 0, 1)), height])))
-    save(normal_file, np.dstack([encode_normal(made['normal'])[..., :2], quantize(made['rough']), quantize(made['ao'])]))
     mean = made['color'].reshape(-1, 3).mean(0)
     with open(note, 'w', encoding='utf8') as out:
         json.dump(dict(size=made['tile'], color=[round(float(v), 4) for v in mean], rough=round(float(made['rough'].mean()), 3), height=[round(float(height.mean()), 3), round(float(height.std()), 3)]), out)
@@ -267,50 +264,37 @@ def layer(name):
     return name, True
 
 
-def pyramid(name, normal):
-    image = load(files(name)[1 if normal else 0], cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]].astype(np.float32) / 255
-    if normal:
-        x, y = image[..., 0] * 2 - 1, image[..., 1] * 2 - 1
-        vector = np.dstack([x, y, np.sqrt(np.clip(1 - x * x - y * y, 1e-4, 1))])
-        vector /= np.linalg.norm(vector, axis=2, keepdims=True)
-        rough, ao = image[..., 2], image[..., 3]
-    else:
-        color, height = to_linear(image[..., :3]), image[..., 3]
+def pyramid(name):
+    image = load(files(name)[0], cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]].astype(np.float32) / 255
+    color, height = to_linear(image[..., :3]), image[..., 3]
     written = []
-    for side in NORMAL_SIDES if normal else COLOR_SIDES:
+    for side in SIDES:
         shrink = lambda data: cv2.resize(data, (side, side), interpolation=cv2.INTER_AREA).reshape(side, side, -1)
-        if normal:
-            average = shrink(vector)
-            unit = average / np.maximum(np.linalg.norm(average, axis=2, keepdims=True), 1e-4)
-            level_map = np.dstack([encode_normal(unit)[..., :2], quantize(widened(shrink(rough)[..., 0], vector, side) if side < SIDE else rough), quantize(shrink(ao))])
-        else:
-            level_map = quantize(np.dstack([to_srgb(shrink(color)), shrink(height)]))
-        file = os.path.join(STORE, f'{name}_{"n" if normal else "c"}_{side}.png')
-        save(file, level_map)
+        file = os.path.join(STORE, f'{name}_c_{side}.png')
+        save(file, quantize(np.dstack([to_srgb(shrink(color)), shrink(height)])))
         written.append(file)
     return written
 
 
-def array(normal):
+def pack():
     names = [name for name, _ in LAYERS]
-    output = os.path.join(TARGET, 'ground_n.ktx2' if normal else 'ground_c.ktx2')
-    codec = NORMAL_CODEC if normal else COLOR_CODEC
-    stamp = digest('v4', codec, NORMAL_SIDES if normal else COLOR_SIDES, inspect.getsource(pyramid), *[files(name)[1 if normal else 0] for name in names])
+    output = os.path.join(TARGET, 'ground_c.ktx2')
+    stamp = digest('v5', CODEC, SIDES, inspect.getsource(pyramid), *[files(name)[0] for name in names])
     if fresh(output, stamp):
-        return os.path.basename(output), False
-    stacks = [pyramid(name, normal) for name in names]
-    create([stack[step] for step in range(len(stacks[0])) for stack in stacks], output, codec, not normal, layers=len(names), levels=len(stacks[0]), alpha=True)
+        return False
+    stacks = [pyramid(name) for name in names]
+    create([stack[step] for step in range(len(SIDES)) for stack in stacks], output, CODEC, True, layers=len(names), levels=len(SIDES), alpha=True)
     for stack in stacks:
         for file in stack:
             os.remove(file)
     remember(output, stamp)
-    return os.path.basename(output), True
+    return True
 
 
 def describe():
     layers = []
     for name, _ in LAYERS:
-        with open(files(name)[2], encoding='utf8') as source:
+        with open(files(name)[1], encoding='utf8') as source:
             note = json.load(source)
         layers.append(f'    {{ "id": "{name}", "size": {note["size"]}, "color": {json.dumps(note["color"])}, "rough": {note["rough"]} }}')
     text = '{\n  "layers": [\n' + ',\n'.join(layers) + '\n  ]\n}\n'
@@ -327,12 +311,10 @@ def run(names=None):
     chosen = [name for name, _ in LAYERS if not names or name in names]
     done = [name for name, changed in pool(layer, chosen, 3) if changed]
     print(f'layers made {len(done)}: {" ".join(done)}', flush=True)
-    if all(os.path.exists(files(name)[1]) for name, _ in LAYERS):
-        packed = [name for name, changed in pool(array, (False, True), 2) if changed]
+    if all(os.path.exists(files(name)[0]) for name, _ in LAYERS):
+        changed = pack()
         describe()
-        for file in ('ground_c.ktx2', 'ground_n.ktx2'):
-            print(f'{file}: {os.path.getsize(os.path.join(TARGET, file)) / 1048576:.2f} MB', flush=True)
-        print(f'packed {" ".join(packed)}', flush=True)
+        print(f'ground_c.ktx2: {os.path.getsize(os.path.join(TARGET, "ground_c.ktx2")) / 1048576:.2f} MB{" (new)" if changed else ""}', flush=True)
 
 
 if __name__ == '__main__':
