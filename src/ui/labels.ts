@@ -68,11 +68,11 @@ export const L = {
   loading: { en: 'loading', pt: 'carregando' },
   ready: { en: 'ready', pt: 'pronto' },
   drive: { en: 'Drive', pt: 'Dirigir' },
-  skip: { en: 'Just the portfolio', pt: 'Só o portfólio' },
+  site: { en: 'Standard site', pt: 'Site padrão' },
   text: { en: 'Text version', pt: 'Versão em texto' },
   source: { en: 'Follow on GitHub', pt: 'Acompanhar no GitHub' },
   failed: { en: 'This browser could not open the 3D world.', pt: 'Este navegador não conseguiu abrir o mundo 3D.' },
-  failedLine: { en: 'The whole portfolio is still here.', pt: 'O portfólio inteiro continua aqui.' },
+  failedLine: { en: 'The whole portfolio is at lucas-lima.xyz.', pt: 'O portfólio inteiro está em lucas-lima.xyz.' },
   retry: { en: 'Try again', pt: 'Tentar de novo' },
   language: { en: 'Language', pt: 'Idioma' },
 

@@ -55,8 +55,6 @@
 .said { font-weight: 400; color: var(--ink); }
 
 .loader[data-state='failed'] .loader-keys { display: none; }
-.ui[data-screen='panel'] :is(.loader-top, .loader-main, .loader-row, .loader-keys) { visibility: hidden; }
-.ui[data-screen='panel'] .loader-line { position: fixed; inset: auto 0 0; }
 
 @keyframes loader-blink { 50% { opacity: 0; } }
 @keyframes loader-cell { 0%, 100% { opacity: var(--o); } 50% { opacity: 0; } }

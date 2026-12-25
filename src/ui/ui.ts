@@ -73,7 +73,6 @@ export class Ui implements Shell {
     const reduced = () => this.settings.reduced
     this.#loader = new Loader(this.locale, this.device)
     this.#loader.onStart = () => this.start()
-    this.#loader.onSkip = () => this.open({ kind: 'menu' })
     this.#loader.onLang = (next) => this.setLang(next)
     this.#hud = new Hud(this.locale, this.device, { map: () => this.open({ kind: 'map' }), menu: () => this.open({ kind: 'menu' }), camera: () => this.#input?.fire('camera'), mute: () => this.settings.set('muted', !this.settings.values.muted), interact: () => this.#input?.fire('interact') }, reduced)
     this.#panel = new Panel(this, reduced)
@@ -104,7 +103,7 @@ export class Ui implements Shell {
     this.#input = input
     input.setLang(this.locale.lang)
     const on = (action: Parameters<Input['on']>[0], run: () => void) => this.#offs.push(input.on(action, run))
-    on('menu', () => (this.#shooting ? this.#leavePhoto() : this.modal ? this.#panel.back() : this.open({ kind: 'menu' })))
+    on('menu', () => (this.#shooting ? this.#leavePhoto() : this.modal ? this.#panel.back() : this.started && this.open({ kind: 'menu' })))
     on('map', () => {
       if (!this.started || !this.chart) return
       if (this.#panel.current?.kind === 'map') this.#panel.close()
