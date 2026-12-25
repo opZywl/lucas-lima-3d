@@ -105,5 +105,6 @@ export interface BiomeData {
   movers: MoverData[]
   bodies?: Record<string, BodyData>
   loose?: LooseData[]
+  mown?: [x: number, z: number, halfX: number, halfZ: number, yaw: number][]
   light?: { center: [number, number]; half: number; gain: number }
 }

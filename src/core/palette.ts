@@ -130,7 +130,7 @@ export const GROUND: Record<BiomeId, string[]> = {
   lucas: ['#5cb084', '#6a4fae', '#8674c6', '#e9e0ff', '#dba6d8', '#9a78c4', '#9a6fc0', '#544a86'],
   natal: ['#86b8e4', '#6c98d8', '#7f9ce0', '#f0f7ff', '#d6e6fb', '#a4c0e8', '#b49ac0', '#8090c4'],
   praia: ['#8bcf45', '#5fb441', '#f0a878', '#ffffff', '#ffe49c', '#e6b872', '#eeb06a', '#9a8cac'],
-  serra: ['#97c93f', '#d98842', '#b088b8', '#fff6ee', '#f2c886', '#bd9256', '#dc9a58', '#8a7088']
+  serra: ['#86c544', '#d08c4c', '#9a9cb4', '#fff6ee', '#f2c886', '#bd9256', '#dc9a58', '#8a7088']
 }
 
 export const DETAIL = [0.22, 0.3, 0.4, 0.12, 0.16, 0.14, 0.26, 0.12]

@@ -21,6 +21,7 @@ import { Progress } from '../progress/progress'
 import { BIOMES, type BiomeId, type Frame, type Portfolio, type Text, type Tier } from '../types'
 import { leafTone } from '../core/palette'
 import { PAINT } from '../terrain/maps'
+import { mow } from '../terrain/mow'
 import { turfTone } from '../terrain/terrain'
 import { worldFromLayout, type Ui } from '../ui/ui'
 import { Grass } from '../vegetation/grass'
@@ -173,6 +174,7 @@ export class World {
     await engine.enter(plants.group)
     this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
+    mow(ground, maps, layout.size, [...this.regions.data.values()].flatMap((data) => data.mown ?? []))
     const layer = (index: number, channel: 'r' | 'g' | 'b') => (xz: any) => maps.paint(xz, index).level(0)[channel]
     this.grass = await Grass.create(ctx, {
       heightTexture: maps.height,
