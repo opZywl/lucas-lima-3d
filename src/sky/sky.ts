@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, length, max, mix, normalize, pmremTexture, positionWorld, pow, sign, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, int, length, max, mix, mx_fractal_noise_float, normalize, pmremTexture, positionWorld, pow, sign, sin, smoothstep, texture, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { assetUrl } from '../core/assets'
 import { uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
 import type { Layout } from '../core/layout'
@@ -103,24 +103,31 @@ export class Sky {
   }
 
   #stars(direction: any) {
-    const layer = (cells: number, rare: number, power: number) => {
+    const lane = dot(direction, normalize(vec3(0.52, 0.5, -0.69)))
+    const drift = (mx_fractal_noise_float as any)(direction.mul(5.2), 3, 2.1, 0.55).toVar()
+    const band = exp(lane.add(drift.mul(0.07)).div(0.2).pow(2).negate()).toVar()
+    const cloud = band.mul(smoothstep(-0.28, 0.75, drift)).toVar()
+    const rift = smoothstep(0.02, 0.4, (mx_fractal_noise_float as any)(direction.mul(9.4).add(7.3), 2, 2.2, 0.5)).mul(exp(lane.div(0.07).pow(2).negate()))
+    const layer = (cells: number, rare: any, power: number) => {
       const wide = (abs as any)(direction)
       const side = wide.x.greaterThan(wide.y).and(wide.x.greaterThan(wide.z))
       const top = wide.y.greaterThan(wide.z)
       const face: any = (side as any).select(vec3(direction.zy.div(wide.x), sign(direction.x)), top.select(vec3(direction.xz.div(wide.y), sign(direction.y).mul(2)), vec3(direction.xy.div(wide.z), sign(direction.z).mul(3))))
       const grid = face.xy.mul(cells)
       const cell = (floor as any)(grid)
-      const seed = cell.x.mul(127.1).add(cell.y.mul(311.7)).add(face.z.mul(74.7))
-      const chance = (hash as any)(seed.add(9000))
-      const spot = (vec2 as any)((hash as any)(seed.add(9111)), (hash as any)(seed.add(9222))).mul(0.6).add(0.2)
+      const seed = uint(int(cell.x.add(512))).add(uint(int(cell.y.add(512))).mul(uint(1024))).add(uint(int(face.z.add(3))).mul(uint(1048576))).mul(uint(5))
+      const roll = (k: number) => (hash as any)(seed.add(uint(k)))
+      const chance = roll(0)
+      const spot = (vec2 as any)(roll(1), roll(2)).mul(0.6).add(0.2)
       const gap = length(fract(grid).sub(spot)).div(cells)
       const size = float(0.00085)
       const body = exp(gap.div(size).pow(2).negate())
       const twinkle = sin(uTime.mul(chance.mul(4).add(1.2)).add(chance.mul(700))).mul(0.32).add(0.78)
-      const strength = pow((hash as any)(seed.add(9333)), 6).mul(5).add(0.22)
+      const strength = pow(roll(3), 9).mul(7).add(0.12)
       return body.mul(chance.lessThan(rare).select(1, 0)).mul(strength).mul(twinkle).mul(power)
     }
-    return vec3(0.94, 0.97, 1).mul(layer(58, 0.3, 0.9).add(layer(120, 0.2, 0.42)))
+    const dust = cloud.mul(rift.mul(0.75).oneMinus()).mul(0.05)
+    return vec3(0.94, 0.97, 1).mul(layer(52, float(0.24), 1).add(layer(118, band.mul(0.42).add(0.12), 0.6)).add(dust))
   }
 
   async load(id: BiomeId) {
