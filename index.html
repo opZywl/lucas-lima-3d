@@ -6,26 +6,31 @@
     <title>Lucas Lima 3D</title>
     <meta name="description" content="Lucas Lima's portfolio as an open 3D world you drive through in the browser." />
     <meta name="theme-color" content="#110f10" />
+    <link rel="canonical" href="https://opzywl.github.io/lucas-lima-3d/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://opzywl.github.io/lucas-lima-3d/" />
+    <meta property="og:title" content="Lucas Lima 3D" />
+    <meta property="og:description" content="Lucas Lima's portfolio as an open 3D world you drive through in the browser." />
+    <meta property="og:image" content="https://opzywl.github.io/lucas-lima-3d/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="preload" href="./assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./src/ui/early.css" />
+    <link rel="preload" href="./assets/data/portfolio.json" as="fetch" crossorigin />
+    <style>
+      html, body { margin: 0; height: 100%; background: #110f10; overflow: hidden }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none }
+      noscript { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; color: #fafafa; font: 16px/1.6 system-ui, sans-serif; text-align: center }
+      noscript a { color: inherit }
+    </style>
   </head>
   <body>
-    <main class="card">
-      <p class="meta" data-t="tag">open world portfolio</p>
-      <h1>LUCAS<br />LIMA 3D.</h1>
-      <p class="line" data-t="line">Four biomes, one car, being built in the open.</p>
-      <ul>
-        <li><b>LUCAS LIMA</b><span data-t="lucas">the night plaza, my name and my projects</span></li>
-        <li><b data-t="natalName">CHRISTMAS</b><span data-t="natal">a village under the snow</span></li>
-        <li><b data-t="praiaName">BEACH</b><span data-t="praia">sun, sea and real physics</span></li>
-        <li><b data-t="serraName">HIGHLANDS</b><span data-t="serra">forest, river and a trail to the top</span></li>
-      </ul>
-      <nav>
-        <a class="solid" href="https://github.com/opZywl/lucas-lima-3d" data-t="follow">Follow on GitHub</a>
-        <a href="https://lucas-lima.xyz">lucas-lima.xyz</a>
-      </nav>
-    </main>
-    <script type="module" src="./src/early.ts"></script>
+    <canvas aria-label="Lucas Lima 3D"></canvas>
+    <div id="ui"></div>
+    <noscript>
+      <p>This world needs JavaScript. My portfolio is also at <a href="https://lucas-lima.xyz">lucas-lima.xyz</a>.</p>
+    </noscript>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
