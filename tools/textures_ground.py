@@ -22,7 +22,7 @@ TABLE = os.path.join(ROOT, 'shared', 'ground.json')
 COLOR_CODEC = ('etc1s', 160)
 NORMAL_CODEC = ('uastc', 2.5)
 COLOR_SIDES = tuple(1024 >> step for step in range(11))
-NORMAL_SIDES = tuple(768 >> step for step in range(7))
+NORMAL_SIDES = tuple(512 >> step for step in range(8))
 
 
 def photo(name):
