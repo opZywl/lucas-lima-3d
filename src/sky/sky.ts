@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, int, length, max, mix, mx_fractal_noise_float, normalize, pmremTexture, positionWorld, pow, sign, sin, smoothstep, texture, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, pmremTexture, positionWorld, pow, sign, sin, smoothstep, texture, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { assetUrl } from '../core/assets'
 import { uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
 import type { Layout } from '../core/layout'
@@ -90,7 +90,7 @@ export class Sky {
       const disc = smoothstep(0.99992, 0.99997, facing).mul(38)
       const halo = pow(facing, 900).mul(1.6).add(pow(facing, 90).mul(0.12)).add(pow(facing, 12).mul(0.02))
       const dark = uWeights.x
-      const base = this.radiance(direction, dark.mul(3.4)).toVar()
+      const base = this.radiance(direction).toVar()
       return base.add(this.#stars(direction).mul(dark.mul(dark)).mul(above)).add((uSunColor as any).mul(disc.add(halo)).mul(above))
     })()
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material)
@@ -103,12 +103,7 @@ export class Sky {
   }
 
   #stars(direction: any) {
-    const lane = dot(direction, normalize(vec3(0.52, 0.5, -0.69)))
-    const drift = (mx_fractal_noise_float as any)(direction.mul(5.2), 3, 2.1, 0.55).toVar()
-    const band = exp(lane.add(drift.mul(0.07)).div(0.2).pow(2).negate()).toVar()
-    const cloud = band.mul(smoothstep(-0.28, 0.75, drift)).toVar()
-    const rift = smoothstep(0.02, 0.4, (mx_fractal_noise_float as any)(direction.mul(9.4).add(7.3), 2, 2.2, 0.5)).mul(exp(lane.div(0.07).pow(2).negate()))
-    const layer = (cells: number, rare: any, power: number) => {
+    const layer = (cells: number, rare: number, power: number) => {
       const wide = (abs as any)(direction)
       const side = wide.x.greaterThan(wide.y).and(wide.x.greaterThan(wide.z))
       const top = wide.y.greaterThan(wide.z)
@@ -126,8 +121,7 @@ export class Sky {
       const strength = pow(roll(3), 9).mul(7).add(0.12)
       return body.mul(chance.lessThan(rare).select(1, 0)).mul(strength).mul(twinkle).mul(power)
     }
-    const dust = cloud.mul(rift.mul(0.75).oneMinus()).mul(0.05)
-    return vec3(0.94, 0.97, 1).mul(layer(52, float(0.24), 1).add(layer(118, band.mul(0.42).add(0.12), 0.6)).add(dust))
+    return vec3(0.94, 0.97, 1).mul(layer(46, 0.13, 1))
   }
 
   async load(id: BiomeId) {
