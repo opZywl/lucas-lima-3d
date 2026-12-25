@@ -10,6 +10,7 @@ import type { WorldMaps } from '../terrain/maps'
 import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SWELLS, calmness, waveHeight } from './waves'
 
 const BODY = { lucas: [0.012, 0.05, 0.062], natal: [0.012, 0.075, 0.1], praia: [0.014, 0.25, 0.27], serra: [0.014, 0.115, 0.108] } as const
+const ABYSS = { lucas: [0.004, 0.014, 0.022], natal: [0.005, 0.03, 0.055], praia: [0.006, 0.062, 0.115], serra: [0.006, 0.05, 0.068] } as const
 const MURK = { lucas: [0.62, 0.2, 0.17], natal: [0.55, 0.15, 0.11], praia: [0.42, 0.062, 0.045], serra: [0.6, 0.16, 0.17] } as const
 
 const blend = (table: Record<'lucas' | 'natal' | 'praia' | 'serra', readonly number[]>) =>
@@ -139,6 +140,7 @@ export class Water {
     const rich = quality.tier !== 'low'
     const mirrors = quality.reflections
     const body = blend(BODY)
+    const abyss = blend(ABYSS)
     const murk = blend(MURK)
     const sky = this.#sky
     const maps = this.#maps
@@ -200,7 +202,7 @@ export class Water {
       }
 
       const wide = (texture as any)(this.#noise, positionWorld.xz.div(640).add(uTime.mul(0.0011))).r
-      const tint = body.mul(mix(float(0.72), float(1.32), wide)).toVar()
+      const tint = mix(abyss, body, exp(look.depth.max(0).mul(-0.16))).mul(mix(float(0.72), float(1.32), wide)).toVar()
       const milk = tint.mul(light).div(Math.PI)
       const across = pow(max(dot(view.negate(), normalize(uSunDirection.add(normal.mul(0.35)))), 0), 4).mul(max(look.lift.add(0.15), 0)).mul(2.6)
       const glowing = milk.add(tint.mul(key).mul(across))
