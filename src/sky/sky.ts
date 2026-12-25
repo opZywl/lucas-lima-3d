@@ -37,6 +37,7 @@ export class Sky {
   readonly dome: THREE.Mesh
   readonly environment: any
   #skies = new Map<BiomeId, Dawn>()
+  #jobs = new Map<BiomeId, Promise<void>>()
   #directions = {} as Record<BiomeId, THREE.Vector3>
   #colors = {} as Record<BiomeId, THREE.Color>
   #pictures: any[]
@@ -124,8 +125,13 @@ export class Sky {
     return vec3(0.94, 0.97, 1).mul(layer(46, 0.13, 1))
   }
 
-  async load(id: BiomeId) {
-    if (this.#skies.has(id)) return
+  load(id: BiomeId) {
+    let job = this.#jobs.get(id)
+    if (!job) this.#jobs.set(id, (job = this.#open(id)))
+    return job
+  }
+
+  async #open(id: BiomeId) {
     const image = await this.#read(id).catch(() => null)
     const scale = image ? (SCALES?.[id]?.scale ?? 1) : 1
     const picture = image ? new THREE.Texture(image as any) : paint(id)
@@ -194,7 +200,9 @@ export class Sky {
   }
 
   update(climate: Climate, eye: THREE.Vector3) {
-    const active = BIOMES.filter((id) => climate.weights[id] > 0.001 && this.#skies.has(id))
+    const wanted = BIOMES.filter((id) => climate.weights[id] > 0.001)
+    for (const id of wanted) if (!this.#jobs.has(id)) void this.load(id)
+    const active = wanted.filter((id) => this.#skies.has(id))
     if (!active.length) return
     for (const id of active) {
       if (this.#slots.includes(id)) continue
