@@ -20,8 +20,8 @@ export interface Mood {
 }
 
 export const MOODS: Record<BiomeId, Mood> = {
-  lucas: { sun: '#c9d2ea', sunPower: 0.34, sky: 1, ambient: 1.5, exposure: 1.18, ground: [0.012, 0.012, 0.013], haze: 0.0022, hazeHeight: 60, hazeTint: [0.9, 0.9, 0.95], glow: 0.1, saturation: 0.72, contrast: 1.08, tint: [1, 1, 1.01], vignette: 0.32, bloom: 0.42, shafts: 0.25 },
-  natal: { sun: '#ffa776', sunPower: 0.62, sky: 1, ambient: 1.15, exposure: 1.08, ground: [0.09, 0.11, 0.16], haze: 0.0026, hazeHeight: 90, hazeTint: [1, 1, 1.05], glow: 0.5, saturation: 1.04, contrast: 1.03, tint: [0.99, 1, 1.02], vignette: 0.26, bloom: 0.36, shafts: 0.7 },
-  praia: { sun: '#fff1da', sunPower: 4.3, sky: 1, ambient: 1, exposure: 0.92, ground: [0.42, 0.36, 0.26], haze: 0.00055, hazeHeight: 160, hazeTint: [1, 1, 1], glow: 0.3, saturation: 1.08, contrast: 1.04, tint: [1.01, 1, 0.99], vignette: 0.16, bloom: 0.1, shafts: 0.4 },
-  serra: { sun: '#ffc48a', sunPower: 3.5, sky: 1, ambient: 1, exposure: 1, ground: [0.14, 0.13, 0.07], haze: 0.0016, hazeHeight: 38, hazeTint: [1.03, 1, 0.95], glow: 0.7, saturation: 1.02, contrast: 1.05, tint: [1.02, 1, 0.97], vignette: 0.22, bloom: 0.18, shafts: 1 }
+  lucas: { sun: '#c9d2ea', sunPower: 0.9, sky: 1, ambient: 2.4, exposure: 1.5, ground: [0.012, 0.012, 0.013], haze: 0.0019, hazeHeight: 44, hazeTint: [0.8, 0.82, 0.88], glow: 0.1, saturation: 0.62, contrast: 1.12, tint: [1, 1, 1.01], vignette: 0.32, bloom: 0.42, shafts: 0.25 },
+  natal: { sun: '#ffb287', sunPower: 1, sky: 1, ambient: 1.4, exposure: 1.32, ground: [0.09, 0.11, 0.16], haze: 0.0013, hazeHeight: 80, hazeTint: [0.8, 0.94, 1.16], glow: 0.6, saturation: 1.05, contrast: 1.12, tint: [0.95, 1.01, 1.05], vignette: 0.26, bloom: 0.34, shafts: 0.5 },
+  praia: { sun: '#fff1da', sunPower: 4.4, sky: 1, ambient: 1.05, exposure: 0.86, ground: [0.42, 0.36, 0.26], haze: 0.00042, hazeHeight: 160, hazeTint: [0.92, 0.98, 1.06], glow: 0.3, saturation: 1.18, contrast: 1.13, tint: [1.01, 1, 0.99], vignette: 0.16, bloom: 0.1, shafts: 0.4 },
+  serra: { sun: '#ffc48c', sunPower: 4.4, sky: 1, ambient: 1.1, exposure: 0.84, ground: [0.11, 0.13, 0.06], haze: 0.0011, hazeHeight: 34, hazeTint: [0.78, 0.88, 1], glow: 0.32, saturation: 1.14, contrast: 1.13, tint: [1, 1.01, 0.99], vignette: 0.22, bloom: 0.16, shafts: 0.55 }
 }

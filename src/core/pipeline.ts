@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, builtinAOContext, clamp, dot, exp, float, fract, interleavedGradientNoise, length, max, min, mix, mrt, normalize, output, pass, pow, renderOutput, rtt, screenCoordinate, screenUV, sin, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
+import { Fn, builtinAOContext, clamp, dot, exp, float, fract, length, max, min, mix, mrt, normalize, output, pass, pow, renderOutput, rtt, screenUV, sin, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
 import { traa } from 'three/addons/tsl/display/TRAANode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
@@ -103,7 +103,7 @@ export class Pipeline {
     const graded = (Fn as any)(() => {
       const base = display.rgb.toVar()
       const grey = dot(base, vec3(0.2126, 0.7152, 0.0722))
-      const colour = mix(vec3(grey), base, this.#saturation).mul(this.#tint as any)
+      const colour = mix(vec3(grey), base, this.#saturation).mul(mix(this.#tint as any, vec3(1), smoothstep(0.62, 0.96, grey)))
       const punchy = colour.sub(0.5).mul(this.#contrast).add(0.5)
       const reach = length(screenUV.sub(0.5).mul(vec2(1.05, 1.2)))
       const shaded = punchy.mul(float(1).sub(smoothstep(0.35, 0.95, reach).mul(this.#vignette)))
@@ -117,13 +117,12 @@ export class Pipeline {
 
   #rays(beauty: any, depth: any) {
     const scale = { type: THREE.HalfFloatType, resolutionScale: 0.25, depthBuffer: false }
-    const seed = () => (interleavedGradientNoise as any)(screenCoordinate.xy.add(fract(uTime.mul(5.31)).mul(47)))
     const mask = (rtt as any)(
       (Fn as any)(() => {
         const open = depth.sample(uv()).r.greaterThanEqual(1).select(1, 0)
         const gap = uv().sub(this.#sunSpot).mul(vec2(this.#aspect, 1))
         const near = smoothstep(0.85, 0, length(gap))
-        return vec4(min(beauty.sample(uv()).rgb, vec3(7)).mul(near.mul(near)).mul(open), 1)
+        return vec4(min(beauty.sample(uv()).rgb, vec3(3.2)).mul(near.mul(near)).mul(open), 1)
       })(),
       null,
       null,
@@ -133,7 +132,7 @@ export class Pipeline {
       (rtt as any)(
         (Fn as any)(() => {
           const step = this.#sunSpot.sub(uv()).mul(0.9 * stride).toVar()
-          const start = uv().add(step.mul(seed()))
+          const start = uv()
           const sum = vec3(0).toVar()
           let total = 0
           for (let k = 0; k < taps; k++) {
@@ -147,7 +146,7 @@ export class Pipeline {
         null,
         scale
       )
-    return smear(smear(mask, 1 / 64, 8, 1), 1 / 8, 8, 0.82)
+    return smear(smear(smear(mask, 1 / 216, 6, 1), 1 / 36, 6, 1), 1 / 6, 6, 0.8)
   }
 
   #aimRays(strength: number) {

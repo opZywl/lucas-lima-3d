@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { Fn, asin, atan, clamp, dot, float, max, mix, normalize, pmremTexture, positionWorld, pow, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, length, max, mix, normalize, pmremTexture, positionWorld, pow, sign, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { assetUrl } from '../core/assets'
-import { uSunColor, uSunDirection } from '../core/uniforms'
+import { uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
 import type { Layout } from '../core/layout'
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
 import { MOODS, type Mood } from './moods'
@@ -89,7 +89,9 @@ export class Sky {
       const above = smoothstep(-0.03, 0.02, direction.y)
       const disc = smoothstep(0.99992, 0.99997, facing).mul(38)
       const halo = pow(facing, 900).mul(1.6).add(pow(facing, 90).mul(0.12)).add(pow(facing, 12).mul(0.02))
-      return this.radiance(direction).add((uSunColor as any).mul(disc.add(halo)).mul(above))
+      const dark = uWeights.x
+      const base = this.radiance(direction, dark.mul(3.4)).toVar()
+      return base.add(this.#stars(direction).mul(dark.mul(dark)).mul(above)).add((uSunColor as any).mul(disc.add(halo)).mul(above))
     })()
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material)
     dome.name = 'sky'
@@ -98,6 +100,27 @@ export class Sky {
     dome.frustumCulled = false
     dome.matrixAutoUpdate = true
     return dome
+  }
+
+  #stars(direction: any) {
+    const layer = (cells: number, rare: number, power: number) => {
+      const wide = (abs as any)(direction)
+      const side = wide.x.greaterThan(wide.y).and(wide.x.greaterThan(wide.z))
+      const top = wide.y.greaterThan(wide.z)
+      const face: any = (side as any).select(vec3(direction.zy.div(wide.x), sign(direction.x)), top.select(vec3(direction.xz.div(wide.y), sign(direction.y).mul(2)), vec3(direction.xy.div(wide.z), sign(direction.z).mul(3))))
+      const grid = face.xy.mul(cells)
+      const cell = (floor as any)(grid)
+      const seed = cell.x.mul(127.1).add(cell.y.mul(311.7)).add(face.z.mul(74.7))
+      const chance = (hash as any)(seed.add(9000))
+      const spot = (vec2 as any)((hash as any)(seed.add(9111)), (hash as any)(seed.add(9222))).mul(0.6).add(0.2)
+      const gap = length(fract(grid).sub(spot)).div(cells)
+      const size = float(0.00085)
+      const body = exp(gap.div(size).pow(2).negate())
+      const twinkle = sin(uTime.mul(chance.mul(4).add(1.2)).add(chance.mul(700))).mul(0.32).add(0.78)
+      const strength = pow((hash as any)(seed.add(9333)), 6).mul(5).add(0.22)
+      return body.mul(chance.lessThan(rare).select(1, 0)).mul(strength).mul(twinkle).mul(power)
+    }
+    return vec3(0.94, 0.97, 1).mul(layer(58, 0.3, 0.9).add(layer(120, 0.2, 0.42)))
   }
 
   async load(id: BiomeId) {
