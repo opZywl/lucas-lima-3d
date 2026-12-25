@@ -19,7 +19,8 @@ export async function slot(kind, count, limitMs = 540000) {
   const start = Date.now()
   let warned = false
   for (;;) {
-    for (let i = 0; i < count; i++) {
+    const room = os.freemem() > 6.5e9 ? count + 1 : count
+    for (let i = 0; i < room; i++) {
       const file = path.join(root, `${kind}-${i}`)
       try {
         fs.writeFileSync(file, String(process.pid), { flag: 'wx' })
