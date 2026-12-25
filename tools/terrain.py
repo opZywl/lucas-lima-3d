@@ -69,11 +69,11 @@ ROADS = {
     'beach': {'width': 9.0, 'surface': 'asphalt', 'points': [(-122, 270, 5.05), (-90, 273, 5), (-30, 274, 5), (22, 274, 5), (80, 274, 5), (130, 272, 5.1), (170, 268, 6.0), (206, 266, 8.0)]},
     'ring_e': {'width': 8.0, 'surface': 'asphalt', 'points': [(206, 266, 8.0), (250, 256, 11.4), (294, 230, 15.0), (336, 188, 19.0), (368, 134, 22.2), (383, 70, 24.2), (383, 14, 25.1), (378, -60, 27.2), (354, -132, 30.2), (308, -196, 32.8), (250, -246, 34.8), (185, -286, 35.9), (120, -314, 36), (60, -326, 36)]},
     'lighthouse': {'width': 6.0, 'surface': 'dirt', 'points': [(222, 263, 9.2), (238, 286, 12.0), (244, 312, 14.6), (241, 330, 16)]},
-    'summit': {'width': 5.0, 'surface': 'dirt', 'points': [(-338, -40, 24.4), (-358, -70, 30.5), (-384, -92, 37.5), (-398, -66, 44), (-376, -36, 50.5), (-392, -8, 57), (-418, -18, 64), (-424, -48, 71), (-404, -66, 77), (-420, -84, 82), (-436, -80, 84)]},
+    'summit': {'width': 5.0, 'surface': 'dirt', 'points': [(-338, -40, 24.4), (-342, -66, 29.6), (-346, -92, 34.8), (-351, -120, 40.4), (-358, -142, 45.0), (-367, -150, 47.5), (-376, -140, 50.2), (-377, -118, 54.4), (-377, -98, 58.2), (-380, -82, 61.3), (-390, -74, 63.8), (-400, -84, 66.6), (-411, -97, 70.0), (-421, -108, 73.0), (-432, -104, 75.4), (-437, -92, 78.0), (-443, -80, 80.6), (-452, -84, 82.6), (-455, -95, 85.2), (-456, -106, 88.0)]},
 }
 
 PADS = [
-    ('lucas', 0, 0, 119, 14.0, 26), ('natal', 0, -330, 66, 36.0, 24), ('serra', -318, 0, 54, 24.0, 22), ('lighthouse', 240, 342, 15, 16.0, 9), ('summit', -440, -78, 11, 84.0, 9),
+    ('lucas', 0, 0, 119, 14.0, 26), ('natal', 0, -330, 66, 36.0, 24), ('serra', -318, 0, 54, 24.0, 22), ('lighthouse', 240, 342, 15, 16.0, 9), ('summit', -456, -108, 11, 88.0, 9),
     ('lookout', 392, 6, 15, 25.2, 9), ('station', 74, -352, 24, 36.0, 14), ('camp', -300, 66, 20, 23.4, 12), ('falls', -306, -182, 11, 33.2, 7),
 ]
 
@@ -345,7 +345,9 @@ uncut = height.copy()
 roads, bridges, tunnels = {}, [], []
 road_mask, dirt_mask = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)
 road_y = np.zeros((N, N), np.float32)
-for name, road in ROADS.items():
+paved, paving = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)
+trodden, treading = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)
+for name, road in sorted(ROADS.items(), key=lambda item: item[1]['surface'] == 'asphalt'):
     line = spline([(x, z, y) for x, z, y in road['points']], 2)
     line[:, 2] = ndi.gaussian_filter1d(line[:, 2], 4, mode='nearest')
     dist, t = nearest(line, 34)
@@ -369,12 +371,28 @@ for name, road in ROADS.items():
     grow = np.where(tunnel, 5.0, reach)
     w = np.where(span | (dist > 40), 0, 1 - step(edge, edge + grow, dist))
     height = height * (1 - w) + y * w
+    if span.any():
+        gap = y - 1.3 + (dist - road['width'] / 2 - 1.6).clip(0) * 2.2 + detail.clip(-1, 1) * 0.5 * step(road['width'] / 2 + 2, road['width'] / 2 + 5, dist)
+        height = np.where(span & (dist < 20), np.minimum(height, gap), height)
+    if road['surface'] == 'asphalt':
+        core = np.where(span, 0, 1 - step(road['width'] / 2 - 1.2, road['width'] / 2 + 1.2, dist))
+        paved += core * y
+        paving += core
+    else:
+        core = 1 - step(road['width'] / 2 + 0.4, road['width'] / 2 + 3.4, dist)
+        trodden += core * y
+        treading += core
     drop = np.where(span, 0, 1 - step(road['width'] / 2 - 0.4, road['width'] / 2 + 0.2, dist))
     if road['surface'] == 'asphalt':
         road_mask = np.maximum(road_mask, drop)
     else:
         dirt_mask = np.maximum(dirt_mask, np.where(span, 0, 1 - step(road['width'] / 2 - 1, road['width'] / 2 + 1.2, dist + detail * 1.6)))
     roads[name] = {'width': road['width'], 'surface': road['surface'], 'points': [[round(float(v), 3) for v in (p[0], p[2], p[1])] for p in line]}
+roads = {name: roads[name] for name in ROADS}
+joint = step(0.0, 1.0, treading) * (1 - step(0.0, 0.3, paving))
+height = height * (1 - joint) + trodden / np.maximum(treading, 1e-4) * joint
+joint = step(0.0, 0.3, paving)
+height = height * (1 - joint) + paved / np.maximum(paving, 1e-4) * joint
 for name, px, pz, radius, level_y, blend in PADS[:3]:
     if name == 'lucas':
         d = np.hypot(X - px, Z - pz)
@@ -384,6 +402,14 @@ clearance = level + 0.75 + (distance - width).clip(0) * 0.8
 height = np.where(distance < width + 5, np.minimum(height, clearance), height)
 height = height * (1 - inside) + np.minimum(height, bed) * inside
 height = height.astype(np.float32)
+for name, road in roads.items():
+    spans = [sorted((bridge['points'][0][0], bridge['points'][-1][0])) for bridge in bridges if bridge['road'] == name]
+    for point in road['points']:
+        if not any(a - 3 < point[0] < b + 3 for a, b in spans):
+            u, v = np.clip(point[0] + SIZE / 2, 0, SIZE - 1e-3), np.clip(point[2] + SIZE / 2, 0, SIZE - 1e-3)
+            i, j = int(u), int(v)
+            f, g = u - i, v - j
+            point[1] = round(float((height[j, i] * (1 - f) + height[j, i + 1] * f) * (1 - g) + (height[j + 1, i] * (1 - f) + height[j + 1, i + 1] * f) * g), 3)
 
 log('luz do relevo')
 
@@ -442,8 +468,9 @@ snow = (np.clip(wn * 1.35 - 0.12, 0, 1) + high * (1 - wp) * 0.9).clip(0, 1) * (1
 sand = sandy * (1 - step(58, 84, shore + patch * 14 + fine * 5)) * (shore > -90)
 sand = np.maximum(sand, step(0, 1, 1 - np.abs(shore) / 9) * (height < 2.2) * wp)
 wet = sand * (1 - step(0.35, 0.95, height + fine * 0.22))
-forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3).clip(0, 1)
-gravel = (wl * 1.1 * step(-0.55, -0.1, patch) + (height < -0.5) * 0.4).clip(0, 1)
+forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3 + wl * step(-0.1, 0.35, -patch) * 0.45).clip(0, 1)
+outer = np.hypot(X, Z) + patch * 20
+gravel = (wl * (1.1 * (1 - step(122, 150, outer)) + 0.8 * step(0.42, 0.7, patch) * step(0.0, 0.5, fine + 0.3)) + (height < -0.5) * 0.4).clip(0, 1)
 dirt = np.maximum(dirt_mask, (1 - step(width + 1, width + 5, distance)) * (distance < 40) * (1 - snow))
 layers = np.zeros((8, N, N), np.float32)
 free = np.ones((N, N), np.float32)
