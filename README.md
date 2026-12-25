@@ -23,11 +23,12 @@ Leia em <a href="README.pt-BR.md">português</a><br>
 The world is under construction, and every step lands on `main`. GitHub Actions tests it, builds it and publishes it to the page above. Ideas and bugs are welcome in the [issues](https://github.com/opZywl/lucas-lima-3d/issues) and [discussions](https://github.com/opZywl/lucas-lima-3d/discussions).
 
 ## Running it
-You need Node.js 24.
+You need Node.js 22 or newer. On Windows, `abrir.cmd` does everything and opens the world in Chrome. On any system:
 ```
 npm ci
 npm run dev
 ```
+[Contributing](docs/CONTRIBUTING.md) shows where things live and how to send a change.
 
 ## License
 The code is under the [MIT license](LICENSE). The Zywl name and logo are not covered by it.

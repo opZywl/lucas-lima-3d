@@ -23,11 +23,12 @@ Read it in <a href="README.md">English</a><br>
 O mundo está em construção, e cada passo entra direto na `main`. O GitHub Actions testa, monta e publica na página acima. Ideias e bugs são bem-vindos nas [issues](https://github.com/opZywl/lucas-lima-3d/issues) e nas [discussions](https://github.com/opZywl/lucas-lima-3d/discussions).
 
 ## Como rodar
-Você precisa do Node.js 24.
+Você precisa do Node.js 22 ou mais novo. No Windows, o `abrir.cmd` faz tudo e abre o mundo no Chrome. Em qualquer sistema:
 ```
 npm ci
 npm run dev
 ```
+O guia de [como contribuir](docs/pt-BR/CONTRIBUTING.md) mostra onde fica cada coisa e como enviar uma mudança.
 
 ## Licença
 O código está sob a [licença MIT](LICENSE). O nome e o logo Zywl não fazem parte dela.
