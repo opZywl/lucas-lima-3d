@@ -30,6 +30,7 @@ export class Pipeline {
   readonly #tint = uniform(new THREE.Vector3(1, 1, 1))
   readonly #vignette = uniform(0.2)
   readonly #bloomPower = uniform(0.2)
+  readonly #glare = uniform(5)
   readonly #shaft = uniform(0)
   readonly #sunSpot = uniform(new THREE.Vector2(0.5, 0.5))
   readonly #aspect = uniform(1.6)
@@ -98,7 +99,8 @@ export class Pipeline {
     }
     let final: any = resolved
     if (quality.bloom) {
-      const shine: any = (bloom as any)(resolved, 1, 0.62, 1.05)
+      const strongest = max(resolved.r, max(resolved.g, resolved.b))
+      const shine: any = (bloom as any)(vec4(resolved.rgb.mul(min(this.#glare.div(max(strongest, 0.001)), 1)), 1), 1, 0.62, 1.05)
       final = vec4(resolved.rgb.add(shine.rgb.mul(this.#bloomPower)), 1)
     }
     const display = (renderOutput as any)(final, THREE.AgXToneMapping, THREE.SRGBColorSpace)
@@ -176,6 +178,7 @@ export class Pipeline {
     this.#tint.value.fromArray(mood.tint)
     this.#vignette.value = mood.vignette
     this.#bloomPower.value = mood.bloom
+    this.#glare.value = mood.glare
     this.#renderer.toneMappingExposure = mood.exposure
   }
 
