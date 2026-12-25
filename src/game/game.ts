@@ -159,7 +159,10 @@ export class Game {
     const { ctx, ui } = this.#options
     const { events, car } = ctx
     const news = course.update(dt, car.position)
-    if (news === 'start') events.emit('toast', { text: says.go, detail: says.gates(course.gates.length) })
+    if (news === 'start') {
+      events.emit('gate', { passed: 0, total: course.gates.length })
+      events.emit('toast', { text: says.go, detail: says.gates(course.gates.length) })
+    }
     if (news === 'gate') {
       events.emit('gate', { passed: course.passed, total: course.gates.length })
       this.cheer(this.#spot.copy(car.position).setY(car.position.y + 2), 'spark')

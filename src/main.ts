@@ -1,0 +1,42 @@
+import { Events } from './core/events'
+import { Input } from './input/input'
+import { loadPortfolio } from './portfolio/data'
+import type { BiomeId, Tier } from './types'
+import { Ui, detectLang } from './ui/ui'
+
+const canvas = document.querySelector('canvas')!
+const root = document.querySelector<HTMLElement>('#ui')!
+const query = new URLSearchParams(location.search)
+const touch = matchMedia('(pointer: coarse)').matches
+const events = new Events()
+const lang = detectLang()
+const portfolio = await loadPortfolio()
+const ui = new Ui({ root, events, portfolio, lang, touch })
+const input = new Input({ target: canvas, root: ui.element, events, touch, lang })
+ui.attach(input)
+
+const spot = query.get('at')?.split(',').map(Number)
+const chosen = ui.settings.values.quality
+
+try {
+  const { World } = await import('./world/world')
+  const world = await World.create({
+    canvas,
+    events,
+    ui,
+    input,
+    portfolio,
+    webgl: query.get('gl') === 'webgl',
+    tier: (query.get('tier') as Tier | null) ?? (chosen === 'auto' ? undefined : chosen),
+    at: spot ? { x: spot[0], z: spot[1], yaw: ((spot[2] ?? 0) * Math.PI) / 180, biome: (query.get('biome') as BiomeId | null) ?? undefined } : undefined,
+    progress: (ratio, label) => ui.progress(ratio, label)
+  })
+  world.run()
+  ui.progress(1)
+  ui.ready()
+  if (query.has('go')) ui.start()
+  Object.assign(window, { __world: world, __ready: true })
+} catch (error) {
+  console.error(error)
+  ui.fail()
+}
