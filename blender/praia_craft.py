@@ -27,6 +27,12 @@ def head(w, y, style='knob'):
     return [(y, w), (y + 0.05, w * 0.7)]
 
 
+def painted(c, base, spans, w, lean=0.0, corner=0.2):
+    with c.at(base, roll=lean):
+        for y0, y1, k0, k1, m in spans:
+            carve(c, (0, 0, 0), [(y0, w * k0), (y0 + 0.02, w * k0), (y1 - 0.02, w * k1), (y1, w * k1)] if y1 - y0 > 0.1 else [(y0, w * k0), (y1, w * k1)], m, corner, caps=(True, True))
+
+
 def post(c, base, h, w=0.34, style='knob', m=TIMBER, foot=0.3, band=True, stone=MOSS, taper=0.9, lean=None, collar=True):
     b = np.eye(3)
     if lean is not None:
@@ -45,7 +51,7 @@ def post(c, base, h, w=0.34, style='knob', m=TIMBER, foot=0.3, band=True, stone=
             s = w * 1.9
             for i in range(4):
                 a = i * TAU / 4 + c.rng.uniform(-0.1, 0.1)
-                c.block((s * 0.62, foot * c.rng.uniform(0.8, 1.15) + 0.4, s * 0.5), stone, 0.06, 0.03, (math.cos(a) * s * 0.42, foot * 0.5 - 0.2, math.sin(a) * s * 0.42), rotation(-a + math.pi / 2), bottom=False)
+                c.stone((s * 0.62, foot * c.rng.uniform(0.8, 1.15) + 0.4, s * 0.5), stone, 0.07, 0.03, (math.cos(a) * s * 0.42, foot * 0.5 - 0.2, math.sin(a) * s * 0.42), rotation(-a + math.pi / 2))
         if band:
             for q in (0.52, 0.56):
                 k = w * (1.0 - (1 - taper) * q) * 1.045
@@ -59,11 +65,11 @@ def rivet(c, at, normal, r=0.035, m=IRON):
     c.rings([ring(r, 0.0), ring(r * 0.8, r * 0.55), ring(r * 0.25, r * 0.8)], m, caps=(False, True))
 
 
-def spiral(c, at, basis, size=0.6, thick=0.12, m=TIMBER, turns=1.35, flip=False, n=16, weight=0.26):
+def spiral(c, at, basis, size=0.6, thick=0.12, m=TIMBER, turns=1.35, flip=False, n=16, weight=0.26, back=False):
     pts = curl(turns, size, weight, n)
     if flip:
         pts = [(-x, y) for x, y in pts]
-    c.slab(pts, thick, m, 0.014, basis, at)
+    c.slab(pts, thick, m, 0.014, basis, at, back=back)
 
 
 def horn(c, start, out, up=(0, 1, 0), size=1.0, w=0.24, h=0.2, m=TIMBER, turn=410, n=15, taper=0.3, shrink=0.87, lead=0.36):

@@ -7,10 +7,16 @@ import praia_walk
 import praia_pier
 import praia_boards
 import praia_kiosks
+import praia_shade
 import praia_life
 import praia_sport
 import praia_park
 import praia_wild
+import praia_ponta
+import praia_sand
+import praia_rock
+import praia_ship
+import praia_sails
 
 argv = args()
 mode = argv[0] if argv else 'tudo'
@@ -19,10 +25,17 @@ walk = praia_walk.build(b)
 praia_pier.build(b, walk)
 praia_boards.socials(b, walk)
 praia_kiosks.build(b, walk)
+praia_shade.cabins(b, walk)
+praia_rock.models(b)
 praia_life.build(b, walk)
 praia_sport.build(b)
 praia_park.build(b)
 praia_wild.build(b, walk)
+praia_ponta.build(b)
+praia_sand.scatter(b)
+praia_rock.arch(b)
+praia_ship.ship(b)
+praia_sails.build(b, walk)
 log(f'estatico {b.flush()} triangulos')
 points = {}
 for p in b.data['points']:

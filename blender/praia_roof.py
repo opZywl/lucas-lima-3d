@@ -20,7 +20,7 @@ def hood(c, at, radius, base, top, half=0.0, half_top=None, layers=4, corner=2.0
         over = 0.42 / layers
         upper = ring(max(0.0, t0 - over * 0.5), -0.03)
         lower = ring(min(1.0, t1 + over * 0.4) if i < layers - 1 else 1.0)
-        straw(c, upper, lower, thick, m, jag, 0.05 + 0.04 * radius / 3, True, seed=seed * 17 + i)
+        straw(c, upper, lower, thick * 1.25, m, jag * 2.2, 0.07 + 0.05 * radius / 3, True, seed=seed * 17 + i, teeth=True)
     if ceiling:
         rows = [ring(t, -0.16) for t in (1.0, 0.72, 0.42, 0.12, 0.0)]
         g = np.array([np.concatenate([r, r[:1]]) for r in rows])
@@ -57,7 +57,7 @@ def gable(c, half, rise, length, layers=4, saddle=0.0, thick=0.2, jag=0.14, seed
             t0, t1 = i / layers, (i + 1) / layers
             over = 0.42 / layers
             upper, lower = strip(side, max(start, t0 - over * 0.5), -0.03), strip(side, min(1.0, t1 + over * 0.4) if i < layers - 1 else 1.0)
-            straw(c, upper, lower, thick, m, jag, 0.08, False, seed=seed * 13 + i + (50 if side > 0 else 0))
+            straw(c, upper, lower, thick * 1.25, m, jag * 2.2, 0.1, False, seed=seed * 13 + i + (50 if side > 0 else 0), teeth=True)
         g = np.array([strip(side, t, -0.1) for t in (0.0, 0.25, 0.5, 0.75, 1.0)])
         c.sheet(g, under, uv=[[(z, k * rise * 0.4) for z in zs] for k in range(5)], flip=side > 0, dark=np.repeat(np.array([[0.7], [0.55], [0.4], [0.3], [0.2]]), n + 1, 1))
     if ridge:
@@ -99,7 +99,7 @@ def rafters(c, at, radius, base, top, count=9, r=0.06, m=PLAIN, flare=0.26, stee
         c.tube(path, r, m, 5)
 
 
-def planks_up(c, basis, origin, width, height, m=PALE, thick=0.06, board=0.24, seed=0, top=None, cut=None, gap=0.012):
+def planks_up(c, basis, origin, width, height, m=PALE, thick=0.06, board=0.24, seed=0, top=None, cut=None, gap=0.012, back=False):
     r = random.Random(seed)
     x = -width / 2
     while x < width / 2 - 0.02:
@@ -110,7 +110,7 @@ def planks_up(c, basis, origin, width, height, m=PALE, thick=0.06, board=0.24, s
         ya = top(a) if top else height * r.uniform(0.985, 1.015)
         yb = top(b) if top else ya + r.uniform(-0.02, 0.02)
         if not cut or cut((a + b) / 2):
-            c.slab([(a, 0), (b, 0), (b, yb), (a, ya)], thick * r.uniform(0.85, 1.15), m, 0.012, basis, np.asarray(origin, float) + np.asarray(basis)[:, 2] * r.uniform(-0.008, 0.008), grain='y', dark=r.uniform(0, 0.2))
+            c.slab([(a, 0), (b, 0), (b, yb), (a, ya)], thick * r.uniform(0.85, 1.15), m, 0.012, basis, np.asarray(origin, float) + np.asarray(basis)[:, 2] * r.uniform(-0.008, 0.008), grain='y', back=back, dark=r.uniform(0, 0.2))
         x += w
 
 

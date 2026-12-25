@@ -9,7 +9,7 @@ SOCIALS = [
 ]
 
 
-def socials(b, walk, x0=3.0, gap=3.25):
+def socials(b, walk, x0=0.5, gap=2.85, size=1.12):
     c = b.clay('pranchas sociais', 31)
     objs = []
     mid = x0 + gap * 2
@@ -19,7 +19,7 @@ def socials(b, walk, x0=3.0, gap=3.25):
         z = 289.7 - 0.55 * bend * bend
         g = b.ground(x, z)
         yaw = math.pi - 0.16 * bend
-        with c.at((x, g - 0.35, z), yaw=yaw, pitch=-0.075):
+        with c.at((x, g - 0.35, z), yaw=yaw, pitch=-0.075, scale=size):
             surfboard(c, 4.35, 1.08, 0.13, art, 10, 0.24, 0.02, 'matte_white' if base == 'matte_black' else 'matte_black', None, True)
             face = 0.068
             with c.at((0, 2.92, face + 0.02), pitch=0.0):
@@ -27,10 +27,10 @@ def socials(b, walk, x0=3.0, gap=3.25):
                 icon(c, objs, file, 0.62 if key != 'linkedin' else 0.58, 'matte_black' if base == 'matte_black' else 'matte_white', 0.06)
             origin = c.world((0, 1.78, face + 0.012))
             foot = c.world((0, 0.95, 0))
-        b.text(label, origin, yaw + math.pi, 0.27, '#f6f4ee' if base == 'matte_black' else '#141414', 0.075, width=0.86, key=None)
+        b.text(label, origin, yaw + math.pi, 0.27 * size, '#f6f4ee' if base == 'matte_black' else '#141414', 0.075, width=0.86 * size, key=None)
         for k in range(7):
             a = TAU * k / 7 + i
-            c.block((0.42, 0.42, 0.34), MOSS if (k + i) % 3 else ROCK, 0.07, 0.05, (x + math.cos(a) * 0.62, g + 0.06, z + math.sin(a) * 0.4), rotation(-a + math.pi / 2, 0.15), bottom=False)
+            c.stone((0.42, 0.42, 0.34), MOSS if (k + i) % 3 else ROCK, 0.07, 0.05, (x + math.cos(a) * 0.62, g + 0.06, z + math.sin(a) * 0.4), rotation(-a + math.pi / 2, 0.15))
         b.collider('box', (x, g + 1.6, z), half=(0.5, 1.7, 0.16), yaw=yaw, surface='wood')
         px, pz = x, z - 4.3
         b.point('panel', (px, walk.y(px, pz), pz), math.pi, panel={'kind': 'social', 'id': key}, radius=5)

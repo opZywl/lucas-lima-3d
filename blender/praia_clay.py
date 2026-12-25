@@ -296,13 +296,53 @@ class Clay:
     def lashing(self, center, axis, w, h, turns=4, r=0.022, m='thatch', up=(0, 1, 0)):
         side, top, f = frame_of(axis, up)
         c = np.asarray(center, float)
-        for i in range(turns):
-            o = c + f * (i - (turns - 1) / 2) * r * 1.9 + top * self.rng.uniform(-0.004, 0.004)
-            tilt = self.rng.uniform(-0.05, 0.05)
-            x, y = w / 2 + r * 0.7, h / 2 + r * 0.7
-            e = min(x, y) * 0.35
+        n = 3 if turns > 3 else 2
+        step = turns * r * 1.95 / n
+        tilt = self.rng.uniform(-0.07, 0.07)
+        rows = 2 * n + 1
+        verts, shade, runs = [], [], []
+        for i in range(rows):
+            lift = r * (1.5 if i % 2 else 0.35)
+            x, y = w / 2 + lift, h / 2 + lift
+            e = min(x, y) * 0.36
             loop = [(x - e, -y), (x, -y + e), (x, y - e), (x - e, y), (-x + e, y), (-x, y - e), (-x, -y + e), (-x + e, -y)]
-            self.tube([o + side * a + top * b + f * a * tilt for a, b in loop], r, m, sides=4, closed=True, skew=0.6)
+            o = c + f * (i - (rows - 1) / 2) * step / 2
+            verts += [o + side * a + top * b + f * a * tilt for a, b in loop]
+            shade += [0.0 if i % 2 else 0.6] * 8
+            runs.append([math.hypot(loop[(j + 1) % 8][0] - loop[j][0], loop[(j + 1) % 8][1] - loop[j][1]) for j in range(8)])
+        around = np.concatenate([[0], np.cumsum(runs[1])])
+        faces, uvs = [], []
+        for i in range(rows - 1):
+            for j in range(8):
+                k = (j + 1) % 8
+                faces.append(((i + 1) * 8 + j, (i + 1) * 8 + k, i * 8 + k, i * 8 + j))
+                uvs.append([(q * step * 0.8 + around[s] * 0.9, around[s]) for q, s in ((i + 1, j), (i + 1, j + 1), (i, j + 1), (i, j))])
+        self.emit(verts, faces, uvs, m, shade)
+
+    def stone(self, size, m='rock_moss', chamfer=0.06, jitter=0.03, center=(0, 0, 0), basis=None, scale=1.0, dark=0.0, ends=True):
+        sx, sy, sz = (v / 2 for v in size)
+        e = min(chamfer, sx * 0.8, sy * 0.8, sz * 0.8)
+        r = self.rng
+        jig = lambda k=1.0: r.uniform(-jitter, jitter) * k
+        corners = [(-1, 1), (1, 1), (1, -1), (-1, -1)]
+        shift = [(jig(), jig()) for _ in corners]
+        low = [(a * sx + d[0], -sy, b * sz + d[1]) for (a, b), d in zip(corners, shift)]
+        mid = [(a * sx + d[0], sy - e + jig(0.6), b * sz + d[1]) for (a, b), d in zip(corners, shift)]
+        top = [(a * (sx - e) + jig(0.5), sy + jig(0.6), b * (sz - e) + jig(0.5)) for a, b in corners]
+        v = np.array(low + mid + top)
+        if basis is not None:
+            v = v @ np.asarray(basis, float).T
+        v = v + np.asarray(center, float)
+        faces = [(8, 9, 10, 11)]
+        for k in range(4):
+            n = (k + 1) % 4
+            faces.append((4 + k, 4 + n, 8 + n, 8 + k))
+            if ends or k in (1, 3):
+                faces.append((k, n, 4 + n, 4 + k))
+        self.raw(v, faces, m, scale, dark=dark)
+
+    def solid(self, verts, faces, m='cliff', dark=0.0):
+        self.emit(verts, faces, [[(0.0, 0.0)] * len(f) for f in faces], m, dark)
 
     def slab(self, outline, thickness, m='planks_dark', bevel=0.02, basis=None, origin=(0, 0, 0), grain='x', wobble=0.0, back=True, dark=0.0, side_m=None):
         pts = np.asarray(outline, float)
@@ -577,7 +617,7 @@ def curl(turns=1.6, size=1.0, thick=0.2, n=26, tail=0.5, tight=0.16):
     return outer + inner[::-1]
 
 
-def straw(c, upper, lower, thick=0.16, m='thatch', jag=0.12, bulge=0.06, closed=False, drop=None, under=True, dark=0.0, seed=0, steps=2):
+def straw(c, upper, lower, thick=0.16, m='thatch', jag=0.12, bulge=0.06, closed=False, drop=None, under=True, dark=0.0, seed=0, steps=2, teeth=False):
     up, low = np.asarray(upper, float), np.asarray(lower, float)
     r = random.Random(seed)
     n = len(up)
@@ -591,7 +631,7 @@ def straw(c, upper, lower, thick=0.16, m='thatch', jag=0.12, bulge=0.06, closed=
     out /= np.linalg.norm(out, axis=1)[:, None] + 1e-9
     if out[:, 1].mean() < 0:
         out = -out
-    tips = np.array([[r.uniform(-0.35, 1.0) * jag] for _ in range(n)])
+    tips = np.array([[(r.uniform(0.75, 1.1) if i % 2 else r.uniform(-0.3, -0.1)) * jag if teeth else r.uniform(-0.35, 1.0) * jag] for i in range(n)])
     rows = []
     for i in range(steps + 1):
         t = i / steps

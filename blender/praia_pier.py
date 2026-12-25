@@ -36,46 +36,38 @@ def weed(c, base, axis, r, count, seed=0, m='hedge'):
         c.raw(pts, [(0, 1, 2, 3), (3, 2, 1, 0)], m, dark=0.35)
 
 
-def pile(c, b, x, z, top, lean=(0, 0), r=0.24, sea=True, seed=0):
-    low = b.ground(x + lean[0], z + lean[1]) - 0.7
-    h = top - low
-    foot = np.array([x + lean[0], low, z + lean[1]])
-    head_ = np.array([x, top, z])
-    c.log(foot, head_, r * 1.12, r * 0.95, TIMBER, 9, max(2, int(h / 2)), 0.05)
-    if sea and low < 0.2:
-        axis = head_ - foot
-        at = foot + axis * max(0.0, (-0.9 - low)) / axis[1]
-        barnacles(c, at, axis, r * 1.06, 1.45, 15, seed)
-        tide = foot + axis * (0.35 - low) / axis[1]
-        weed(c, tide, axis, r * 1.04, 7, seed + 5)
-    return foot, head_
-
-
-def bent(c, b, z, half, posts, top, seed=0):
+def stake(c, x, tall, lean, rad, seed, cap=-0.62, sea=True):
     r = random.Random(seed)
-    cap_y = top - 0.62
-    heads = []
-    for i, x in enumerate(posts):
-        out = 0.10 * (1 if x > 0 else -1 if x < 0 else 0)
-        depth = cap_y - b.ground(PIER_X + x, z)
-        heads.append(pile(c, b, PIER_X + x, z + r.uniform(-0.05, 0.05), cap_y + 0.05, (out * depth, r.uniform(-0.1, 0.1)), 0.25 if abs(x) > 1 else 0.21, True, seed * 7 + i))
-    c.beam((PIER_X - half - 0.35, cap_y, z), (PIER_X + half + 0.35, cap_y, z), 0.4, 0.4, TIMBER, 0.05, segments=2, wobble=0.02)
+    foot, head_ = np.array([x + lean * tall, cap - tall, r.uniform(-0.12, 0.12)]), np.array([x, cap + 0.05, 0.0])
+    c.log(foot, head_, rad * 1.14, rad * 0.95, TIMBER, 9, 4, 0.05, caps=(False, False))
+    axis = unit(head_ - foot)
+    spot = lambda y: foot + axis * (y - foot[1]) / axis[1]
+    if sea:
+        barnacles(c, spot(-5.95), axis, rad * 1.05, 1.5, 15, seed * 7)
+        weed(c, spot(-4.72), axis, rad * 1.02, 8, seed * 5)
+    c.lashing(head_ - (0, 0.2, 0), (0, 1, 0.001), rad * 2, rad * 2, 4, 0.038, up=(0, 0, 1))
+    return spot
+
+
+def trestle(c, half, posts, seed=0, tall=9.2, cross=True, cap=-0.62):
+    rad = lambda x: 0.27 if abs(x) > 1 else 0.23
+    spots = [stake(c, x, tall, 0.10 * ((x > 0.1) - (x < -0.1)), rad(x), seed * 11 + i, cap, cross) for i, x in enumerate(posts)]
+    c.beam((-half - 0.35, cap, 0), (half + 0.35, cap, 0), 0.42, 0.42, TIMBER, 0.05, segments=2, wobble=0.02)
     for s in (-1, 1):
-        x = PIER_X + s * (half + 0.35)
-        horn(c, (x, cap_y, z), (s, 0.0, 0), (0, 1, 0), 0.42, 0.34, 0.3, TIMBER, 330, 9)
-    for foot, head_ in heads:
-        c.lashing(head_ - (0, 0.18, 0), (0, 1, 0.001), 0.5, 0.5, 4, 0.035, up=(0, 0, 1))
-    lo = max(b.ground(PIER_X, z) + 0.7, 0.45)
-    if cap_y - lo > 1.6:
-        for s in (-1, 1):
-            a = np.array(heads[0][0] if s > 0 else heads[-1][0])
-            axis = (heads[0][1] - heads[0][0]) if s > 0 else (heads[-1][1] - heads[-1][0])
-            start = a + axis * (lo - a[1]) / axis[1]
-            stop = np.array([PIER_X + s * (abs(posts[0]) - 0.1), cap_y - 0.35, z])
-            off = np.array([0, 0, 0.27 * s])
-            c.beam(start + off, stop + off, 0.13, 0.27, TIMBER, 0.025, up=(0, 0, 1), roll=math.pi / 2)
-            for p in (start, stop):
-                rivet(c, p + off * 1.28, (0, 0, s), 0.05)
+        horn(c, (s * (half + 0.35), cap, 0), (s, 0.0, 0), (0, 1, 0), 0.42, 0.34, 0.3, TIMBER, 330, 9)
+    if not cross:
+        for x in posts:
+            brace(c, (x, cap - 1.25, 0), (x - math.copysign(1.15, x), cap - 0.12, 0), 0.16, 0.25, TIMBER, 4)
+        return
+    bays = [(posts[0], posts[-1])] if len(posts) < 5 else [(posts[0], posts[1]), (posts[3], posts[4])]
+    for p, q in bays:
+        i, j = posts.index(p), posts.index(q)
+        for s, (m, n) in ((1, (i, j)), (-1, (j, i))):
+            off = np.array([0, 0, 0.28 * s])
+            low, high = spots[m](-4.45), np.array([posts[n] - math.copysign(0.1, posts[n] or 1), cap - 0.36, 0])
+            c.beam(low + off, high + off, 0.13, 0.28, TIMBER, 0.025, up=(0, 0, 1), roll=math.pi / 2)
+            for e in (low, high):
+                rivet(c, e + off * 1.25, (0, 0, s), 0.055)
 
 
 def deck(c, z0, z1, half, y, center=PIER_X, seed=0, m=PALE, keep=None):
@@ -114,6 +106,9 @@ class Pier:
         b, y = self.b, DECK_Y
         b.model('guarda', lambda q: rail_post(q), reach=230, seed=21)
         b.model('mastro_luz', lamp_mast, seed=22)
+        for name, seed in (('corda_a', 24), ('corda_b', 25)):
+            r = random.Random(seed)
+            b.model(name, lambda q: [q.tube(sag((0, h, 0), (3.0, h, 0), d * r.uniform(0.8, 1.3), 5), k, ROPE, 5, skew=0.8) for h, d, k in ((0.92, 0.13, 0.036), (0.5, 0.1, 0.028))], reach=210, seed=seed)
         runs = []
         x0, x1 = PIER_X - HALF_W + 0.05, PIER_X + HALF_W - 0.05
         hut0, hut1 = HUT[0], HUT[1]
@@ -149,23 +144,25 @@ class Pier:
                     b.place('lanterna', tuple(hook), inside, 0.8)
                     lamps += 1
             for i in range(n):
-                for h, drop, r in ((0.92, 0.12, 0.034), (0.5, 0.1, 0.026)):
-                    c.tube(sag((pts[i][0], y + h, pts[i][1]), (pts[i + 1][0], y + h, pts[i + 1][1]), drop * b.rng.uniform(0.6, 1.4), 5), r, ROPE, 5, skew=0.8)
+                b.place(('corda_a', 'corda_b')[i % 2], (pts[i][0], y, pts[i][1]), math.atan2(-(bz - az), bx - ax), l / n / 3.0)
             b.collider('box', ((ax + bx) / 2, y + 0.5, (az + bz) / 2), half=(0.09, 0.55, l / 2), yaw=yaw, surface='wood')
 
     def frame(self, c):
         b, y = self.b, DECK_Y
-        zs = [292.6] + [298.6 + 6 * i for i in range(14)] + [382.4]
-        for i, z in enumerate(zs):
-            if y - 0.62 - b.ground(PIER_X, z) < 0.7:
-                continue
-            bent(c, b, z, HALF_W, (-2.75, 0.0, 2.75) if z > 330 else (-2.75, 2.75), y, i + 1)
-            if z > 303:
+        b.model('cavalete', lambda q: trestle(q, HALF_W, (-2.75, 0.0, 2.75), 1), seed=26)
+        b.model('cavalete_raso', lambda q: trestle(q, HALF_W, (-2.75, 2.75), 2, 4.6, False), seed=27)
+        b.model('cavalete_largo', lambda q: trestle(q, WIDE, (-10.2, -5.2, 0.0, 5.2, 10.2), 3), seed=28)
+        b.model('estaca', lambda q: stake(q, 0.0, 9.2, 0.03, 0.24, 9), seed=29)
+        for i in range(15):
+            z = 298.6 + 6 * i
+            deep = z > 330
+            b.place('cavalete' if deep else 'cavalete_raso', (PIER_X, y, z), math.pi * (i % 2), 1.0, b.rng.uniform(0.86, 1.12))
+            if 303 < z < 362:
                 for s in (-1, 1):
                     depth = y - b.ground(PIER_X + s * 2.75, z)
                     b.collider('cylinder', (PIER_X + s * (2.75 + 0.05 * depth), y - depth / 2, z), radius=0.32, height=depth, surface='wood')
         for i, z in enumerate((388.0, 394.4, 400.2)):
-            bent(c, b, z, WIDE, (-10.2, -5.2, 0.0, 5.2, 10.2), y, 40 + i)
+            b.place('cavalete_largo', (PIER_X, y, z), math.pi * (i % 2), 1.0, b.rng.uniform(0.9, 1.1))
         for x in (-2.6, 0.0, 2.6):
             for k in range(8):
                 z0, z1 = START + 1.0 + k * (NECK - START) / 8, START + 1.0 + (k + 1) * (NECK - START) / 8
@@ -183,8 +180,15 @@ class Pier:
     def floor(self, c):
         y = DECK_Y
         hx0, hx1 = PIER_X + HALF_W, PIER_X + HALF_W + HUT[2]
-        deck(c, START, NECK, HALF_W, y, seed=1)
-        deck(c, NECK, END, WIDE, y, seed=2, keep=lambda z, a, b_: [(a, PIER_X - 3.4), (PIER_X - 3.38, PIER_X + 3.38), (PIER_X + 3.4, b_)])
+        for name, half, seed in (('tabuado_a', HALF_W, 31), ('tabuado_b', HALF_W, 32), ('tabuado_largo', 3.8, 33)):
+            self.b.model(name, lambda q: deck(q, -1.5, 1.5, half, 0.0, 0.0, seed), seed=seed)
+        n = round((END - START) / 3)
+        step = (END - START) / n
+        for i in range(n):
+            self.b.place(('tabuado_a', 'tabuado_b')[(i * 7 // 3) % 2], (PIER_X, y, START + step * (i + 0.5)), math.pi * (i // 2 % 2), step / 3, self.b.rng.uniform(0.84, 1.14))
+        for i in range(6):
+            for s in (-1, 1):
+                self.b.place('tabuado_largo', (PIER_X + s * 7.24, y, NECK + 3 * (i + 0.5)), math.pi * (i % 2), 1.0, self.b.rng.uniform(0.84, 1.14))
         deck(c, HUT[0], HUT[1], HUT[2] / 2, y - 0.004, (hx0 + hx1) / 2 + 0.03, 3)
         b = self.b
         for z0, z1 in ((START, 335.0), (335.0, NECK)):
@@ -200,10 +204,10 @@ class Pier:
             g = b.ground(x, z)
             for i in range(7):
                 a = TAU * i / 7 + 0.2 * s
-                c.block((1.0, 1.0, 0.7), MOSS if i % 3 else ROCK, 0.12, 0.07, (x + math.cos(a) * 0.8, g + 0.12, z + math.sin(a) * 0.8), rotation(-a + math.pi / 2, 0.12), bottom=False)
+                c.stone((1.0, 1.0, 0.7), MOSS if i % 3 else ROCK, 0.12, 0.07, (x + math.cos(a) * 0.8, g + 0.12, z + math.sin(a) * 0.8), rotation(-a + math.pi / 2, 0.12))
             for i in range(5):
                 a = TAU * i / 5 + 0.7
-                c.block((0.8, 0.6, 0.55), ROCK if i % 2 else MOSS, 0.1, 0.05, (x + math.cos(a) * 0.62, g + 0.8, z + math.sin(a) * 0.62), rotation(-a + math.pi / 2, 0.1), bottom=False)
+                c.stone((0.8, 0.6, 0.55), ROCK if i % 2 else MOSS, 0.1, 0.05, (x + math.cos(a) * 0.62, g + 0.8, z + math.sin(a) * 0.62), rotation(-a + math.pi / 2, 0.1))
             lean = -s * 0.055
             with c.at((x, g, z), roll=-lean):
                 w = 0.82
@@ -222,19 +226,19 @@ class Pier:
                 end = np.array(path[-1 if s > 0 else 0])
                 horn(c, end, (s, 0.32, 0), (0, 1, 0), 1.15 if h > top else 0.7, w * 0.72, w * 0.7, TIMBER, 420, 17)
         with c.at((PIER_X, top + 0.62, z), yaw=math.pi / 2):
-            gable(c, 1.75, 1.5, 9.6, 3, 0.5, 0.18, 0.12, 71, 0.34, 1.6)
+            gable(c, 1.75, 1.5, 9.6, 3, 0.5, 0.18, 0.12, 71, 0.34, 1.6, step=0.8)
         for x in (-3.4, -1.7, 0, 1.7, 3.4):
             c.beam((PIER_X + x, top + 0.2, z), (PIER_X + x, top + 1.0, z), 0.2, 0.24, TIMBER, 0.03, up=(0, 0, 1))
         width = 6.0
         board = [(-width / 2, -0.62), (-width / 4, -0.72), (0, -0.76), (width / 4, -0.72), (width / 2, -0.62), (width / 2 + 0.24, -0.1), (width / 2 + 0.02, 0.5), (width / 4, 0.6), (0, 0.66), (-width / 4, 0.6), (-width / 2 - 0.02, 0.5), (-width / 2 - 0.24, -0.1)]
-        c.slab(board, 0.14, PALE, 0.03, None, (PIER_X, top - 1.95, z))
+        c.slab(board, 0.14, 'planks_white', 0.03, None, (PIER_X, top - 1.95, z))
         for s in (-1, 1):
             rim = [(PIER_X + x * 1.0, top - 1.95 + v, z + s * 0.075) for x, v in board]
             c.tube(rim, 0.055, ROPE, 5, closed=True, skew=0.8)
         for x in (-2.4, 2.4):
             c.tube([(PIER_X + x, top - 0.7, z), (PIER_X + x, top - 1.42, z)], 0.045, ROPE, 5, skew=0.7)
         for f in (0.0, math.pi):
-            b.text('PIER||PÍER', (PIER_X, top - 1.99, z + (0.09 if f else -0.09)), f, 0.98, '#1c1612', width=5.0)
+            b.text('PIER||PÍER', (PIER_X, top - 1.99, z + (0.09 if f else -0.09)), f, 1.06, '#15110e', width=5.2)
         for s in (-1, 1):
             c.tube([(PIER_X + s * 3.35, top - 1.1, z), (PIER_X + s * 3.35, top - 1.72, z)], 0.014, IRON, 4)
             b.place('lanterna', (PIER_X + s * 3.35, top - 1.72, z), 0, 1.15)
@@ -246,21 +250,28 @@ class Pier:
         for i, zz in enumerate(zs + (z,)):
             for dx in (HUT[2] - 0.4, HUT[2] / 2):
                 px = PIER_X + HALF_W + dx
-                foot, head_ = pile(c, b, px, zz, y - 0.5, (0.1 * (y - b.ground(px, zz)) * (dx > 4), 0), 0.22, True, 90 + i)
+                b.place('estaca', (px, y, zz), math.pi * (i % 2), 1.0, b.rng.uniform(0.88, 1.1))
             c.beam((PIER_X + HALF_W - 0.4, y - 0.42, zz), (PIER_X + HALF_W + HUT[2] + 0.3, y - 0.42, zz), 0.3, 0.36, TIMBER, 0.04)
         for dx in (0.4, HUT[2] / 2, HUT[2] - 0.2):
             c.beam((PIER_X + HALF_W + dx, y - 0.2, HUT[0]), (PIER_X + HALF_W + dx, y - 0.2, HUT[1]), 0.18, 0.24, TIMBER, 0.02)
+        from praia_toon import counter, shelf, hat, pillar, plaque, drink
         with c.at((x, y, z), yaw=-math.pi / 2):
-            bar(c, 4.6, 3.2, 31)
-        hood(c, (x, y, z), 3.0, 2.5, 5.7, 1.9, 1.3, 4, 3.0, 1.0, 34, saddle=0.55, seed=5, horns=1.05)
+            counter(c, 4.6, 3.0, 'planks_blue', wave='planks_white')
+            shelf(c, 3.6, (1.72, 2.24), -0.6, 31, 5, 2.7)
+            for i, px in enumerate((-1.7, -0.5, 0.9, 1.8)):
+                drink(c, (px, 1.18, 1.62), ('paint_yellow', 'paint_red', 'paint_green')[i % 3])
+        hat(c, (x, y, z), 3.2, 2.5, 5.0, 1.9, 1.3, 3, 32, 0.42, 0.36, 0.5, 0.2, corner=3.0, seed=5, ridge=0.62, horns=1.0)
         for dz in (-3.6, 3.6):
-            for dx in (-2.3, 2.3):
-                c.log((x + dx * 0.88, y - 0.1, z + dz * 0.62), (x + dx * 0.78, y + 2.75, z + dz * 0.56), 0.13, 0.1, TIMBER, 8, 2, bow=0.02)
+            for dx in (-2.4, 2.4):
+                pillar(c, (x + dx * 0.88, y - 0.1, z + dz * 0.64), (x + dx * 0.78, y + 2.75, z + dz * 0.56), 0.17, 'planks_blue', ((0.14, 0.32),))
+        plaque(b, c, 'SEA BAR||BAR DO MAR', (x - 3.35, y + 3.3, z), math.pi / 2, 3.6, 0.9, 0.62, 'planks_blue')
+        for s in (-1, 1):
+            c.beam((x - 3.1, y + 2.75, z + s * 1.3), (x - 3.25, y + 3.5, z + s * 1.3), 0.14, 0.14, TIMBER, 0.02, up=(0, 0, 1))
         b.collider('box', (x, y + 0.55, z), half=(1.65, 0.55, 2.35), surface='wood')
 
     def jump(self, c):
         b, y = self.b, DECK_Y
-        ramp(b, c, (PIER_X, y, 392.6), math.pi, 7.6, 5.4, 1.35, 16)
+        ramp(b, c, (PIER_X, y, 392.6), math.pi, 7.6, 5.4, 1.35, 16, ('planks_white', 'planks_red', 3))
 
     def tower(self, c):
         b, y = self.b, DECK_Y
@@ -342,8 +353,9 @@ def ramp(b, c, at, yaw, length, width, height, degrees=16, m=PALE, solids=2, win
     power = max(1.05, end * length / height)
     prof = [(length * i / n, height * (i / n) ** power) for i in range(n + 1)]
     run = np.concatenate([[0], np.cumsum([math.hypot(prof[i + 1][0] - prof[i][0], prof[i + 1][1] - prof[i][1]) for i in range(n)])])
-    s = 0.0
+    s, row = 0.0, 0
     r = c.rng
+    pick = m if isinstance(m, tuple) else (m, m, 1)
     while s < run[-1] - 0.04:
         w = min(r.uniform(0.2, 0.29), run[-1] - s)
         mid = s + w / 2
@@ -353,8 +365,9 @@ def ramp(b, c, at, yaw, length, width, height, degrees=16, m=PALE, solids=2, win
         d = f * (a2 - a1) + np.array([0, h2 - h1, 0])
         p = o + f * a + (0, h + 0.012, 0)
         e = [r.uniform(-0.03, 0.1) for _ in range(2)]
-        plank(c, p - side * (width / 2 + e[0]), p + side * (width / 2 + e[1]), d, w - 0.018, m, 0.09, 0.014, dark=r.uniform(0, 0.3))
+        plank(c, p - side * (width / 2 + e[0]), p + side * (width / 2 + e[1]), d, w - 0.018, pick[row // pick[2] % 2], 0.09, 0.014, dark=r.uniform(0, 0.3))
         s += w
+        row += 1
     for k in (-1, 1):
         path = [o + f * a + side * k * (width / 2 - 0.1) + (0, h - 0.2, 0) for a, h in prof]
         path[0] = path[0] + np.array([0, 0.08, 0])
@@ -383,43 +396,6 @@ def ramp(b, c, at, yaw, length, width, height, degrees=16, m=PALE, solids=2, win
         n_ = -f * math.sin(pitch) + np.array([0, math.cos(pitch), 0])
         b.collider('box', tuple(mid - n_ * 0.12), half=(width / 2, 0.12, l / 2 + 0.03), yaw=yaw, pitch=pitch, surface='wood')
     return o + f * length + (0, height, 0)
-
-
-def bar(c, w=4.6, d=3.0, seed=0, front=True, m=PALE):
-    r = random.Random(seed)
-    h = 1.06
-    for z in (d / 2, -d / 2):
-        basis = np.eye(3) if z > 0 else rotation(math.pi)
-        planks_up(c, basis, (0, 0, z), w, h, m, 0.05, 0.22, seed + int(z * 10))
-    for s in (-1, 1):
-        planks_up(c, rotation(s * math.pi / 2), (s * w / 2, 0, 0), d, h, m, 0.05, 0.22, seed + s + 5)
-    for z in (d / 2, -d / 2):
-        c.beam((-w / 2 - 0.25, h + 0.05, z + (0.12 if z > 0 else -0.12)), (w / 2 + 0.25, h + 0.05, z + (0.12 if z > 0 else -0.12)), 0.52, 0.1, TIMBER, 0.03, segments=2, wobble=0.01)
-    for s in (-1, 1):
-        c.beam((s * (w / 2 + 0.08), h + 0.045, -d / 2), (s * (w / 2 + 0.08), h + 0.045, d / 2), 0.44, 0.09, TIMBER, 0.03)
-        for z in (-d / 2, d / 2):
-            carve(c, (s * (w / 2 + 0.02), 0, z), [(-0.1, 0.24), (h - 0.05, 0.22)], TIMBER)
-            c.lashing((s * (w / 2 + 0.02), 0.55, z), (0, 1, 0.001), 0.24, 0.24, 4, 0.02, up=(0, 0, 1))
-    y = h + 0.1
-    for i in range(7):
-        x = -w / 2 + 0.3 + (w - 0.6) * i / 6 + r.uniform(-0.1, 0.1)
-        z = d / 2 + 0.12 + r.uniform(-0.1, 0.1)
-        if i % 3 == 0:
-            coconut(c, (x, y + 0.11, z), 0.12, True, True)
-        elif i % 3 == 1:
-            c.lathe([(0.03, y), (0.035, y + 0.02), (0.045, y + 0.16), (0.04, y + 0.165), (0.03, y + 0.05)], 'glass_clear', 7, (x, 0, z))
-            c.lathe([(0.034, y + 0.03), (0.04, y + 0.13), (0.0, y + 0.13)], 'paint_yellow' if i % 2 else 'paint_red', 7, (x, 0, z))
-        else:
-            c.lathe([(0.045, y), (0.05, y + 0.02), (0.05, y + 0.2), (0.02, y + 0.27), (0.02, y + 0.34)], ('paint_green', 'glass_dark')[i % 2], 7, (x, 0, z))
-    for k in range(3):
-        c.beam((-w / 2 + 0.3, 1.62 + k * 0.36, -d * 0.18), (w / 2 - 0.3, 1.62 + k * 0.36, -d * 0.18), 0.3, 0.05, TIMBER, 0.01)
-        for i in range(9):
-            x = -w / 2 + 0.5 + (w - 1.0) * i / 8 + r.uniform(-0.05, 0.05)
-            yy = 1.645 + k * 0.36
-            hh = r.uniform(0.16, 0.27)
-            c.lathe([(0.04, yy), (0.045, yy + hh * 0.6), (0.016, yy + hh * 0.8), (0.016, yy + hh)], r.choice(('paint_green', 'glass_dark', 'paint_yellow', 'paint_red', 'matte_white')), 6, (x, 0, -d * 0.18))
-    for s in (-1, 1):
-        c.beam((s * (w / 2 - 0.35), 0, -d * 0.18), (s * (w / 2 - 0.35), 2.6, -d * 0.18), 0.12, 0.12, TIMBER, 0.02, up=(0, 0, 1))
 
 
 def build(b, walk):

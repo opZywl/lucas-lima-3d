@@ -234,13 +234,13 @@ def castle_tower(c, r=0.26, h=0.55, m='sand_wet', merlons=6, cone=False):
         return
     for i in range(merlons):
         a = TAU * i / merlons
-        c.block((r * 0.42, h * 0.17, r * 0.3), m, 0.012, 0.006, (math.cos(a) * r * 0.92, h * 1.07, math.sin(a) * r * 0.92), rotation(-a + math.pi / 2), bottom=False)
+        c.stone((r * 0.42, h * 0.17, r * 0.3), m, 0.012, 0.006, (math.cos(a) * r * 0.92, h * 1.07, math.sin(a) * r * 0.92), rotation(-a + math.pi / 2))
 
 
 def castle_wall(c, l=0.8, h=0.34, m='sand_wet'):
     c.beam((-l / 2, h / 2, 0), (l / 2, h / 2, 0), 0.2, h, m, 0.03, taper=0.98)
     for i in range(4):
-        c.block((l * 0.13, h * 0.24, 0.17), m, 0.012, 0.005, (-l / 2 + l * (i + 0.5) / 4, h * 1.08, 0), bottom=False)
+        c.stone((l * 0.13, h * 0.24, 0.17), m, 0.012, 0.005, (-l / 2 + l * (i + 0.5) / 4, h * 1.08, 0))
 
 
 def beach_ball(c, r=1.2, mats=('matte_white', 'paint_red', 'matte_white', 'paint_blue', 'matte_white', 'paint_yellow')):

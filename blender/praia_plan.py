@@ -36,6 +36,20 @@ class Beach(Biome):
         west, east = (np.array(LAYOUT['roads'][n]['points'], float) for n in ('ring_sw', 'beach'))
         points = np.concatenate([west[west[:, 0] > -160], east[1:]])
         self.road = Line(points[:, (0, 2)])
+        image = bpy.data.images.load(os.path.join(ROOT, 'public', 'assets', 'terrain', 'layers_b.webp'))
+        image.colorspace_settings.name = 'Non-Color'
+        w, h = image.size
+        flat = np.empty(w * h * 4, 'f4')
+        image.pixels.foreach_get(flat)
+        self.damp = flat.reshape(h, w, 4)[::-1, :, 2]
+
+    def wet(self, x, z):
+        h, w = self.damp.shape
+        return float(self.damp[min(h - 1, max(0, int(z / LAYOUT['size'] * h + h / 2))), min(w - 1, max(0, int(x / LAYOUT['size'] * w + w / 2)))])
+
+    def collider(self, shape, at, half=None, radius=None, height=None, yaw=0.0, pitch=0.0, roll=0.0, surface='stone'):
+        super().collider(shape, at, half, radius, height, yaw, pitch, roll, surface)
+        self.data['colliders'][-1]['quat'] = [round(float(v), 5) for v in quaternion(rotation(yaw, pitch, roll))]
 
     def near(self, x, z, r):
         d = np.hypot(self.trees[:, 0] - x, self.trees[:, 1] - z)
@@ -88,6 +102,7 @@ class Beach(Biome):
         shade = np.zeros(len(dark.data), 'f4')
         dark.data.foreach_get('value', shade)
         flat[:, :3] *= (1 - np.clip(shade, 0, 0.95))[:, None]
+        flat[:, :3] = np.maximum(flat[:, :3], np.clip(-shade, 0, 1)[:, None])
         attr.data.foreach_set('color', flat.ravel())
 
 

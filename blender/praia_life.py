@@ -1,36 +1,42 @@
-from praia_kiosks import *
+from praia_shade import *
 
-CLUSTERS = [
-    (-4, 322, 4), (12, 327, 5), (3, 338, 5), (28, 336, 4), (46, 322, 4), (52, 335, 5), (60, 345, 3), (84, 326, 4), (92, 336, 4), (-78, 326, 0), (17, 349, 3), (42, 348, 3),
+GROUPS = [
+    dict(at=(2.6, 321.6), n=5, shade='guarda_sol_a', bed='espreguica_b', wind='quebra_vento_a', turn=0.12),
+    dict(at=(5.6, 333.4), n=3, shade='guarda_sol_d', bed='espreguica_a', wind=None, turn=-0.2),
+    dict(at=(23.4, 330.6), n=4, shade='guarda_sol_c', bed='espreguica_a', wind='quebra_vento_c', turn=0.05),
+    dict(at=(47.6, 326.8), n=6, shade='guarda_sol_b', bed='espreguica_c', wind='quebra_vento_b', turn=-0.1),
+    dict(at=(62.4, 328.8), n=2, shade='guarda_sol_c', bed='espreguica_a', wind=None, turn=0.2),
+    dict(at=(84.0, 324.4), n=5, shade='guarda_sol_a', bed='espreguica_b', wind='quebra_vento_a', turn=0.1),
+    dict(at=(95.4, 321.4), n=3, shade='palapa', bed='espreguica_c', wind=None, turn=-0.15),
+    dict(at=(-75.4, 321.4), n=3, shade='guarda_sol_c', bed='espreguica_c', wind='quebra_vento_c', turn=0.3),
+    dict(at=(7.4, 345.4), n=3, shade='guarda_sol_b', bed='espreguica_a', wind=None, turn=0.06),
+    dict(at=(62.0, 343.6), n=2, shade='guarda_sol_a', bed='espreguica_b', wind=None, turn=-0.1),
+    dict(at=(-46.0, 346.6), n=4, shade='guarda_sol_d', bed='espreguica_a', wind=None, turn=0.0, flat=True),
 ]
-FAMILIES = [('guarda_sol_a', 'espreguica_a'), ('guarda_sol_b', 'espreguica_b'), ('guarda_sol_c', 'espreguica_a'), ('palapa', 'espreguica_c')]
-
-
-def level(b, x, z, lift=0.0):
-    return (x, b.ground(x, z) + lift, z)
 
 
 def props(b):
-    b.model('guarda_sol_a', lambda c: parasol(c, CREAM, INK), reach=330, seed=61)
-    b.model('guarda_sol_b', lambda c: parasol(c, CREAM, 'cloth_red'), reach=330, seed=62)
-    b.model('guarda_sol_c', lambda c: parasol(c, CREAM, 'cloth_blue'), reach=330, seed=63)
-    b.model('palapa', lambda c: palapa(c, seed=5), reach=330, seed=64)
-    for name in ('guarda_sol_a', 'guarda_sol_b', 'guarda_sol_c'):
-        b.body(name, 11, 'soft', [{'shape': 'cylinder', 'at': (0, 1.2, 0), 'radius': 0.07, 'height': 2.4}, {'shape': 'cylinder', 'at': (0, 0.05, 0), 'radius': 0.34, 'height': 0.1}, {'shape': 'cylinder', 'at': (0, 2.3, 0), 'radius': 1.15, 'height': 0.3}], sink=0.2)
-    b.model('espreguica_a', lambda c: lounger(c, PLAIN, CREAM, INK), reach=190, seed=65)
-    b.model('espreguica_b', lambda c: lounger(c, PLAIN, 'cloth_red', CREAM), reach=190, seed=66)
-    b.model('espreguica_c', lambda c: lounger(c, TIMBER, 'cloth_blue', CREAM), reach=190, seed=67)
+    for i, art in enumerate(PARASOLS):
+        b.model(art, lambda c: parasol(c, art), reach=360, seed=61 + i)
+        b.body(art, 12, 'soft', [{'shape': 'cylinder', 'at': (0, 0.06, 0), 'radius': 0.42, 'height': 0.12}, {'shape': 'cylinder', 'at': (0, 1.2, 0), 'radius': 0.07, 'height': 2.2}, {'shape': 'cylinder', 'at': (0, 2.0, 0), 'radius': 0.95, 'height': 0.12}], sink=0.2)
+    b.model('palapa', lambda c: palapa(c, seed=5), solids=[{'shape': 'cylinder', 'at': (0, 1.1, 0), 'radius': 0.12, 'height': 2.2, 'surface': 'wood'}], reach=360, seed=64)
+    for i, (name, one, two) in enumerate((('quebra_vento_a', 'cloth_red', CREAM), ('quebra_vento_b', 'cloth_blue', CREAM), ('quebra_vento_c', 'paint_yellow', CREAM))):
+        b.model(name, lambda c: windbreak(c, one, two, seed=i), reach=300, seed=165 + i)
+        b.body(name, 10, 'soft', [{'shape': 'box', 'at': (0, 0.6, 0.0), 'half': (2.5, 0.58, 0.14)}], friction=0.8, sink=0.2)
+    b.model('espreguica_a', lambda c: lounger(c, PLAIN, CREAM, INK), reach=200, seed=65)
+    b.model('espreguica_b', lambda c: lounger(c, PLAIN, 'cloth_red', CREAM), reach=200, seed=66)
+    b.model('espreguica_c', lambda c: lounger(c, TIMBER, 'cloth_blue', CREAM), reach=200, seed=67)
     for name in ('espreguica_a', 'espreguica_b', 'espreguica_c'):
         b.body(name, 13, 'wood', [{'shape': 'box', 'at': (0, 0.24, -0.25), 'half': (0.34, 0.2, 0.7)}, {'shape': 'box', 'at': (0, 0.58, 0.72), 'half': (0.33, 0.25, 0.3)}], friction=0.7)
-    b.model('toalha_a', lambda c: towel(c, 'cloth_red', CREAM, 1), shadow=False, reach=140, seed=68)
-    b.model('toalha_b', lambda c: towel(c, INK, CREAM, 2), shadow=False, reach=140, seed=69)
-    b.model('toalha_c', lambda c: towel(c, 'cloth_blue', CREAM, 3), shadow=False, reach=140, seed=70)
+    b.model('toalha_a', lambda c: towel(c, 'cloth_red', CREAM, 1), shadow=False, reach=150, seed=68)
+    b.model('toalha_b', lambda c: towel(c, INK, CREAM, 2), shadow=False, reach=150, seed=69)
+    b.model('toalha_c', lambda c: towel(c, 'cloth_blue', CREAM, 3), shadow=False, reach=150, seed=70)
     b.model('isopor', cooler, reach=130, seed=71)
     b.body('isopor', 7, 'plastic')
     b.model('balde', bucket, reach=90, seed=72)
     b.body('balde', 0.5, 'plastic', [{'shape': 'cylinder', 'at': (0, 0.12, 0), 'radius': 0.14, 'height': 0.24}])
-    b.model('bola', lambda c: beach_ball(c, 0.24), reach=170, seed=73)
-    b.body('bola', 0.35, 'ball', [{'shape': 'ball', 'at': (0, 0.24, 0), 'radius': 0.24}], friction=0.5, restitution=0.75, sink=0.08)
+    b.model('bola', lambda c: beach_ball(c, 0.27), reach=170, seed=73)
+    b.body('bola', 0.4, 'ball', [{'shape': 'ball', 'at': (0, 0.27, 0), 'radius': 0.27}], friction=0.5, restitution=0.75, sink=0.08)
     b.model('castelo_torre', lambda c: castle_tower(c), reach=120, seed=74)
     b.model('castelo_alto', lambda c: castle_tower(c, 0.3, 0.95, cone=True), reach=120, seed=75)
     b.model('castelo_muro', castle_wall, reach=120, seed=76)
@@ -42,79 +48,78 @@ def props(b):
     b.model('caiaque_c', lambda c: kayak(c, 'paint_blue'), reach=260, seed=79)
     for n in ('a', 'b', 'c'):
         b.body(f'caiaque_{n}', 24, 'plastic', [{'shape': 'box', 'at': (0, 0.19, 0), 'half': (0.33, 0.18, 1.45)}], friction=0.35, sink=0.12)
-    b.model('remo', paddle, reach=110, seed=80)
 
 
-def clusters(b):
+def groups(b):
     r = random.Random(77)
     count = 0
-    people = [(12, 327), (3, 338), (52, 335), (28, 336), (84, 326)]
-    for k, (cx, cz, n) in enumerate(CLUSTERS):
-        shade, bed = FAMILIES[k % 4]
-        for i in range(n):
-            a = TAU * i / n + r.uniform(-0.3, 0.3) + k
-            d = 2.9 + 0.75 * n * r.uniform(0.75, 1.05)
-            x, z = cx + math.cos(a) * d, cz + math.sin(a) * d * 0.62
-            if b.near(x, z, 1.9) or abs(x - PIER_X) < 6 or not 308 < z < 349:
+    towels = ('toalha_a', 'toalha_b', 'toalha_c')
+    for k, g in enumerate(GROUPS):
+        (cx, cz), n, yaw = g['at'], g['n'], g['turn']
+        turn = rotation(yaw)
+        front = n if g.get('flat') else (n + 1) // 2
+        spots = [((i - (front - 1) / 2) * 4.1, 2.1 if n > front else 0.0) for i in range(front)] + [((i - (n - front - 1) / 2) * 4.1, -2.3) for i in range(n - front)]
+        for i, (px, pz) in enumerate(spots):
+            p = turn @ np.array([px + r.uniform(-0.45, 0.45), 0, pz + r.uniform(-0.5, 0.5)])
+            x, z = cx + p[0], cz + p[2]
+            if b.near(x, z, 1.7):
+                log(f'guarda-sol pulou palmeira em {x:.1f} {z:.1f}')
                 continue
             count += 1
-            loose = (i + k) % 3 != 0 and shade != 'palapa'
-            mix = shade if r.random() < 0.72 else r.choice(('guarda_sol_a', 'guarda_sol_b', 'guarda_sol_c', 'palapa'))
-            loose = loose and mix != 'palapa'
-            yaw = r.uniform(0, TAU)
-            tilt = 1.0 + r.uniform(-0.06, 0.1)
-            if loose:
-                b.loose(mix, level(b, x, z, 0.02), yaw, tilt, r.uniform(0.92, 1.08))
+            size, tone = r.uniform(0.95, 1.1), r.uniform(0.94, 1.06)
+            if g['shade'] == 'palapa':
+                b.place('palapa', level(b, x, z), r.uniform(0, TAU), size, tone)
             else:
-                b.place(mix, level(b, x, z, 0.0), yaw, tilt, r.uniform(0.92, 1.08))
-                b.collider('cylinder', level(b, x, z, 1.1), radius=0.12, height=2.2, surface='wood') if mix == 'palapa' else None
-            face = math.pi + r.uniform(-0.3, 0.3)
+                b.loose(g['shade'], level(b, x, z, 0.0), r.uniform(0, TAU), size, tone)
+            look = yaw + math.pi + r.uniform(-0.12, 0.12)
             for s in (-1, 1):
-                if r.random() < 0.12:
-                    continue
-                q = rotation(face) @ np.array([s * 1.02, 0, 0.25])
-                px, pz = x + q[0], z + q[2]
-                turn = face + s * r.uniform(-0.05, 0.16) + math.pi
-                if r.random() < 0.72:
-                    if loose and r.random() < 0.7:
-                        b.loose(bed, level(b, px, pz, 0.01), turn, 1.0, r.uniform(0.9, 1.08))
-                    else:
-                        b.place(bed, level(b, px, pz, 0.0), turn, 1.0, r.uniform(0.9, 1.08))
+                q = rotation(look) @ np.array([s * 1.05, 0, -0.35 + r.uniform(-0.2, 0.2)])
+                px_, pz_ = x + q[0], z + q[2]
+                face = look + s * r.uniform(-0.02, 0.14)
+                if r.random() < 0.68:
+                    b.loose(g['bed'], level(b, px_, pz_, 0.0), face, 1.0, r.uniform(0.92, 1.06))
                 else:
-                    b.place(('toalha_a', 'toalha_b', 'toalha_c')[(i + k + (s > 0)) % 3], level(b, px, pz, 0.012), turn, 1.0)
-            if r.random() < 0.5:
-                b.loose('isopor', level(b, x + r.uniform(-0.6, 0.6), z + r.uniform(0.9, 1.4), 0.01), r.uniform(0, 3))
-            elif r.random() < 0.5:
-                b.loose('bola', level(b, x + r.uniform(-1.6, 1.6), z + r.uniform(1.4, 2.2), 0.01), 0, r.uniform(0.9, 1.3))
+                    b.place(towels[(i + k + (s > 0)) % 3], level(b, px_, pz_ + 0.3, 0.012), face, 1.05)
+            if r.random() < 0.55:
+                b.loose('isopor', level(b, x + r.uniform(-0.4, 0.4), z - r.uniform(1.0, 1.5)), r.uniform(0, 3))
+            elif r.random() < 0.6:
+                b.loose('bola', level(b, x + r.uniform(-1.2, 1.2), z + r.uniform(1.7, 2.4)), 0, r.uniform(0.9, 1.3))
+        if g['wind']:
+            wide = (front - 1) * 4.1 / 2
+            for s, dx, dz, lean in ((-1, -wide - 2.0, -1.2, 1.12), (1, -0.5 * wide, -5.2, 0.12)):
+                p = turn @ np.array([dx, 0, dz])
+                x, z = cx + p[0], cz + p[2]
+                if not b.near(x, z, 1.6):
+                    b.loose(g['wind'], level(b, x, z), yaw + lean, 1.0, r.uniform(0.95, 1.05))
     log(f'{count} guarda-sois')
-    for x, z, name, turn in ((9.4, 334.4, 'toalha_a', 0.2), (22.0, 341.5, 'toalha_b', -0.4), (56.0, 326.5, 'toalha_c', 0.5), (88.5, 331.0, 'toalha_a', 1.0), (36.6, 341.0, 'toalha_c', -0.1)):
+    for x, z, name, turn in ((9.6, 339.0, 'toalha_a', 0.2), (30.6, 334.6, 'toalha_b', -0.4), (55.4, 324.2, 'toalha_c', 0.5), (89.4, 332.0, 'toalha_a', 1.0), (13.8, 346.8, 'toalha_c', -0.1), (-66.6, 318.8, 'toalha_b', 0.3)):
         b.place(name, level(b, x, z, 0.012), turn, 1.05)
-    b.spot(level(b, 9.4, 334.4, 0.03), 0.2 + math.pi, 'lie')
-    b.spot(level(b, 22.0, 341.5, 0.03), -0.4 + math.pi, 'lie')
-    b.spot(level(b, 56.0, 326.5, 0.03), 0.5 + math.pi, 'sitGround')
-    b.spot(level(b, 57.4, 327.3), 1.6, 'sitGround')
-    b.spot(level(b, 88.5, 331.0, 0.03), 1.0, 'sitGround')
-    b.spot(level(b, 36.6, 341.0, 0.03), math.pi, 'sitGround')
-    del people
+    b.spot(level(b, 9.6, 339.0, 0.03), 0.2 + math.pi, 'lie')
+    b.spot(level(b, 30.6, 334.6, 0.03), -0.4 + math.pi, 'lie')
+    b.spot(level(b, 55.4, 324.2, 0.03), 0.5 + math.pi, 'sitGround')
+    b.spot(level(b, 56.9, 324.9), 1.6, 'sitGround')
+    b.spot(level(b, 89.4, 332.0, 0.03), 1.0, 'sitGround')
+    b.spot(level(b, 13.8, 346.8, 0.03), math.pi, 'sitGround')
+    b.spot(level(b, 0.4, 327.0), 2.6, 'talk')
+    b.spot(level(b, 1.7, 327.9), -0.9, 'listen')
+    b.spot(level(b, 46.2, 332.0), math.pi, 'photo')
+    b.spot(level(b, 84.6, 329.8), math.pi - 0.3, 'wave')
 
 
 def castles(b):
     r = random.Random(5)
-    for cx, cz, big in ((19.5, 343.5, 1.0), (47.5, 343.0, 1.2), (-6.5, 345.5, 0.9), (89.0, 343.5, 1.1)):
+    for cx, cz, big in ((14.6, 342.6, 1.0), (57.4, 345.8, 1.2), (-1.8, 344.6, 0.95), (92.6, 336.6, 1.1), (-55.8, 347.4, 1.25)):
         turn = r.uniform(0, TAU)
-        ring = 4
-        for i in range(ring):
-            a = turn + TAU * i / ring
-            x, z = cx + math.cos(a) * 0.95 * big, cz + math.sin(a) * 0.95 * big
-            b.loose('castelo_torre', level(b, x, z, 0.0), r.uniform(0, 3), big, r.uniform(0.95, 1.05))
-            a2 = turn + TAU * (i + 0.5) / ring
+        for i in range(4):
+            a = turn + TAU * i / 4
+            b.loose('castelo_torre', level(b, cx + math.cos(a) * 0.95 * big, cz + math.sin(a) * 0.95 * big), r.uniform(0, 3), big, r.uniform(0.95, 1.05))
+            a += TAU / 8
             if i:
-                x2, z2 = cx + math.cos(a2) * 0.7 * big, cz + math.sin(a2) * 0.7 * big
-                b.loose('castelo_muro', level(b, x2, z2, 0.0), -a2 + math.pi / 2, big * 0.95)
-        b.loose('castelo_alto', level(b, cx, cz, 0.0), 0, big)
-        b.loose('balde', level(b, cx + 1.5 * big, cz + 0.7, 0.01), r.uniform(0, 3))
-    b.spot(level(b, 18.0, 342.4), -2.2, 'sitGround')
-    b.spot(level(b, 46.0, 344.4), -0.7, 'sitGround')
+                b.loose('castelo_muro', level(b, cx + math.cos(a) * 0.7 * big, cz + math.sin(a) * 0.7 * big), -a + math.pi / 2, big * 0.95)
+        b.loose('castelo_alto', level(b, cx, cz), 0, big)
+        b.loose('balde', level(b, cx + 1.5 * big, cz + 0.7), r.uniform(0, 3))
+    b.spot(level(b, 13.0, 341.4), -2.2, 'sitGround')
+    b.spot(level(b, 56.0, 347.2), -0.7, 'sitGround')
 
 
 def guard_tower(c):
@@ -125,40 +130,42 @@ def guard_tower(c):
             a, t = np.array([sx * 1.75, -0.5, sz * 1.6]), np.array([sx * 1.2, h, sz * 1.1])
             c.log(a, t, 0.17, 0.14, TIMBER, 8, 2, bow=0.012)
             feet[(sx, sz)] = (a, t)
-            c.block((0.62, 0.5, 0.56), MOSS, 0.09, 0.05, (sx * 1.68, 0.1, sz * 1.52), bottom=False)
+            c.stone((0.62, 0.5, 0.56), MOSS, 0.09, 0.05, (sx * 1.68, 0.1, sz * 1.52))
     at = lambda k, t: feet[k][0] + (feet[k][1] - feet[k][0]) * t
     for p, q in (((-1, -1), (-1, 1)), ((1, -1), (1, 1)), ((-1, 1), (1, 1))):
-        c.beam(at(p, 0.25), at(q, 0.93), 0.1, 0.16, TIMBER, 0.02)
-        c.beam(at(q, 0.25), at(p, 0.93), 0.1, 0.16, TIMBER, 0.02)
+        c.beam(at(p, 0.25), at(q, 0.93), 0.1, 0.16, 'planks_white', 0.0)
+        c.beam(at(q, 0.25), at(p, 0.93), 0.1, 0.16, 'planks_white', 0.0)
         c.lashing((at(p, 0.59) + at(q, 0.59)) / 2, (0, 1, 0.001), 0.26, 0.26, 4, 0.024, up=(0, 0, 1))
     w = 1.62
-    for i in range(12):
-        q = -w + 2 * w * (i + 0.5) / 12
-        plank(c, (-w - 0.05, h + 0.12, q), (w + 0.05, h + 0.12, q), (0, 0, 1), 2 * w / 12 - 0.014, PALE, 0.08, dark=c.rng.uniform(0, 0.28))
+    for i in range(9):
+        q = -w + 2 * w * (i + 0.5) / 9
+        plank(c, (-w - 0.05, h + 0.12, q), (w + 0.05, h + 0.12, q), (0, 0, 1), 2 * w / 9 - 0.014, PALE, 0.08, dark=c.rng.uniform(0, 0.28))
     for s in (-1, 1):
         c.path_beam([(s * 1.25, h - 0.06, -2.25), (s * 1.25, h - 0.1, 0), (s * 1.25, h - 0.06, 2.1)], 0.2, 0.26, TIMBER, 0.03)
         for e in (-1, 1):
-            horn(c, (s * 1.25, h - 0.06, 2.1 if e > 0 else -2.25), (0, 0.1, e), (0, 1, 0), 0.42, 0.17, 0.2, TIMBER, 380, 11)
+            horn(c, (s * 1.25, h - 0.06, 2.1 if e > 0 else -2.25), (0, 0.1, e), (0, 1, 0), 0.42, 0.17, 0.2, TIMBER, 380, 9)
     y = h + 0.16
     for s in (-1, 1):
-        planks_up(c, rotation(s * math.pi / 2), (s * 1.12, y, -0.12), 1.95, 0.95, 'planks_white', 0.05, 0.22, 5 + s)
-        c.beam((s * 1.12, y + 0.98, -1.15), (s * 1.12, y + 0.98, 0.9), 0.14, 0.09, TIMBER, 0.02)
+        for e in (-1, 1):
+            panel(c, [(-0.98, 0), (0.98, 0), (0.98, 0.95), (-0.98, 0.95)], 'planks_striped', rotation(s * e * math.pi / 2), (s * (1.12 + 0.02 * e), y, -0.12), shift=(0.05, 0))
+        c.beam((s * 1.12, y + 0.98, -1.15), (s * 1.12, y + 0.98, 0.9), 0.15, 0.09, 'planks_white', 0.02)
         for z in (-1.12, 0.88):
-            c.beam((s * 1.12, y - 0.05, z), (s * 1.12, y + 2.1, z), 0.15, 0.15, TIMBER, 0.025, up=(0, 0, 1))
-    planks_up(c, rotation(math.pi), (0, y, -1.12), 2.2, 1.95, 'planks_white', 0.05, 0.22, 9)
-    c.beam((-1.05, y + 0.98, 0.9), (1.05, y + 0.98, 0.9), 0.12, 0.08, TIMBER, 0.02)
-    planks_up(c, np.eye(3), (0, y, 0.88), 2.1, 0.92, 'planks_red', 0.05, 0.22, 11)
-    with c.at((0, y + 0.48, 0.95)):
+            c.beam((s * 1.12, y - 0.05, z), (s * 1.12, y + 2.1, z), 0.15, 0.15, 'planks_white', 0.025, up=(0, 0, 1))
+        panel(c, [(-1.1, 0), (1.1, 0), (1.1, 2.0), (-1.1, 2.0)], 'planks_white', rotation(0.0 if s > 0 else math.pi), (0, y, -1.12 + 0.02 * s))
+        panel(c, [(-1.05, 0), (1.05, 0), (1.05, 0.92), (-1.05, 0.92)], 'planks_red', rotation(0.0 if s > 0 else math.pi), (0, y, 0.88 + 0.025 * s))
+    c.beam((-1.05, y + 0.96, 0.9), (1.05, y + 0.96, 0.9), 0.14, 0.09, 'planks_white', 0.02)
+    with c.at((0, y + 0.48, 0.97)):
         ring_buoy(c, 0.3, 0.07)
-    with c.at((0, y + 2.0, -0.12)):
-        gable(c, 1.75, 1.95, 3.1, 3, 0.42, 0.17, 0.12, 33, 0.3, 1.7, step=0.4)
+    with c.at((0, 0, -0.12)):
+        height = shell(c, 1.75, 1.75, y + 2.0, 3.1, 'planks_red', 5, 0.3, alt='planks_white')
         for s in (-1, 1):
-            verge(c, 1.8, 1.95, s * 1.6, board=0.24, thick=0.1, saddle=0.42, flare=0.3, steep=1.7, cross=0.62, curl_size=0.55, tail=0.25)
-    ladder(c, (-0.0, 0.0, -3.05), (0.0, h + 0.75, -1.75), 0.66, 9)
+            barge(c, 1.78, height, s * 1.57, 0.11, 0.26, TIMBER, 0.3, 0.25)
+        c.path_beam([(0, height(0, 0) + 0.3 * (q / 1.55) ** 2 + 0.07, q) for q in (-1.62, -0.8, 0, 0.8, 1.62)], 0.26, 0.18, TIMBER, 0.03)
+    ladder(c, (-0.0, 0.0, -3.05), (0.0, h + 0.75, -1.75), 0.66, 8)
     c.log((1.35, h, 1.5), (1.45, h + 4.6, 1.5), 0.055, 0.04, TIMBER, 6)
     for s in (-1, 1):
         with c.at((s * 1.2, y + 0.45, -0.1), yaw=s * math.pi / 2, roll=0.22):
-            c.slab([(-0.12, -0.42), (0.12, -0.42), (0.15, 0.1), (0.05, 0.42), (-0.05, 0.42), (-0.15, 0.1)], 0.1, 'paint_red', 0.03, None, (0, 0, 0.08))
+            c.slab([(-0.12, -0.42), (0.12, -0.42), (0.15, 0.1), (0.05, 0.42), (-0.05, 0.42), (-0.15, 0.1)], 0.1, 'paint_yellow', 0.03, None, (0, 0, 0.08))
 
 
 def towers(b):
@@ -170,47 +177,35 @@ def towers(b):
         b.point('flag', tuple(tip), 0.4, width=1.7, height=0.95, color='#c9281f', style='flag')
         out = rotation(yaw) @ np.array([0.1, 2.91, 0.45]) + (x, g, z)
         b.spot(tuple(out), yaw + math.pi, 'idle')
-        perch = rotation(yaw) @ np.array([0, 2.75 + 0.16 + 2.0 + 2.5, -1.4]) + (x, g, z)
+        perch = rotation(yaw) @ np.array([0, 2.75 + 0.16 + 2.0 + 2.2, -1.4]) + (x, g, z)
         b.point('perch', tuple(perch), 0)
 
 
 def volley(b):
-    cx, cz = 21.0, 317.5
+    cx, cz = 25.5, 319.0
     c = b.clay('volei', 61)
-    yaw = 0.0
     x0, x1, z0, z1 = cx - 8, cx + 8, cz - 4, cz + 4
     for sz in (-1, 1):
         g = b.ground(cx, cz + sz * 4.7)
-        c.log((cx, g - 0.6, cz + sz * 4.7), (cx, g + 2.75, cz + sz * 4.7), 0.12, 0.09, TIMBER, 8, 2, bow=0.01)
-        c.lathe([(0.1, g + 2.7), (0.15, g + 2.78), (0.13, g + 2.95), (0.03, g + 3.05)], TIMBER, 8, (cx, 0, cz + sz * 4.7))
-        c.lashing((cx, g + 2.4, cz + sz * 4.7), (0, 1, 0.001), 0.22, 0.22, 4, 0.024, up=(0, 0, 1))
-        c.tube([(cx, g + 2.5, cz + sz * 4.7), (cx, g - 0.02, cz + sz * 6.4)], 0.018, ROPE, 4)
-        b.collider('cylinder', (cx, g + 1.3, cz + sz * 4.7), radius=0.13, height=2.6, surface='wood')
+        painted(c, (cx, g, cz + sz * 4.7), [(-0.5, 0.9, 1.0, 1.0, TIMBER), (0.9, 1.15, 1.12, 1.12, 'planks_white'), (1.15, 1.5, 1.0, 1.0, 'planks_red'), (1.5, 1.75, 1.12, 1.12, 'planks_white'), (1.75, 2.75, 0.94, 0.86, TIMBER)], 0.24)
+        carve(c, (cx, g + 2.75, cz + sz * 4.7), head(0.21, 0, 'knob'), TIMBER)
+        c.lashing((cx, g + 2.4, cz + sz * 4.7), (0, 1, 0.001), 0.26, 0.26, 4, 0.026, up=(0, 0, 1))
+        c.tube([(cx, g + 2.5, cz + sz * 4.7), (cx, g - 0.02, cz + sz * 6.4)], 0.022, ROPE, 4)
+        b.collider('cylinder', (cx, g + 1.3, cz + sz * 4.7), radius=0.15, height=2.6, surface='wood')
     base = b.ground(cx, cz)
-    top, low = base + 2.42, base + 1.45
-    a, d = np.array([cx, 0, cz - 4.6]), np.array([cx, 0, cz + 4.6])
-    net(c, a + (0, top, 0), d + (0, top, 0), a + (0, low, 0), d + (0, low, 0), 24, 5, 0.06, 0.012)
-    for q in (top, low):
-        c.beam(a + (0, q, 0), d + (0, q, 0), 0.035, 0.085, 'cloth_white', 0.0)
+    top, low = base + 2.42, base + 1.4
+    a, d = np.array([cx, 0, cz - 4.55]), np.array([cx, 0, cz + 4.55])
+    net(c, a + (0, top, 0), d + (0, top, 0), a + (0, low, 0), d + (0, low, 0), 20, 4, 0.06, 0.018)
+    for q, m in ((top, 'cloth_red'), (low, 'cloth_white')):
+        c.beam(a + (0, q, 0), d + (0, q, 0), 0.04, 0.11, m, 0.0)
     pts = [(x0, z0), (x1, z0), (x1, z1), (x0, z1), (x0, z0)]
-    lines(b, c, pts, 'cloth_blue')
-    team = [(-5.6, -1.9, 'idle'), (-3.0, 1.6, 'cheer'), (-6.2, 2.3, 'clap'), (5.4, 2.0, 'idle'), (3.2, -1.4, 'cheer'), (6.1, -2.4, 'idle')]
+    tape(b, b.clay('fitas do volei', 66, shadow=False, detail=True), pts, 'cloth_blue', 0.12)
+    team = [(-5.6, -1.9, 'idle'), (-2.6, 1.4, 'cheer'), (-5.9, 2.3, 'clap'), (5.4, 2.0, 'idle'), (2.8, -1.2, 'cheer'), (6.1, -2.4, 'idle')]
     for dx, dz, pose in team:
         b.spot(level(b, cx + dx, cz + dz), math.atan2(dx, dz * 0.4), pose)
     for dx, dz, turn in ((-2.2, -6.1, math.pi), (0.9, -6.4, math.pi - 0.2)):
         b.spot(level(b, cx + dx, cz + dz), turn, 'clap' if dx < 0 else 'sitGround')
-    b.loose('bola', level(b, cx + 2.2, cz + 0.6, 0.02), 0, 1.0)
-    del yaw
-
-
-def lines(b, c, pts, m, width=0.07, lift=0.02):
-    for (ax, az), (bx, bz) in zip(pts[:-1], pts[1:]):
-        l = math.hypot(bx - ax, bz - az)
-        n = max(1, int(l / 2))
-        d = np.array([bx - ax, bz - az]) / l
-        s = np.array([-d[1], d[0]]) * width / 2
-        g = [[level(b, ax + (bx - ax) * i / n + s[0] * k, az + (bz - az) * i / n + s[1] * k, lift) for k in (-1, 1)] for i in range(n + 1)]
-        c.sheet(np.array(g), m, flip=False)
+    b.loose('bola', level(b, cx + 1.4, cz + 0.6), 0, 1.0)
 
 
 def net(c, a, b_, p, q, cols, rows, sag_, r, m='cloth_white', sides=3):
@@ -228,7 +223,7 @@ def net(c, a, b_, p, q, cols, rows, sag_, r, m='cloth_white', sides=3):
 
 def kayaks(b):
     c = b.clay('caiaques', 62)
-    x, z = 88.0, 345.8
+    x, z = 88.4, 344.4
     r = random.Random(9)
     for i in range(6):
         px, pz = x + i * 1.35, z - 1.0 + r.uniform(-0.3, 0.3)
@@ -248,7 +243,6 @@ def kayaks(b):
 
 def slack(b):
     c = b.clay('slackline', 63)
-    p, q = (56.2, 315.0), (44.4, 313.4)
     ends = []
     for x, z in ((57.6, 318.6), (49.8, 312.4)):
         g = b.ground(x, z)
@@ -258,9 +252,8 @@ def slack(b):
     c.path_beam(sag(ends[0], ends[1], 0.12, 8), 0.07, 0.012, 'cloth_red', 0.0)
     mid = (ends[0] + ends[1]) / 2 - (0, 0.12, 0)
     d = ends[1] - ends[0]
-    b.spot(tuple(mid + (0, 0.01, 0)), heading(d[0], d[2]), 'balance' if False else 'dance')
+    b.spot(tuple(mid + (0, 0.01, 0)), heading(d[0], d[2]), 'dance')
     b.spot(level(b, mid[0] + 1.6, mid[2] + 1.8), heading(-1.6, -1.8), 'clap')
-    del p, q
 
 
 def grill(b):
@@ -270,7 +263,7 @@ def grill(b):
     for i in range(12):
         a = TAU * i / 12
         for k in range(2):
-            c.block((0.38, 0.27, 0.3), ROCK if (i + k) % 3 else MOSS, 0.05, 0.03, (x + math.cos(a + k * 0.26) * 0.68, g + 0.1 + k * 0.25, z + math.sin(a + k * 0.26) * 0.68), rotation(-a - k * 0.26 + math.pi / 2), bottom=False)
+            c.stone((0.38, 0.27, 0.3), ROCK if (i + k) % 3 else MOSS, 0.05, 0.03, (x + math.cos(a + k * 0.26) * 0.68, g + 0.1 + k * 0.25, z + math.sin(a + k * 0.26) * 0.68), rotation(-a - k * 0.26 + math.pi / 2))
     for i in range(3):
         a = TAU * i / 3
         c.log((x + math.cos(a) * 1.25, g - 0.2, z + math.sin(a) * 1.25), (x - math.cos(a) * 0.12, g + 2.35, z - math.sin(a) * 0.12), 0.06, 0.045, TIMBER, 6)
@@ -286,10 +279,9 @@ def grill(b):
     b.point('fire', (x, g + 0.28, z), size=0.5)
     b.point('smoke', (x, g + 1.6, z), size=0.4)
     b.collider('cylinder', (x, g + 0.4, z), radius=0.85, height=0.9)
-    for i, (a, pose) in enumerate(((0.4, 'talk'), (1.9, 'listen'), (3.5, 'idle'))):
+    for a, pose in ((0.4, 'talk'), (1.9, 'listen'), (3.5, 'idle')):
         px, pz = x + math.cos(a) * 1.9, z + math.sin(a) * 1.9
         b.spot(level(b, px, pz), heading(x - px, z - pz), pose)
-        del i
 
 
 def sailboat(c, stripe='cloth_red', m=PALE):
@@ -379,7 +371,7 @@ def kites(b):
     b.mover('pipa vermelha', ['pipa_a'], 'drift', at=(4, 27, 352), yaw=0.3, radius=5.5, height=2.2, speed=1.6, scale=1.5)
     b.mover('pipa azul', ['pipa_b'], 'drift', at=(-40, 31, 356), yaw=-0.4, radius=6.5, height=2.6, speed=1.4, scale=1.4, phase=0.4)
     b.mover('pipa parque', ['pipa_a'], 'drift', at=(150, 29, 350), yaw=0.1, radius=5.0, height=2.0, speed=1.7, scale=1.6, phase=0.7)
-    b.spot(level(b, 5.0, 346.5), math.pi, 'wave')
+    b.spot(level(b, 1.0, 349.0), math.pi, 'wave')
 
 
 def walks(b, walk):
@@ -392,13 +384,16 @@ def walks(b, walk):
     b.walk(loop(-106, -8, -1.7, -0.3), 5, True, 'stroll')
     b.walk(loop(-2, 68, -1.6, -0.2), 5, True, 'walk')
     b.walk(loop(74, 140, -1.7, -0.3), 3, True, 'stroll')
-    shore = [(-112, 344), (-88, 347), (-62, 347.5), (-30, 349), (0, 350.5), (30, 351), (62, 347.5)]
-    b.walk(shore + [(x, z - 2.6) for x, z in shore[::-1]], 3, True, 'stroll')
-    b.walk([(-58, 345.5), (-20, 347), (20, 348.4), (60, 345), (20, 346.6), (-20, 345.4)], 2, True, 'run')
+    b.walk([(-110, 344.4), (-90, 347.4), (-73, 347.2), (-73, 344.6), (-90, 344.8), (-108, 342)], 2, True, 'stroll')
+    b.walk([(-60, 349.4), (-33, 350.0), (-33, 344.4), (-58, 343.8)], 2, True, 'stroll')
+    b.walk([(-7, 341.4), (3, 340.4), (17, 341.0), (22.5, 344.0), (19, 349.6), (4, 349.9), (-7, 349.2)], 3, True, 'stroll')
+    cx, cz = -39.0, 326.0
+    b.walk([(cx - 17, cz - 5), (cx - 4, cz + 2), (cx + 10, cz - 3), (cx + 17, cz + 4), (cx + 6, cz + 8), (cx - 8, cz + 6)], 4, True, 'run')
+    b.walk([(cx + 15, cz - 7), (cx + 2, cz - 9), (cx - 13, cz - 8), (cx - 15, cz + 3), (cx + 1, cz - 3)], 3, True, 'run')
 
 
 def animals(b):
-    for x, z, kind, pose, radius in ((-13, 331, 'dog', 'stand', 6), (33, 345, 'dog', 'stand', 7), (24, 283.6, 'dog', 'sit', 1), (-9.5, 290.5, 'cat', 'rest', 0.5), (58, 340, 'gull', 'stand', 3), (-25, 348, 'gull', 'stand', 4), (-27, 346.5, 'gull', 'stand', 4), (98, 345, 'gull', 'stand', 4), (-118, 341, 'crab', 'stand', 2.5), (-126, 345, 'crab', 'stand', 2.5), (-108, 347, 'crab', 'stand', 3), (150, 338, 'crab', 'stand', 3)):
+    for x, z, kind, pose, radius in ((-13, 331, 'dog', 'stand', 6), (21, 339.5, 'dog', 'stand', 5), (24, 283.6, 'dog', 'sit', 1), (-9.5, 290.5, 'cat', 'rest', 0.5), (58, 340, 'gull', 'stand', 3), (-40, 350, 'gull', 'stand', 4), (-37, 349, 'gull', 'stand', 4), (104, 339, 'gull', 'stand', 3), (-118, 341, 'crab', 'stand', 2.5), (-126, 345, 'crab', 'stand', 2.5), (-108, 347, 'crab', 'stand', 3), (150, 338, 'crab', 'stand', 3)):
         b.point('animal', level(b, x, z), b.rng.uniform(0, TAU), kind=kind, pose=pose, radius=radius)
     b.point('animal', (PIER_X - 3.2, DECK_Y + 1.13, 356.6), 1.2, kind='gull', pose='perch', radius=0)
     b.point('animal', (PIER_X + 3.2, DECK_Y + 1.13, 366.4), -1.0, kind='gull', pose='perch', radius=0)
@@ -406,7 +401,7 @@ def animals(b):
 
 def build(b, walk):
     props(b)
-    clusters(b)
+    groups(b)
     castles(b)
     towers(b)
     volley(b)
