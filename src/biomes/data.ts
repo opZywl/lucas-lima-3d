@@ -1,4 +1,4 @@
-import type { BiomeId, PanelRequest, Surface } from '../types'
+import type { ImpactKind, BiomeId, PanelRequest, Surface } from '../types'
 
 export type Vec3 = [number, number, number]
 
@@ -69,6 +69,24 @@ export interface MoverData {
   [key: string]: unknown
 }
 
+export interface BodyData {
+  mass: number
+  impact: ImpactKind
+  parts: { shape: 'box' | 'cylinder' | 'ball' | 'hull'; at?: Vec3; quat?: [number, number, number, number]; half?: Vec3; radius?: number; height?: number; points?: number[] }[]
+  friction?: number
+  restitution?: number
+  sinkRatio?: number
+}
+
+export interface LooseData {
+  proto: string
+  at: Vec3
+  yaw: number
+  scale: number
+  tint: number
+  group?: string
+}
+
 export interface BiomeData {
   id: string
   center: Vec3
@@ -85,5 +103,7 @@ export interface BiomeData {
   texts: TextData[]
   screens: ScreenData[]
   movers: MoverData[]
+  bodies?: Record<string, BodyData>
+  loose?: LooseData[]
   light?: { center: [number, number]; half: number; gain: number }
 }

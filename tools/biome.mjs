@@ -17,4 +17,6 @@ for (const name of names) {
   fs.copyFileSync(`${source}.json`, path.join(out, `${name}.json`))
   console.log(`[bioma] ${name}.json ${Math.round(fs.statSync(`${source}.json`).size / 1024)} KB`)
 }
+const known = fs.readdirSync(out).filter((file) => file.endsWith('.json') && !['index.json', 'teste.json', 'amostra.json'].includes(file)).map((file) => file.slice(0, -5))
+fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(known.sort()))
 execFileSync('python', [path.join(root, 'tools/lightmap.py'), ...names], { stdio: 'inherit' })

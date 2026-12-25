@@ -255,7 +255,7 @@ class Biome:
         self.terrain = Terrain()
         self.rng = random.Random(seed)
         self.statics, self.protos, self.lamps = [], {}, []
-        self.data = {'id': name, 'center': [center[0], self.terrain.height(*center), center[1]], 'half': half, 'instances': {}, 'props': [], 'plants': {}, 'colliders': [], 'lights': [], 'points': [], 'walks': [], 'spots': [], 'texts': [], 'screens': [], 'movers': []}
+        self.data = {'id': name, 'center': [center[0], self.terrain.height(*center), center[1]], 'half': half, 'instances': {}, 'props': [], 'plants': {}, 'colliders': [], 'lights': [], 'points': [], 'walks': [], 'spots': [], 'texts': [], 'screens': [], 'movers': [], 'bodies': {}, 'loose': []}
 
     def ground(self, x, z):
         return self.terrain.height(x, z)
@@ -362,6 +362,26 @@ class Biome:
                     item[key] = round(item[key] * scale, 3)
             item.setdefault('surface', 'stone')
             self.data['colliders'].append(item)
+
+    def body(self, name, mass, impact='wood', parts=None, friction=None, restitution=None, sink=None):
+        o = self.protos[name]['object']
+        if parts is None:
+            low, high = _bounds(o)
+            mid, half = (low + high) / 2, (high - low) / 2
+            parts = [{'shape': 'box', 'at': rounded((mid[0], mid[2], -mid[1])), 'half': rounded((half[0], half[2], half[1]))}]
+        item = {'mass': mass, 'impact': impact, 'parts': parts}
+        for key, value in (('friction', friction), ('restitution', restitution), ('sinkRatio', sink)):
+            if value is not None:
+                item[key] = value
+        self.data['bodies'][name] = item
+
+    def loose(self, name, at, yaw=0.0, scale=1.0, tint=1.0, group=None):
+        if name not in self.data['bodies']:
+            raise ValueError(f'{name}: chame b.body() antes de b.loose()')
+        item = {'proto': name, 'at': rounded(at), 'yaw': round(yaw, 4), 'scale': round(scale, 3), 'tint': round(tint, 3)}
+        if group:
+            item['group'] = group
+        self.data['loose'].append(item)
 
     def prop(self, name, at, yaw=0.0, scale=1.0, dynamic=None, **extra):
         item = {'name': name, 'at': rounded(at), 'yaw': round(yaw, 4), 'scale': round(scale, 3), **extra}
@@ -555,9 +575,11 @@ class Biome:
                 v.co.z = max(v.co.z, hit.z + 0.025)
         floor.data.update()
 
-    def _stand_ins(self):
+    def _stand_ins(self, loose=False):
         made = []
         coll = collection('substitutos')
+        for item in self.data['loose'] if loose else []:
+            made.append(copy(self.protos[item['proto']]['object'], item['at'], item['yaw'], item['scale'], coll=coll))
         for name, spec in self.protos.items():
             for x, y, z, yaw, scale, _ in self.data['instances'][name]:
                 made.append(copy(spec['object'], (x, y, z), yaw, scale, coll=coll))
@@ -610,7 +632,7 @@ class Biome:
                     o = bpy.data.objects.new(pl.name, pl)
                     o.location = P(*lamp['at'])
                     self.scene.collection.objects.link(o)
-            self._previews = self._stand_ins()
+            self._previews = self._stand_ins(True)
             protos = bpy.data.collections.get('protos')
             if protos:
                 protos.hide_render = True
