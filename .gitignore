@@ -40,3 +40,6 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
+
+# noise tile the smoke simulation drops in the current folder
+waveletNoiseTile.bin
