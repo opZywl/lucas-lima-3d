@@ -42,28 +42,29 @@ gentle = 1 - soft(30, 42, slope)
 climb = 1 - soft(38, 50, slope)
 treeline = 1 - soft(95, 135, height)
 ring_natal = soft(70, 92, np.hypot(X, Z + 330))
+night = lucas * soft(128, 142, np.hypot(X, Z))
 dune = (praia > 0.4) & (Z > 288) & (Z < 316)
 back = (praia > 0.4) & (Z > 236) & (Z < 262)
 hills = np.clip(praia + serra * 0.5, 0, 1) * (Z < 262)
 
 RULES = [
-    ('fir_a', 6.4, natal * climb * treeline * ring_natal * soft(0.36, 0.52, clump) * 0.95 + serra * climb * treeline * soft(0.5, 0.62, clump) * 0.6),
+    ('fir_a', 6.4, natal * climb * treeline * ring_natal * soft(0.36, 0.52, clump) * 0.95 + serra * climb * treeline * soft(0.5, 0.62, clump) * 0.6 + night * climb * soft(0.5, 0.62, clump) * 0.6),
     ('fir_b', 6.0, natal * climb * treeline * ring_natal * soft(0.42, 0.56, thicket) * 0.9 + serra * climb * treeline * soft(0.52, 0.66, thicket) * 0.55),
-    ('fir_c', 7.2, natal * climb * treeline * ring_natal * soft(0.4, 0.6, 1 - clump) * 0.7 + serra * climb * soft(0.5, 0.7, 1 - thicket) * 0.4),
-    ('fir_small', 3.6, natal * climb * ring_natal * soft(0.5, 0.64, thicket) * 0.7 + serra * climb * soft(0.6, 0.72, thicket) * 0.35),
+    ('fir_c', 7.2, natal * climb * treeline * ring_natal * soft(0.4, 0.6, 1 - clump) * 0.7 + serra * climb * soft(0.5, 0.7, 1 - thicket) * 0.4 + night * climb * soft(0.52, 0.68, 1 - clump) * 0.45),
+    ('fir_small', 3.6, natal * climb * ring_natal * soft(0.5, 0.64, thicket) * 0.7 + serra * climb * soft(0.6, 0.72, thicket) * 0.35 + night * climb * soft(0.58, 0.7, thicket) * 0.4),
     ('araucaria_a', 12.5, serra * gentle * treeline * soft(0.34, 0.5, meadow)),
     ('araucaria_b', 13.5, serra * gentle * treeline * soft(0.36, 0.52, 1 - meadow) * 0.9),
     ('leafy_a', 9.5, (serra * soft(0.44, 0.58, clump) + hills * soft(0.5, 0.62, clump) * 0.9) * gentle),
     ('leafy_b', 9.0, (serra * soft(0.46, 0.6, 1 - clump) + hills * soft(0.52, 0.64, 1 - clump) * 0.8) * gentle),
-    ('birch_bare', 7.5, (natal * soft(0.54, 0.66, 1 - thicket) * ring_natal * 0.6 + lucas * soft(0.6, 0.7, thicket) * 0.5) * gentle),
+    ('birch_bare', 7.5, (natal * soft(0.54, 0.66, 1 - thicket) * ring_natal * 0.6 + night * soft(0.48, 0.6, 1 - thicket) * 0.75) * gentle),
     ('palm_a', 8.0, dune * 0.62 + back * 0.55 + praia * (Z < 250) * soft(0.6, 0.7, thicket) * gentle * 0.4),
     ('palm_b', 8.5, dune * 0.55 + back * 0.5 + praia * (Z < 250) * soft(0.6, 0.72, 1 - thicket) * gentle * 0.35),
     ('palm_c', 9.0, dune * 0.4 + back * 0.4),
     ('banana_plant', 5.5, back * 0.6 + praia * (Z < 262) * soft(0.62, 0.72, thicket) * gentle * 0.35),
-    ('bush_a', 3.0, (serra * 0.8 + hills * 0.6 + lucas * 0.12) * gentle * soft(0.5, 0.64, thicket)),
+    ('bush_a', 3.0, (serra * 0.8 + hills * 0.6 + night * 0.4) * gentle * soft(0.5, 0.64, thicket)),
     ('bush_b', 3.0, (serra * 0.7 + hills * 0.6) * gentle * soft(0.52, 0.66, 1 - thicket)),
-    ('bush_flower', 3.6, (serra * 0.45 + hills * 0.6) * gentle * soft(0.56, 0.68, meadow)),
-    ('fern', 1.7, serra * gentle * (soft(26, 6, near_water) * 0.9 + forest * soft(0.5, 0.62, thicket) * 0.55)),
+    ('bush_flower', 3.6, (serra * 0.45 + hills * 0.6 + night * 0.35) * gentle * soft(0.56, 0.68, meadow)),
+    ('fern', 1.7, (serra * (soft(26, 6, near_water) * 0.9 + forest * soft(0.5, 0.62, thicket) * 0.55) + night * forest * soft(0.5, 0.62, thicket) * 0.4) * gentle),
     ('reed', 1.3, (serra + praia * (Z < 340)) * soft(4.5, 1.5, near_water) * (height > 0.4) * (height < 25) * soft(0.45, 0.55, clump)),
     ('agave', 3.4, praia * (dune * 0.5 + back * 0.3 + rock * 0.4) * gentle),
     ('beach_grass', 1.5, praia * (sand > 0.35) * (Z > 288) * (Z < 318) * soft(0.45, 0.6, thicket)),
