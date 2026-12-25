@@ -56,6 +56,9 @@ export const count = {
   tools: (n: number): Text => ({ en: `${n} tools`, pt: `${n} ferramentas` }),
   done: (n: number, total: number): Text => ({ en: `${n} of ${total}`, pt: `${n} de ${total}` }),
   goals: (n: number): Text => ({ en: `${n} so far`, pt: `${n} até agora` }),
+  gates: (n: number, total: number): Text => ({ en: `gate ${n} of ${total}`, pt: `portal ${n} de ${total}` }),
+  leap: (meters: number): Text => ({ en: `${meters} M JUMP.`, pt: `SALTO DE ${meters} M.` }),
+  air: (seconds: number): Text => ({ en: `${seconds.toFixed(1)} s in the air`, pt: `${seconds.toFixed(1).replace('.', ',')} s no ar` }),
   pins: (n: number): Text => ({ en: n === 1 ? '1 PIN.' : `${n} PINS.`, pt: n === 1 ? '1 PINO.' : `${n} PINOS.` }),
   standing: (n: number): Text => ({ en: `${n} still standing`, pt: `${n} ainda em pé` })
 }
@@ -117,6 +120,7 @@ export const L = {
   best: { en: 'best', pt: 'melhor' },
   record: { en: 'New best lap.', pt: 'Melhor volta.' },
   goal: { en: 'GOAL.', pt: 'GOL.' },
+  farthest: { en: 'your longest so far', pt: 'o seu maior até agora' },
   strike: same('STRIKE.'),
   allDown: { en: 'all ten down', pt: 'os dez no chão' },
   unlocked: { en: 'achievement', pt: 'conquista' },

@@ -263,6 +263,8 @@ export class Ui implements Shell {
     })
     on('collect', ({ found, total }) => this.#hud.setCounter(found, total))
     on('lap', ({ seconds, best }) => this.#hud.finishLap(seconds, best))
+    on('gate', ({ passed, total }) => this.#hud.setGate(passed, total))
+    on('jump', ({ meters, seconds, record }) => this.#toasts.show({ text: counted.leap(Math.round(meters)), detail: record ? L.farthest : counted.air(seconds), icon: 'car' }))
     on('goal', ({ count }) => this.#toasts.show({ text: L.goal, detail: counted.goals(count), icon: 'ball' }))
     on('strike', ({ pins }) => this.#toasts.show({ text: pins >= PINS ? L.strike : counted.pins(pins), detail: pins >= PINS ? L.allDown : counted.standing(PINS - pins), icon: 'pins' }))
     on('toast', ({ text, detail }) => this.toast(text, detail))

@@ -184,7 +184,10 @@ export interface GameEvents {
   splash: { force: number; position: THREE.Vector3 }
   collect: { id: string; found: number; total: number }
   lap: { seconds: number; best: number }
+  gate: { passed: number; total: number }
   goal: { count: number }
+  jump: { meters: number; seconds: number; record: boolean }
   strike: { pins: number }
+  erase: void
   toast: { text: Text; detail?: Text }
 }

@@ -7,7 +7,7 @@ import { drawing, h, setText } from './dom'
 import { drawGlyph, drawHints } from './glyphs'
 import { icon, type IconName } from './icons'
 import type { Locale } from './i18n'
-import { L, biomes, sections } from './labels'
+import { L, biomes, count, sections } from './labels'
 import { Minimap } from './minimap'
 
 const TOP_SPEED = 140
@@ -155,6 +155,10 @@ export class Hud {
     }
     this.#lapSeconds = seconds
     this.#lapTime.textContent = clock(seconds)
+  }
+
+  setGate(passed: number, total: number) {
+    this.#lapNote.textContent = this.#locale.t(count.gates(passed, total))
   }
 
   finishLap(seconds: number, best: number) {
