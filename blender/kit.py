@@ -108,6 +108,20 @@ def textured(m, folder, size=1.0, tint='#ffffff', rough=None, files=('color.jpg'
     return m
 
 
+def grassy_top(m, rock='#6f7073', grass='#5d7a34'):
+    t = m.node_tree
+    facing = t.nodes.new('ShaderNodeNewGeometry')
+    split = t.nodes.new('ShaderNodeSeparateXYZ')
+    ramp = t.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.6
+    ramp.color_ramp.elements[0].color = (*linear(rock), 1)
+    ramp.color_ramp.elements[1].position = 0.78
+    ramp.color_ramp.elements[1].color = (*linear(grass), 1)
+    t.links.new(facing.outputs['Normal'], split.inputs[0])
+    t.links.new(split.outputs[2], ramp.inputs[0])
+    t.links.new(ramp.outputs[0], principled(m).inputs['Base Color'])
+
+
 def mat(name):
     if not isinstance(name, str):
         return name
@@ -118,6 +132,8 @@ def mat(name):
     if not spec:
         raise KeyError(f'material fora da tabela: {name}')
     m = material(name, spec.get('color', spec.get('tint', '#9a9a9a')), spec.get('rough', 0.8), spec.get('metal', 0.0), spec.get('emissive'), spec.get('power', 0), spec.get('opacity', 1))
+    if spec.get('kind') == 'cliff':
+        grassy_top(m)
     folder = os.path.join(SRC, 'tex', spec.get('tex', '-'))
     if spec.get('tex') and os.path.exists(os.path.join(folder, 'color.jpg')):
         textured(m, folder, spec.get('size', 2), spec.get('tint', '#ffffff'), spec.get('rough'))

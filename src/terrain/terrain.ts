@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, exp2, float, fract, int, length, max, mix, normalize, positionLocal, positionWorld, pow, property, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, abs, attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, exp2, float, fract, int, length, max, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, pow, property, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import { uWeights, uWet } from '../core/uniforms'
@@ -15,9 +15,12 @@ interface GroundLayer {
   size: number
 }
 
+type Coat = 'terrain' | 'cliff' | 'turf'
+
 export class Terrain {
   readonly group = new THREE.Group()
   readonly material: THREE.MeshStandardNodeMaterial
+  readonly #make: (coat: Coat, shade: boolean) => THREE.MeshStandardNodeMaterial
   #focus = uniform(new THREE.Vector2())
   #center = uniform(new THREE.Vector2())
   #snap: number
@@ -37,7 +40,8 @@ export class Terrain {
     const cells = ctx.quality.tier === 'low' ? 128 : 256
     const levels = cells === 256 ? 4 : 5
     this.#snap = 2 ** levels
-    this.material = this.#makeMaterial(color, detail, noise, ctx.quality.tier !== 'low')
+    this.#make = (coat, shade) => this.#makeMaterial(color, detail, noise, ctx.quality.tier !== 'low', coat, shade)
+    this.material = this.#make('terrain', false)
     for (let level = 0; level < levels; level++) {
       const mesh = new THREE.Mesh(ring(cells, 2 ** level, level > 0), this.material)
       mesh.name = `terrain ${level}`
@@ -50,7 +54,11 @@ export class Terrain {
     this.group.name = 'terrain'
   }
 
-  #makeMaterial(color: THREE.Texture, detail: THREE.Texture, noise: THREE.Texture, rich: boolean) {
+  coat(name: 'cliff' | 'turf', shade: boolean) {
+    return this.#make(name, shade)
+  }
+
+  #makeMaterial(color: THREE.Texture, detail: THREE.Texture, noise: THREE.Texture, rich: boolean, coat: Coat, shade: boolean) {
     const maps = this.#maps
     const material = new THREE.MeshStandardNodeMaterial()
     const layers = Object.values(found)[0]?.default.layers ?? []
@@ -58,7 +66,8 @@ export class Terrain {
     const reach = (attribute as any)('reach', 'float')
     const outer = maps.size / 2 - 0.01
 
-    material.positionNode = (Fn as any)(() => {
+    const native = coat === 'terrain'
+    if (native) material.positionNode = (Fn as any)(() => {
       const flat = positionLocal.xz.add(this.#center).toVar()
       const away = max(abs(flat.x.sub(this.#focus.x)), abs(flat.y.sub(this.#focus.y)))
       const morph = smoothstep(reach.mul(0.74), reach.mul(0.92), away)
@@ -81,8 +90,8 @@ export class Terrain {
       const a = (texture as any)(maps.layersA, at).rgb.toVar()
       const b = (texture as any)(maps.layersB, at).rgb.toVar()
       const c = (texture as any)(maps.layersC, at).rgb.toVar()
-      const weights = [a.r, a.g, a.b, b.r, b.g, b.b, c.r, c.g]
-      const smooth = maps.normalAt(xz).toVar()
+      const smooth: any = (native ? maps.normalAt(xz) : normalize(normalWorldGeometry)).toVar()
+      const weights = native ? [a.r, a.g, a.b, b.r, b.g, b.b, c.r, c.g] : [float(1), float(0), float(0), float(0), float(0), float(0), float(0), float(0)]
       const dx = dFdx(positionWorld).toVar()
       const dy = dFdy(positionWorld).toVar()
       const distance = length(positionWorld.sub(cameraPosition)).toVar()
@@ -93,11 +102,19 @@ export class Terrain {
       const sumSurface = vec4(0).toVar()
       const total = float(0.0001).toVar()
       const jitter = near.r.sub(0.5).mul(0.35)
-      const wall = smoothstep(0.6, 0.4, smooth.y.add(near.g.sub(0.5).mul(0.12))).toVar()
+      const ragged = near.g.sub(0.5)
+      const wall = (coat === 'cliff' ? smoothstep(0.8, 0.6, smooth.y.add(ragged.mul(0.34))) : coat === 'turf' ? float(0) : smoothstep(0.6, 0.4, smooth.y.add(ragged.mul(0.12)))).toVar()
+      if (!native) {
+        const frost = smoothstep(0.35, 0.65, maps.snow(clamp(xz, -outer, outer)).add(ragged.mul(0.3)))
+        weights[SNOW] = frost
+        weights[GRASS] = frost.oneMinus()
+      }
       const upright = (texture as any)(noise, vec2(positionWorld.x.sub(positionWorld.z).div(74), positionWorld.y.div(52))).toVar()
       const choice = smoothstep(0.44, 0.56, upright.r.mul(0.6).add(wide.r.mul(0.4))).toVar()
 
       for (let layer = 0; layer < LAYERS; layer++) {
+        if (!native && layer !== GRASS && layer !== ROCK && layer !== SNOW) continue
+        if (coat === 'turf' && layer === ROCK) continue
         const raw = (layer === ROCK ? max(weights[layer], wall) : weights[layer].mul(wall.oneMinus())).toVar()
         If(raw.greaterThan(0.012), () => {
           const size = layers[layer]?.size ?? 4
@@ -169,15 +186,18 @@ export class Terrain {
       const tone = mixed.rgb.mul(mix(patchy, float(1), mixed.a.mul(0.7))).toVar()
       const dryness = smoothstep(0.35, 0.75, wide.g).mul(a.r).mul(0.18)
       tone.assign(mix(tone, tone.mul(vec3(1.25, 1.04, 0.62)), dryness))
-      const damp = max(uWet.mul(0.55).mul(mixed.a.oneMinus()), smoothstep(0.75, 0.1, positionWorld.y).mul(b.g.add(b.b)).mul(uWeights.z)).toVar()
+      const tide = native ? smoothstep(0.75, 0.1, positionWorld.y).mul(b.g.add(b.b)).mul(uWeights.z) : smoothstep(3.4, 0.6, positionWorld.y.add(ragged.mul(2.4)))
+      if (!native) tone.assign(mix(tone, tone.mul(vec3(0.62, 0.86, 0.5)), smoothstep(6.5, 2.5, positionWorld.y.add(ragged.mul(4)))))
+      const damp = max(uWet.mul(0.55).mul(mixed.a.oneMinus()), tide).toVar()
       tone.mulAssign(mix(float(1), float(0.55), damp))
       shaded.assign(vec4(tone, mixed.a))
       const rough = mix(clamp(fine.b, 0.05, 1), float(0.32), damp.mul(0.8))
       surface.assign((vec4 as any)(rough, fine.a, damp, 0))
       const tilt = fine.xy.mul(2).sub(1).mul(mix(float(1), float(0.55), far)).toVar()
       const base = smooth
-      const tangent = normalize(vec3(base.y, base.x.negate(), 0))
-      const bitangent = normalize(vec3(0, base.z.negate(), base.y))
+      const along = mix(vec3(1, 0, 0), vec3(base.z, 0, base.x.negate()), smoothstep(0.92, 0.7, base.y.abs())).toVar()
+      const tangent: any = native ? normalize(vec3(base.y, base.x.negate(), 0)) : normalize(along.sub(base.mul(dot(along, base))))
+      const bitangent: any = native ? normalize(vec3(0, base.z.negate(), base.y)) : (cross as any)(tangent, base)
       const steep = max(float(1).sub(dot(tilt, tilt)), 0.05).sqrt()
       bump.assign(normalize(tangent.mul(tilt.x).add(bitangent.mul(tilt.y.negate())).add(base.mul(steep))))
       return shaded.rgb
@@ -187,7 +207,8 @@ export class Terrain {
     material.normalNode = (transformNormalToView as any)(bump)
     material.roughnessNode = surface.x
     material.metalnessNode = float(0)
-    material.aoNode = pow(surface.y, 1.2)
+    const dusk = shade ? (attribute as any)('color', 'vec4').a : float(1)
+    material.aoNode = pow(surface.y, 1.2).mul(dusk)
     return material
   }
 

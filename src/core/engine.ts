@@ -109,6 +109,7 @@ export class Engine {
     this.water = water
     this.clouds = clouds
     this.materials = materials
+    materials.coat = (name, shade) => terrain.coat(name, shade)
     this.climate = climate
     this.#ratio = ctx.quality.pixelRatio
     const { scene, quality } = ctx

@@ -18,7 +18,7 @@ export interface MaterialSpec {
   emissive?: string
   power?: number
   lit?: 'night' | 'always'
-  kind?: 'glass' | 'screen' | 'mirror'
+  kind?: 'glass' | 'screen' | 'mirror' | 'cliff' | 'turf'
   opacity?: number
   snow?: number
   shine?: number
@@ -40,6 +40,7 @@ export class Materials {
   #maps: WorldMaps
   #noise: THREE.Texture
   #made = new Map<string, THREE.Material>()
+  coat: ((name: 'cliff' | 'turf', shade: boolean) => THREE.Material) | null = null
   #sets = new Map<string, [THREE.Texture, THREE.Texture, THREE.Texture]>()
 
   static async create(ctx: Ctx, maps: WorldMaps) {
@@ -74,7 +75,8 @@ export class Materials {
     if (known) return known
     const spec = SPECS[name]
     if (!spec) throw new Error(`material fora da tabela: ${name}`)
-    const material = spec.kind === 'glass' ? this.#glass(spec, options) : this.#solid(spec, options)
+    const earthy = spec.kind === 'cliff' || spec.kind === 'turf'
+    const material = earthy && this.coat ? this.coat(spec.kind as 'cliff' | 'turf', !!options.shade) : spec.kind === 'glass' ? this.#glass(spec, options) : this.#solid(spec, options)
     material.name = name
     this.#made.set(key, material)
     return material

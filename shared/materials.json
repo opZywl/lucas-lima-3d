@@ -1,4 +1,6 @@
 {
+  "cliff": { "kind": "cliff", "color": "#6f7073", "surface": "stone" },
+  "turf": { "kind": "turf", "color": "#5d7a34", "surface": "grass" },
   "granite_black": { "tex": "granite_slabs", "size": 3, "shine": 1.6, "surface": "stone" },
   "granite_rough": { "tex": "granite_flamed", "size": 1.5, "surface": "stone" },
   "concrete_light": { "tex": "concrete_wall_008", "size": 2.71, "surface": "stone" },
