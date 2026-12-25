@@ -1,0 +1,20 @@
+CAST = {
+    'suit': dict(source='Business_Female_01', rig='woman', wear='scarf santa phone call photo', accent=[(60, 140, 210, 205), (150, 198, 335, 262), (0, 505, 180, 570), (20, 940, 290, 1024), (820, 970, 970, 1024)]),
+    'tweed': dict(source='Business_Female_02', rig='woman', wear='scarf santa phone call photo', accent=[(735, 245, 812, 350)]),
+    'knit': dict(source='Female_Adult_11', rig='woman', wear='scarf beanie santa phone call photo', legs=True, plain=[(215, 345, 425, 412), (428, 455, 492, 668), (20, 245, 80, 300), (400, 220, 460, 268)]),
+    'leather': dict(source='Female_Adult_04', rig='woman', dim=0.68, wear='beanie scarf santa pack glasses phone call photo'),
+    'curls': dict(source='Female_Party_02', rig='woman', mane=0.9, wear='glasses straw phone call photo'),
+    'tank': dict(source='Sports_Female_02', rig='woman', wear='glasses straw pack phone call photo'),
+    'polo': dict(source='Male_Adult_01', rig='man', wear='glasses straw pack phone call photo'),
+    'elder': dict(source='Male_Adult_03', rig='man', wear='scarf santa phone call photo'),
+    'jacket': dict(source='Male_Adult_04', rig='man', mane=0.9, wear='scarf santa phone call photo', accent=[(318, 182, 393, 336)]),
+    'denim': dict(source='Male_Adult_12', rig='man', wear='beanie scarf pack glasses phone call photo', accent=[(0, 200, 260, 275)]),
+    'plaid': dict(source='Delivery_Male_01', rig='man', wear='scarf pack santa phone call photo'),
+    'swim': dict(source='Sports_Male_01', rig='man', wear='glasses straw phone call photo'),
+    'girl': dict(source='Female_Child_01', rig='girl', wear='beanie santa scarf pack glasses straw', plain=[(0, 134, 260, 290), (737, 870, 1000, 1023)]),
+    'boy': dict(source='Male_Child_01', rig='boy', wear='beanie santa scarf pack'),
+    'runner': dict(source='Sports_Male_04', rig='man'),
+    'vest': dict(source='Male_Adult_05', rig='man'),
+    'beach': dict(source='Sports_Female_01', rig='woman'),
+}
+LODS = (7000, 1800, 600)
