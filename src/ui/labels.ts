@@ -40,12 +40,14 @@ export const sections: Record<Section, Text> = {
   achievements: { en: 'Achievements', pt: 'Conquistas' }
 }
 
-export const biomes: Record<BiomeId, { name: Text; line: Text }> = {
-  lucas: { name: same('LUCAS LIMA'), line: { en: 'the night plaza, my name and my projects', pt: 'a praça à noite, meu nome e meus projetos' } },
+export const biomes: Record<BiomeId, { name: Text; place?: Text; line: Text }> = {
+  lucas: { name: same('LUCAS LIMA'), place: { en: 'PLAZA', pt: 'PRAÇA' }, line: { en: 'my name, my projects and my links', pt: 'meu nome, meus projetos e meus links' } },
   natal: { name: { en: 'CHRISTMAS', pt: 'NATAL' }, line: { en: 'a village under the snow', pt: 'uma vila debaixo de neve' } },
   praia: { name: { en: 'BEACH', pt: 'PRAIA' }, line: { en: 'sun, sea and real physics', pt: 'sol, mar e física de verdade' } },
   serra: { name: { en: 'HIGHLANDS', pt: 'SERRA' }, line: { en: 'forest, river and a trail to the top', pt: 'mata, rio e uma trilha até o topo' } }
 }
+
+export const placeName = (id: BiomeId): Text => biomes[id].place ?? biomes[id].name
 
 export const count = {
   projects: (n: number): Text => ({ en: `${n} projects`, pt: `${n} projetos` }),

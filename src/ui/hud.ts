@@ -7,7 +7,7 @@ import { drawing, h, setText } from './dom'
 import { drawGlyph, drawHints } from './glyphs'
 import { icon, type IconName } from './icons'
 import type { Locale } from './i18n'
-import { L, biomes, count, sections } from './labels'
+import { L, biomes, count, placeName, sections } from './labels'
 import { Minimap } from './minimap'
 
 const TOP_SPEED = 140
@@ -86,7 +86,8 @@ export class Hud {
 
   show() {
     this.element.hidden = false
-    if (this.#biome) void this.#arrive()
+    this.#badge.hidden = !this.#biome
+    if (!this.#reduced()) this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
   }
 
   setDevice(device: Device) {
@@ -96,7 +97,7 @@ export class Hud {
   }
 
   write() {
-    if (this.#biome) setText(this.#place, `${this.#locale.t(biomes[this.#biome].name)}.`)
+    if (this.#biome) setText(this.#place, `${this.#locale.t(placeName(this.#biome))}.`)
     this.#writePrompt()
     this.#writeHints()
     if (this.#lapSeconds !== null) this.#lapNote.textContent = this.#bestLine()
@@ -116,7 +117,7 @@ export class Hud {
   setBiome(id: BiomeId) {
     if (this.#biome === id) return
     this.#biome = id
-    const name = `${this.#locale.t(biomes[id].name)}.`
+    const name = `${this.#locale.t(placeName(id))}.`
     setText(this.#place, name)
     this.#placeIcon.innerHTML = icon(biomeIcons[id], { size: 18 })
     this.#card.replaceChildren(h('b', { class: 'title', text: name }), h('span', { class: 'mono', text: this.#locale.t(biomes[id].line) }))

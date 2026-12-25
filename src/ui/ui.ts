@@ -138,10 +138,9 @@ export class Ui implements Shell {
     this.#panel.close()
     const loader = this.#loader
     this.#loader = null
-    this.#hud.show()
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     this.#screen()
-    void loader.leave()
+    void loader.leave().then(() => this.#hud.show())
     this.#events.emit('start')
   }
 
