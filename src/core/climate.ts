@@ -6,10 +6,10 @@ import { readPixels, sampleChannel, type Pixels } from './pixels'
 import { uNight, uWeights, uWet, uWind } from './uniforms'
 
 const MOOD: Record<BiomeId, { night: number; wind: number; wet: number }> = {
-  lucas: { night: 1, wind: 0.5, wet: 0.35 },
+  lucas: { night: 1, wind: 0.6, wet: 0 },
   natal: { night: 0.85, wind: 0.8, wet: 0 },
   praia: { night: 0, wind: 1.5, wet: 0 },
-  serra: { night: 0.08, wind: 0.7, wet: 0.12 }
+  serra: { night: 0.08, wind: 0.8, wet: 0 }
 }
 
 export function strongestTwo(weights: Record<BiomeId, number>) {
@@ -36,7 +36,7 @@ export class Climate implements ClimateState {
   weights: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
   biome: BiomeId = 'lucas'
   night = 1
-  wet = 0.35
+  wet = 0
   wind = new Vector3(0.8, 0, 0.35)
   #target: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
   #raw: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
@@ -62,6 +62,13 @@ export class Climate implements ClimateState {
     out.serra = sampleChannel(this.#map, u, v, 2)
     out.lucas = Math.max(0, 1 - out.natal - out.praia - out.serra)
     return strongestTwo(out)
+  }
+
+  lean(x: number, z: number, dice: number): BiomeId {
+    const shares = this.sample(x, z, { lucas: 0, natal: 0, praia: 0, serra: 0 })
+    let left = dice
+    for (const id of BIOMES) if ((left -= shares[id]) <= 0) return id
+    return this.biome
   }
 
   settle(x: number, z: number) {

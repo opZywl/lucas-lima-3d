@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, builtinAOContext, clamp, dot, exp, float, fract, length, max, min, mix, mrt, normalize, output, pass, pow, renderOutput, rtt, screenUV, sin, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
+import { Fn, builtinAOContext, clamp, dot, exp, float, length, max, min, mix, mrt, normalize, output, pass, pow, rtt, sRGBTransferOETF, screenUV, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
 import { traa } from 'three/addons/tsl/display/TRAANode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
@@ -8,9 +8,11 @@ import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
 import type { Quality } from '../types'
 import { CalmPrograms } from './calm'
-import { uSunColor, uSunDirection, uTime } from './uniforms'
+import { uCrease } from './paint'
+import { uSunColor, uSunDirection } from './uniforms'
 
 const sight = new THREE.Vector3()
+const KNEE = 0.78
 
 export class Pipeline {
   readonly #renderer: THREE.WebGPURenderer
@@ -29,6 +31,7 @@ export class Pipeline {
   readonly #saturation = uniform(1)
   readonly #contrast = uniform(1)
   readonly #tint = uniform(new THREE.Vector3(1, 1, 1))
+  readonly #exposure = uniform(1)
   readonly #vignette = uniform(0.2)
   readonly #bloomPower = uniform(0.2)
   readonly #glare = uniform(5)
@@ -66,7 +69,7 @@ export class Pipeline {
       occlusion.samples.value = quality.tier === 'ultra' ? 16 : 10
       occlusion.useTemporalFiltering = quality.taa
       const shade = occlusion.getTextureNode().sample(screenUV).r
-      lit = vec4(beauty.rgb.mul(mix(float(1), shade, 0.85)), beauty.a)
+      lit = vec4(beauty.rgb.mul(mix(mix(uCrease as any, vec3(1), 0.35), vec3(1), shade)), beauty.a)
     }
 
     const shafts = quality.tier === 'low' ? null : this.#rays(beauty, depth)
@@ -106,19 +109,21 @@ export class Pipeline {
       const shine: any = (bloom as any)(vec4(resolved.rgb.mul(min(this.#glare.div(max(strongest, 0.001)), 1)), 1), 1, 0.62, 1.05)
       final = vec4(resolved.rgb.add(shine.rgb.mul(this.#bloomPower)), 1)
     }
-    const display = (renderOutput as any)(final, THREE.AgXToneMapping, THREE.SRGBColorSpace)
     const graded = (Fn as any)(() => {
-      const base = display.rgb.toVar()
-      const grey = dot(base, vec3(0.2126, 0.7152, 0.0722))
-      const purple = smoothstep(0.03, 0.2, min(base.r, base.b).sub(base.g))
-      const green = smoothstep(0.12, 0.4, base.g.sub(max(base.r, base.b)))
-      const vivid = mix(this.#saturation, max(this.#saturation, float(1.4)), max(purple, green))
-      const colour = mix(vec3(grey), base, vivid).mul(mix(this.#tint as any, vec3(1), smoothstep(0.62, 0.96, grey)))
-      const punchy = colour.sub(0.5).mul(this.#contrast).add(0.5)
+      const open = final.rgb.max(0).mul(this.#exposure).toVar()
+      const grey: any = dot(open, vec3(0.2126, 0.7152, 0.0722)).toVar()
+      open.assign(mix(vec3(grey), open, this.#saturation).max(0).mul(this.#tint as any))
+      const peak = max(open.r, max(open.g, open.b)).toVar()
+      const over = peak.sub(KNEE).max(0)
+      const held = min(peak, KNEE).add(over.div(over.div(1 - KNEE).add(1)))
+      const mapped: any = open.mul(held.div(max(peak, 0.0001)))
+      const faded: any = mix(mapped, (vec3 as any)(held), over.div(over.add(2.2)).mul(0.8))
+      const shown = (sRGBTransferOETF as any)(faded).toVar()
+      const punchy: any = shown.sub(0.5).mul(this.#contrast).add(0.5)
       const reach = length(screenUV.sub(0.5).mul(vec2(1.05, 1.2)))
-      const shaded = punchy.mul(float(1).sub(smoothstep(0.35, 0.95, reach).mul(this.#vignette)))
-      const grain = fract(sin(dot(screenUV.mul(vec2(1920, 1080)).add(fract(uTime).mul(61)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5).mul(0.018)
-      return vec4(clamp(shaded.add(grain), 0, 1).mul(this.fade), 1)
+      const corner = smoothstep(0.38, 0.95, reach).mul(this.#vignette)
+      const shaded: any = punchy.mul((mix as any)(vec3(1), (mix as any)(uCrease, vec3(1), 0.25), corner))
+      return (vec4 as any)(clamp(shaded, 0, 1).mul(this.fade), 1)
     })()
     this.#pipeline = new THREE.RenderPipeline(renderer)
     this.#pipeline.outputColorTransform = false
@@ -182,7 +187,7 @@ export class Pipeline {
     this.#vignette.value = mood.vignette
     this.#bloomPower.value = mood.bloom
     this.#glare.value = mood.glare
-    this.#renderer.toneMappingExposure = mood.exposure
+    this.#exposure.value = mood.exposure
   }
 
   render() {

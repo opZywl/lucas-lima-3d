@@ -1,4 +1,4 @@
-import { DataTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type WebGPURenderer } from 'three/webgpu'
+import { DataTexture, LinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type WebGPURenderer } from 'three/webgpu'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -77,6 +77,7 @@ export const solid = (r: number, g: number, b: number, a = 255, srgb = false) =>
   const texture = new DataTexture(new Uint8Array([r, g, b, a]), 1, 1)
   if (srgb) texture.colorSpace = SRGBColorSpace
   texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.minFilter = texture.magFilter = LinearFilter
   texture.needsUpdate = true
   return texture
 }

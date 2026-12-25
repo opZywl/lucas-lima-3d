@@ -5,7 +5,7 @@ import { solid } from '../core/assets'
 import { backdropDepth } from '../core/backdrop'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
-import { uSunColor, uSunDirection, uTime, uWind } from '../core/uniforms'
+import { uSunDirection, uTime, uWind } from '../core/uniforms'
 import type { BiomeId } from '../types'
 import type { Sky } from './sky'
 
@@ -172,14 +172,14 @@ export class Clouds {
       const plus = max(sun, 0)
       const minus = max(sun.negate(), 0)
       const key = dot(p, plus.mul(plus)).add(dot(n, minus.mul(minus)))
-      const zenith = sky.radiance(vec3(0, 1, 0), 8)
-      const skyline = sky.radiance(normalize(vec3(facing.x.negate(), 0.12, facing.z.negate())), 7).toVar()
-      const fill = zenith.mul(p.y).add(skyline.mul(p.x.add(p.z).add(n.x).add(n.z))).add(skyline.mul(n.y).mul(0.42)).mul(2.09)
-      const lit = (uSunColor as any).mul(key).mul(1.15).add(fill)
-      const veil = float(1).sub(exp(traits.w.mul(-0.00026))).mul(0.8)
+      const skyline = sky.radiance(normalize(vec3(facing.x.negate(), 0.12, facing.z.negate()))).toVar()
+      const glowing = key.mul(1.15).add(p.y.mul(0.55)).sub(n.y.mul(0.35)).toVar()
+      const bright = smoothstep(0.2, 0.34, glowing).mul(0.55).add(smoothstep(0.5, 0.66, glowing).mul(0.45))
+      const lit = mix(sky.cloudLow, sky.cloudTop, bright)
+      const veil = float(1).sub(exp(traits.w.mul(-0.00026))).mul(0.62)
       const colour = mix(lit, skyline, veil)
       const near = smoothstep(traits.y.mul(0.2), traits.y.mul(0.85), traits.w)
-      const alpha = first.a.mul(traits.x).mul(near).toVar()
+      const alpha = smoothstep(0.16, 0.62, first.a).mul(traits.x).mul(near).toVar()
       if (rich) {
         alpha.mulAssign(smoothstep(0, traits.y.mul(0.3), positionView.z.sub(backdropDepth(screenUV))))
       }

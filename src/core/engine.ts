@@ -16,6 +16,7 @@ import type { Ctx } from './context'
 import { Events } from './events'
 import type { Layout } from './layout'
 import { Materials } from './materials'
+import { installPaint } from './paint'
 import { Pipeline } from './pipeline'
 import { guessTier, makeQuality, savedTier } from './quality'
 import { uCar, uCarVelocity, uDelta, uFocus, uTime } from './uniforms'
@@ -82,6 +83,7 @@ export class Engine {
 
   static async create(options: EngineOptions) {
     const layout = layoutData as unknown as Layout
+    installPaint()
     const renderer = new THREE.WebGPURenderer({ canvas: options.canvas, antialias: false, forceWebGL: options.webgl, powerPreference: 'high-performance' } as any)
     await renderer.init()
     const webgpu = (renderer.backend as any).isWebGPUBackend === true

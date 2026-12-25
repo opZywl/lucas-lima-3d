@@ -1,15 +1,14 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, positionWorld, pow, sign, sin, smoothstep, texture, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
-import { assetUrl } from '../core/assets'
-import { uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
+import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, positionWorld, pow, sign, sin, smoothstep, step, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
 import type { Layout } from '../core/layout'
+import { uCrease, uLift, uRim, uShadeHigh, uShadeLow, uVivid } from '../core/paint'
+import { uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
 import { Ambient } from './ambient'
-import { MOODS, type Mood } from './moods'
+import { MOODS, type Mood, type Tone } from './moods'
 
 const TAU = Math.PI * 2
-const found = import.meta.glob<{ default: Record<BiomeId, { scale: number }> }>('../../shared/skies.json', { eager: true })
-const SCALES = Object.values(found)[0]?.default
+const KEYS = Object.keys(MOODS.lucas) as (keyof Mood)[]
 
 export const directionOf = (azimuth: number, elevation: number, out = new THREE.Vector3()) => {
   const a = THREE.MathUtils.degToRad(azimuth)
@@ -17,17 +16,28 @@ export const directionOf = (azimuth: number, elevation: number, out = new THREE.
   return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e))
 }
 
-const skyUv = (direction: any) => vec2(atan(direction.z, direction.x).div(TAU).add(0.5), float(0.5).sub(asin(clamp(direction.y, -1, 1)).div(Math.PI)))
-
-const decode = (encoded: any, scale: any) => {
-  const packed = pow(encoded.rgb, vec3(2.2)).min(0.985)
-  return packed.div(packed.oneMinus()).div(scale)
+interface Shades {
+  zenith: any
+  middle: any
+  skyline: any
+  halo: any
+  below: any
+  towards: any
 }
 
-interface Dawn {
-  picture: THREE.Texture
-  light: THREE.Texture
-  scale: number
+export const skyTone = (direction: any, { zenith, middle, skyline, halo, below, towards }: Shades) => {
+  const height = direction.y
+  const flat = direction.xz.div(length(direction.xz).max(0.0001))
+  const near = dot(flat, towards).mul(0.5).add(0.5)
+  const band = mix(skyline, halo, near.mul(near).mul(near).mul(0.9))
+  const rising = mix(band, middle, smoothstep(0, 0.34, height))
+  const dome = mix(rising, zenith, smoothstep(0.14, 0.78, height))
+  return mix(below, dome, smoothstep(-0.14, 0.005, height))
+}
+
+export interface Weathering {
+  mood: Partial<Mood>
+  weight: number
 }
 
 export class Sky {
@@ -36,64 +46,56 @@ export class Sky {
   readonly sunColor = new THREE.Color()
   readonly dome: THREE.Mesh
   readonly environment: any
-  #skies = new Map<BiomeId, Dawn>()
-  #jobs = new Map<BiomeId, Promise<void>>()
+  readonly spells: Weathering[] = []
+  readonly cloudTop: any = uniform(new THREE.Vector3())
+  readonly cloudLow: any = uniform(new THREE.Vector3())
+  #lights = new Map<BiomeId, THREE.Texture>()
   #directions = {} as Record<BiomeId, THREE.Vector3>
-  #colors = {} as Record<BiomeId, THREE.Color>
-  #pictures: any[]
-  #scales = [uniform(1), uniform(1)]
-  #gains = [uniform(1), uniform(0)]
-  #slots: (BiomeId | null)[] = [null, null]
+  #shades = { zenith: uniform(new THREE.Vector3()), middle: uniform(new THREE.Vector3()), skyline: uniform(new THREE.Vector3()), halo: uniform(new THREE.Vector3()), below: uniform(new THREE.Vector3()), towards: uniform(new THREE.Vector2(1, 0)) }
+  #orb = uniform(new THREE.Vector3())
+  #orbSize = uniform(0.05)
+  #moon = uniform(0)
+  #stars = uniform(0)
+  #aurora = uniform(0)
   #ambient: Ambient
   #renderer: THREE.WebGPURenderer
   #generator: THREE.PMREMGenerator | null = null
-  #quality: Quality
 
-  static async create(renderer: THREE.WebGPURenderer, quality: Quality, layout: Layout, first: BiomeId) {
-    const sky = new Sky(renderer, quality, layout)
+  static async create(renderer: THREE.WebGPURenderer, _quality: Quality, layout: Layout, first: BiomeId) {
+    const sky = new Sky(renderer, layout)
     await sky.load(first)
-    sky.#assign(0, first)
     return sky
   }
 
-  private constructor(renderer: THREE.WebGPURenderer, quality: Quality, layout: Layout) {
+  private constructor(renderer: THREE.WebGPURenderer, layout: Layout) {
     this.#renderer = renderer
-    this.#quality = quality
-    for (const id of BIOMES) {
-      const sun = layout.suns[id]
-      this.#directions[id] = directionOf(sun.azimuth, sun.elevation)
-      this.#colors[id] = new THREE.Color(MOODS[id].sun)
-    }
-    const blank = () => {
-      const picture = new THREE.DataTexture(new Uint8Array([20, 20, 22, 255]), 1, 1)
-      picture.needsUpdate = true
-      return texture(picture)
-    }
-    this.#pictures = [blank(), blank()]
+    for (const id of BIOMES) this.#directions[id] = directionOf(layout.suns[id].azimuth, layout.suns[id].elevation)
     this.#ambient = new Ambient(renderer)
     this.environment = this.#ambient.output
     this.dome = this.#makeDome()
   }
 
-  radiance(direction: any, level: any = 0) {
-    const at = skyUv(direction)
-    const a = decode(this.#pictures[0].sample(at).level(level), this.#scales[0]).mul(this.#gains[0])
-    const b = decode(this.#pictures[1].sample(at).level(level), this.#scales[1]).mul(this.#gains[1])
-    return a.add(b)
+  radiance(direction: any, _level: any = 0) {
+    return skyTone(direction, this.#shades as unknown as Shades)
   }
 
   #makeDome() {
     const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false })
     const center = uniform(new THREE.Vector3()).onRenderUpdate((frame: any, self: any) => self.value.setFromMatrixPosition(frame.camera.matrixWorld))
     material.colorNode = (Fn as any)(() => {
-      const direction = normalize(positionWorld.sub(center))
-      const facing = max(dot(direction, uSunDirection), 0)
-      const above = smoothstep(-0.03, 0.02, direction.y)
-      const disc = smoothstep(0.99992, 0.99997, facing).mul(38)
-      const halo = pow(facing, 900).mul(1.6).add(pow(facing, 90).mul(0.12)).add(pow(facing, 12).mul(0.02))
-      const dark = uWeights.x
+      const direction = normalize(positionWorld.sub(center)).toVar()
+      const facing = dot(direction, uSunDirection).clamp(-1, 1).toVar()
+      const above = smoothstep(-0.02, 0.03, direction.y).toVar()
       const base = this.radiance(direction).toVar()
-      return base.add(this.#stars(direction).mul(dark.mul(dark)).mul(above)).add((uSunColor as any).mul(disc.add(halo)).mul(above))
+      const angle = (acos as any)(facing).toVar()
+      const size = this.#orbSize
+      const disc = smoothstep(size.mul(1.03), size.mul(0.985), angle).toVar()
+      const ring = exp(angle.sub(size).max(0).div(size).mul(-1.1)).mul(0.3).add(exp(angle.sub(size).max(0).mul(-5)).mul(0.14))
+      const orb = (this.#orb as any).mul(mix(float(1), this.#craters(direction, angle, size), this.#moon))
+      base.addAssign(this.#dots(direction).mul(this.#stars).mul(above).mul(smoothstep(0.02, 0.4, direction.y)).mul(disc.oneMinus()))
+      base.addAssign(this.#curtains(direction).mul(this.#aurora))
+      base.addAssign((this.#orb as any).mul(ring).mul(0.22).mul(above))
+      return mix(base, orb, disc.mul(above))
     })()
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material)
     dome.name = 'sky'
@@ -104,73 +106,75 @@ export class Sky {
     return dome
   }
 
-  #stars(direction: any) {
-    const layer = (cells: number, rare: number, power: number) => {
-      const wide = (abs as any)(direction)
-      const side = wide.x.greaterThan(wide.y).and(wide.x.greaterThan(wide.z))
-      const top = wide.y.greaterThan(wide.z)
-      const face: any = (side as any).select(vec3(direction.zy.div(wide.x), sign(direction.x)), top.select(vec3(direction.xz.div(wide.y), sign(direction.y).mul(2)), vec3(direction.xy.div(wide.z), sign(direction.z).mul(3))))
-      const grid = face.xy.mul(cells)
-      const cell = (floor as any)(grid)
-      const seed = uint(int(cell.x.add(512))).add(uint(int(cell.y.add(512))).mul(uint(1024))).add(uint(int(face.z.add(3))).mul(uint(1048576))).mul(uint(5))
-      const roll = (k: number) => (hash as any)(seed.add(uint(k)))
-      const chance = roll(0)
-      const spot = (vec2 as any)(roll(1), roll(2)).mul(0.6).add(0.2)
-      const gap = length(fract(grid).sub(spot)).div(cells)
-      const size = float(0.00085)
-      const body = exp(gap.div(size).pow(2).negate())
-      const twinkle = sin(uTime.mul(chance.mul(4).add(1.2)).add(chance.mul(700))).mul(0.32).add(0.78)
-      const strength = pow(roll(3), 9).mul(7).add(0.12)
-      return body.mul(chance.lessThan(rare).select(1, 0)).mul(strength).mul(twinkle).mul(power)
+  #craters(direction: any, angle: any, size: any) {
+    const right = normalize(cross(vec3(0, 1, 0), uSunDirection as any))
+    const up = cross(uSunDirection as any, right)
+    const at: any = vec2(dot(direction, right), dot(direction, up)).div(size)
+    let dark: any = float(0)
+    for (const [x, y, r] of [[-0.32, 0.28, 0.24], [0.3, 0.42, 0.13], [0.16, -0.18, 0.3], [-0.42, -0.36, 0.16], [0.56, -0.02, 0.1], [-0.05, 0.62, 0.1], [0.36, -0.62, 0.12]]) dark = max(dark, smoothstep(r, r * 0.82, length(at.sub(vec2(x, y)))))
+    const edge = smoothstep(0.55, 1, angle.div(size))
+    return vec3(1).sub(vec3(0.2, 0.22, 0.12).mul(dark)).mul(edge.mul(0.12).oneMinus())
+  }
+
+  #curtains(direction: any) {
+    const reach = direction.y.max(0.06)
+    const flat: any = direction.xz.div(reach.add(0.32)).toVar()
+    const veil = (offset: number, speed: number, tall: number) => {
+      const bend = sin(flat.x.mul(1.3).add(uTime.mul(speed)).add(offset)).mul(0.42).add(sin(flat.x.mul(3.1).sub(uTime.mul(speed * 1.7)).add(offset * 2.3)).mul(0.16))
+      const gap = flat.y.sub(bend).sub(offset * 0.7 - 1.1).toVar()
+      const body = smoothstep(-0.05, 0.02, gap).mul(exp(gap.max(0).mul(-tall)))
+      const rays = sin(flat.x.mul(21).add(bend.mul(9)).add(uTime.mul(0.7))).mul(0.5).add(0.5)
+      return { body: body.mul(rays.mul(0.35).add(0.65)), gap }
     }
-    return vec3(0.94, 0.97, 1).mul(layer(46, 0.13, 1))
+    const first = veil(0.4, 0.13, 2.1)
+    const second = veil(2.6, 0.09, 1.7)
+    const paint = (gap: any) => mix(vec3(0.12, 1, 0.52), vec3(0.62, 0.2, 1), smoothstep(0.05, 1.15, gap))
+    const shown = smoothstep(0.08, 0.3, direction.y).mul(smoothstep(1, 0.72, direction.y))
+    return paint(first.gap).mul(first.body).add(paint(second.gap).mul(second.body).mul(0.7)).mul(shown).mul(0.62)
   }
 
-  load(id: BiomeId) {
-    let job = this.#jobs.get(id)
-    if (!job) this.#jobs.set(id, (job = this.#open(id)))
-    return job
+  #dots(direction: any) {
+    const cells = 38
+    const wide = (abs as any)(direction)
+    const side = wide.x.greaterThan(wide.y).and(wide.x.greaterThan(wide.z))
+    const top = wide.y.greaterThan(wide.z)
+    const face: any = (side as any).select(vec3(direction.zy.div(wide.x), sign(direction.x)), top.select(vec3(direction.xz.div(wide.y), sign(direction.y).mul(2)), vec3(direction.xy.div(wide.z), sign(direction.z).mul(3))))
+    const grid = face.xy.mul(cells)
+    const cell = (floor as any)(grid)
+    const seed = uint(int(cell.x.add(512))).add(uint(int(cell.y.add(512))).mul(uint(1024))).add(uint(int(face.z.add(3))).mul(uint(1048576))).mul(uint(5))
+    const roll = (k: number) => (hash as any)(seed.add(uint(k)))
+    const chance = roll(0)
+    const spot = (vec2 as any)(roll(1), roll(2)).mul(0.6).add(0.2)
+    const gap = (abs as any)(fract(grid).sub(spot)).div(cells).toVar()
+    const size = mix(float(0.0014), float(0.0042), pow(roll(3), 6)).toVar()
+    const beat = sin(uTime.mul(chance.mul(20).add(1.4)).add(chance.mul(700))).mul(0.3).add(0.8)
+    const grown = size.mul(beat)
+    const body = smoothstep(1, 0.7, length(gap).div(grown.mul(0.62)))
+    const spikes = smoothstep(1, 0.25, pow(gap.x.div(grown), 0.55).add(pow(gap.y.div(grown), 0.55))).mul(step(0.0024, size))
+    return mix(vec3(1, 0.93, 0.8), vec3(0.82, 0.9, 1), roll(4)).mul(max(body, spikes)).mul(chance.lessThan(0.16).select(1, 0)).mul(1.5)
   }
 
-  async #open(id: BiomeId) {
-    const image = await this.#read(id).catch(() => null)
-    const scale = image ? (SCALES?.[id]?.scale ?? 1) : 1
-    const picture = image ? new THREE.Texture(image as any) : paint(id)
-    picture.flipY = false
-    picture.colorSpace = THREE.NoColorSpace
-    picture.wrapS = THREE.RepeatWrapping
-    picture.wrapT = THREE.ClampToEdgeWrapping
-    picture.generateMipmaps = true
-    picture.minFilter = THREE.LinearMipmapLinearFilter
-    picture.magFilter = THREE.LinearFilter
-    picture.anisotropy = 4
-    picture.needsUpdate = true
-    this.#skies.set(id, { picture, light: this.#bake(id, picture, scale), scale })
+  async load(id: BiomeId) {
+    if (this.#lights.has(id)) return
+    this.#lights.set(id, this.#bake(id))
   }
 
-  async #read(id: BiomeId) {
-    const response = await fetch(assetUrl(`sky/${id}.webp`))
-    if (!response.ok || !response.headers.get('content-type')?.startsWith('image')) throw new Error(`${response.status} sky/${id}.webp`)
-    const wide = this.#quality.tier === 'low' || this.#quality.mobile ? 2048 : 4096
-    return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(wide < 4096 ? { resizeWidth: wide, resizeHeight: wide / 2, resizeQuality: 'high' as const } : {}) })
-  }
-
-  #bake(id: BiomeId, picture: THREE.Texture, scale: number) {
-    const width = 1024
+  #bake(id: BiomeId) {
+    const width = 256
     const target = new THREE.RenderTarget(width, width / 2, { type: THREE.HalfFloatType, depthBuffer: false })
     target.texture.mapping = THREE.EquirectangularReflectionMapping
     target.texture.wrapS = THREE.RepeatWrapping
-    const material = new THREE.NodeMaterial()
     const mood = MOODS[id]
-    const lower = vec3(...mood.ground)
+    const sun = this.#directions[id]
+    const material = new THREE.NodeMaterial()
     material.fragmentNode = (Fn as any)(() => {
-      const at = vec2(uv().x, uv().y.oneMinus())
-      const y = at.y
-      const sample = decode((texture as any)(picture, vec2(at.x, y)).level(1), float(scale))
-      const horizon = decode((texture as any)(picture, vec2(at.x, 0.47)).level(7), float(scale))
-      const zenith = decode((texture as any)(picture, vec2(0.5, 0.1)).level(8), float(scale))
-      const bounce = horizon.add(zenith).mul(0.5).add(vec3(...this.#colors[id].toArray()).mul((mood.sunPower * Math.max(this.#directions[id].y, 0)) / Math.PI)).mul(lower)
-      return mix(sample, bounce, smoothstep(0.5, 0.53, y))
+      const turn = uv().x.sub(0.5).mul(TAU)
+      const rise = uv().y.sub(0.5).mul(Math.PI)
+      const direction = vec3(turn.cos().mul(rise.cos()), rise.sin(), turn.sin().mul(rise.cos())).toVar()
+      const flat = new THREE.Vector2(sun.x, sun.z).normalize()
+      const shades = { zenith: vec3(...mood.zenith), middle: vec3(...mood.middle), skyline: vec3(...mood.skyline), halo: vec3(...mood.halo), below: vec3(...mood.below).mul(0.5), towards: vec2(flat.x, flat.y) }
+      const spot = pow(dot(direction, vec3(sun.x, sun.y, sun.z)).max(0), 60).mul(3)
+      return skyTone(direction, shades).add(vec3(...mood.orb).mul(spot).mul(0.5))
     })()
     const quad = new THREE.QuadMesh(material)
     const previous = this.#renderer.getRenderTarget()
@@ -184,81 +188,56 @@ export class Sky {
     return light
   }
 
-  #assign(slot: number, id: BiomeId) {
-    const sky = this.#skies.get(id)
-    if (!sky) return false
-    this.#slots[slot] = id
-    this.#pictures[slot].value = sky.picture
-    this.#scales[slot].value = sky.scale
-    return true
+  #mix(source: Partial<Mood>, weight: number, keep: number) {
+    const mood = this.mood as any
+    for (const key of KEYS) {
+      const value = source[key]
+      if (value === undefined) continue
+      if (typeof value === 'number') mood[key] = mood[key] * keep + value * weight
+      else for (let i = 0; i < 3; i++) mood[key][i] = mood[key][i] * keep + (value as Tone)[i] * weight
+    }
   }
 
   update(climate: Climate, eye: THREE.Vector3) {
     const wanted = BIOMES.filter((id) => climate.weights[id] > 0.001)
-    for (const id of wanted) if (!this.#jobs.has(id)) void this.load(id)
-    const active = wanted.filter((id) => this.#skies.has(id))
-    if (!active.length) return
-    for (const id of active) {
-      if (this.#slots.includes(id)) continue
-      const free = this.#slots.findIndex((slot) => slot === null || !active.includes(slot))
-      if (free >= 0) this.#assign(free, id)
-    }
-    let total = 0
-    for (const id of active) total += climate.weights[id]
-    const mood = this.mood as any
-    for (const key of Object.keys(MOODS.lucas) as (keyof Mood)[]) {
-      const kind = MOODS.lucas[key]
-      if (typeof kind === 'number') mood[key] = 0
-      else if (Array.isArray(kind)) (mood[key] as number[]).fill(0)
-    }
+    for (const id of wanted) if (!this.#lights.has(id)) void this.load(id)
     this.sunDirection.set(0, 0, 0)
-    this.sunColor.setRGB(0, 0, 0)
-    this.#gains[0].value = this.#gains[1].value = 0
-    for (const id of active) {
-      const weight = climate.weights[id] / total
-      const source = MOODS[id] as any
-      for (const key of Object.keys(source)) {
-        const value = source[key]
-        if (typeof value === 'number') mood[key] += value * weight
-        else if (Array.isArray(value)) for (let i = 0; i < 3; i++) mood[key][i] += value[i] * weight
-      }
+    let first = true
+    for (const id of wanted) {
+      const weight = climate.weights[id]
+      this.#mix(MOODS[id], weight, first ? 0 : 1)
       this.sunDirection.addScaledVector(this.#directions[id], weight)
-      this.sunColor.r += this.#colors[id].r * MOODS[id].sunPower * weight
-      this.sunColor.g += this.#colors[id].g * MOODS[id].sunPower * weight
-      this.sunColor.b += this.#colors[id].b * MOODS[id].sunPower * weight
-      const slot = this.#slots.indexOf(id)
-      if (slot >= 0) this.#gains[slot].value = weight * MOODS[id].sky
+      first = false
     }
-    this.#ambient.update(active.map((id) => ({ light: this.#skies.get(id)!.light, weight: (climate.weights[id] / total) * MOODS[id].ambient })))
+    for (const { mood, weight } of this.spells) if (weight > 0.001) this.#mix(mood, weight, 1 - weight)
+    const { mood } = this
+    this.sunColor.setRGB(...mood.sun)
+    this.#ambient.update(wanted.map((id) => ({ light: this.#lights.get(id)!, weight: climate.weights[id] * mood.gloss })))
     if (this.sunDirection.lengthSq() < 0.02) this.sunDirection.set(0, 1, 0)
     this.sunDirection.y = Math.max(this.sunDirection.y, 0.07)
     this.sunDirection.normalize()
     uSunDirection.value.copy(this.sunDirection)
     uSunColor.value.copy(this.sunColor)
+    const shades = this.#shades
+    shades.zenith.value.fromArray(mood.zenith)
+    shades.middle.value.fromArray(mood.middle)
+    shades.skyline.value.fromArray(mood.skyline)
+    shades.halo.value.fromArray(mood.halo)
+    shades.below.value.fromArray(mood.below)
+    shades.towards.value.set(this.sunDirection.x, this.sunDirection.z).normalize()
+    this.cloudTop.value.fromArray(mood.cloudTop)
+    this.cloudLow.value.fromArray(mood.cloudLow)
+    this.#orb.value.fromArray(mood.orb)
+    this.#orbSize.value = THREE.MathUtils.degToRad(mood.orbSize)
+    this.#moon.value = mood.moon
+    this.#stars.value = mood.stars
+    this.#aurora.value = mood.aurora
+    uShadeLow.value.setRGB(...mood.shadeLow)
+    uShadeHigh.value.setRGB(...mood.shadeHigh)
+    uCrease.value.setRGB(...mood.crease)
+    uRim.value.setRGB(...mood.rim)
+    uVivid.value = mood.vivid
+    uLift.value = mood.lift
     this.dome.position.copy(eye)
   }
-}
-
-const GRADIENTS: Record<BiomeId, [number[], number[]]> = {
-  lucas: [[0.004, 0.004, 0.005], [0.02, 0.02, 0.022]],
-  natal: [[0.03, 0.05, 0.13], [0.42, 0.25, 0.27]],
-  praia: [[0.13, 0.32, 0.8], [0.75, 0.86, 0.98]],
-  serra: [[0.2, 0.3, 0.5], [1.1, 0.78, 0.5]]
-}
-
-function paint(id: BiomeId) {
-  const [zenith, horizon] = GRADIENTS[id]
-  const rows = 128
-  const data = new Uint8Array(4 * rows * 4)
-  for (let y = 0; y < rows; y++) {
-    const t = Math.min(1, y / (rows / 2)) ** 2.2
-    for (let x = 0; x < 4; x++) {
-      for (let c = 0; c < 3; c++) {
-        const value = zenith[c] + (horizon[c] - zenith[c]) * t
-        data[(y * 4 + x) * 4 + c] = Math.round((value / (1 + value)) ** (1 / 2.2) * 255)
-      }
-      data[(y * 4 + x) * 4 + 3] = 255
-    }
-  }
-  return new THREE.DataTexture(data, 4, rows)
 }
