@@ -1,0 +1,234 @@
+import type { Camera } from 'three/webgpu'
+import type { Events } from '../core/events.ts'
+import type { BiomeId, CarState, Climate, Frame } from '../types.ts'
+import { CarVoice } from './car.ts'
+import { Decks } from './decks.ts'
+import { Life } from './life.ts'
+import { type Channel, Mixer } from './mixer.ts'
+import { type Hollow, Hollows } from './hollow.ts'
+import { face } from './place.ts'
+import { Reactions } from './reactions.ts'
+import { type ClipName, type Load, Shelf } from './shelf.ts'
+import { type PlayOptions, Voices } from './voices.ts'
+
+export type { Channel, ClipName, Hollow, PlayOptions }
+
+export interface GameAudioOptions {
+  events: Events
+  camera: Camera
+  hollows?: Hollow[]
+  context?: BaseAudioContext
+  load?: Load
+}
+
+interface Rig {
+  context: BaseAudioContext
+  mixer: Mixer
+  shelf: Shelf
+  decks: Decks
+  voices: Voices
+  car: CarVoice
+}
+
+const GESTURES = ['pointerdown', 'touchend', 'keydown'] as const
+const IGNITION = 1.05
+const DOZE = 260
+
+const fetched: Load = async (file) => {
+  for (let wait = 500; ; wait *= 4) {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}assets/audio/${file}`)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return await response.arrayBuffer()
+    } catch (error) {
+      if (wait > 2000) throw error
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
+  }
+}
+
+const open = (): BaseAudioContext | null => {
+  const Context = globalThis.AudioContext
+  if (!Context) return null
+  try {
+    return new Context({ latencyHint: 'balanced' })
+  } catch {
+    return null
+  }
+}
+
+const thrifty = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
+export class GameAudio {
+  tunnel = 0
+  #options: GameAudioOptions
+  #rig: Rig | null = null
+  #job: Promise<void> | null = null
+  #reactions: Reactions
+  #life = new Life()
+  #hollows: Hollows
+  #car: CarState | null = null
+  #volume: Record<Channel, number> = { music: 0.6, effects: 0.8 }
+  #levels: Record<BiomeId, number> = { lucas: 0, natal: 0, praia: 0, serra: 0 }
+  #muted = false
+  #started = false
+  #silent = false
+  #crank = -1
+  #doze: ReturnType<typeof setTimeout> | undefined
+  #offs: (() => void)[] = []
+
+  constructor(options: GameAudioOptions) {
+    this.#options = options
+    this.#hollows = new Hollows(options.hollows)
+    const self = this
+    this.#reactions = new Reactions(options.events, {
+      play: (name, more) => this.play(name, more),
+      onOpen: (value) => this.#rig?.mixer.duck(value),
+      car: () => this.#car,
+      get front() {
+        return self.#rig?.car.front ?? null
+      }
+    })
+    this.#offs.push(
+      options.events.on('start', () => {
+        this.#started = true
+        void this.unlock()
+      }),
+      options.events.on('travel', ({ biome }) => this.#rig?.decks.prepare(biome))
+    )
+  }
+
+  get running() {
+    return this.#rig?.context.state === 'running'
+  }
+
+  get levels() {
+    return this.#rig?.decks.levels(this.#levels) ?? this.#levels
+  }
+
+  get monitor() {
+    return this.#rig?.mixer.monitor ?? null
+  }
+
+  unlock(): Promise<void> {
+    if (this.#silent) return Promise.resolve()
+    if (this.#job) {
+      this.#wake()
+      return this.#job
+    }
+    const context = this.#options.context ?? open()
+    if (!context) {
+      this.#silent = true
+      return Promise.resolve()
+    }
+    const mixer = new Mixer(context)
+    const shelf = new Shelf(context, this.#options.load ?? fetched, thrifty())
+    const decks = new Decks(context, shelf, mixer.music, mixer.air)
+    const voices = new Voices(context, shelf, mixer.scene, mixer.signal)
+    const car = new CarVoice(context, mixer.scene)
+    this.#rig = { context, mixer, shelf, decks, voices, car }
+    mixer.setVolume('music', this.#volume.music)
+    mixer.setVolume('effects', this.#volume.effects)
+    mixer.mute(this.#muted)
+    if (this.#reactions.open) mixer.duck(true)
+    if (this.#hollows.any) mixer.prepareTunnel()
+    this.#watch(context)
+    this.#wake()
+    this.#job = Promise.all([shelf.sprites(), car.load()]).then(
+      () => undefined,
+      (error) => console.warn(`[audio] ${error}`)
+    )
+    return this.#job
+  }
+
+  update(frame: Frame, car: CarState, climate: Climate) {
+    this.#car = car
+    const rig = this.#rig
+    if (!rig) return
+    const { dt } = frame
+    const { elements } = this.#options.camera.matrixWorld
+    face(rig.context.listener, elements)
+    const tunnel = this.#hollows.update(car.position, this.tunnel, dt)
+    this.#ignite(rig, dt)
+    rig.car.resting = this.#reactions.open
+    rig.car.update(car, climate)
+    rig.decks.update(climate.weights, tunnel, dt)
+    rig.mixer.tunnel(tunnel)
+    this.#reactions.update(car, dt, this.#play)
+    this.#life.update(climate.weights, tunnel, car.position, dt, this.#play)
+  }
+
+  setVolume(channel: Channel, value: number) {
+    this.#volume[channel] = value
+    this.#rig?.mixer.setVolume(channel, value)
+  }
+
+  mute(value: boolean) {
+    this.#muted = value
+    this.#rig?.mixer.mute(value)
+    this.#wake()
+  }
+
+  play(name: ClipName, options?: PlayOptions) {
+    if (this.#rig && this.#awake(this.#rig)) this.#rig.voices.play(name, options)
+  }
+
+  dispose() {
+    clearTimeout(this.#doze)
+    this.#silent = true
+    for (const off of this.#offs) off()
+    this.#offs.length = 0
+    this.#reactions.dispose()
+    const rig = this.#rig
+    this.#rig = null
+    if (!rig) return
+    rig.voices.dispose()
+    rig.decks.dispose()
+    rig.car.dispose()
+    rig.mixer.dispose()
+    if (rig.context !== this.#options.context) void (rig.context as AudioContext).close().catch(() => {})
+  }
+
+  #play = (name: ClipName, options?: PlayOptions) => this.play(name, options)
+
+  #awake({ context }: Rig) {
+    return context.state === 'running' || context === this.#options.context
+  }
+
+  #ignite(rig: Rig, dt: number) {
+    if (!this.#started || rig.car.running) return
+    if (this.#muted) this.#crank = IGNITION
+    else if (!this.#awake(rig)) return
+    if (this.#crank < 0) {
+      if (!rig.voices.play('ignition', { through: rig.car.front, volume: 0.34 })) return
+      this.#crank = 0
+    }
+    this.#crank += dt
+    if (this.#crank > IGNITION) rig.car.running = true
+  }
+
+  #watch(context: BaseAudioContext) {
+    if (typeof document === 'undefined') return
+    const wake = () => this.#wake()
+    for (const name of GESTURES) document.addEventListener(name, wake, { capture: true, passive: true })
+    document.addEventListener('visibilitychange', wake)
+    context.addEventListener('statechange', wake)
+    this.#offs.push(() => {
+      for (const name of GESTURES) document.removeEventListener(name, wake, { capture: true })
+      document.removeEventListener('visibilitychange', wake)
+      context.removeEventListener('statechange', wake)
+    })
+  }
+
+  #wake() {
+    const rig = this.#rig
+    if (!rig || rig.context === this.#options.context) return
+    const context = rig.context as AudioContext
+    const rest = this.#muted || (typeof document !== 'undefined' && document.hidden)
+    clearTimeout(this.#doze)
+    rig.mixer.mute(rest)
+    if (rest) {
+      if (context.state === 'running') this.#doze = setTimeout(() => void context.suspend().catch(() => {}), DOZE)
+    } else if (context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => {})
+  }
+}

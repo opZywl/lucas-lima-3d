@@ -1,0 +1,53 @@
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/assets/fonts/space-grotesk.woff2') format('woff2');
+  font-weight: 300 700;
+}
+
+:root {
+  color-scheme: dark;
+  --back: #110f10;
+  --ink: #fff;
+  --meta: rgb(212 212 216 / 90%);
+  --muted: #a1a1aa;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--back); }
+body { margin: 0; color: var(--ink); font: 14px/1.4 'Space Grotesk', system-ui, sans-serif; }
+main { max-width: 1360px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; }
+
+.card { position: relative; background: var(--back); border: 1px solid #27272a; border-radius: 12px; padding: 16px; box-shadow: inset 0 0 0 2px var(--back), inset 0 0 0 3px #1f1f22, inset 0 0 60px -25px #ffffff1f; min-width: 0; }
+.wide { grid-column: span 12; }
+.half { grid-column: span 6; }
+.third { grid-column: span 4; }
+.two { grid-column: span 8; }
+
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-size: 22px; }
+h2 { font-size: 15px; margin-bottom: 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bar + .row, .row + .bar { margin-top: 10px; }
+.meta, output, td, th { font: 12px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--meta); font-variant-numeric: tabular-nums; }
+.push { margin-left: auto; }
+
+button, select { font: inherit; font-size: 13px; color: var(--ink); background: #18181b; border: 1px solid #27272a; border-radius: 8px; padding: 7px 12px; min-height: 34px; cursor: pointer; }
+button:hover { background: #232326; }
+button:active { background: #2e2e33; }
+button.solid { background: #fafafa; color: #18181b; border-color: #fafafa; font-weight: 600; }
+button[aria-pressed='true'] { background: #fafafa; color: #18181b; border-color: #fafafa; }
+:focus-visible { outline: 2px solid #a855f7; outline-offset: 2px; }
+
+label.row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 62px; gap: 10px; align-items: center; min-height: 30px; }
+label.row output { text-align: right; }
+input[type='range'] { width: 100%; accent-color: #fafafa; }
+canvas { display: block; width: 100%; border-radius: 8px; background: #0b0a0b; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--muted); font-weight: 400; }
+td, th { padding: 3px 10px 3px 0; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+
+@media (max-width: 960px) {
+  .half, .third, .two { grid-column: span 12; }
+  button, select { min-height: 44px; }
+}

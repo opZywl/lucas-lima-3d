@@ -1,0 +1,118 @@
+import { Hall } from './hall.ts'
+
+export type Channel = 'music' | 'effects'
+
+const OPEN_TONE = 19000
+const LEVELS = { music: 1, air: 0.5, scene: 1, signal: 1 }
+
+const curve = (value: number) => Math.min(1, Math.max(0, value)) ** 2
+
+export class Mixer {
+  music: GainNode
+  air: GainNode
+  scene: GainNode
+  signal: GainNode
+  #context: BaseAudioContext
+  #musicTone: BiquadFilterNode
+  #sceneTone: BiquadFilterNode
+  #musicDuck: GainNode
+  #sceneDuck: GainNode
+  #musicVolume: GainNode
+  #effectsVolume: GainNode
+  #signalVolume: GainNode
+  #send: GainNode
+  #hall: Hall | null = null
+  #master: GainNode
+  #limiter: DynamicsCompressorNode
+  #wet = 0
+  #monitor: AnalyserNode | null = null
+
+  constructor(context: BaseAudioContext) {
+    this.#context = context
+    const gain = (value: number, out: AudioNode) => {
+      const node = context.createGain()
+      node.gain.value = value
+      node.connect(out)
+      return node
+    }
+    const tone = (out: AudioNode) => {
+      const node = context.createBiquadFilter()
+      node.type = 'lowpass'
+      node.frequency.value = OPEN_TONE
+      node.Q.value = 0.5
+      node.connect(out)
+      return node
+    }
+    this.#limiter = context.createDynamicsCompressor()
+    this.#limiter.threshold.value = -8
+    this.#limiter.knee.value = 8
+    this.#limiter.ratio.value = 16
+    this.#limiter.attack.value = 0.003
+    this.#limiter.release.value = 0.2
+    this.#limiter.connect(context.destination)
+    this.#master = gain(1, this.#limiter)
+    this.#musicVolume = gain(curve(0.6), this.#master)
+    this.#effectsVolume = gain(curve(0.8), this.#master)
+    this.#signalVolume = gain(curve(0.8), this.#master)
+    this.#musicDuck = gain(1, this.#musicVolume)
+    this.#sceneDuck = gain(1, this.#effectsVolume)
+    this.#musicTone = tone(this.#musicDuck)
+    this.#sceneTone = tone(this.#sceneDuck)
+    this.music = gain(LEVELS.music, this.#musicTone)
+    this.scene = gain(LEVELS.scene, this.#sceneTone)
+    const clean = context.createBiquadFilter()
+    clean.type = 'highpass'
+    clean.frequency.value = 80
+    clean.connect(this.#sceneTone)
+    this.air = gain(LEVELS.air, clean)
+    this.signal = gain(LEVELS.signal, this.#signalVolume)
+    this.#send = context.createGain()
+    this.#send.gain.value = 0
+    this.scene.connect(this.#send)
+  }
+
+  get monitor() {
+    if (!this.#monitor) this.#limiter.connect((this.#monitor = this.#context.createAnalyser()))
+    return this.#monitor
+  }
+
+  setVolume(channel: Channel, value: number) {
+    if (channel === 'music') return this.#glide(this.#musicVolume.gain, curve(value), 0.03)
+    this.#glide(this.#effectsVolume.gain, curve(value), 0.03)
+    this.#glide(this.#signalVolume.gain, curve(value), 0.03)
+  }
+
+  mute(value: boolean) {
+    this.#glide(this.#master.gain, value ? 0 : 1, value ? 0.025 : 0.08)
+  }
+
+  duck(open: boolean) {
+    this.#glide(this.#musicDuck.gain, open ? 0.5 : 1, open ? 0.12 : 0.35)
+    this.#glide(this.#musicTone.frequency, open ? 1100 : OPEN_TONE, open ? 0.12 : 0.3)
+    this.#glide(this.#sceneDuck.gain, open ? 0.16 : 1, open ? 0.12 : 0.35)
+    this.#glide(this.#sceneTone.frequency, open ? 700 : OPEN_TONE, open ? 0.12 : 0.3)
+  }
+
+  prepareTunnel() {
+    if (this.#hall) return
+    this.#hall = new Hall(this.#context, this.#sceneTone)
+    this.#send.connect(this.#hall.input)
+  }
+
+  tunnel(amount: number) {
+    if (Math.abs(amount - this.#wet) < 0.01 && (amount > 0 || this.#wet === 0)) return
+    if (amount > 0) this.prepareTunnel()
+    if (this.#hall) this.#hall.open = amount > 0
+    this.#wet = amount
+    this.#glide(this.#send.gain, amount * 0.5, 0.1)
+  }
+
+  dispose() {
+    this.#limiter.disconnect()
+    this.#master.disconnect()
+  }
+
+  #glide(param: AudioParam, value: number, time: number) {
+    param.setTargetAtTime(value, this.#context.currentTime, time)
+  }
+}

@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Hollows } from '../src/audio/hollow.ts'
+import layout from '../shared/layout.json' with { type: 'json' }
+
+const settle = (hollows, at, asked = 0) => {
+  for (let i = 0; i < 300; i++) hollows.update(at, asked, 1 / 60)
+  return hollows.depth
+}
+const spot = ([x, y, z], lift = 0.6) => ({ x, y: y + lift, z })
+
+test('every tunnel of the island is felt in its middle and not outside its mouths', () => {
+  assert.ok(layout.tunnels.length > 0)
+  for (const { points, width } of layout.tunnels) {
+    const hollows = new Hollows(layout.tunnels)
+    const [first, last] = [points[0], points.at(-1)]
+    const middle = points[Math.floor(points.length / 2)]
+    assert.ok(settle(hollows, spot(middle)) > 0.98)
+    assert.equal(settle(hollows, spot([first[0] * 2 - points[4][0], first[1], first[2] * 2 - points[4][2]])), 0)
+    assert.equal(settle(hollows, spot([last[0] * 2 - points.at(-5)[0], last[1], last[2] * 2 - points.at(-5)[2]])), 0)
+    assert.equal(settle(hollows, spot(middle, 14)), 0)
+    assert.equal(settle(hollows, spot([middle[0] + width * 1.5, middle[1], middle[2]])), 0)
+  }
+})
+
+test('driving through a tunnel swells once and fades out without steps', () => {
+  const { points } = layout.tunnels[0]
+  const hollows = new Hollows(layout.tunnels)
+  const heard = []
+  for (let i = 1; i < points.length; i++)
+    for (let k = 0; k < 6; k++) {
+      const t = k / 6
+      heard.push(hollows.update(spot(points[i].map((value, axis) => points[i - 1][axis] + (value - points[i - 1][axis]) * t)), 0, 1 / 60))
+    }
+  const top = heard.indexOf(Math.max(...heard))
+  assert.ok(heard[top] > 0.9)
+  assert.ok(heard.every((value, i) => i === 0 || Math.abs(value - heard[i - 1]) < 0.07))
+  assert.ok(heard.slice(0, top).every((value, i) => i === 0 || value >= heard[i - 1]))
+  assert.ok(heard.slice(top).every((value, i, rest) => i === 0 || value <= rest[i - 1]))
+})
+
+test('a covered bridge can ask for less and a manual amount always counts', () => {
+  const points = [[0, 0, 0], [0, 0, 40]]
+  const hollows = new Hollows([{ width: 8, points, depth: 0.28 }])
+  assert.ok(Math.abs(settle(hollows, { x: 0, y: 1, z: 20 }) - 0.28) < 0.01)
+  assert.ok(Math.abs(settle(hollows, { x: 0, y: 1, z: 20 }, 0.7) - 0.7) < 0.01)
+  assert.equal(settle(new Hollows(), { x: 0, y: 0, z: 0 }), 0)
+})
