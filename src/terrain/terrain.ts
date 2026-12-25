@@ -13,6 +13,7 @@ const SNOW = 3
 
 interface GroundLayer {
   size: number
+  color?: [number, number, number]
 }
 
 type Coat = 'terrain' | 'cliff' | 'turf'
@@ -154,7 +155,7 @@ export class Terrain {
             const stain = upright.a.mul(0.5).add(strata.mul(0.5))
             const cool = vec3(0.7, 0.82, 0.95)
             const warm = vec3(1.02, 0.92, 0.84)
-            const calm = mix(tone.rgb, vec3(0.186, 0.169, 0.149), far.mul(0.42))
+            const calm = mix(tone.rgb, vec3(...(layers[ROCK]?.color ?? ([0.186, 0.169, 0.149] as const))), far.mul(0.42))
             const moss = smoothstep(0.42, 0.78, smooth.y.add(near.g.sub(0.45).mul(0.5))).mul(maps.snow(xz).oneMinus()).mul(0.72)
             tone.assign(vec4(mix(calm.mul(mix(cool, warm, wide.g)).mul(mix(float(0.62), float(1.34), stain)), vec3(0.062, 0.088, 0.026), moss), tone.a))
           } else if (rich) {
