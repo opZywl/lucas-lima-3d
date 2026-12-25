@@ -79,7 +79,15 @@ export const PAINTS: Record<string, Paint> = {
 
 export const OWN: Record<string, Record<string, string>> = {
   lucas: {
-    planks_dark: '#7a4660',
+    granite_rough: '#f0b494',
+    granite_black: '#7f68b4',
+    concrete_light: '#fff0dc',
+    concrete_dark: '#b07a9c',
+    concrete_panels: '#f2c8b0',
+    concrete_floor: '#f0bc9c',
+    cobble: '#e09a88',
+    plaster_white: '#fff0dc',
+    planks_dark: '#8e4658',
     planks_brown: '#b0607a',
     planks_weathered: '#a47aa8',
     log_wall: '#a45a62',

@@ -47,15 +47,15 @@ export const tone = (hex: string, gain = 1): Tone => {
 
 export const MOODS: Record<BiomeId, Mood> = {
   lucas: {
-    sun: tone('#ffb3b0', 2.7),
+    sun: tone('#ffa872', 3.3),
     shadeLow: tone('#4a2fc4', 0.62),
     shadeHigh: tone('#8f7bff', 0.62),
     crease: tone('#6a35d8'),
     rim: tone('#ff9ed8', 0.4),
     zenith: tone('#1b1259', 1),
     middle: tone('#5b35b0', 1),
-    skyline: tone('#f07fb8', 1),
-    halo: tone('#ffb877', 1.05),
+    skyline: tone('#ff8f98', 1),
+    halo: tone('#ffb45e', 1.1),
     below: tone('#3a2468', 1),
     cloudTop: tone('#ffb6cf', 1),
     cloudLow: tone('#6a46c4', 1),
