@@ -17,6 +17,8 @@ export interface Cell {
   distance: number
 }
 
+export type ToneSource = (name: Species, x: number, z: number, dice: number, warmth: number) => number
+
 export type SnowSource = Partial<Record<Species, Float32Array>> | ((x: number, z: number) => number)
 
 export interface Planted {
@@ -30,7 +32,7 @@ const hash = (x: number, z: number) => {
   return value - Math.floor(value)
 }
 
-export function plant(placements: Partial<Record<string, ArrayLike<number>>>, snow?: SnowSource): Planted {
+export function plant(placements: Partial<Record<string, ArrayLike<number>>>, snow?: SnowSource, tone: ToneSource = () => 0x88aa55): Planted {
   const names: Species[] = []
   const data: Float32Array[] = []
   const cells = new Map<number, Cell>()
@@ -58,7 +60,8 @@ export function plant(placements: Partial<Record<string, ArrayLike<number>>>, sn
       const z = source[at + 2]
       const scale = source[at + 4]
       const cover = !snow ? 0 : typeof snow === 'function' ? snow(x, z) : (snow[name]?.[from] ?? 0)
-      out.set([x, y, z, scale, source[at + 3], source[at + 5] || 1, Math.min(1, Math.max(0, cover)), hash(x, z)], i * STRIDE)
+      const dice = hash(x, z)
+      out.set([x, y, z, scale, source[at + 3], tone(name, x, z, dice, source[at + 5] || 1), Math.min(1, Math.max(0, cover)), dice], i * STRIDE)
       if (keys[from] !== last || !chunk || !cell) {
         last = keys[from]
         cell = cells.get(last) ?? { min: new Vector3(Infinity, Infinity, Infinity), max: new Vector3(-Infinity, -Infinity, -Infinity), chunks: [], distance: 0 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, If, atan, cos, cross, dFdx, dFdy, float, fract, int, length, mix, positionGeometry, positionPrevious, property, sin, smoothstep, texture, transformNormalToView, uniformArray, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Discard, Fn, If, atan, cos, cross, dFdx, dFdy, dot, float, fract, int, length, mix, positionGeometry, positionPrevious, property, sin, smoothstep, texture, transformNormalToView, uniformArray, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import table from '@shared/vegetation.json'
 import type { Ctx } from '../core/context'
 import { uSunDirection, uWind } from '../core/uniforms'
@@ -7,8 +7,9 @@ import type { Tier } from '../types'
 import { Batch, STRIDE } from './batch'
 import type { Cell, Chunk, Planted } from './cells'
 import type { Atlas } from './library'
-import { LeafMaterial, glowColor, throughLeaf } from './light'
-import { grain, place, reachOf, trait, uEye } from './nodes'
+import { LeafMaterial, glowColor } from './light'
+import { grain, place, reachOf, trait, uEye, unpackTone } from './nodes'
+import { SNOW } from './surface'
 import { SPECIES, type Group, type Species } from './species'
 import { gust } from './wind'
 
@@ -43,7 +44,7 @@ export class Horizon {
     return new Horizon(ctx, planted, names, sheet, { color, normal }, limits, view)
   }
 
-  private constructor(ctx: Ctx, planted: Planted, names: Species[], sheet: Sheet, atlas: Atlas, limits: (name: Species) => Limits, view: number) {
+  private constructor(ctx: Ctx, planted: Planted, names: Species[], sheet: Sheet, atlas: Atlas & { normal: THREE.Texture }, limits: (name: Species) => Limits, view: number) {
     names.forEach((name, i) => this.#index.set(name, i))
     const total = planted.names.reduce((sum, name, i) => sum + (this.#index.has(name) ? planted.data[i].length / STRIDE : 0), 0)
     this.#far = new Batch(total)
@@ -65,6 +66,7 @@ export class Horizon {
     const vUv: any = varyingProperty('vec4', 'vFarUv')
     const vTurn: any = varyingProperty('vec4', 'vFarTurn')
     const vLook: any = varyingProperty('vec4', 'vFarLook')
+    const vTone: any = varyingProperty('vec3', 'vFarTone')
 
     const card = (sun: boolean) =>
       (Fn as any)((builder: any) => {
@@ -108,7 +110,8 @@ export class Horizon {
           const shown = smoothstep(more.y, more.z, distance).toVar()
           const lost = smoothstep(view * 0.86, view, length(place.xyz.sub(uEye)))
           vTurn.assign(vec4(sa, ca, st, ct))
-          vLook.assign(vec4(fract(turn), shown.mul(lost.oneMinus()), trait.y, more.w))
+          vLook.assign(vec4(fract(turn), shown.mul(lost.oneMinus()), (snowy as any).select(float(1), float(0)), more.w))
+          vTone.assign(unpackTone(trait.y))
           point.assign((shown.lessThan(0.004) as any).select(middle, point))
           if (builder.needsPreviousData?.()) positionPrevious.assign(point)
         }
@@ -131,9 +134,13 @@ export class Horizon {
       const other = fract(speck.mul(9.37).add(0.41))
       coordinate.assign((other.lessThan(smoothstep(0.28, 0.72, vLook.x)) as any).select(vUv.zw, vUv.xy))
       const texel = read(atlas.color).toVar()
-      const warm = vLook.z.sub(1).toVar()
-      const tone = texel.rgb.mul(vec3(warm.mul(0.62).add(1), warm.mul(0.34).add(1), warm.mul(-0.3).add(1))).toVar()
-      glowColor.assign(throughLeaf(tone, vec3(0.95, 1.2, 0.4)).mul(vLook.w).mul(0.8))
+      const light = dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722)).toVar()
+      const middle = dot((texture as any)(atlas.color, coordinate).level(4).rgb, vec3(0.2126, 0.7152, 0.0722)).max(0.01)
+      const high = texel.r.max(texel.g).max(texel.b)
+      const low = texel.r.min(texel.g).min(texel.b)
+      const white = smoothstep(0.5, 0.75, low.div(high.max(0.01))).mul(smoothstep(0.1, 0.28, light)).mul(vLook.z)
+      const tone = mix(vTone.mul(mix(float(1), light.div(middle).clamp(0.4, 1.7), 0.45)), SNOW, white).toVar()
+      glowColor.assign(tone.mul(vLook.w).mul(0.6).mul(white.oneMinus()))
       return vec4(tone, texel.a)
     })()
     material.normalNode = (Fn as any)(() => {

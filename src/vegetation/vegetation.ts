@@ -3,7 +3,7 @@ import type { Ctx } from '../core/context'
 import { uFocus } from '../core/uniforms'
 import type { Frame, Tier } from '../types'
 import { Batch, STRIDE } from './batch'
-import { CELL, View, plant, type Cell, type Planted, type SnowSource } from './cells'
+import { CELL, View, plant, type Cell, type Planted, type SnowSource, type ToneSource } from './cells'
 import { Horizon } from './horizon'
 import { PlantLibrary } from './library'
 import { bandOf, barkMaterial, leafMaterial, shadowMaterial, type PlantLook } from './materials'
@@ -15,6 +15,7 @@ export type { Placements }
 
 export interface VegetationOptions {
   snow?: SnowSource
+  tone?: ToneSource
   viewDistance?: number
 }
 
@@ -56,7 +57,7 @@ export class Vegetation {
   #size = new THREE.Vector2()
 
   static async create(ctx: Ctx, placements: Placements, options: VegetationOptions = {}): Promise<Vegetation> {
-    const planted = plant(placements, options.snow)
+    const planted = plant(placements, options.snow, options.tone)
     const groups = [...new Set(planted.names.map((name) => SPECIES[name].group))]
     const library = await PlantLibrary.create(ctx, groups)
     const detail = DETAIL[ctx.quality.tier]

@@ -50,6 +50,7 @@ export interface PhysicsPart {
   before?(dt: number): void
   after?(dt: number): void
   frame?(alpha: number, dt: number): void
+  blast?(at: Vec, radius: number, power: number): void
 }
 
 export class Physics {
@@ -216,6 +217,11 @@ export class Physics {
 
   kick(id: string | number, x: number, y: number, z: number) {
     this.dynamics.kick(this.dynamics.find(id), { x, y, z })
+  }
+
+  blast(at: Vec, radius: number, power: number) {
+    this.dynamics.blast(at, radius, power)
+    for (const part of this.#parts) part.blast?.(at, radius, power)
   }
 
   reset(id: string | number) {

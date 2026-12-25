@@ -56,10 +56,10 @@ export async function bake(query: URLSearchParams) {
       const amount = snow ? float(0.86) : null
       let tone: any
       let alpha: any = float(1)
-      if (group === 'bark') tone = barkSurface({ map: library.bark.color, layer: int(paint.w.mul(8).add(0.5)), bump: bent, paint, tint: float(1), snow: amount, lee: bent.x.mul(-0.92).sub(bent.z.mul(0.4)) }).tone
+      if (group === 'bark') tone = barkSurface({ map: library.bark.color, layer: int(paint.w.mul(8).add(0.5)), bump: bent, paint, snow: amount, lee: bent.x.mul(-0.92).sub(bent.z.mul(0.4)) }).tone
       else {
         const side = facet(point).toVar()
-        const made = leafSurface({ map: library.atlases[group as 'conifer'].color, side, bent, paint, tint: float(1), snow: amount, turned: group === 'broadleaf' ? (facet(positionView) as any).z.abs() : null, hold: float(hold) })
+        const made = leafSurface({ map: library.atlases[group as 'conifer'].color, side, bent, paint, snow: amount, turned: group === 'broadleaf' ? (facet(positionView) as any).z.abs() : null, hold: float(hold), tint: vec3(0.3, 0.5, 0.2) })
         tone = made.tone
         alpha = made.alpha
       }

@@ -24,10 +24,9 @@ export interface GrassField {
   nodes: GrassNodes
 }
 
-const GREEN = vec3(0.092, 0.138, 0.03)
-const STRAW = vec3(0.26, 0.205, 0.085)
-const DUNE = vec3(0.235, 0.25, 0.115)
-const FROST = vec3(0.62, 0.66, 0.72)
+const GREEN = vec3(0.24, 0.48, 0.08)
+const DUNE = vec3(0.62, 0.6, 0.18)
+const FROST = vec3(0.86, 0.93, 1)
 const STALK = 0.9
 
 const limits: any = (uniform(new THREE.Vector4()) as any).onObjectUpdate(({ object }: any) => object.userData.limits)
@@ -152,7 +151,7 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
     const across = normalize(mix(turned, flat, (bloom as any).select(float(0.94), shape.w))).toVar()
     const thin = reach.mul(uZoom).mul(0.00105)
     const wide = max(shape.y.mul(mix(float(0.7), float(1.25), each(11))).mul(mix(float(1), float(0.72), beach)), thin).mul(smoothstep(0, 0.35, grown))
-    const flower = (hue.greaterThan(0.3) as any).select(vec3(0.72, 0.7, 0.62), (hue.greaterThan(-0.35) as any).select(vec3(0.78, 0.5, 0.045), vec3(0.42, 0.13, 0.5))).toVar()
+    const flower = (hue.greaterThan(0.3) as any).select(vec3(0.95, 0.9, 0.86), (hue.greaterThan(-0.35) as any).select(vec3(1, 0.62, 0.05), vec3(0.72, 0.2, 0.85))).toVar()
     if (heads) {
       const tilt = normalize(look.mul(0.5).add(vec3(each(17).sub(0.5).mul(0.8), 0.7, each(18).sub(0.5).mul(0.8)))).toVar()
       const right = normalize((cross as any)(vec3(0, 1, 0), tilt)).toVar()
@@ -175,16 +174,15 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
 
     const straw = clamp(dry.add(each(12).mul(0.5).sub(0.28)).add(t.mul(0.16)) as any, 0 as any, 1 as any)
     const plain = ground.color ? ground.color(root) : GREEN
-    const tint = mix(plain, STRAW, straw.mul(0.8)).toVar()
-    tint.assign(mix(tint, DUNE, beach.mul(0.85)))
-    tint.assign(mix(tint, STRAW.mul(0.82), snow.mul(0.86)))
-    tint.mulAssign(mix(float(0.78), float(1.3), each(13)))
+    const tint = mix(plain, plain.mul(vec3(1.3, 1.02, 0.7)), straw.mul(0.7)).toVar()
+    tint.assign(mix(tint, DUNE, beach.mul(0.8)))
+    tint.mulAssign(mix(float(0.92), float(1.1), each(13)))
     tint.mulAssign(vec3(1, 1, 1).add(vec3(0.16, 0.02, -0.12).mul(wave.sub(0.5))))
-    const shine = mix(float(0.4), float(1.32), smoothstep(0, 0.92, t)).mul(mix(float(1), float(0.86), lying))
+    const shine = mix(vec3(0.86, 0.84, 0.94), vec3(1.26, 1.24, 1.02), smoothstep(0.1, 1, t)).mul(mix(float(1), float(0.9), lying))
     const frost = snow.mul(smoothstep(0.45, 0, t).mul(0.85).add(smoothstep(0.7, 1, t).mul(0.35)))
     const grassy = mix(tint.mul(shine), FROST, frost.clamp(0, 1))
     vTone.assign(vec4((bloom.and(t.greaterThan(0.91)) as any).select(flower, grassy), 1))
-    vInfo.assign(vec3(t, snow, mix(float(0.42), float(1), smoothstep(0, 0.7, t))))
+    vInfo.assign(vec3(t, snow, mix(float(0.75), float(1), smoothstep(0, 0.6, t))))
     const placed = (grown.lessThan(0.01) as any).select(base.sub(vec3(0, 4, 0)), world)
     if (builder.needsPreviousData?.()) positionPrevious.assign(placed)
     return placed
@@ -207,7 +205,7 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
     return material
   }
   material.colorNode = (Fn as any)(() => {
-    glowColor.assign(vTone.rgb.mul(vec3(1.25, 1.5, 0.5)).mul(vInfo.x.mul(0.8).add(0.1)).mul(vInfo.y.oneMinus()))
+    glowColor.assign(vTone.rgb.mul(vInfo.x.mul(0.7).add(0.1)).mul(vInfo.y.oneMinus()))
     return vTone
   })()
   material.normalNode = (transformNormalToView as any)(vNormal.normalize())

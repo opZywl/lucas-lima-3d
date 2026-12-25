@@ -1,5 +1,5 @@
 import { Vector2, Vector3, Vector4 } from 'three/webgpu'
-import { attribute, cos, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, length, max, normalize, screenCoordinate, sin, smoothstep, uniform, varyingProperty, vec2, vec3 } from 'three/tsl'
+import { attribute, cos, cross, dFdx, dFdy, dot, float, floor, fract, inverseSqrt, length, max, normalize, pow, screenCoordinate, sin, smoothstep, uniform, varyingProperty, vec2, vec3 } from 'three/tsl'
 
 export const uEye = uniform(new Vector3())
 export const uZoom = uniform(1)
@@ -17,6 +17,13 @@ export const vNormal: any = varyingProperty('vec3', 'vPlantNormal')
 export const vTrait: any = varyingProperty('vec4', 'vPlantTrait')
 export const vPaint: any = varyingProperty('vec4', 'vPlantPaint')
 export const vShow: any = varyingProperty('vec2', 'vPlantShow')
+
+export const unpackTone = (code: any): any => {
+  const r = (floor as any)(code.div(65536)).toVar()
+  const rest = code.sub(r.mul(65536)).toVar()
+  const g = (floor as any)(rest.div(256)).toVar()
+  return (pow as any)(vec3(r, g, rest.sub(g.mul(256))).div(255), vec3(2.2))
+}
 
 export const spin = (v: any, yaw: any) => {
   const c = cos(yaw)

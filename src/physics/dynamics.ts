@@ -284,6 +284,20 @@ export class Dynamics {
     body.applyImpulse(impulse, true)
   }
 
+  blast(at: Vec, radius: number, power: number) {
+    for (let index = 0; index < this.bodies.length; index++) {
+      const s = index * POSE
+      const x = this.#after[s] - at.x
+      const y = this.#after[s + 1] - at.y
+      const z = this.#after[s + 2] - at.z
+      const away = Math.sqrt(x * x + z * z)
+      if (away > radius || Math.abs(y) > radius) continue
+      const force = power * (1 - away / radius) * this.masses[index]
+      const flat = Math.max(away, 0.3)
+      this.kick(index, { x: (x / flat) * force * 0.7, y: force, z: (z / flat) * force * 0.7 })
+    }
+  }
+
   strayed(index: number) {
     const s = index * POSE
     const x = this.#after[s] - this.#home[s]

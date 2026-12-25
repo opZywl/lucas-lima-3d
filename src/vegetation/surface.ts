@@ -1,7 +1,8 @@
 import type { Texture } from 'three/webgpu'
-import { float, mix, smoothstep, texture, uv, vec3 } from 'three/tsl'
+import { dot, float, mix, smoothstep, texture, uv, vec3 } from 'three/tsl'
 
-export const SNOW: any = vec3(0.82, 0.87, 0.95)
+export const SNOW: any = vec3(0.86, 0.93, 1)
+const LUMA = vec3(0.2126, 0.7152, 0.0722)
 
 export interface LeafInput {
   map: Texture
@@ -18,12 +19,12 @@ export function leafSurface({ map, side, bent, paint, tint, snow, turned, hold }
   const atlas = (texture as any)(map)
   const texel = atlas.sample(uv()).toVar()
   const ao = paint.x
-  const warm = tint.sub(1).toVar()
   const branch = paint.z.sub(0.5)
-  const tone = texel.rgb.mul(vec3(warm.mul(0.62).add(1), warm.mul(0.34).add(1), warm.mul(-0.3).add(1))).mul(branch.mul(0.46).add(1)).toVar()
-  tone.mulAssign(mix(float(0.6), float(1.1), smoothstep(0.05, 0.95, paint.w)))
-  tone.mulAssign(mix(float(1), float(0.72), smoothstep(0.55, -0.65, side.y)))
-  tone.mulAssign(mix(float(0.42), float(1), smoothstep(0.02, 0.72, ao)))
+  const middle = dot(atlas.sample(uv()).bias(6).rgb, LUMA).max(0.01)
+  const veins = dot(texel.rgb, LUMA).div(middle).clamp(0.4, 1.8)
+  const tone = tint.mul(mix(float(1), veins, 0.3)).mul(branch.mul(0.26).add(1)).toVar()
+  tone.mulAssign(mix(vec3(0.66, 0.58, 0.86), vec3(1.12, 1.1, 0.98), smoothstep(0.1, 0.9, paint.w)))
+  tone.mulAssign(mix(vec3(0.62, 0.54, 0.82), vec3(1), smoothstep(0.05, 0.7, ao)))
   const alpha = texel.a.toVar()
   const cover = float(0).toVar()
   if (snow) {
@@ -44,14 +45,13 @@ export interface BarkInput {
   layer: any
   bump: any
   paint: any
-  tint: any
   snow: any | null
   lee: any
 }
 
-export function barkSurface({ map, layer, bump, paint, tint, snow, lee }: BarkInput) {
-  const texel = (texture as any)(map).sample(uv()).depth(layer)
-  const tone = texel.rgb.mul(tint.sub(1).mul(0.5).add(1)).mul(mix(float(0.5), float(1), paint.x)).toVar()
+export function barkSurface({ map, layer, bump, paint, snow, lee }: BarkInput) {
+  const texel = (texture as any)(map).sample(uv()).depth(layer).bias(1.6)
+  const tone = texel.rgb.mul(vec3(1.5, 1.16, 1.12)).mul(mix(vec3(0.62, 0.54, 0.82), vec3(1), paint.x)).toVar()
   const cover = float(0).toVar()
   if (snow) {
     cover.assign(smoothstep(0.42, 0.74, bump.y.mul(0.8).add(lee.mul(0.34)).add(snow.mul(0.42)).sub(texel.g.mul(0.5))).mul(smoothstep(0, 0.12, snow)))

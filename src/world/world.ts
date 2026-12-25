@@ -1,21 +1,27 @@
 import * as THREE from 'three/webgpu'
 import { smoothstep, texture } from 'three/tsl'
 import { GameAudio } from '../audio/audio'
+import { Blast } from '../blast/blast'
 import { CameraRig } from '../camera/rig'
 import { CarVisual } from '../car/visual'
 import { Content } from '../content/content'
 import { Engine } from '../core/engine'
 import type { Events } from '../core/events'
+import { tempo } from '../core/tempo'
 import { saveTier } from '../core/quality'
 import { uTime } from '../core/uniforms'
 import { Game } from '../game/game'
+import { Happenings } from '../happenings/happenings'
 import type { Input } from '../input/input'
 import { People } from '../people/people'
 import type { PeoplePlan, PoseId } from '../people/types'
 import { Vehicle, type Spot } from '../physics/vehicle'
 import { Physics } from '../physics/world'
+import { Progress } from '../progress/progress'
 import { BIOMES, type BiomeId, type Frame, type Portfolio, type Text, type Tier } from '../types'
+import { leafTone } from '../core/palette'
 import { PAINT } from '../terrain/maps'
+import { turfTone } from '../terrain/terrain'
 import { worldFromLayout, type Ui } from '../ui/ui'
 import { Grass } from '../vegetation/grass'
 import { loadPlacements, mergePlacements } from '../vegetation/placements'
@@ -73,6 +79,9 @@ export class World {
   grass: Grass | null = null
   content: Content | null = null
   weather: Weather | null = null
+  blast: Blast | null = null
+  progress: Progress | null = null
+  happenings: Happenings | null = null
   whole: Promise<void> = Promise.resolve()
   started = false
   paused = false
@@ -160,7 +169,7 @@ export class World {
     const { ctx, ground, maps, layout } = engine
     const wild = await loadPlacements(ctx)
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...[...this.regions.data.values()].map((data) => data.plants))
-    const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z) })
+    const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z), tone: (name, x, z, dice, warmth) => leafTone(engine.climate.lean(x, z, dice), name, (dice * 7.31) % 1, warmth) })
     await engine.enter(plants.group)
     this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
@@ -168,7 +177,7 @@ export class World {
     this.grass = await Grass.create(ctx, {
       heightTexture: maps.height,
       worldSize: layout.size,
-      nodes: { height: maps.heightAt, normal: (xz) => maps.normalAt(xz), density: layer(PAINT.c, 'b'), snow: layer(PAINT.sky, 'b'), beach: layer(PAINT.b, 'g'), dry: (xz) => smoothstep(0.42, 0.78, (texture as any)(maps.noise, xz.div(217)).level(0).g).mul(0.4) },
+      nodes: { color: (xz) => turfTone(maps.climate(xz), (texture as any)(maps.noise, xz.div(31)).level(0).r, (texture as any)(maps.noise, xz.div(217)).level(0).r), height: maps.heightAt, normal: (xz) => maps.normalAt(xz), density: layer(PAINT.c, 'b'), snow: layer(PAINT.sky, 'b'), beach: layer(PAINT.b, 'g'), dry: (xz) => smoothstep(0.42, 0.78, (texture as any)(maps.noise, xz.div(217)).level(0).g).mul(0.4) },
       occupied: (x, z) => ground.grass(x, z) > 0.04
     })
   }
@@ -201,8 +210,21 @@ export class World {
     await regions.invite((biome) => content.add(biome))
   }
 
+  async #join<T extends Part & { group: THREE.Object3D }>(part: Promise<T>) {
+    const made = await part
+    await this.engine.enter(made.group)
+    this.parts.push(made)
+    return made
+  }
+
+  async #play() {
+    this.progress = await this.#join(Progress.create(this))
+    this.blast = await this.#join(Blast.create(this))
+    this.happenings = await this.#join(Happenings.create(this))
+  }
+
   async #finish() {
-    const steps = { weather: () => this.#furnish(), plants: () => this.#plant(), roads: () => this.regions.load('caminhos'), people: () => this.#populate() }
+    const steps = { weather: () => this.#furnish(), play: () => this.#play(), plants: () => this.#plant(), roads: () => this.regions.load('caminhos'), people: () => this.#populate() }
     for (const [name, step] of Object.entries(steps)) {
       try {
         await step()
@@ -397,7 +419,7 @@ export class World {
     timer.connect(document)
     renderer.setAnimationLoop(() => {
       timer.update()
-      this.engine.step(Math.min(timer.getDelta(), 0.05))
+      this.engine.step(tempo.step(Math.min(timer.getDelta(), 0.05)))
     })
     addEventListener('resize', () => this.engine.resize())
     this.whole = this.#finish()

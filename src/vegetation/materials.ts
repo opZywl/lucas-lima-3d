@@ -2,13 +2,12 @@ import * as THREE from 'three/webgpu'
 import { Discard, Fn, If, dot, float, int, mix, normalGeometry, positionGeometry, positionPrevious, positionWorld, property, texture, transformNormalToView, uv, vec3, vec4 } from 'three/tsl'
 import { uWet, uWind } from '../core/uniforms'
 import type { Atlas } from './library'
-import { LeafMaterial, glowColor, throughLeaf } from './light'
-import { detailNormal, facet, grain, motion, paint, place, reachOf, showing, spin, trait, uEye, vNormal, vPaint, vShow, vTrait } from './nodes'
+import { LeafMaterial, glowColor } from './light'
+import { facet, grain, motion, paint, place, reachOf, showing, spin, trait, uEye, unpackTone, vNormal, vPaint, vShow, vTrait } from './nodes'
 import type { Group } from './species'
 import { barkSurface, leafSurface } from './surface'
 import { brush, gust, swing } from './wind'
 
-const GLOW: Record<Group, [number, number, number]> = { conifer: [0.62, 0.86, 0.3], broadleaf: [1.1, 1.36, 0.42], tropical: [1.08, 1.3, 0.4] }
 const ROUGH: Record<Group, number> = { conifer: 0.72, broadleaf: 0.56, tropical: 0.46 }
 
 const scratch = (type: string, name: string): any => property(type as any, name)
@@ -28,7 +27,7 @@ export const standing = (push: boolean, shaded: boolean) =>
     if (push) world.addAssign(brush(turned, root, paint.y))
     if (shaded) {
       vNormal.assign(spin(normalGeometry, trait.x))
-      vTrait.assign(trait)
+      vTrait.assign(vec4(unpackTone(trait.y), trait.z))
       vPaint.assign(paint)
       vShow.assign(showing(reachOf(root, scale)))
       const gone = vShow.x.lessThan(0.004).or(vShow.y.greaterThan(0.996))
@@ -57,23 +56,19 @@ export function leafMaterial(group: Group, atlas: Atlas, look: PlantLook, push: 
     cutout()
     const side = facet(positionWorld).toVar()
     const turned = group === 'broadleaf' ? dot(side, uEye.sub(positionWorld).normalize()).abs() : null
-    const { tone, alpha, cover } = leafSurface({ map: atlas.color, side, bent: vNormal, paint: vPaint, tint: vTrait.y, snow: look.snow ? vTrait.z : null, turned, hold: motion.w })
+    const { tone, alpha, cover } = leafSurface({ map: atlas.color, side, bent: vNormal, paint: vPaint, tint: vTrait.rgb, snow: look.snow ? vTrait.w : null, turned, hold: motion.w })
     covered.assign(cover)
-    const glow = throughLeaf(tone, vec3(...GLOW[group])).mul(mix(float(0.35), float(1), vPaint.x))
+    const glow = tone.mul(mix(float(0.4), float(1), vPaint.x))
     glowColor.assign(look.snow ? glow.mul(cover.mul(-0.9).add(1)) : glow)
     return vec4(tone, alpha)
   })()
   material.normalNode = (Fn as any)(() => {
     const base = vNormal
-    if (!look.detail) return (transformNormalToView as any)(base.normalize())
-    const map = (texture as any)(atlas.normal).sample(uv())
-    const x = map.r.mul(2).sub(1).mul(1.5)
-    const y = map.a.mul(2).sub(1).mul(1.5)
-    return (transformNormalToView as any)(detailNormal(base, positionWorld, uv(), x, y))
+    return (transformNormalToView as any)(base.normalize())
   })()
   const matte = mix(float(ROUGH[group]), float(0.3), (uWet as any).mul(0.6))
   material.roughnessNode = look.snow ? mix(matte, float(0.8), covered) : matte
-  material.aoNode = mix(float(0.16), float(1), vPaint.x)
+  material.aoNode = mix(float(0.3), float(1), vPaint.x)
   return material
 }
 
@@ -86,12 +81,9 @@ export function barkMaterial(atlas: Atlas, look: PlantLook) {
   const bump: any = scratch('vec3', 'plantFacing')
   material.colorNode = (Fn as any)(() => {
     cutout()
-    if (look.detail) {
-      const map = (texture as any)(atlas.normal).sample(uv()).depth(layer).toVar()
-      bump.assign(detailNormal(vNormal, positionWorld, uv(), map.r.mul(2).sub(1).mul(1.2), map.a.mul(2).sub(1).mul(1.2)))
-    } else bump.assign(vNormal.normalize())
+    bump.assign(vNormal.normalize())
     const lee = dot(bump.xz, (uWind as any).xz.normalize()).negate()
-    const { tone } = barkSurface({ map: atlas.color, layer, bump, paint: vPaint, tint: vTrait.y, snow: look.snow ? vTrait.z : null, lee })
+    const { tone } = barkSurface({ map: atlas.color, layer, bump, paint: vPaint, snow: look.snow ? vTrait.w : null, lee })
     return vec4(tone, 1)
   })()
   material.normalNode = (transformNormalToView as any)(bump)

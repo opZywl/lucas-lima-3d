@@ -188,6 +188,18 @@ export interface GameEvents {
   goal: { count: number }
   jump: { meters: number; seconds: number; record: boolean }
   strike: { pins: number }
+  crash: { force: number; speed: number; position: THREE.Vector3 }
+  wreck: { position: THREE.Vector3 }
+  repaired: void
+  hop: void
+  lowrider: { up: boolean }
+  flip: { kind: 'front' | 'back' | 'side'; turns: number }
+  turtle: { seconds: number }
+  boom: { position: THREE.Vector3; radius: number; source: string; car: boolean }
+  topple: { set: string; down: number; total: number }
+  place: { id: string; found: number; total: number }
+  happening: { id: string; state: 'soon' | 'start' | 'end' | 'won' | 'lost' }
+  unlock: { id: string }
   erase: void
   toast: { text: Text; detail?: Text }
 }

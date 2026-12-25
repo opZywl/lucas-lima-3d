@@ -41,23 +41,23 @@ interface Belt {
 
 const RINGS: Record<Tier, Ring[]> = {
   low: [
-    { patch: 4, side: 9, blades: 4, joints: 2, from: 0, to: 11, height: 0.34, width: 0.026, spread: 0.62, facing: 0.5 },
-    { patch: 8, side: 9, blades: 3, joints: 1, from: 11, to: 34, height: 0.36, width: 0.06, spread: 0.55, facing: 0.85 }
+    { patch: 4, side: 9, blades: 3, joints: 2, from: 0, to: 11, height: 0.4, width: 0.062, spread: 0.62, facing: 0.5 },
+    { patch: 8, side: 9, blades: 2, joints: 1, from: 11, to: 34, height: 0.44, width: 0.12, spread: 0.55, facing: 0.85 }
   ],
   medium: [
-    { patch: 4, side: 14, blades: 5, joints: 2, from: 0, to: 14, height: 0.34, width: 0.021, spread: 0.6, facing: 0.42 },
-    { patch: 8, side: 13, blades: 4, joints: 1, from: 14, to: 38, height: 0.36, width: 0.044, spread: 0.55, facing: 0.8 },
-    { patch: 16, side: 13, blades: 3, joints: 1, from: 38, to: 78, height: 0.38, width: 0.1, spread: 0.5, facing: 1 }
+    { patch: 4, side: 14, blades: 3, joints: 2, from: 0, to: 14, height: 0.4, width: 0.058, spread: 0.6, facing: 0.42 },
+    { patch: 8, side: 13, blades: 3, joints: 1, from: 14, to: 38, height: 0.42, width: 0.09, spread: 0.55, facing: 0.8 },
+    { patch: 16, side: 13, blades: 2, joints: 1, from: 38, to: 78, height: 0.46, width: 0.19, spread: 0.5, facing: 1 }
   ],
   high: [
-    { patch: 4, side: 19, blades: 6, joints: 3, from: 0, to: 17, height: 0.34, width: 0.017, spread: 0.62, facing: 0.36 },
-    { patch: 8, side: 18, blades: 5, joints: 2, from: 17, to: 46, height: 0.36, width: 0.034, spread: 0.55, facing: 0.75 },
-    { patch: 16, side: 17, blades: 4, joints: 1, from: 46, to: 108, height: 0.38, width: 0.085, spread: 0.5, facing: 1 }
+    { patch: 4, side: 19, blades: 4, joints: 3, from: 0, to: 17, height: 0.4, width: 0.05, spread: 0.62, facing: 0.36 },
+    { patch: 8, side: 18, blades: 4, joints: 2, from: 17, to: 46, height: 0.42, width: 0.074, spread: 0.55, facing: 0.75 },
+    { patch: 16, side: 17, blades: 3, joints: 1, from: 46, to: 108, height: 0.46, width: 0.15, spread: 0.5, facing: 1 }
   ],
   ultra: [
-    { patch: 4, side: 23, blades: 7, joints: 4, from: 0, to: 20, height: 0.34, width: 0.0155, spread: 0.62, facing: 0.34 },
-    { patch: 8, side: 22, blades: 5, joints: 2, from: 20, to: 58, height: 0.36, width: 0.03, spread: 0.55, facing: 0.75 },
-    { patch: 16, side: 20, blades: 4, joints: 1, from: 58, to: 140, height: 0.38, width: 0.08, spread: 0.5, facing: 1 }
+    { patch: 4, side: 23, blades: 4, joints: 3, from: 0, to: 20, height: 0.4, width: 0.05, spread: 0.62, facing: 0.34 },
+    { patch: 8, side: 22, blades: 4, joints: 2, from: 20, to: 58, height: 0.42, width: 0.07, spread: 0.55, facing: 0.75 },
+    { patch: 16, side: 20, blades: 3, joints: 1, from: 58, to: 140, height: 0.46, width: 0.14, spread: 0.5, facing: 1 }
   ]
 }
 
