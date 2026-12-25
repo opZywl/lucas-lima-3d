@@ -105,7 +105,10 @@ export class Pipeline {
     const graded = (Fn as any)(() => {
       const base = display.rgb.toVar()
       const grey = dot(base, vec3(0.2126, 0.7152, 0.0722))
-      const colour = mix(vec3(grey), base, this.#saturation).mul(mix(this.#tint as any, vec3(1), smoothstep(0.62, 0.96, grey)))
+      const purple = smoothstep(0.03, 0.2, min(base.r, base.b).sub(base.g))
+      const green = smoothstep(0.12, 0.4, base.g.sub(max(base.r, base.b)))
+      const vivid = mix(this.#saturation, max(this.#saturation, float(1.4)), max(purple, green))
+      const colour = mix(vec3(grey), base, vivid).mul(mix(this.#tint as any, vec3(1), smoothstep(0.62, 0.96, grey)))
       const punchy = colour.sub(0.5).mul(this.#contrast).add(0.5)
       const reach = length(screenUV.sub(0.5).mul(vec2(1.05, 1.2)))
       const shaded = punchy.mul(float(1).sub(smoothstep(0.35, 0.95, reach).mul(this.#vignette)))

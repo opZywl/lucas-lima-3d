@@ -33,6 +33,7 @@ export interface MaterialOptions {
 }
 
 export const LIGHT_RANGE = 8
+const VIVID = 1.7
 export const SPECS = table as unknown as Record<string, MaterialSpec>
 
 export class Materials {
@@ -88,6 +89,12 @@ export class Materials {
     return material
   }
 
+  #power(spec: MaterialSpec) {
+    const { r, g, b } = new THREE.Color(spec.emissive)
+    const vivid = Math.max(r, g, b) - Math.min(r, g, b) > 0.75
+    return vivid ? Math.min(spec.power ?? 1, VIVID) : (spec.power ?? 1)
+  }
+
   #solid(spec: MaterialSpec, options: MaterialOptions) {
     const material = new THREE.MeshStandardNodeMaterial()
     material.userData.baked = !!options.light
@@ -106,7 +113,7 @@ export class Materials {
       rough = spec.rough === undefined ? arm.g : mix(arm.g, float(spec.rough), 0.7)
       metal = spec.metal ? arm.b.max(0.6).mul(spec.metal) : float(0)
       shade = arm.r
-      material.normalNode = (normalMap as any)((texture as any)(n, at))
+      material.normalNode = (normalMap as any)((texture as any)(n, at), vec2(1, -1))
     } else if (!spec.emissive) {
       tone = tone.mul(mix(float(0.94), float(1.05), mottled))
       rough = clamp(rough.add(mottled.sub(0.5).mul(0.12)), 0.02, 1)
@@ -128,7 +135,7 @@ export class Materials {
       if (options.light) glow = tone.mul(light.rgb.mul(light.rgb)).mul(LIGHT_RANGE)
     }
     if (spec.emissive) {
-      const power = spec.lit === 'night' ? smoothstep(0.12, 0.6, uNight).mul(spec.power ?? 1) : float(spec.power ?? 1)
+      const power = spec.lit === 'night' ? smoothstep(0.12, 0.6, uNight).mul(this.#power(spec)) : float(this.#power(spec))
       const cell = floor(positionWorld.xz.mul(0.62)).add(floor(positionWorld.y.mul(0.4)).mul(17))
       const variety = spec.lit === 'night' && spec.power! < 5 ? mix(float(0.28), float(1.25), (hash as any)(cell.x.mul(13.1).add(cell.y.mul(71.7)))) : float(1)
       glow = glow.add((color as any)(spec.emissive).mul(power).mul(variety))
