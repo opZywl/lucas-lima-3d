@@ -9,25 +9,28 @@ const NEAR_ONLY = 520
 
 export class Regions {
   readonly data = new Map<string, BiomeData>()
-  readonly guests: Guest[] = []
+  readonly #guests: Guest[] = []
+  readonly #open: Biome[] = []
   readonly ready = new Set<string>()
   #engine: Engine
-  #physics: Physics
   #jobs = new Map<string, Promise<Biome | null>>()
   #busy = false
   #clock = 0
 
   static async create(engine: Engine, physics: Physics) {
-    const regions = new Regions(engine, physics)
+    const regions = new Regions(engine)
     const { assets } = engine.ctx
     const ids = await assets.json<string[]>('biomes/index.json').catch(() => [] as string[])
-    await Promise.all(ids.map(async (id) => regions.data.set(id, await assets.json<BiomeData>(`biomes/${id}.json`))))
+    const packs = await Promise.all(ids.map((id) => assets.json<BiomeData>(`biomes/${id}.json`)))
+    for (const data of packs) {
+      regions.data.set(data.id, data)
+      physics.addStatics(data.colliders)
+    }
     return regions
   }
 
-  private constructor(engine: Engine, physics: Physics) {
+  private constructor(engine: Engine) {
     this.#engine = engine
-    this.#physics = physics
   }
 
   points(name?: string): (PointData & { region: string })[] {
@@ -38,7 +41,7 @@ export class Regions {
     if (!this.data.has(id)) return Promise.resolve(null)
     let job = this.#jobs.get(id)
     if (!job) {
-      job = this.#open(id).catch((error) => {
+      job = this.#enter(id).catch((error) => {
         console.warn(`region ${id}`, error)
         this.#jobs.delete(id)
         return null
@@ -48,10 +51,16 @@ export class Regions {
     return job
   }
 
-  async #open(id: string) {
+  async invite(guest: Guest) {
+    const open = [...this.#open]
+    this.#guests.push(guest)
+    for (const biome of open) await guest(biome)
+  }
+
+  async #enter(id: string) {
     const biome = await this.#engine.addBiome(id)
-    this.#physics.addStatics(biome.data.colliders)
-    for (const guest of this.guests) await guest(biome)
+    this.#open.push(biome)
+    for (const guest of [...this.#guests]) await guest(biome)
     this.ready.add(id)
     return biome
   }

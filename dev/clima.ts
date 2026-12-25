@@ -36,7 +36,7 @@ const { engine } = world
 const { ctx } = engine
 const weather = await Weather.create(ctx, engine)
 for (const biome of engine.biomes.values()) weather.add(biome)
-world.regions.guests.push((biome) => weather.add(biome))
+void world.regions.invite((biome) => weather.add(biome))
 
 const pose = { on: false, eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 45, ride: null as number[] | null }
 const across = new THREE.Vector3()

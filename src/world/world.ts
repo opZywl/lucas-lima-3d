@@ -65,17 +65,20 @@ export class World {
   readonly ui: Ui
   readonly input: Input
   readonly parts: Part[] = []
-  car!: CarVisual
+  readonly car: CarVisual
+  readonly game: Game
+  readonly audio: GameAudio
   people: People | null = null
-  plants!: Vegetation
-  game!: Game
-  audio!: GameAudio
-  content!: Content
-  weather!: Weather
+  plants: Vegetation | null = null
   grass: Grass | null = null
+  content: Content | null = null
+  weather: Weather | null = null
+  whole: Promise<void> = Promise.resolve()
   started = false
   paused = false
-  #trunks!: Trunks
+  #trunks: Trunks | null = null
+  #portfolio: Portfolio
+  #settled = false
   #busy = false
   #drowned = 0
   #tour = 0
@@ -85,41 +88,33 @@ export class World {
   #tourLook = new THREE.Vector3()
 
   static async create(options: WorldOptions) {
-    const { canvas, events, ui, input, webgl, tier, progress } = options
+    const { canvas, events, ui, input, webgl, tier, portfolio, progress } = options
     const at = options.at ?? World.#resume()
     const first = at?.biome ?? 'lucas'
     const start: Spot = at ?? HOME[first]
-    progress(0.04, { en: 'starting the engine', pt: 'ligando o motor' })
+    progress(0.06, { en: 'raising the island', pt: 'erguendo a ilha' })
     const engine = await Engine.create({ canvas, events, start: [start.x, start.z], first, webgl, tier })
-    progress(0.3, { en: 'raising the island', pt: 'erguendo a ilha' })
-    const physics = await Physics.create({ ground: engine.ground, events })
-    const { heights, samples, size } = engine.ground
+    const { ctx, ground } = engine
+    const land = engine.warm(ctx.scene).then(() => engine.step(1 / 60))
+    progress(0.4, { en: 'checking the tyres', pt: 'calibrando os pneus' })
+    const [physics, car] = await Promise.all([Physics.create({ ground, events }), CarVisual.create(ctx)])
+    const body = engine.enter(car.group)
+    const { heights, samples, size } = ground
     physics.setTerrain({ heights, columns: samples, rows: samples, sizeX: size, sizeZ: size })
     const regions = await Regions.create(engine, physics)
-    const world = new World(engine, physics, regions, ui, input)
-    progress(0.42, { en: 'checking the tyres', pt: 'calibrando os pneus' })
-    world.car = await CarVisual.create(engine.ctx)
-    engine.ctx.scene.add(world.car.group)
-    progress(0.52, { en: 'planting the forest', pt: 'plantando a mata' })
-    await world.#plant()
-    progress(0.7, { en: 'calling everyone', pt: 'chamando o pessoal' })
-    await world.#populate()
-    world.game = new Game({ ctx: engine.ctx, ui, input, physics, portfolio: options.portfolio, points: (name) => regions.points(name) })
-    engine.ctx.scene.add(world.game.group)
-    await world.#furnish(options.portfolio)
-    progress(0.8, { en: 'lighting the plaza', pt: 'acendendo a praça' })
+    const world = new World(engine, physics, regions, ui, input, car, portfolio)
+    const rules = engine.enter(world.game.group)
+    progress(0.6, { en: 'lighting the plaza', pt: 'acendendo a praça' })
     const spawn = at ? start : world.spawn(first)
-    await Promise.all(BIOMES.map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null)))
-    await regions.load('caminhos')
-    await regions.load(first)
+    engine.climate.settle(spawn.x, spawn.z)
+    await Promise.all([regions.load(first), ...BIOMES.map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null))])
+    progress(0.86, { en: 'warming up', pt: 'aquecendo' })
     world.vehicle.respawn(spawn)
     physics.update(1 / 60)
-    world.rig.snap(engine.ctx.car)
-    progress(0.94, { en: 'warming up', pt: 'aquecendo' })
-    engine.focus.copy(engine.ctx.car.position)
-    engine.climate.settle(spawn.x, spawn.z)
-    await engine.pipeline.compile(engine.ctx.scene)
-    for (let i = 0; i < 4; i++) engine.step(1 / 60)
+    world.rig.snap(ctx.car)
+    engine.focus.copy(ctx.car.position)
+    await Promise.all([land, body, rules])
+    await engine.settle()
     ui.setWorld(worldFromLayout(engine.layout, world.game.landmarks))
     return world
   }
@@ -134,18 +129,23 @@ export class World {
     }
   }
 
-  private constructor(engine: Engine, physics: Physics, regions: Regions, ui: Ui, input: Input) {
+  private constructor(engine: Engine, physics: Physics, regions: Regions, ui: Ui, input: Input, car: CarVisual, portfolio: Portfolio) {
     this.engine = engine
     this.physics = physics
     this.regions = regions
     this.ui = ui
     this.input = input
-    const { ctx, water, layout, ground } = engine
+    this.car = car
+    this.#portfolio = portfolio
+    const { ctx, water, layout, ground, climate } = engine
     this.vehicle = new Vehicle(physics, ctx.car)
     this.rig = new CameraRig(ctx.camera, ground)
     this.rig.obstacle = (from, to) => physics.clearance(from, to, 'camera')
     this.pace = new Pace(engine)
     physics.setWaves((x, z) => water.height(x, z, uTime.value) - ground.water(x, z), riverCurrent(layout))
+    this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
+    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels })
+    this.parts.push(this.game, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
     this.#listen(ctx.events)
     engine.onFrame((frame) => this.#tick(frame))
   }
@@ -160,8 +160,9 @@ export class World {
     const { ctx, ground, maps, layout } = engine
     const wild = await loadPlacements(ctx)
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...[...this.regions.data.values()].map((data) => data.plants))
-    this.plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z) })
-    ctx.scene.add(this.plants.group)
+    const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z) })
+    await engine.enter(plants.group)
+    this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
     const layer = (index: number, channel: 'r' | 'g' | 'b') => (xz: any) => maps.paint(xz, index).level(0)[channel]
     this.grass = await Grass.create(ctx, {
@@ -179,40 +180,58 @@ export class World {
       plan.spots.push(...data.spots.map((spot) => ({ ...spot, pose: POSES[spot.pose] ?? (spot.pose as PoseId) })))
     }
     if (!plan.walks.length && !plan.spots.length) return
-    this.people = await People.create(this.engine.ctx, plan)
-    this.physics.addWalkers(this.people.bodies().length)
+    const people = await People.create(this.engine.ctx, plan, (group) => this.engine.enter(group))
+    this.physics.addWalkers(people.bodies().length)
+    this.people = people
   }
 
-  async #furnish(portfolio: Portfolio) {
+  async #furnish() {
     const { engine, physics, regions, ui, game, parts } = this
-    const { ctx, layout, climate } = engine
-    const [content, weather] = await Promise.all([Content.create({ ctx, engine, physics, portfolio, lang: ui.locale.lang }), Weather.create(ctx, engine)])
-    this.content = content
+    const { ctx } = engine
+    const weather = await Weather.create(ctx, engine)
     this.weather = weather
-    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels })
     game.cheer = (at, kind) => weather.celebrate(at, kind)
-    regions.guests.push(
-      (biome) => content.add(biome),
-      (biome) => weather.add(biome)
-    )
-    parts.push(game, content, weather, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
-    const { settings } = ui
-    const adopt = () => {
-      const { music, effects, muted } = settings.values
-      this.audio.setVolume('music', music)
-      this.audio.setVolume('effects', effects)
-      this.audio.mute(muted)
-      weather.reduced = settings.reduced
-      content.calm = settings.reduced
+    parts.push(weather)
+    this.#adopt()
+    await regions.invite((biome) => weather.add(biome))
+    const content = await Content.create({ ctx, engine, physics, portfolio: this.#portfolio, lang: ui.locale.lang })
+    this.content = content
+    parts.push(content)
+    this.#adopt()
+    await regions.invite((biome) => content.add(biome))
+  }
+
+  async #finish() {
+    const steps = { weather: () => this.#furnish(), plants: () => this.#plant(), roads: () => this.regions.load('caminhos'), people: () => this.#populate() }
+    for (const [name, step] of Object.entries(steps)) {
+      try {
+        await step()
+      } catch (error) {
+        console.warn(name, error)
+      }
     }
-    adopt()
-    settings.on(adopt)
+    this.#settled = true
+    void this.#skies()
+  }
+
+  #adopt() {
+    const { audio, content, weather, rig } = this
+    const { settings } = this.ui
+    const { music, effects, muted, camera } = settings.values
+    audio.setVolume('music', music)
+    audio.setVolume('effects', effects)
+    audio.mute(muted)
+    rig.stretch = STRETCH[camera]
+    rig.still = settings.reduced
+    if (weather) weather.reduced = settings.reduced
+    if (content) content.calm = settings.reduced
   }
 
   setPortfolio(portfolio: Portfolio) {
+    this.#portfolio = portfolio
     this.ui.setPortfolio(portfolio)
     this.game.setPortfolio(portfolio)
-    this.content.setPortfolio(portfolio)
+    this.content?.setPortfolio(portfolio)
   }
 
   #listen(events: Events) {
@@ -241,14 +260,9 @@ export class World {
       rig.view = active ? 'photo' : this.#view
       rig.glide(0.7)
     }
-    const { settings } = ui
-    const adopt = () => {
-      rig.stretch = STRETCH[settings.values.camera]
-      rig.still = settings.reduced
-    }
-    adopt()
-    settings.on((values, key) => {
-      adopt()
+    this.#adopt()
+    ui.settings.on((values, key) => {
+      this.#adopt()
       if (key === 'quality') this.#restart(values.quality === 'auto' ? null : values.quality)
     })
   }
@@ -355,12 +369,12 @@ export class World {
     this.car.update(frame)
     this.#watch(frame)
     engine.focus.copy(car.position)
-    this.#trunks.update(car.position.x, car.position.z)
-    this.plants.update(frame)
+    this.#trunks?.update(car.position.x, car.position.z)
+    this.plants?.update(frame)
     this.grass?.update(frame)
     for (const part of this.parts) part.update(frame)
     ui.update(frame, car)
-    if (this.started) {
+    if (this.started && this.#settled) {
       regions.update(frame.dt, car.position.x, car.position.z)
       this.pace.update(frame.dt)
     }
@@ -377,7 +391,6 @@ export class World {
 
   run() {
     const { renderer } = this.engine.ctx
-    void this.#skies()
     this.engine.pipeline.fade.value = 0
     void this.#curtain(TOUR_LIGHT, 1.6)
     const timer = new THREE.Timer()
@@ -387,5 +400,6 @@ export class World {
       this.engine.step(Math.min(timer.getDelta(), 0.05))
     })
     addEventListener('resize', () => this.engine.resize())
+    this.whole = this.#finish()
   }
 }

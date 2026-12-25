@@ -21,7 +21,7 @@ import { Meteor } from './meteor'
 import { Mist } from './mist'
 import { Motes } from './motes'
 import { Celebration, type Party } from './party'
-import { Pool } from './pool'
+import type { Pool } from './pool'
 import { Ripples } from './ripples'
 import type { Sheet } from './sixway'
 import { Smoke } from './smoke'
@@ -117,7 +117,9 @@ export class Weather {
   #motion: MediaQueryList
 
   static async create(ctx: Ctx, engine: Engine): Promise<Weather> {
-    return new Weather(ctx, engine, await gather(ctx))
+    const weather = new Weather(ctx, engine, await gather(ctx))
+    await engine.enter(weather.group)
+    return weather
   }
 
   private constructor(ctx: Ctx, engine: Engine, textures: Textures) {
@@ -127,7 +129,7 @@ export class Weather {
     this.#calm = this.#motion.matches ? 0.25 : 1
     const { maps, sky, layout } = engine
     const { quality } = ctx
-    this.pool = new Pool(quality)
+    this.pool = engine.pool
     const air = new Air(ctx, maps, sky, this.pool)
     const share = { low: 0.35, medium: 0.65, high: 1, ultra: 1.3 }[quality.tier]
     this.snow = new Snow(air, textures.bits)
@@ -157,8 +159,6 @@ export class Weather {
       this.burst.puffs, this.burst.bits, this.ripples.mesh, this.tracks.mesh, this.aurora.mesh, this.meteor.mesh
     )
     if (this.spray.mesh) this.group.add(this.spray.mesh)
-    if (this.pool.light) ctx.scene.add(this.pool.light)
-    ctx.scene.add(this.group)
     uCalm.value = this.#calm
     this.pool.reduced = this.#motion.matches
     this.#motion.addEventListener('change', this.#settle)
@@ -272,7 +272,6 @@ export class Weather {
     this.#motion.removeEventListener('change', this.#settle)
     this.#carAir.dispose()
     this.#ctx.scene.remove(this.group)
-    if (this.pool.light) this.#ctx.scene.remove(this.pool.light)
     this.group.traverse((child) => {
       const mesh = child as THREE.Mesh
       if (!mesh.isMesh) return

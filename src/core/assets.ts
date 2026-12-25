@@ -2,8 +2,9 @@ import { DataTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoade
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { assetUrl } from './url'
 
-export const assetUrl = (path: string) => `${import.meta.env.BASE_URL}assets/${path}`
+export { assetUrl }
 
 export interface TextureOptions {
   srgb?: boolean

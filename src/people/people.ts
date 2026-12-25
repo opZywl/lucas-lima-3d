@@ -41,9 +41,10 @@ export class People {
   #tick = 0
   #off: () => void
 
-  static async create(ctx: Ctx, plan: PeoplePlan): Promise<People> {
+  static async create(ctx: Ctx, plan: PeoplePlan, enter: (group: Group) => Promise<void> | void = (group) => void ctx.scene.add(group)): Promise<People> {
     const people = new People(ctx, await Motion.create(ctx.assets), plan)
     await people.#populate(plan)
+    await enter(people.#root)
     return people
   }
 
@@ -52,7 +53,6 @@ export class People {
     this.#motion = motion
     this.#brain = new Brain(ctx.ground, ctx.car, 7, plan.blocks)
     this.#root.name = 'people'
-    ctx.scene.add(this.#root)
     this.#off = ctx.events.on('horn', () => this.#brain.honk())
   }
 

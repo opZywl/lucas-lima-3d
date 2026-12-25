@@ -7,6 +7,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
 import type { Quality } from '../types'
+import { CalmPrograms } from './calm'
 import { uSunColor, uSunDirection, uTime } from './uniforms'
 
 const sight = new THREE.Vector3()
@@ -35,6 +36,7 @@ export class Pipeline {
   readonly #sunSpot = uniform(new THREE.Vector2(0.5, 0.5))
   readonly #aspect = uniform(1.6)
   readonly #aim = new THREE.Vector3()
+  readonly #calm: CalmPrograms
   readonly fade = uniform(1)
   readonly scenePass: any
 
@@ -43,6 +45,7 @@ export class Pipeline {
     this.#camera = camera
     this.#scene = scene
     this.#sky = sky
+    this.#calm = new CalmPrograms(renderer)
     const scenePass: any = pass(scene, camera, { samples: 0 } as any)
     this.scenePass = scenePass
     if (quality.taa) {
@@ -189,7 +192,13 @@ export class Pipeline {
     this.#unproject.value.copy(camera.projectionMatrixInverse)
     this.#eye.value.setFromMatrixPosition(camera.matrixWorld)
     this.#aimRays(this.#sky.mood.shafts)
+    this.#calm.active = true
     this.#pipeline.render()
+    this.#calm.active = false
+  }
+
+  settled() {
+    return this.#calm.settled()
   }
 
   async compile(object: THREE.Object3D) {
