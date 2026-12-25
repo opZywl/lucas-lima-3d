@@ -1,0 +1,486 @@
+{
+  "name": "Lucas Lima",
+  "handle": "Zywl",
+  "bio": "Hello! I'm Lucas, a software developer based in São Paulo, Brazil.",
+  "location": "São Paulo, Brazil",
+  "status": "Head down on the portfolio, breaking things on purpose.",
+  "building": [
+    "This portfolio, rebuilt page by page.",
+    "Having fun with Minecraft in my free time, building systems inside the game.",
+    "A pile of side projects that never really end."
+  ],
+  "learning": [
+    "Information Systems · graduated",
+    "Rust, WebGL and 3D graphics",
+    "Cybersecurity: just getting into it and loving it"
+  ],
+  "reading": "A Brief History of Time (Stephen Hawking)",
+  "projects": [
+    {
+      "id": "1",
+      "title": "FDP CLIENT",
+      "description": "Advanced Minecraft client built with Java and Kotlin, featuring OpenGL rendering and Mixin.",
+      "image": "data/projects/1.webp",
+      "liveUrl": "https://github.com/SkidderMC/FDPClient",
+      "githubUrl": "https://github.com/SkidderMC/FDPClient"
+    },
+    {
+      "id": "16",
+      "title": "Arcan",
+      "description": "Bilingual site for Arcan, a software consultancy, with ivory, gold, and blue themes and its own content panel. Built with Next.js 15, React 19, TypeScript, Tailwind CSS, Motion, and Supabase, featuring a fan of illustrated posters you can drag.",
+      "image": "data/projects/16.webp",
+      "liveUrl": "https://arcan-labs.vercel.app/",
+      "githubUrl": ""
+    },
+    {
+      "id": "15",
+      "title": "lucas-lima.xyz",
+      "description": "The site you're on: a bento home with live Spotify and NASA cards, a Windows 11 desktop, a terminal, an archive of downloads and a 3D world to explore.",
+      "image": "data/projects/15.webp",
+      "liveUrl": "https://lucas-lima.xyz/",
+      "githubUrl": ""
+    },
+    {
+      "id": "11",
+      "title": "capybara",
+      "description": "Desktop alt manager for Claude Code with usage tracking, automatic account switching, Git memory backup, and a pixel-art capybara.",
+      "image": "data/projects/11.webp",
+      "liveUrl": "https://github.com/opZywl/capybara",
+      "githubUrl": "https://github.com/opZywl/capybara"
+    },
+    {
+      "id": "17",
+      "title": "LumeCraft",
+      "description": "Minecraft Java 1.8.9 mod that turns a phone into a flashlight: where you point it, the game lights up, and everything else stays dark. Built with Java, GLSL, and Node.js, featuring QR Code pairing and motion, camera, and touch controls.",
+      "image": "data/projects/17.webp",
+      "liveUrl": "https://opzywl.github.io/LumeCraft/",
+      "githubUrl": "https://github.com/opZywl/LumeCraft"
+    },
+    {
+      "id": "2",
+      "title": "FDP WEBSITE",
+      "description": "Official FDP Client website built with Next.js 15, React 19, and TypeScript, with docs, downloads, and a command palette.",
+      "image": "data/projects/2.webp",
+      "liveUrl": "https://fdpinfo.github.io/",
+      "githubUrl": "https://github.com/FdpInfo/FdpInfo.github.io"
+    },
+    {
+      "id": "5",
+      "title": "Liquid Launcher",
+      "description": "Cross-platform launcher built with Rust and Tauri.",
+      "image": "data/projects/5.webp",
+      "liveUrl": "https://github.com/CCBlueX/LiquidLauncher",
+      "githubUrl": "https://github.com/CCBlueX/LiquidLauncher"
+    },
+    {
+      "id": "14",
+      "title": "Zavz",
+      "description": "Desktop app that injects a Java project of your choice into a running Minecraft 1.8.9 client, whatever client you play on.",
+      "image": "data/projects/14.webp",
+      "liveUrl": "https://lucas-lima.xyz/archives/zavz-inject",
+      "githubUrl": "https://github.com/opZywl/Zavz"
+    },
+    {
+      "id": "12",
+      "title": "Sistemas Lineares",
+      "description": "Native Rust app for Windows and Linux that solves 2×2 and 3×3 linear systems with exact fractions. It plots equations live in 2D and 3D and explains solutions step by step using Gauss–Jordan, Cramer’s rule, or Gaussian elimination.",
+      "image": "data/projects/12.webp",
+      "liveUrl": "https://lucas-lima.xyz/archives/sistemas-lineares",
+      "githubUrl": "https://github.com/opZywl/sistemas-lineares"
+    },
+    {
+      "id": "13",
+      "title": "Sharpz",
+      "description": "Local media toolkit for background removal, image-to-SVG conversion, KTX/KTX2 textures, audio and video transcription, and PDF editing. A Next.js dashboard connects to a local Python and FastAPI service.",
+      "image": "data/projects/13.webp",
+      "liveUrl": "https://github.com/opZywl/sharpz",
+      "githubUrl": "https://github.com/opZywl/sharpz"
+    },
+    {
+      "id": "10",
+      "title": "Flow Builder",
+      "description": "Visual workflow editor built with React Flow.",
+      "image": "data/projects/10.webp",
+      "liveUrl": "https://flow-yzy.vercel.app/",
+      "githubUrl": "https://github.com/opZywl/flow"
+    },
+    {
+      "id": "9",
+      "title": "QR Code Generator",
+      "description": "Responsive QR code generator with customizable colors, sizes, and error-correction levels.",
+      "image": "data/projects/9.webp",
+      "liveUrl": "https://qrcode-yzy.vercel.app/",
+      "githubUrl": "https://github.com/opZywl/qrcode"
+    },
+    {
+      "id": "8",
+      "title": "Portfolio V1",
+      "description": "My first portfolio, launched into space: an astronaut on a ringed planet and stars drifting behind every section.",
+      "image": "data/projects/8.webp",
+      "liveUrl": "https://lucas-lima.vercel.app/",
+      "githubUrl": ""
+    },
+    {
+      "id": "4",
+      "title": "ERA",
+      "description": "ERA corporate website with a responsive layout and traffic monitoring.",
+      "image": "data/projects/4.webp",
+      "liveUrl": "https://era.com.br/",
+      "githubUrl": "https://github.com/opZywl/era-website"
+    },
+    {
+      "id": "3",
+      "title": "PSYCHO TECH",
+      "description": "Psychological practice management system for patients, appointments, and session notes.",
+      "image": "data/projects/3.webp",
+      "liveUrl": "https://github.com/nicolas2602/consulta_psicologica",
+      "githubUrl": "https://github.com/nicolas2602/consulta_psicologica"
+    }
+  ],
+  "socials": [
+    {
+      "id": "github",
+      "label": "GitHub",
+      "href": "https://github.com/opzywl"
+    },
+    {
+      "id": "curriculo",
+      "label": "Currículo",
+      "href": "https://drive.google.com/file/d/1MqyDy5do5bQpIjRTHJLCR1UnGSpgfCkQ/view"
+    },
+    {
+      "id": "gmail",
+      "label": "Gmail",
+      "href": "mailto:contato@lucas-lima.dev"
+    },
+    {
+      "id": "discord",
+      "label": "Discord",
+      "href": "https://discord.com/invite/3XRFGeqEYD"
+    },
+    {
+      "id": "linkedin",
+      "label": "LinkedIn",
+      "href": "https://www.linkedin.com/in/lucsp-lima/"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "1",
+      "role": "Software Developer",
+      "company": "Freelance",
+      "start": "Feb 2022",
+      "end": "Present"
+    },
+    {
+      "id": "2",
+      "role": "IT Intern",
+      "company": "Municipal Government of Campinas (SP), Brazil",
+      "start": "Nov 2023",
+      "end": "Jan 2024"
+    },
+    {
+      "id": "3",
+      "role": "Support Analyst Intern",
+      "company": "ERA",
+      "start": "Feb 2024",
+      "end": "Aug 2024"
+    },
+    {
+      "id": "4",
+      "role": "Full Stack Developer",
+      "company": "ERA",
+      "start": "Aug 2024",
+      "end": "Present"
+    },
+    {
+      "id": "5",
+      "role": "Mid-Level Full Stack Developer",
+      "company": "YDEAL TI",
+      "start": "Apr 2026",
+      "end": "Present"
+    }
+  ],
+  "stack": [
+    {
+      "id": "frontend",
+      "title": "Frontend",
+      "items": [
+        "React",
+        "Nextjs",
+        "Angular",
+        "TypeScript",
+        "Shadcn",
+        "SCSS",
+        "Tailwindcss",
+        "Framer Motion",
+        "Recoil",
+        "Tanstack Query",
+        "jQuery"
+      ]
+    },
+    {
+      "id": "backend",
+      "title": "Backend",
+      "items": [
+        "Java",
+        "Kotlin",
+        "Meteor.js",
+        "Node.js",
+        "Rust",
+        "PHP",
+        "Spring Boot",
+        "Python",
+        "Gradle",
+        "NPM",
+        "JVM Bytecode"
+      ]
+    },
+    {
+      "id": "db-services",
+      "title": "Db & Services",
+      "items": [
+        "MongoDB",
+        "Supabase",
+        "Docker",
+        "Rocket.Chat",
+        "MySQL",
+        "Postgres",
+        "Cloudflare Workers",
+        "AWS Services",
+        "Postman"
+      ]
+    },
+    {
+      "id": "graphics",
+      "title": "Graphics",
+      "items": [
+        "Three.js",
+        "TouchDesigner",
+        "WebGL",
+        "OpenGL",
+        "GLSL",
+        "React Flow",
+        "Styled Components"
+      ]
+    },
+    {
+      "id": "learning",
+      "title": "Currently Learning",
+      "items": [
+        "Rust",
+        "OpenGL",
+        "UI Design"
+      ]
+    }
+  ],
+  "certificates": [
+    {
+      "id": "11",
+      "title": "Google Data Analytics Professional Certificate",
+      "institution": "Coursera",
+      "url": "https://drive.google.com/file/d/1QTB0iVQ0Yo1bda4SKkpVTbfFw70eKVDw/view?usp=drive_link"
+    },
+    {
+      "id": "1",
+      "title": "Google Data Analytics",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/13EpEQDU-geV9fWs1NH5CKnMQgTqmrGLy/view?usp=sharing"
+    },
+    {
+      "id": "2",
+      "title": "AWS Cloud Technical Essentials",
+      "institution": "Amazon Web Services",
+      "url": "https://drive.google.com/file/d/1QWFZERmqQO9WjGJv48pJHXUmmoLVfn36/view?usp=sharing"
+    },
+    {
+      "id": "25",
+      "title": "Rust Programming",
+      "institution": "Duke University",
+      "url": "https://drive.google.com/file/d/1Z5LdWcHraKtvg2cKR7cZYvm23AgbA36q/view?usp=drive_link"
+    },
+    {
+      "id": "8",
+      "title": "Hackathon - 3rd Place",
+      "institution": "UNASP",
+      "url": "https://drive.google.com/file/d/1P_T-cRBnyPpf2y2AxMxeWZfTxmqmMNq6/view?usp=sharing"
+    },
+    {
+      "id": "6",
+      "title": "Data Engineering with Rust",
+      "institution": "Duke University",
+      "url": "https://drive.google.com/file/d/1P6V16bDDUYVWaqUSt_3E8dZE2E1kLxoI/view?usp=sharing"
+    },
+    {
+      "id": "9",
+      "title": "Rust for Large Language Model Operations (LLMOps)",
+      "institution": "Duke University",
+      "url": "https://drive.google.com/file/d/1hVy13frg6IP959T9oJ3DxI0tZF4AehZp/view?usp=drive_link"
+    },
+    {
+      "id": "14",
+      "title": "Rust for DevOps",
+      "institution": "Duke University",
+      "url": "https://drive.google.com/file/d/1CD8avjcq_wq5asvhyseFuJRCCBc33tl_/view?usp=drive_link"
+    },
+    {
+      "id": "4",
+      "title": "APIs",
+      "institution": "Meta",
+      "url": "https://drive.google.com/file/d/1VHXD27ggTayiv42ys50MVuWxGlmQkSMS/view?usp=sharing"
+    },
+    {
+      "id": "3",
+      "title": "Kotlin for Java Developers",
+      "institution": "JetBrains",
+      "url": "https://drive.google.com/file/d/1yHdrl4RYdCvEnheUwXwpTuHeVqqczvGW/view?usp=sharing"
+    },
+    {
+      "id": "5",
+      "title": "Introduction to Networking",
+      "institution": "NVIDIA",
+      "url": "https://drive.google.com/file/d/1JSI_O19w1D7wpf7SVd92i983e3wIFO2J/view?usp=sharing"
+    },
+    {
+      "id": "15",
+      "title": "The Fundamentals of RDMA Programming",
+      "institution": "NVIDIA",
+      "url": "https://drive.google.com/file/d/1ZGhlesba8zoNb8GTbmc24ULD6tezj2F-/view?usp=sharing"
+    },
+    {
+      "id": "12",
+      "title": "Python and Rust with Linux Command Line Tools",
+      "institution": "Duke University",
+      "url": "https://drive.google.com/file/d/1wFPBrEP6rZHbNUUKFLHza69L9rpCXh5k/view?usp=drive_link"
+    },
+    {
+      "id": "26",
+      "title": "Rust Fundamentals",
+      "institution": "Duke University",
+      "url": "https://drive.google.com/file/d/161t7yjK0a5iOFyj3ArYWKVoFIc0uEJY5/view?usp=drive_link"
+    },
+    {
+      "id": "13",
+      "title": "Programming Fundamentals in Kotlin",
+      "institution": "Meta",
+      "url": "https://drive.google.com/file/d/1kp8cqLA7VLeDH2k0_TM2OS-ia2Kxhdi1/view?usp=drive_link"
+    },
+    {
+      "id": "7",
+      "title": "WhatsApp Business Platform for Developers",
+      "institution": "Meta",
+      "url": "https://drive.google.com/file/d/1smsphXzazkseS33yd8-38S5DljOBhHvC/view?usp=drive_link"
+    },
+    {
+      "id": "17",
+      "title": "Google Data Analytics - Capstone: Complete a Case",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1wLBRZ4YqcplgDxfTKqKxBZDCQeZiGnjr/view?usp=sharing"
+    },
+    {
+      "id": "23",
+      "title": "Google Data Analytics - Data Analysis with R Programming",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1OufXx-1hj6ASR5C0xRIETC0P0aH9fZi2/view?usp=sharing"
+    },
+    {
+      "id": "22",
+      "title": "Share Data Through the Art of Visualization",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1cktNEAXbaSL93T7E8wQDmTvcpJyZrVJX/view?usp=sharing"
+    },
+    {
+      "id": "19",
+      "title": "Analyze Data to Answer Questions",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1hTawevTteLxofELYeUyiPmyS5qDu3MJ0/view?usp=sharing"
+    },
+    {
+      "id": "20",
+      "title": "Process Data from Dirty to Clean",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/16wSBBYo97lsug5K7YEeVFSvWPWnD1IhF/view?usp=sharing"
+    },
+    {
+      "id": "21",
+      "title": "Prepare Data for Exploration",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/151Zv8xVCenslZjgoCj78Q8mrHR9YOPQn/view?usp=sharing"
+    },
+    {
+      "id": "18",
+      "title": "Ask Questions to Make Data-Driven Decisions",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1T9tgmB25os7KGoNf9gnl553RJsCGAxnm/view?usp=sharing"
+    },
+    {
+      "id": "10",
+      "title": "Foundations: Data, Data, Everywhere",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1ZqVYLoHaJR1cm4CzyJM5s9qOSONand01/view?usp=sharing"
+    },
+    {
+      "id": "29",
+      "title": "Introducao a Ciencia da Computacao com Python",
+      "institution": "USP",
+      "url": "https://drive.google.com/file/d/1Ds-X3yd7q9rBW2gObuDPOSZErvi4wtED/view?usp=sharing"
+    },
+    {
+      "id": "24",
+      "title": "Accelerate Your Job Search with AI",
+      "institution": "Google",
+      "url": "https://drive.google.com/file/d/1cycCGquPb7RPNRzEWIqV_kRIcT_kWJz7/view?usp=drive_link"
+    },
+    {
+      "id": "27",
+      "title": "3D Animation in Unreal Engine - Create an Original Character",
+      "institution": "SkillShare",
+      "url": "https://drive.google.com/file/d/1DP9G8-sTc4VOxw5ear3ej9AGI6cFDe_D/view?usp=sharing"
+    },
+    {
+      "id": "28",
+      "title": "Video Game Design in Unreal Engine: Build Your World",
+      "institution": "SkillShare",
+      "url": "https://drive.google.com/file/d/1TG_Lpo0Vj1Aw0gN0gcoVapcbCFmxXVcu/view?usp=sharing"
+    }
+  ],
+  "downloads": [
+    {
+      "id": "fdpclient",
+      "name": "FDP CLIENT",
+      "description": "Popular free and open-source Minecraft mod framework built on Forge.",
+      "url": "https://lucas-lima.xyz/archives/fdpclient"
+    },
+    {
+      "id": "julia-visuals",
+      "name": "Julia Visuals",
+      "description": "Client-side visual effects and customization for Minecraft 1.8.9, on Lunar Client and Forge.",
+      "url": "https://lucas-lima.xyz/archives/julia-visuals"
+    },
+    {
+      "id": "zavz-inject",
+      "name": "Zavz Inject",
+      "description": "Minecraft mod injector that loads external modules into a running client.",
+      "url": "https://lucas-lima.xyz/archives/zavz-inject"
+    },
+    {
+      "id": "liquidlauncher",
+      "name": "LIQUID LAUNCHER",
+      "description": "Cross-platform Minecraft launcher with built-in mod support.",
+      "url": "https://lucas-lima.xyz/archives/liquidlauncher"
+    },
+    {
+      "id": "liquidbounce",
+      "name": "LIQUID BOUNCE",
+      "description": "Popular free and open-source Minecraft mod framework built on Fabric.",
+      "url": "https://lucas-lima.xyz/archives/liquidbounce"
+    },
+    {
+      "id": "sistemas-lineares",
+      "name": "Sistemas Lineares",
+      "description": "Solve 2×2 and 3×3 linear systems with exact fractions on Windows, Linux, or offline in a browser.",
+      "url": "https://lucas-lima.xyz/archives/sistemas-lineares"
+    }
+  ],
+  "live": false
+}
