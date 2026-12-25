@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, clamp, dot, float, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, uniform, vec3, vec4 } from 'three/tsl'
-import { assetUrl } from '../core/assets'
+import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, uniform, vec3, vec4 } from 'three/tsl'
 import type { Layout, Span } from '../core/layout'
+import { readPixels, type Pixels } from '../core/pixels'
 import { uTime, uWeights, uWind } from '../core/uniforms'
 import type { Ground } from './ground'
 
@@ -38,18 +38,29 @@ function traceRiver(layout: Layout) {
   return map
 }
 
-async function loadMap(path: string, mipmaps = false) {
-  const response = await fetch(assetUrl(path))
-  if (!response.ok) throw new Error(`${response.status} ${path}`)
-  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-  const map = new THREE.Texture(bitmap as any)
-  map.flipY = false
+export const PAINT = { a: 0, b: 1, c: 2, sun: 3, sky: 4 } as const
+const LAMP_SIDE = 1024
+const LAMP_SLOTS = 2
+
+function stack(images: Pixels[]) {
+  const [{ width, height }] = images
+  const data = new Uint8Array(width * height * 4 * images.length)
+  images.forEach((image, i) => data.set(image.data, width * height * 4 * i))
+  const map = new THREE.DataArrayTexture(data, width, height, images.length)
   map.colorSpace = THREE.NoColorSpace
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
-  map.generateMipmaps = mipmaps
-  map.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
+  map.generateMipmaps = true
+  map.minFilter = THREE.LinearMipmapLinearFilter
   map.magFilter = THREE.LinearFilter
-  map.anisotropy = mipmaps ? 4 : 1
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+
+function lampStack() {
+  const map = new THREE.DataArrayTexture(new Uint8Array(LAMP_SIDE * LAMP_SIDE * 4 * LAMP_SLOTS), LAMP_SIDE, LAMP_SIDE, LAMP_SLOTS)
+  map.colorSpace = THREE.NoColorSpace
+  map.minFilter = map.magFilter = THREE.LinearFilter
   map.needsUpdate = true
   return map
 }
@@ -59,35 +70,22 @@ export class WorldMaps {
   readonly samples: number
   readonly height: THREE.DataTexture
   readonly normal: THREE.DataTexture
-  readonly layersA: THREE.Texture
-  readonly layersB: THREE.Texture
-  readonly layersC: THREE.Texture
-  readonly lightA: THREE.Texture
-  readonly lightB: THREE.Texture
+  readonly paints: THREE.DataArrayTexture
   readonly channel: THREE.DataTexture
   readonly noise: THREE.Texture
   readonly #tunnels: { a: any; b: any; reach: any }[] = []
-  readonly #regions: { center: any; half: any; gain: any; map: any }[] = []
+  readonly #lamps = lampStack()
+  readonly #regions = Array.from({ length: LAMP_SLOTS }, () => ({ center: uniform(new THREE.Vector2()), half: uniform(1), gain: uniform(0) }))
 
   static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
-    const [a, b, c, la, lb] = await Promise.all([
-      loadMap('terrain/layers_a.webp', true),
-      loadMap('terrain/layers_b.webp', true),
-      loadMap('terrain/layers_c.webp', true),
-      loadMap('terrain/light_a.webp', true),
-      loadMap('terrain/light_b.webp', true)
-    ])
-    return new WorldMaps(ground, layout, noise, a, b, c, la, lb)
+    const lights = await Promise.all([readPixels('terrain/light_a.webp'), readPixels('terrain/light_b.webp')])
+    return new WorldMaps(ground, layout, noise, stack([...ground.layers, ...lights]))
   }
 
-  private constructor(ground: Ground, layout: Layout, noise: THREE.Texture, a: THREE.Texture, b: THREE.Texture, c: THREE.Texture, la: THREE.Texture, lb: THREE.Texture) {
+  private constructor(ground: Ground, layout: Layout, noise: THREE.Texture, paints: THREE.DataArrayTexture) {
     this.size = layout.size
     this.samples = layout.samples
-    this.layersA = a
-    this.layersB = b
-    this.layersC = c
-    this.lightA = la
-    this.lightB = lb
+    this.paints = paints
     this.noise = noise
     const n = this.samples
     const heights = ground.visual
@@ -130,12 +128,19 @@ export class WorldMaps {
   }
 
   async addLight(region: LightRegion) {
-    const map = await loadMap(`biomes/light_${region.id}.webp`, true)
-    this.#regions.push({ center: uniform(new THREE.Vector2(...region.center)), half: uniform(region.half), gain: uniform(region.gain), map: texture(map) })
+    const slot = this.#regions.findIndex((item) => item.gain.value === 0)
+    if (slot < 0) throw new Error(`sem vaga de luz para ${region.id}`)
+    const { center, half, gain } = this.#regions[slot]
+    gain.value = region.gain
+    const { data } = await readPixels(`biomes/light_${region.id}.webp`, LAMP_SIDE)
+    ;(this.#lamps.image.data as Uint8Array).set(data, LAMP_SIDE * LAMP_SIDE * 4 * slot)
+    this.#lamps.needsUpdate = true
+    center.value.set(...region.center)
+    half.value = region.half
   }
 
-  get lit() {
-    return this.#regions.length > 0
+  paint(xz: any, layer: number) {
+    return (texture as any)(this.paints, this.uv(xz)).depth(int(layer))
   }
 
   uv(xz: any) {
@@ -161,9 +166,8 @@ export class WorldMaps {
   }
 
   sunlight = (Fn as any)(() => {
-    const at = this.uv(positionWorld.xz)
-    const a = (texture as any)(this.lightA, at).rgb
-    const serra = (texture as any)(this.lightB, at).r
+    const a = this.paint(positionWorld.xz, PAINT.sun).rgb
+    const serra = this.paint(positionWorld.xz, PAINT.sky).r
     const lit = dot(a, uWeights.xyz).add(serra.mul(uWeights.w))
     const ground = (texture as any)(this.normal, this.texel(positionWorld.xz)).b
     const passing = (texture as any)(this.noise, positionWorld.xz.sub((uWind as any).xz.mul(uTime.mul(7))).div(1150)).level(2).r
@@ -188,7 +192,7 @@ export class WorldMaps {
   })
 
   ambient = (Fn as any)(() => {
-    const open = (texture as any)(this.lightB, this.uv(positionWorld.xz)).g
+    const open = this.paint(positionWorld.xz, PAINT.sky).g
     const ground = (texture as any)(this.normal, this.texel(positionWorld.xz)).b
     const lifted = mix(open, float(1), smoothstep(6, 40, positionWorld.y.sub(ground)))
     return lifted.mul(this.tunnel(positionWorld).mul(0.97).oneMinus())
@@ -196,26 +200,26 @@ export class WorldMaps {
 
   lamps = (Fn as any)(([point]: [any]) => {
     const sum = vec3(0).toVar()
-    for (const { center, half, gain, map } of this.#regions) {
+    this.#regions.forEach(({ center, half, gain }, slot) => {
       const at = point.xz.sub(center).div(half).mul(0.5).add(0.5).toVar()
       const edge = min(min(at.x, at.y), min(at.x.oneMinus(), at.y.oneMinus()))
       If(edge.greaterThan(0), () => {
-        const code = map.sample(at).level(0).rgb
+        const code = (texture as any)(this.#lamps, at).depth(int(slot)).level(0).rgb
         sum.addAssign(code.mul(code).mul(gain).mul(smoothstep(0, 0.04, edge)))
       })
-    }
+    })
     return sum
   })
 
   snow(xz: any) {
-    return (texture as any)(this.lightB, this.uv(xz)).b
+    return this.paint(xz, PAINT.sky).b
   }
 
   grass(xz: any) {
-    return (texture as any)(this.layersC, this.uv(xz)).b
+    return this.paint(xz, PAINT.c).b
   }
 
   dispose() {
-    for (const map of [this.height, this.normal, this.layersA, this.layersB, this.layersC, this.lightA, this.lightB, this.channel]) map.dispose()
+    for (const map of [this.height, this.normal, this.paints, this.#lamps, this.channel]) map.dispose()
   }
 }

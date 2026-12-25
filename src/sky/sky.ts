@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, pmremTexture, positionWorld, pow, sign, sin, smoothstep, texture, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, asin, atan, clamp, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, positionWorld, pow, sign, sin, smoothstep, texture, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { assetUrl } from '../core/assets'
 import { uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
 import type { Layout } from '../core/layout'
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
+import { Ambient } from './ambient'
 import { MOODS, type Mood } from './moods'
-
 
 const TAU = Math.PI * 2
 const found = import.meta.glob<{ default: Record<BiomeId, { scale: number }> }>('../../shared/skies.json', { eager: true })
@@ -41,18 +41,18 @@ export class Sky {
   #directions = {} as Record<BiomeId, THREE.Vector3>
   #colors = {} as Record<BiomeId, THREE.Color>
   #pictures: any[]
-  #lights: any[]
   #scales = [uniform(1), uniform(1)]
   #gains = [uniform(1), uniform(0)]
-  #ambients = [uniform(1), uniform(0)]
-  #slots: BiomeId[] = ['lucas', 'natal']
+  #slots: (BiomeId | null)[] = [null, null]
+  #ambient: Ambient
   #renderer: THREE.WebGPURenderer
+  #generator: THREE.PMREMGenerator | null = null
   #quality: Quality
 
   static async create(renderer: THREE.WebGPURenderer, quality: Quality, layout: Layout, first: BiomeId) {
     const sky = new Sky(renderer, quality, layout)
     await sky.load(first)
-    sky.#fill(first)
+    sky.#assign(0, first)
     return sky
   }
 
@@ -64,13 +64,14 @@ export class Sky {
       this.#directions[id] = directionOf(sun.azimuth, sun.elevation)
       this.#colors[id] = new THREE.Color(MOODS[id].sun)
     }
-    const blank = new THREE.DataTexture(new Uint8Array([20, 20, 22, 255]), 1, 1)
-    blank.needsUpdate = true
-    this.#pictures = [texture(blank), texture(blank)]
-    const cube = new THREE.CubeTexture()
-    ;(cube as any).isRenderTargetTexture = true
-    this.#lights = [pmremTexture(cube as any), pmremTexture(cube as any)]
-    this.environment = this.#lights[0].mul(this.#ambients[0]).add(this.#lights[1].mul(this.#ambients[1]))
+    const blank = () => {
+      const picture = new THREE.DataTexture(new Uint8Array([20, 20, 22, 255]), 1, 1)
+      picture.needsUpdate = true
+      return texture(picture)
+    }
+    this.#pictures = [blank(), blank()]
+    this.#ambient = new Ambient(renderer)
+    this.environment = this.#ambient.output
     this.dome = this.#makeDome()
   }
 
@@ -176,9 +177,8 @@ export class Sky {
     this.#renderer.setRenderTarget(target)
     quad.render(this.#renderer)
     this.#renderer.setRenderTarget(previous)
-    const generator = new THREE.PMREMGenerator(this.#renderer as any)
-    const light = generator.fromEquirectangular(target.texture as any).texture
-    generator.dispose()
+    this.#generator ??= new THREE.PMREMGenerator(this.#renderer as any)
+    const light = this.#generator.fromEquirectangular(target.texture as any).texture
     target.dispose()
     material.dispose()
     return light
@@ -189,14 +189,8 @@ export class Sky {
     if (!sky) return false
     this.#slots[slot] = id
     this.#pictures[slot].value = sky.picture
-    this.#lights[slot].value = sky.light
     this.#scales[slot].value = sky.scale
     return true
-  }
-
-  #fill(id: BiomeId) {
-    this.#assign(0, id)
-    this.#assign(1, id)
   }
 
   update(climate: Climate, eye: THREE.Vector3) {
@@ -206,12 +200,8 @@ export class Sky {
     if (!active.length) return
     for (const id of active) {
       if (this.#slots.includes(id)) continue
-      const free = this.#slots.findIndex((slot) => !active.includes(slot))
+      const free = this.#slots.findIndex((slot) => slot === null || !active.includes(slot))
       if (free >= 0) this.#assign(free, id)
-    }
-    if (this.#slots[0] === this.#slots[1]) {
-      const other = active.find((id) => id !== this.#slots[0])
-      if (other) this.#assign(1, other)
     }
     let total = 0
     for (const id of active) total += climate.weights[id]
@@ -224,7 +214,6 @@ export class Sky {
     this.sunDirection.set(0, 0, 0)
     this.sunColor.setRGB(0, 0, 0)
     this.#gains[0].value = this.#gains[1].value = 0
-    this.#ambients[0].value = this.#ambients[1].value = 0
     for (const id of active) {
       const weight = climate.weights[id] / total
       const source = MOODS[id] as any
@@ -238,11 +227,9 @@ export class Sky {
       this.sunColor.g += this.#colors[id].g * MOODS[id].sunPower * weight
       this.sunColor.b += this.#colors[id].b * MOODS[id].sunPower * weight
       const slot = this.#slots.indexOf(id)
-      if (slot >= 0) {
-        this.#gains[slot].value = weight * MOODS[id].sky
-        this.#ambients[slot].value = weight * MOODS[id].ambient
-      }
+      if (slot >= 0) this.#gains[slot].value = weight * MOODS[id].sky
     }
+    this.#ambient.update(active.map((id) => ({ light: this.#skies.get(id)!.light, weight: (climate.weights[id] / total) * MOODS[id].ambient })))
     if (this.sunDirection.lengthSq() < 0.02) this.sunDirection.set(0, 1, 0)
     this.sunDirection.y = Math.max(this.sunDirection.y, 0.07)
     this.sunDirection.normalize()

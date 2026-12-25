@@ -3,7 +3,7 @@ import { Fn, If, abs, attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, 
 import { solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import { uWeights, uWet } from '../core/uniforms'
-import type { WorldMaps } from './maps'
+import { PAINT, type WorldMaps } from './maps'
 const found = import.meta.glob<{ default: { layers: GroundLayer[] } }>('../../shared/ground.json', { eager: true })
 
 const LAYERS = 8
@@ -87,10 +87,9 @@ export class Terrain {
 
     const blend = (Fn as any)(() => {
       const xz = positionWorld.xz.toVar()
-      const at = maps.uv(xz)
-      const a = (texture as any)(maps.layersA, at).rgb.toVar()
-      const b = (texture as any)(maps.layersB, at).rgb.toVar()
-      const c = (texture as any)(maps.layersC, at).rgb.toVar()
+      const a = maps.paint(xz, PAINT.a).rgb.toVar()
+      const b = maps.paint(xz, PAINT.b).rgb.toVar()
+      const c = maps.paint(xz, PAINT.c).rgb.toVar()
       const smooth: any = (native ? maps.normalAt(xz) : normalize(normalWorldGeometry)).toVar()
       const weights = native ? [a.r, a.g, a.b, b.r, b.g, b.b, c.r, c.g] : [float(1), float(0), float(0), float(0), float(0), float(0), float(0), float(0)]
       const dx = dFdx(positionWorld).toVar()

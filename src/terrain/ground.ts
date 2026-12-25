@@ -38,7 +38,7 @@ export class Ground implements GroundApi {
   readonly samples: number
   readonly size: number
   readonly layout: Layout
-  #layers: Pixels[]
+  readonly layers: Pixels[]
   #water: Float32Array
   #cells = 512
   #roads: Uint8Array
@@ -59,7 +59,7 @@ export class Ground implements GroundApi {
     this.size = layout.size
     this.heights = heights
     this.visual = heights.slice()
-    this.#layers = layers
+    this.layers = layers
     this.#water = new Float32Array(this.#cells ** 2).fill(DRY)
     this.#roads = new Uint8Array(this.#cells ** 2)
     this.#sink()
@@ -199,14 +199,14 @@ export class Ground implements GroundApi {
     const at = this.#cell(x, z)
     if (at >= 0 && this.#roads[at] === 1) return this.snow(x, z) > 0.6 ? 'snow' : 'asphalt'
     if (at >= 0 && this.#roads[at] === 2) return 'dirt'
-    const image = this.#layers[0]
+    const image = this.layers[0]
     const i = Math.min(image.width - 1, Math.max(0, Math.floor((x / this.size + 0.5) * image.width)))
     const j = Math.min(image.height - 1, Math.max(0, Math.floor((z / this.size + 0.5) * image.height)))
     const pixel = (j * image.width + i) * 4
     let best = 0
     let weight = -1
     for (let layer = 0; layer < 8; layer++) {
-      const value = this.#layers[Math.floor(layer / 3)].data[pixel + (layer % 3)]
+      const value = this.layers[Math.floor(layer / 3)].data[pixel + (layer % 3)]
       if (value > weight) {
         weight = value
         best = layer
@@ -216,14 +216,14 @@ export class Ground implements GroundApi {
   }
 
   snow(x: number, z: number) {
-    const image = this.#layers[1]
+    const image = this.layers[1]
     const i = Math.min(image.width - 1, Math.max(0, Math.floor((x / this.size + 0.5) * image.width)))
     const j = Math.min(image.height - 1, Math.max(0, Math.floor((z / this.size + 0.5) * image.height)))
     return image.data[(j * image.width + i) * 4] / 255
   }
 
   grass(x: number, z: number) {
-    const image = this.#layers[2]
+    const image = this.layers[2]
     const i = Math.min(image.width - 1, Math.max(0, Math.floor((x / this.size + 0.5) * image.width)))
     const j = Math.min(image.height - 1, Math.max(0, Math.floor((z / this.size + 0.5) * image.height)))
     return image.data[(j * image.width + i) * 4 + 2] / 255

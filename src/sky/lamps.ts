@@ -9,7 +9,7 @@ class LampLightNode extends (AnalyticLightNode as any) {
 
   setup(builder: any) {
     const maps = this.light.maps as WorldMaps | null
-    if (!maps || !maps.lit || builder.material.userData?.baked) return
+    if (!maps || builder.material.userData?.baked) return
     const facing = smoothstep(-1, 1, normalWorld.y).mul(0.5).add(0.5)
     builder.context.irradiance.addAssign(maps.lamps(positionWorld).mul(facing))
   }

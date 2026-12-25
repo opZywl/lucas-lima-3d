@@ -6,17 +6,17 @@ export interface Pixels {
   data: Uint8ClampedArray
 }
 
-export async function readPixels(path: string): Promise<Pixels> {
+export async function readPixels(path: string, side?: number): Promise<Pixels> {
   const response = await fetch(assetUrl(path))
   if (!response.ok) throw new Error(`${response.status} ${path}`)
   const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const canvas = document.createElement('canvas')
-  canvas.width = bitmap.width
-  canvas.height = bitmap.height
+  canvas.width = side ?? bitmap.width
+  canvas.height = side ?? bitmap.height
   const context = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })!
-  context.drawImage(bitmap, 0, 0)
-  const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height)
-  const out = { width: bitmap.width, height: bitmap.height, data }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+  const out = { width: canvas.width, height: canvas.height, data }
   bitmap.close()
   return out
 }
