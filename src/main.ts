@@ -1,5 +1,7 @@
 import { early } from './core/early'
 import { Events } from './core/events'
+import { again, steady } from './core/net'
+import { assetUrl } from './core/url'
 import { Input } from './input/input'
 import { loadPortfolio } from './portfolio/data'
 import type { BiomeId, Tier } from './types'
@@ -12,7 +14,8 @@ const touch = matchMedia('(pointer: coarse)').matches
 const events = new Events()
 const lang = detectLang()
 const biome = query.get('biome') as BiomeId | null
-const arriving = import('./world/world')
+steady(globalThis, (url) => url.origin === location.origin && url.pathname.startsWith(assetUrl('')), location.href)
+const arriving = again(() => import('./world/world'))
 void early(biome ?? 'lucas')
 const portfolio = await loadPortfolio()
 const ui = new Ui({ root, events, portfolio, lang, touch })

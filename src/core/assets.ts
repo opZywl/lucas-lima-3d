@@ -2,6 +2,7 @@ import { DataTexture, LinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { again } from './net'
 import { assetUrl } from './url'
 
 export { assetUrl }
@@ -63,7 +64,7 @@ export class Assets {
   texture(path: string, options: TextureOptions = {}): Promise<Texture> {
     const { srgb = false, repeat = true, anisotropy = 8 } = options
     return this.#once(`${path}|${srgb}|${repeat}`, async () => {
-      const texture: Texture = path.endsWith('.ktx2') ? await this.#ktx2.loadAsync(assetUrl(path)) : await this.#image.loadAsync(assetUrl(path))
+      const texture: Texture = path.endsWith('.ktx2') ? await this.#ktx2.loadAsync(assetUrl(path)) : await again(() => this.#image.loadAsync(assetUrl(path)))
       texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
       if (repeat) texture.wrapS = texture.wrapT = RepeatWrapping
       texture.anisotropy = anisotropy
