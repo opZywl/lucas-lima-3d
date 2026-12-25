@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>clima</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #110f10; overflow: hidden }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none }
+      #bench { position: fixed; right: 12px; top: 12px; display: grid; gap: 4px; font: 13px system-ui; color: #eee; background: #110f10cc; padding: 10px; border-radius: 10px; z-index: 9 }
+      #bench[hidden] { display: none }
+      #bench button { font: inherit; color: inherit; background: #2a2829; border: 0; border-radius: 6px; padding: 4px 10px; text-align: left; cursor: pointer }
+      #bench button.on { background: #5a4a2c }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div id="ui"></div>
+    <div id="bench" hidden></div>
+    <script type="module" src="./clima.ts"></script>
+  </body>
+</html>
