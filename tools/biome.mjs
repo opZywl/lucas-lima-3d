@@ -11,7 +11,7 @@ function texturesOf(file) {
   const { nodes = [] } = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8'))
   const names = new Set(nodes.map((node) => node.extras?.name ?? node.name ?? '').filter((name) => /^(static|proto)\//.test(name)).map((name) => name.split('/')[2]))
   const sets = new Set([...names].map((name) => specs[name]?.tex).filter(Boolean))
-  return [...sets].sort().flatMap((id) => ['c', 'n', 'a'].map((part) => `tex/${id}_${part}.ktx2`))
+  return [...sets].sort().flatMap((id) => [`tex/${id}_c.ktx2`])
 }
 
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'))

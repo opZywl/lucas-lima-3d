@@ -6,7 +6,6 @@ export const GROUPS: Group[] = ['conifer', 'broadleaf', 'tropical']
 
 export interface Atlas {
   color: THREE.Texture
-  normal: THREE.Texture
 }
 
 const floats = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number) => {
@@ -34,12 +33,8 @@ export class PlantLibrary {
 
   static async create(ctx: Ctx, groups: Group[] = GROUPS, bark = true) {
     const anisotropy = ctx.quality.tier === 'low' ? 1 : 4
-    const map = (name: string, srgb: boolean) => ctx.assets.texture(`vegetation/${name}.ktx2`, { srgb, repeat: name.startsWith('bark'), anisotropy })
-    const pair = async (name: string): Promise<Atlas> => {
-      const [color, normal] = await Promise.all([map(`${name}_color`, true), map(`${name}_normal`, false)])
-      return { color, normal }
-    }
-    const [gltf, trunk, ...leaves] = await Promise.all([ctx.assets.gltf('vegetation/plants.glb'), bark ? pair('bark') : Promise.resolve(null), ...groups.map(pair)])
+    const sheet = async (name: string): Promise<Atlas> => ({ color: await ctx.assets.texture(`vegetation/${name}_color.ktx2`, { srgb: true, repeat: name === 'bark', anisotropy }) })
+    const [gltf, trunk, ...leaves] = await Promise.all([ctx.assets.gltf('vegetation/plants.glb'), bark ? sheet('bark') : Promise.resolve(null), ...groups.map(sheet)])
     const parts = new Map<string, THREE.BufferGeometry>()
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse((node) => {
