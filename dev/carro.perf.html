@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>carro perf</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #110f10; overflow: hidden }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block }
+    </style>
+    <script>
+      window.__pipes = []
+      const plain = GPUDevice.prototype.createRenderPipeline
+      const later = GPUDevice.prototype.createRenderPipelineAsync
+      GPUDevice.prototype.createRenderPipeline = function (spec) {
+        window.__pipes.push({ label: spec.label, sync: true, at: performance.now(), ms: 0 })
+        return plain.call(this, spec)
+      }
+      GPUDevice.prototype.createRenderPipelineAsync = function (spec) {
+        const row = { label: spec.label, sync: false, at: performance.now(), ms: 0 }
+        window.__pipes.push(row)
+        return later.call(this, spec).then((pipe) => {
+          row.ms = performance.now() - row.at
+          return pipe
+        })
+      }
+    </script>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div id="ui"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
