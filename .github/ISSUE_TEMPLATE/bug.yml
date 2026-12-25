@@ -1,0 +1,22 @@
+name: Bug
+description: Something in the world is broken / Algo no mundo está quebrado
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: Say where in the world you were and attach a picture if you can. / Diga em que lugar do mundo você estava e anexe uma foto, se der.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / O que você esperava?
+  - type: input
+    id: machine
+    attributes:
+      label: Browser, system and graphics card / Navegador, sistema e placa de vídeo
+      placeholder: Chrome 143, Windows 11, RTX 4060
+    validations:
+      required: true
