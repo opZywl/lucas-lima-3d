@@ -4,20 +4,22 @@ import { solid } from '../core/assets'
 import { backdropColor, backdropDepth, flicker, traceScene } from '../core/backdrop'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
-import { uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
+import { linear, WATER } from '../core/palette'
+import { uShadeHigh } from '../core/paint'
+import { uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
+import { BIOMES, type BiomeId } from '../types'
 import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SWELLS, calmness, waveHeight } from './waves'
 
-const BODY = { lucas: [0.012, 0.05, 0.062], natal: [0.012, 0.075, 0.1], praia: [0.014, 0.25, 0.27], serra: [0.014, 0.115, 0.108] } as const
-const ABYSS = { lucas: [0.004, 0.014, 0.022], natal: [0.005, 0.03, 0.055], praia: [0.006, 0.062, 0.115], serra: [0.006, 0.05, 0.068] } as const
-const MURK = { lucas: [0.62, 0.2, 0.17], natal: [0.55, 0.15, 0.11], praia: [0.42, 0.062, 0.045], serra: [0.6, 0.16, 0.17] } as const
+const MURK = { lucas: [0.5, 0.2, 0.1], natal: [0.5, 0.15, 0.09], praia: [0.42, 0.07, 0.05], serra: [0.55, 0.15, 0.13] } as const
+const BODY = Object.fromEntries(BIOMES.map((id) => [id, linear(WATER[id].body)])) as unknown as Record<BiomeId, number[]>
+const ABYSS = Object.fromEntries(BIOMES.map((id) => [id, linear(WATER[id].deep)])) as unknown as Record<BiomeId, number[]>
 
-const blend = (table: Record<'lucas' | 'natal' | 'praia' | 'serra', readonly number[]>) =>
-  vec3(...(table.lucas as [number, number, number])).mul(uWeights.x)
-    .add(vec3(...(table.natal as [number, number, number])).mul(uWeights.y))
-    .add(vec3(...(table.praia as [number, number, number])).mul(uWeights.z))
-    .add(vec3(...(table.serra as [number, number, number])).mul(uWeights.w)) as any
+const blend = (table: Record<BiomeId, readonly number[]>, place: any) => {
+  const [lucas, natal, praia, serra] = BIOMES.map((id) => vec3(...(table[id] as [number, number, number])))
+  return lucas.mul(place.x).add(natal.mul(place.y)).add(praia.mul(place.z)).add(serra.mul(place.w)) as any
+}
 
 interface Look {
   slope: any
@@ -132,20 +134,22 @@ export class Water {
     const web = max(wide.r, fine.r.mul(0.82)).add(fine.g.mul(0.2)).add(clots.sub(0.5).mul(0.3))
     const edge = cover.oneMinus().mul(0.92)
     const veil = cover.mul(cover).mul(0.42)
-    return clamp(smoothstep(edge.sub(0.06), edge.add(0.5), web).mul(smoothstep(0, 0.2, cover)).add(veil.mul(web.mul(0.7).add(0.3))), 0, 1)
+    return clamp(smoothstep(edge.add(0.1), edge.add(0.2), web).mul(smoothstep(0, 0.2, cover)).add(veil.mul(0.4)), 0, 1)
   }
 
   #shade(build: () => Look) {
     const { quality } = this.#ctx
     const rich = quality.tier !== 'low'
     const mirrors = quality.reflections
-    const body = blend(BODY)
-    const abyss = blend(ABYSS)
-    const murk = blend(MURK)
     const sky = this.#sky
     const maps = this.#maps
     return (Fn as any)(() => {
       const look = build()
+      const half2 = maps.size / 2 - 1
+      const place = maps.climate((clamp as any)(positionWorld.xz, -half2, half2)).toVar()
+      const body = blend(BODY, place)
+      const abyss = blend(ABYSS, place)
+      const murk = blend(MURK, place)
       const eye = cameraPosition.sub(positionWorld).toVar()
       const distance = length(eye).toVar()
       const view = eye.div(distance).toVar()
@@ -157,8 +161,7 @@ export class Water {
       const fresnel = float(0.02).add(pow(facing.oneMinus(), exp(rough.mul(-2.69)).mul(5)).mul(0.98).div(pow(rough, 1.5).mul(22.7).add(1))).toVar()
       const sun = (maps.sunlight as any)().toVar()
       const key = (uSunColor as any).mul(sun).toVar()
-      const dome = sky.radiance(vec3(0, 1, 0), 9).toVar()
-      const light = key.mul(max(uSunDirection.y, 0)).add(dome.mul(Math.PI)).toVar()
+      const light = key.mul(0.82).add((uShadeHigh as any).mul(Math.PI)).toVar()
 
       const bounce = reflect(view.negate(), normal).toVar()
       bounce.y.assign(max(bounce.y.abs(), 0.02))
@@ -202,7 +205,7 @@ export class Water {
       }
 
       const wide = (texture as any)(this.#noise, positionWorld.xz.div(640).add(uTime.mul(0.0011))).r
-      const tint = mix(abyss, body, exp(look.depth.max(0).mul(-0.16))).mul(mix(float(0.72), float(1.32), wide)).toVar()
+      const tint = mix(abyss, body, exp(look.depth.max(0).mul(-0.13))).mul(mix(float(0.88), float(1.12), smoothstep(0.42, 0.58, wide))).toVar()
       const milk = tint.mul(light).div(Math.PI)
       const across = pow(max(dot(view.negate(), normalize(uSunDirection.add(normal.mul(0.35)))), 0), 4).mul(max(look.lift.add(0.15), 0)).mul(2.6)
       const glowing = milk.add(tint.mul(key).mul(across))
@@ -214,8 +217,8 @@ export class Water {
       const touch = smoothstep(0.75, 0, deep).mul(0.72)
       cover.assign(clamp(max(cover, touch), 0, 1))
       const lace = this.#lace(positionWorld.xz, cover, uTime).toVar()
-      const white = light.mul(mix(float(0.5), float(0.84), smoothstep(0.1, 0.8, lace)).div(Math.PI)).add(key.mul(nl).mul(0.1))
-      const surface = mix(under, mirrored, fresnel).add(glint.mul(lace.oneMinus()))
+      const white = light.mul(0.94 / Math.PI)
+      const surface = mix(under, mirrored, fresnel.mul(0.62)).add(glint.min(3).mul(lace.oneMinus()))
       const colour = mix(surface, white, lace).toVar()
       const film = smoothstep(0, 0.09, deep).toVar()
       if (rich) {

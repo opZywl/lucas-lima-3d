@@ -39,13 +39,18 @@ function traceRiver(layout: Layout) {
 }
 
 export const PAINT = { a: 0, b: 1, c: 2, sun: 3, sky: 4 } as const
+export const climateOf = (natal: any, praia: any, serra: any) => vec4(natal.add(praia).add(serra).oneMinus().max(0), natal, praia, serra)
 const LAMP_SIDE = 1024
 const LAMP_SLOTS = 2
 
-function stack(images: Pixels[]) {
+function stack(images: Pixels[], climate: Pixels) {
   const [{ width, height }] = images
   const data = new Uint8Array(width * height * 4 * images.length)
   images.forEach((image, i) => data.set(image.data, width * height * 4 * i))
+  for (let layer = 0; layer < 3; layer++) {
+    const from = width * height * 4 * layer
+    for (let i = 0; i < width * height; i++) data[from + i * 4 + 3] = climate.data[i * 4 + layer]
+  }
   const map = new THREE.DataArrayTexture(data, width, height, images.length)
   map.colorSpace = THREE.NoColorSpace
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
@@ -78,8 +83,8 @@ export class WorldMaps {
   readonly #regions = Array.from({ length: LAMP_SLOTS }, () => ({ center: uniform(new THREE.Vector2()), half: uniform(1), gain: uniform(0) }))
 
   static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
-    const lights = await Promise.all([readPixels('terrain/light_a.webp'), readPixels('terrain/light_b.webp')])
-    return new WorldMaps(ground, layout, noise, stack([...ground.layers, ...lights]))
+    const [climate, ...lights] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPixels('terrain/light_a.webp'), readPixels('terrain/light_b.webp')])
+    return new WorldMaps(ground, layout, noise, stack([...ground.layers, ...lights], climate))
   }
 
   private constructor(ground: Ground, layout: Layout, noise: THREE.Texture, paints: THREE.DataArrayTexture) {
@@ -141,6 +146,11 @@ export class WorldMaps {
 
   paint(xz: any, layer: number) {
     return (texture as any)(this.paints, this.uv(xz)).depth(int(layer))
+  }
+
+  climate(xz: any) {
+    const [natal, praia, serra] = [PAINT.a, PAINT.b, PAINT.c].map((layer) => this.paint(xz, layer).level(0).a)
+    return climateOf(natal, praia, serra)
   }
 
   uv(xz: any) {

@@ -43,7 +43,6 @@ interface Textures {
   foam: THREE.Texture
   noise: THREE.Texture
   shore: THREE.Texture
-  linen: { color: THREE.Texture; normal: THREE.Texture }
   puff: Sheet
   clouds: Sheet
 }
@@ -61,7 +60,7 @@ async function gather(ctx: Ctx): Promise<Textures> {
   const { assets } = ctx
   const sheet = (path: string, srgb = false) => assets.texture(path, { repeat: false, srgb, anisotropy: 1 }).then(plain, () => solid(0, 0, 0, 0))
   const tile = (path: string, spare: THREE.Texture) => assets.texture(path).catch(() => spare)
-  const [bits, leaves, emblem, fire, puffA, puffB, cloudA, cloudB, strands, foam, noise, shore, color, normal] = await Promise.all([
+  const [bits, leaves, emblem, fire, puffA, puffB, cloudA, cloudB, strands, foam, noise, shore] = await Promise.all([
     sheet('fx/bits.webp'),
     sheet('fx/leaves.webp', true),
     sheet('fx/emblem.webp'),
@@ -73,11 +72,9 @@ async function gather(ctx: Ctx): Promise<Textures> {
     tile('fx/strands.webp', solid(128, 128, 128)),
     tile('tex/foam.ktx2', solid(90, 40, 0)),
     tile('tex/noise.webp', solid(128, 128, 128, 128)),
-    assets.texture('terrain/shore.webp', { repeat: false }).catch(() => solid(0, 0, 0)),
-    tile('tex/rough_linen_c.ktx2', solid(128, 128, 128)),
-    tile('tex/rough_linen_n.ktx2', solid(128, 128, 255))
+    assets.texture('terrain/shore.webp', { repeat: false }).catch(() => solid(0, 0, 0))
   ])
-  return { bits, leaves, emblem, fire, strands, foam, noise, shore, linen: { color, normal }, puff: { a: puffA, b: puffB, ...puffSheet }, clouds: { a: cloudA, b: cloudB, columns: cloudSheet.columns, rows: cloudSheet.rows, peak: cloudSheet.peak } }
+  return { bits, leaves, emblem, fire, strands, foam, noise, shore, puff: { a: puffA, b: puffB, ...puffSheet }, clouds: { a: cloudA, b: cloudB, columns: cloudSheet.columns, rows: cloudSheet.rows, peak: cloudSheet.peak } }
 }
 
 const hashOf = (at: [number, number, number]) => {
@@ -141,7 +138,7 @@ export class Weather {
     this.glow = new Glow(air)
     this.smoke = new Smoke(air, textures.puff)
     this.fountains = new Fountains(air, textures.strands, textures.bits)
-    this.flags = new Flags(air, textures.linen, textures.emblem)
+    this.flags = new Flags(air, textures.emblem)
     this.falls = new Falls(air, layout.river as RiverPoint[], textures, textures.puff)
     this.spray = new SeaSpray(air, textures.puff, textures.shore)
     this.burst = new Burst(air, textures.puff, textures.bits)

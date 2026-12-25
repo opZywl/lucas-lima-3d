@@ -57,7 +57,7 @@ export class Biome {
       const path = pathOf(mesh)
       const [kind, , material] = path
       if (kind === 'static') {
-        const still = new THREE.Mesh(mesh.geometry, materials.get(material, { shade: true, light: lit && !extras.floor, snowy }))
+        const still = new THREE.Mesh(mesh.geometry, materials.get(material, { shade: true, light: lit && !extras.floor, snowy, place: id }))
         still.renderOrder = (still.material as THREE.Material).userData.order ?? 0
         still.name = path.join('/')
         still.castShadow = !!extras.shadow
@@ -69,7 +69,7 @@ export class Biome {
       } else if (kind === 'proto') {
         const name = path[1]
         const list = this.protos.get(name) ?? []
-        list.push({ geometry: mesh.geometry, material: materials.get(material, { shade: true, snowy }), shadow: extras.shadow !== false, local: mesh.matrixWorld.clone() })
+        list.push({ geometry: mesh.geometry, material: materials.get(material, { shade: true, snowy, place: id }), shadow: extras.shadow !== false, local: mesh.matrixWorld.clone() })
         this.protos.set(name, list)
       }
     }

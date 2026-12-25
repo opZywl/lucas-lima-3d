@@ -52,7 +52,7 @@ export class Flags {
   #tones = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4)
   #count = 0
 
-  constructor(air: Air, linen: { color: THREE.Texture; normal: THREE.Texture }, emblem: THREE.Texture) {
+  constructor(air: Air, emblem: THREE.Texture) {
     const { tier } = air.ctx.quality
     const geometry = tier === 'low' ? weave(8, 5) : weave(16, 10)
     geometry.setAttribute('place', this.#places)
@@ -123,8 +123,6 @@ export class Flags {
       () => cloth(u(), v(), past)
     )
     const flat = uv() as any
-    const metres = flat.mul(cut.yz)
-    const threads = (texture as any)(linen.color, metres.mul(1.6)).r
     const surface = (Fn as any)(() => {
       const banner = step(cut.x, 0.5)
       const pennant = step(0.5, cut.x).mul(step(cut.x, 1.5))
@@ -146,25 +144,20 @@ export class Flags {
       return (texture as any)(emblem, at).r.mul(inside).mul(paint.w)
     })()
     const dyed = (Fn as any)(() => {
-      const worn = (texture as any)(air.maps.noise, metres.mul(0.23).add(cut.w)).g
       const lum = paint.r.mul(0.3).add(paint.g.mul(0.6)).add(paint.b.mul(0.1))
-      const ink = mix(vec3(0.86, 0.82, 0.72), vec3(0.03, 0.028, 0.03), smoothstep(0.42, 0.5, lum))
+      const ink = mix(vec3(1, 0.93, 0.84), vec3(0.05, 0.035, 0.12), smoothstep(0.42, 0.5, lum))
       const base = mix(paint.rgb, paint.rgb.mul(0.45), surface.y).toVar()
       base.assign(mix(base, ink, surface.w.mul(0.85)))
       base.assign(mix(base, paint.rgb.mul(0.32), surface.z))
       base.assign(mix(base, ink, sign.mul(0.94)))
-      return base.mul(threads.mul(0.75).add(0.5)).mul(worn.sub(0.5).mul(0.75).add(1)).mul(smoothstep(1.2, 0.5, flat.y).mul(0.2).add(0.8))
+      return base.mul(mix(vec3(0.82, 0.76, 0.92), vec3(1.06), smoothstep(1.1, 0.3, flat.y)))
     })().toVar()
     material.colorNode = vec4(dyed, surface.x)
     material.alphaTest = 0.5
     material.normalNode = (Fn as any)(() => {
       glowColor.assign(dyed.mul(dyed.add(0.25)).mul(1.15).mul(surface.y.mul(-0.6).add(1)))
       const face = normalize(lean).toVar()
-      const along = normalize(across)
-      const bump = (texture as any)(linen.normal, metres.mul(1.6)).xy.mul(2).sub(1).mul(0.55)
-      const down = cross(along, face)
-      const bent = normalize(face.add(along.mul(bump.x)).add(down.mul(bump.y)))
-      return normalize((cameraViewMatrix as any).mul(vec4(bent, 0)).xyz).mul(faceDirection)
+      return normalize((cameraViewMatrix as any).mul(vec4(face, 0)).xyz).mul(faceDirection)
     })()
     this.mesh = staged(geometry, material, 'flags', 0)
     this.mesh.castShadow = tier === 'high' || tier === 'ultra'
