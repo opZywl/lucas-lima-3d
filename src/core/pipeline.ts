@@ -15,6 +15,7 @@ export class Pipeline {
   readonly #renderer: THREE.WebGPURenderer
   readonly #pipeline: THREE.RenderPipeline
   readonly #camera: THREE.PerspectiveCamera
+  readonly #scene: THREE.Scene
   readonly #sky: Sky
   readonly #world = uniform(new THREE.Matrix4())
   readonly #unproject = uniform(new THREE.Matrix4())
@@ -39,6 +40,7 @@ export class Pipeline {
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality, sky: Sky, maps: WorldMaps) {
     this.#renderer = renderer
     this.#camera = camera
+    this.#scene = scene
     this.#sky = sky
     const scenePass: any = pass(scene, camera, { samples: 0 } as any)
     this.scenePass = scenePass
@@ -182,6 +184,30 @@ export class Pipeline {
     this.#eye.value.setFromMatrixPosition(camera.matrixWorld)
     this.#aimRays(this.#sky.mood.shafts)
     this.#pipeline.render()
+  }
+
+  async compile(object: THREE.Object3D) {
+    const renderer = this.#renderer as any
+    const scenePass = this.scenePass
+    const hidden: THREE.Object3D[] = []
+    object.traverse((child) => {
+      if (!child.frustumCulled) return
+      hidden.push(child)
+      child.frustumCulled = false
+    })
+    const target = renderer.getRenderTarget()
+    const mrtNode = renderer.getMRT()
+    const context = renderer.contextNode
+    scenePass._setupRenderTarget(renderer)
+    renderer.setRenderTarget(scenePass.renderTarget)
+    renderer.setMRT(scenePass._mrt)
+    if (scenePass.contextNode !== null) renderer.contextNode = scenePass._getContextNode(renderer)
+    const job = renderer.compileAsync(object, this.#camera, this.#scene)
+    renderer.setRenderTarget(target)
+    renderer.setMRT(mrtNode)
+    renderer.contextNode = context
+    for (const child of hidden) child.frustumCulled = true
+    await job
   }
 
   set hazeFloor(value: number) {

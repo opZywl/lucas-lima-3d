@@ -53,6 +53,7 @@ export interface EngineOptions {
   first: BiomeId
   webgl?: boolean
   tier?: Tier
+  events?: Events
 }
 
 export class Engine {
@@ -88,7 +89,7 @@ export class Engine {
     renderer.shadowMap.type = THREE.PCFShadowMap
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.2, 5200)
-    const events = new Events()
+    const events = options.events ?? new Events()
     const assets = new Assets(renderer)
     const [ground, climate, sky] = await Promise.all([Ground.create(layout), Climate.create(layout.size, events), Sky.create(renderer, quality, layout, options.first)])
     climate.settle(...options.start)
@@ -134,8 +135,19 @@ export class Engine {
   async addBiome(id: string) {
     const biome = await Biome.create(this.ctx, id, this.materials, this.maps)
     this.biomes.set(id, biome)
+    await this.warm(biome.group)
     this.ctx.scene.add(biome.group)
     return biome
+  }
+
+  warm(object: THREE.Object3D) {
+    return this.pipeline.compile(object)
+  }
+
+  snapshot(): Promise<Blob | null> {
+    this.pipeline.render()
+    const canvas = this.ctx.renderer.domElement as HTMLCanvasElement
+    return new Promise((done) => canvas.toBlob(done, 'image/png'))
   }
 
   resize() {
