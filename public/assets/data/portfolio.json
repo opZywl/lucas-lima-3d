@@ -43,10 +43,18 @@
     {
       "id": "11",
       "title": "capybara",
-      "description": "Desktop alt manager for Claude Code with usage tracking, automatic account switching, Git memory backup, and a pixel-art capybara.",
+      "description": "Desktop widget that shows how much is left in each of your Claude Code accounts and switches to the one with the most room before you hit the limit. Built with Electron, Node.js, and Python, featuring a pixel-art capybara that reacts to your usage.",
       "image": "data/projects/11.webp",
       "liveUrl": "https://github.com/opZywl/capybara",
       "githubUrl": "https://github.com/opZywl/capybara"
+    },
+    {
+      "id": "19",
+      "title": "Cinez",
+      "description": "Cinema website where you sit in any free seat and see the screen from it before you choose, inside a 3D room built from the theater's real seat map. Made with React, Three.js, and Vercel Edge Functions, with live sessions and tickets that open offline.",
+      "image": "data/projects/19.webp",
+      "liveUrl": "https://cinez-yzy.vercel.app/",
+      "githubUrl": "https://github.com/opZywl/cinez"
     },
     {
       "id": "17",
@@ -55,6 +63,14 @@
       "image": "data/projects/17.webp",
       "liveUrl": "https://opzywl.github.io/LumeCraft/",
       "githubUrl": "https://github.com/opZywl/LumeCraft"
+    },
+    {
+      "id": "18",
+      "title": "Julia",
+      "description": "Client-side mod that changes how Minecraft Java 1.8.9 looks, not how it plays: 35 animated skies, 36 3D weapons, trails, hit and kill effects, and a HUD of your own. Built with Kotlin and GLSL shaders, it runs on Forge and on Lunar Client.",
+      "image": "data/projects/18.webp",
+      "liveUrl": "https://lucas-lima.xyz/archives/julia-visuals",
+      "githubUrl": "https://github.com/opZywl/JuliaVisuals"
     },
     {
       "id": "2",
@@ -111,6 +127,14 @@
       "image": "data/projects/9.webp",
       "liveUrl": "https://qrcode-yzy.vercel.app/",
       "githubUrl": "https://github.com/opZywl/qrcode"
+    },
+    {
+      "id": "20",
+      "title": "Gift for Girlfriend",
+      "description": "Web page for asking someone out: the NO button runs away from the cursor, and YES opens a gift with a love note. Written in plain HTML, CSS, and JavaScript, with text in five languages and nothing to install: fork it, change the name, turn on GitHub Pages, and send the link.",
+      "image": "data/projects/20.webp",
+      "liveUrl": "https://opzywl.github.io/gift-for-girlfriend/",
+      "githubUrl": "https://github.com/opZywl/gift-for-girlfriend"
     },
     {
       "id": "8",
