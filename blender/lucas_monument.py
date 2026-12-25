@@ -112,6 +112,7 @@ def glyph(char, size):
     cu.body = char
     cu.font = bpy.data.fonts.load(os.path.join(FONTS, 'SpaceGrotesk-Bold.ttf'), check_existing=True)
     cu.size = size
+    cu.align_x = 'CENTER'
     o = bpy.data.objects.new('letra', cu)
     bpy.context.scene.collection.objects.link(o)
     bpy.context.view_layer.update()
@@ -187,8 +188,8 @@ def letters(hub, tall=3.2, deep=0.9, z=22.5, bow=70.0, gap=0.5):
             a = (x + w / 2) / bow
             px, pz = math.sin(a) * bow, z + bow - math.cos(a) * bow
             hub.loose(f'letra_{ch.lower()}', (px, FLOOR, pz), -a, group='nome')
-            hub.lamp((px, FLOOR + 0.12, pz + 2.5), WHITE, 900, 0.15, angle=80, aim=(px, FLOOR + 2.2, pz))
-            hub.wash((px, FLOOR + 4.4, pz + 0.4), (px, FLOOR, pz + 0.3), 260, (w, 1.2), WHITE, 120)
+            hub.lamp((px, FLOOR + 0.12, pz + 2.5), WHITE, 240, 0.15, angle=80, aim=(px, FLOOR + 2.2, pz))
+            hub.wash((px, FLOOR + 4.4, pz + 0.4), (px, FLOOR, pz + 0.3), 90, (w, 1.2), WHITE, 120)
         x += w + gap
     spots(hub, total, z, bow)
     return total
