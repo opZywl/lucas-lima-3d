@@ -59,7 +59,6 @@
   "planks_blue": { "tex": "white_planks_clean", "size": 1.8, "tint": "#3f86b5", "surface": "wood" },
   "planks_yellow": { "tex": "white_planks_clean", "size": 1.8, "tint": "#eab33c", "surface": "wood" },
   "planks_striped": { "tex": "striped_planks", "size": 1.72, "surface": "wood" },
-
   "metal_black": { "color": "#141415", "rough": 0.38, "metal": 0.85, "surface": "metal" },
   "metal_brushed": { "color": "#c9c9cc", "rough": 0.32, "metal": 1, "surface": "metal" },
   "metal_gold": { "color": "#d9a441", "rough": 0.24, "metal": 1, "surface": "metal" },
@@ -72,8 +71,8 @@
   "paint_white": { "color": "#e9e6df", "rough": 0.45, "metal": 0, "surface": "wood" },
   "rubber": { "color": "#161616", "rough": 0.85, "metal": 0, "surface": "stone" },
   "rope": { "color": "#a98f63", "rough": 0.95, "metal": 0, "surface": "wood" },
-  "glass_dark": { "color": "#08090a", "rough": 0.05, "metal": 0, "kind": "glass", "opacity": 0.92, "surface": "stone" },
-  "glass_clear": { "color": "#dfe8ea", "rough": 0.04, "metal": 0, "kind": "glass", "opacity": 0.22, "surface": "stone" },
+  "glass_dark": { "kind": "glass", "color": "#08090a", "rough": 0.05, "metal": 0, "opacity": 0.92, "surface": "stone" },
+  "glass_clear": { "kind": "glass", "color": "#dfe8ea", "rough": 0.04, "metal": 0, "opacity": 0.22, "surface": "stone" },
   "window_warm": { "color": "#1a1208", "rough": 0.2, "metal": 0, "emissive": "#ffb45c", "power": 3.2, "lit": "night", "surface": "stone" },
   "window_white": { "color": "#0c0c0d", "rough": 0.15, "metal": 0, "emissive": "#f4f6ff", "power": 1.6, "lit": "night", "surface": "stone" },
   "led_white": { "color": "#ffffff", "rough": 0.5, "metal": 0, "emissive": "#ffffff", "power": 7, "lit": "always", "surface": "stone" },
@@ -83,5 +82,5 @@
   "bulb_red": { "color": "#ff5040", "rough": 0.4, "metal": 0, "emissive": "#ff2a1c", "power": 9, "lit": "night", "surface": "stone" },
   "bulb_green": { "color": "#50ff78", "rough": 0.4, "metal": 0, "emissive": "#28ff5a", "power": 7, "lit": "night", "surface": "stone" },
   "bulb_blue": { "color": "#6090ff", "rough": 0.4, "metal": 0, "emissive": "#3b78ff", "power": 9, "lit": "night", "surface": "stone" },
-  "screen": { "color": "#050505", "rough": 0.3, "metal": 0, "emissive": "#ffffff", "power": 1.4, "lit": "always", "kind": "screen", "surface": "stone" }
+  "screen": { "kind": "screen", "color": "#050505", "rough": 0.3, "metal": 0, "emissive": "#ffffff", "power": 1.4, "lit": "always", "surface": "stone" }
 }
