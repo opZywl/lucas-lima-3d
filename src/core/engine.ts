@@ -54,6 +54,7 @@ export interface EngineOptions {
   webgl?: boolean
   tier?: Tier
   events?: Events
+  quality?: Partial<Quality>
 }
 
 export class Engine {
@@ -82,7 +83,7 @@ export class Engine {
     const renderer = new THREE.WebGPURenderer({ canvas: options.canvas, antialias: false, forceWebGL: options.webgl, powerPreference: 'high-performance' } as any)
     await renderer.init()
     const webgpu = (renderer.backend as any).isWebGPUBackend === true
-    const quality = makeQuality(options.tier ?? savedTier() ?? guessTier(webgpu), webgpu)
+    const quality = { ...makeQuality(options.tier ?? savedTier() ?? guessTier(webgpu), webgpu), ...options.quality }
     renderer.setPixelRatio(quality.pixelRatio)
     renderer.setSize(innerWidth, innerHeight)
     renderer.shadowMap.enabled = true
