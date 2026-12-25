@@ -1,0 +1,161 @@
+.panel[data-layout='menu'] { height: min(720px, var(--room)); }
+.panel[data-layout='menu'] .panel-frame { height: 100%; background: none; border: 0; box-shadow: none; overflow: visible; }
+.panel[data-layout='menu'] .panel-frame::after { display: none; }
+.panel[data-layout='menu'] .panel-content { height: 100%; }
+
+.bento {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr)) 52px;
+  gap: 12px;
+  grid-template-areas:
+    'intro intro intro intro intro intro projects projects projects links links links'
+    'intro intro intro intro intro intro projects projects projects links links links'
+    'intro intro intro intro intro intro projects projects projects links links links'
+    'intro intro intro intro intro intro projects projects projects now now now'
+    'jobs jobs jobs jobs stack stack projects projects projects now now now'
+    'jobs jobs jobs jobs stack stack projects projects projects now now now'
+    'jobs jobs jobs jobs stack stack certs certs certs now now now'
+    'jobs jobs jobs jobs stack stack certs certs certs now now now'
+    'jobs jobs jobs jobs stack stack downs downs downs about about about'
+    'jobs jobs jobs jobs stack stack downs downs downs about about about'
+    'acts acts acts acts acts acts acts acts acts acts acts acts';
+}
+.bento .title { font-size: 34px; line-height: 0.92; letter-spacing: -0.03em; }
+.bento-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; overflow: hidden; padding: 18px; }
+.bento-card .title { position: relative; padding-bottom: 8px; }
+.bento-card .title::after, .bento-label .title::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 80%;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 300ms var(--ease);
+}
+.bento-card:hover .title::after, .bento-card:focus-visible .title::after, .bento-label:hover .title::after, .bento-label:focus-visible .title::after { transform: scaleX(1); }
+.bento-card > .mono:last-child { margin-top: auto; }
+
+.bento-intro { grid-area: intro; display: flex; flex-direction: column; padding: 22px 24px; }
+.bento-intro .title { font-size: clamp(44px, 7.4vh, 62px); line-height: 0.88; letter-spacing: -0.045em; margin-left: -0.04em; }
+.bento-bio { margin-top: 12px; color: var(--meta); font-size: 14px; line-height: 22px; }
+.bento-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; }
+.bento-links .button { height: 40px; padding: 0 14px; }
+
+.bento-projects { position: relative; grid-area: projects; border-radius: 12px; background: var(--projects); color: #1f1f22; }
+.bento-projects .title { position: relative; z-index: 1; font-size: 46px; }
+.bento-projects .mono { position: relative; z-index: 1; color: #1f1f22; font-weight: 700; }
+.rings { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.rings i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border: 1px solid #17171720;
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--o);
+  animation: ring 3s ease infinite;
+  animation-delay: var(--d);
+}
+@keyframes ring { 50% { transform: scale(0.9); } }
+
+.bento-social { grid-area: links; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+.bento-label { display: grid; align-content: center; padding-left: 4px; border-radius: 12px; }
+.bento-label .title { position: relative; justify-self: start; padding-bottom: 6px; }
+.social-tile { position: relative; display: grid; place-items: center; border: 1px solid var(--inner); border-radius: 16px; background: var(--canvas); }
+.social-tile::after { content: ''; position: absolute; inset: 2px; border: 1px solid var(--outer); border-radius: 13px; pointer-events: none; transition: border-color 150ms var(--ease); }
+.social-tile:hover::after { border-color: #ffffff80; }
+.social-tile .tip { top: auto; bottom: calc(100% - 12px); right: 50%; transform: translate(50%, 4px); z-index: 2; }
+@media (hover: hover) { .social-tile:hover .tip { opacity: 1; transform: translate(50%, 0); } }
+.social-tile:focus-visible .tip { opacity: 1; transform: translate(50%, 0); }
+
+.bento-jobs { grid-area: jobs; }
+.bento-timeline { position: relative; display: grid; gap: 12px; margin-top: 6px; padding-left: 22px; }
+.bento-timeline::before { content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px; background: #3f3f4680; }
+.bento-job { position: relative; display: grid; gap: 1px; }
+.bento-job::before { content: ''; position: absolute; left: -22px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--timeline); }
+.bento-job b { font-size: 13px; line-height: 18px; font-weight: 600; }
+.bento-date { font-size: 12px; line-height: 16px; color: #b89adb; }
+
+.bento-stack { grid-area: stack; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { position: relative; padding: 3px 9px; border: 1px solid var(--outer); border-radius: 8px; color: #e4e4e7cc; font: 400 12px/16px var(--sans); box-shadow: inset 0 0 0 1px var(--canvas), inset 0 0 0 2px var(--inner); }
+.bento-stack .pills { gap: 5px; }
+
+.bento-certificates { grid-area: certs; }
+.bento-downloads { grid-area: downs; }
+.bento-about { grid-area: about; }
+.bento-now { grid-area: now; }
+.bento-facts { display: grid; gap: 12px; margin-top: 4px; }
+.bento-facts > span { display: grid; gap: 2px; }
+.bento-facts .mono { color: var(--muted); }
+.bento-facts > span > span:last-child { display: -webkit-box; overflow: hidden; color: #e4e4e7; font-size: 14px; line-height: 19px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.bento-certificates, .bento-downloads, .bento-about { flex-direction: row; justify-content: space-between; align-items: flex-end; }
+.bento-certificates .title, .bento-downloads .title, .bento-about .title { align-self: flex-start; }
+
+.bento-actions { grid-area: acts; display: flex; gap: 8px; }
+.bento-action { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; height: 52px; padding: 0 12px; border: 1px solid var(--outer); border-radius: 12px; background: var(--canvas); font-weight: 700; white-space: nowrap; transition: background 150ms var(--ease); }
+.bento-action:hover { background: var(--surface); }
+
+@media (max-height: 800px) {
+  .bento-job:nth-child(n + 5) { display: none; }
+  .bento-facts > span > span:last-child { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+@media (max-width: 1000px), (max-height: 640px) {
+  .panel[data-layout='menu'] { height: fit-content; }
+  .bento {
+    height: auto;
+    max-height: calc(var(--room) + 8px);
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(92px, auto);
+    gap: 10px;
+    grid-template-areas:
+      'intro intro intro intro projects projects'
+      'intro intro intro intro projects projects'
+      'jobs jobs jobs links links links'
+      'jobs jobs jobs links links links'
+      'jobs jobs jobs now now now'
+      'stack stack stack now now now'
+      'stack stack stack now now now'
+      'certs certs downs downs about about'
+      'acts acts acts acts acts acts';
+  }
+  .bento-intro .title { font-size: 52px; }
+  .bento-intro .lang { z-index: 1; position: absolute; top: 12px; right: 12px; }
+  .bento-projects .title { font-size: 40px; }
+  .bento-certificates, .bento-downloads, .bento-about { flex-direction: column; align-items: flex-start; }
+  .bento-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .bento {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: auto;
+    gap: 8px;
+    grid-template-areas: 'intro intro' 'projects projects' 'links links' 'jobs jobs' 'stack stack' 'certs downs' 'now now' 'about about' 'acts acts';
+  }
+  .bento-intro { padding: 20px; }
+  .bento-intro .title { font-size: 60px; }
+  .bento-links { padding-top: 18px; }
+  .bento-links .button { flex: 1 1 auto; height: 44px; }
+  .bento-projects { min-height: 200px; }
+  .bento-projects .title { font-size: 60px; }
+  .bento-social { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bento-label { padding-left: 2px; }
+  .bento-label .title { font-size: 26px; }
+  .bento-social { grid-auto-rows: 58px; }
+  .bento-certificates, .bento-downloads { min-height: 128px; }
+  .bento-about { min-height: 96px; flex-direction: row; align-items: flex-end; }
+  .bento-actions { grid-template-columns: 1fr 1fr; }
+}
