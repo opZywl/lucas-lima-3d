@@ -108,7 +108,7 @@ export class Lamps {
     this.#lit += (lit * (1 + (car.boost ? 0.9 : 0)) - this.#lit) * ease(16, dt)
     this.haze = this.#lit * dark
     this.#power.value.set(1, gone)
-    this.beams[0].intensity = this.#lit < 0.004 ? 0 : this.#lit * uLamp.value * (12 + climate.night * climate.night * 100)
+    this.beams[0].intensity = this.#lit < 0.004 ? 0 : this.#lit * uLamp.value * (9 + climate.night * climate.night * 46)
   }
 
   dispose() {

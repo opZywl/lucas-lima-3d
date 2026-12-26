@@ -210,7 +210,7 @@ export default class Storm extends Play {
   #hit(slot: { strike: Strike; mark: Mark | null }, live: boolean): Verdict | null {
     const { kit } = this
     const { x, y, z } = slot.strike.at
-    if (!kit.calm) this.#flash.weight = 0.85
+    if (!kit.calm) this.#flash.weight = 0.4
     kit.voice.say('thunder', { position: { x, y: y + 4, z }, near: 34 })
     kit.voice.say('zap', { position: { x, y, z }, near: 18 })
     kit.shake(0.4, x, z)

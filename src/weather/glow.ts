@@ -13,8 +13,8 @@ export interface Beacon extends Lamp {
 
 const flutter = (phase: any, flame: any) => {
   const t = (uTime as any).add(phase)
-  const wave = sin(t.mul(11.3)).mul(0.4).add(sin(t.mul(17.9).add(1.3)).mul(0.3)).add(sin(t.mul(6.1).add(4.2)).mul(0.5))
-  return wave.mul(0.13).mul(flame).mul(uCalm).add(1)
+  const wave = sin(t.mul(2.9)).mul(0.5).add(sin(t.mul(4.7).add(1.3)).mul(0.25)).add(sin(t.mul(1.3).add(4.2)).mul(0.4))
+  return wave.mul(0.07).mul(flame).mul(uCalm).add(1)
 }
 
 export class Glow {

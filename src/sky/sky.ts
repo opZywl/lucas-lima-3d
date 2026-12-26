@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, output, positionWorld, pow, sign, sin, smoothstep, step, uint, uv, vec2, vec3, vec4 } from 'three/tsl'
 import type { Layout } from '../core/layout'
 import { uCrease, uLift, uRim, uShadeHigh, uShadeLow, uVeil, uVivid } from '../core/paint'
+import { hold } from '../core/held'
 import { shared, uLamp, uOrbDirection, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
 import { Ambient } from './ambient'
@@ -97,7 +98,7 @@ export class Sky {
       base.addAssign(this.#dots(direction).mul(this.#stars).mul(above).mul(smoothstep(0.02, 0.4, direction.y)).mul(disc.oneMinus()))
       base.addAssign(this.#curtains(direction).mul(this.#aurora))
       base.addAssign((this.#orb as any).mul(ring).mul(0.22).mul(above))
-      return mix(base, orb, disc.mul(above))
+      return hold(mix(base, orb, disc.mul(above)).toVar())
     })()
     material.colorNode = seen
     material.outputNode = vec4((output as any).rgb, 0)
@@ -150,8 +151,8 @@ export class Sky {
     const chance = roll(0)
     const spot = (vec2 as any)(roll(1), roll(2)).mul(0.6).add(0.2)
     const gap = (abs as any)(fract(grid).sub(spot)).div(cells).toVar()
-    const size = mix(float(0.0014), float(0.0042), pow(roll(3), 6)).toVar()
-    const beat = sin(uTime.mul(chance.mul(20).add(1.4)).add(chance.mul(700))).mul(0.3).add(0.8)
+    const size = mix(float(0.002), float(0.0042), pow(roll(3), 6)).toVar()
+    const beat = sin(uTime.mul(chance.mul(6).add(0.6)).add(chance.mul(700))).mul(0.1).add(0.95)
     const grown = size.mul(beat)
     const body = smoothstep(1, 0.7, length(gap).div(grown.mul(0.62)))
     const spikes = smoothstep(1, 0.25, pow(gap.x.div(grown), 0.55).add(pow(gap.y.div(grown), 0.55))).mul(step(0.0024, size))

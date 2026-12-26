@@ -173,8 +173,8 @@ export class Coat {
     const at = varying(positionGeometry.add(this.#home))
     const face = varying(normalGeometry)
     const lamp = floor(mark.z)
-    const blink = sin(uTime.mul(2.6).add(floor(positionGeometry.y.mul(7)).mul(2.4)).add(floor(positionGeometry.x.mul(6)).mul(1.7))).mul(0.5).add(0.5)
-    const flutter = mix(float(1), blink.mul(0.85).add(0.3), step(abs(lamp.sub(lampOf('twinkle'))), 0.5))
+    const blink = sin(uTime.mul(1.7).add(floor(positionGeometry.y.mul(7)).mul(2.4)).add(floor(positionGeometry.x.mul(6)).mul(1.7))).mul(0.5).add(0.5)
+    const flutter = mix(float(1), blink.mul(0.34).add(0.74), step(abs(lamp.sub(lampOf('twinkle'))), 0.5))
     const glow = varying(this.palette.element(int(ink)).rgb.mul(this.levels.element(int(lamp))).mul(flutter))
 
     const coated = Fn(() => {
