@@ -34,7 +34,7 @@ export function textMaterial({ atlas, noise, baked }: TextLook): TextMaterial {
   const distance = length(away)
   const pixels = (cameraProjectionMatrix as any).element(1).element(1).mul(0.5).mul((screenSize as any).y).mul(place.z).div(max(distance, 0.1))
   const near = (varying as any)(smoothstep(3.4, 6.4, pixels))
-  material.positionNode = positionLocal.add(normalize(away).mul(distance.mul(distance).mul(1.4e-6).add(0.001).min(distance.mul(0.2)))) as any
+  material.positionNode = positionLocal.add(normalize(away).mul(distance.mul(0.004).add(0.006).min(distance.mul(0.2)))) as any
 
   const matter = floor(place.w.add(0.0001)).toVar()
   const seed = fract(place.w)
