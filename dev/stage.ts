@@ -111,7 +111,7 @@ export async function createStage(options: { eye?: number[]; at?: number[]; nigh
     renderer,
     scene,
     camera,
-    assets: new Assets(renderer),
+    assets: new Assets(),
     quality,
     events: new Events(),
     ground: { height: () => 0, normal: (_x, _z, out = new THREE.Vector3()) => out.set(0, 1, 0), surface: () => 'asphalt', water: () => -Infinity },

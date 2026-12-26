@@ -255,7 +255,7 @@ class Biome:
         self.terrain = Terrain()
         self.rng = random.Random(seed)
         self.statics, self.protos, self.lamps = [], {}, []
-        self.data = {'id': name, 'center': [center[0], self.terrain.height(*center), center[1]], 'half': half, 'instances': {}, 'props': [], 'plants': {}, 'colliders': [], 'lights': [], 'points': [], 'walks': [], 'spots': [], 'texts': [], 'screens': [], 'movers': [], 'bodies': {}, 'loose': []}
+        self.data = {'id': name, 'center': [center[0], self.terrain.height(*center), center[1]], 'half': half, 'instances': {}, 'plants': {}, 'colliders': [], 'lights': [], 'points': [], 'walks': [], 'spots': [], 'texts': [], 'screens': [], 'movers': [], 'bodies': {}, 'loose': []}
 
     def ground(self, x, z):
         return self.terrain.height(x, z)
@@ -382,12 +382,6 @@ class Biome:
         if group:
             item['group'] = group
         self.data['loose'].append(item)
-
-    def prop(self, name, at, yaw=0.0, scale=1.0, dynamic=None, **extra):
-        item = {'name': name, 'at': rounded(at), 'yaw': round(yaw, 4), 'scale': round(scale, 3), **extra}
-        if dynamic is not None:
-            item['dynamic'] = dynamic
-        self.data['props'].append(item)
 
     def plant(self, species, x, z, yaw=None, scale=1.0, tint=1.0, y=None):
         y = self.terrain.height(x, z) - 0.06 if y is None else y

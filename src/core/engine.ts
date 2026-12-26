@@ -108,7 +108,7 @@ export class Engine {
     }
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.2, 5200)
     const events = options.events ?? new Events()
-    const assets = new Assets(renderer)
+    const assets = new Assets()
     const [ground, climate, sky] = await Promise.all([Ground.create(layout), Climate.create(layout.size, events), Sky.create(renderer, quality, layout, options.first)])
     climate.settle(...options.start)
     const [noise, strokes] = await Promise.all([assets.planes(...PATCHES).catch(() => solid(128, 128, 128, 128)), loadStrokes(quality.mobile ? 2 : 6)])

@@ -80,7 +80,6 @@ for (const id of ids) {
     }
   }
   for (const loose of data.loose ?? []) blocks.push({ x: loose.at[0], z: loose.at[2], low: loose.at[1] - 0.5, high: loose.at[1] + 2, yaw: 0, halfX: 1, halfZ: 1, round: true })
-  for (const prop of data.props ?? []) blocks.push({ x: prop.at[0], z: prop.at[2], low: prop.at[1] - 0.5, high: prop.at[1] + 2, yaw: 0, halfX: 1.4, halfZ: 1.4, round: true })
   for (const spot of data.spots ?? []) people.push([spot.at[0], spot.at[2]])
   for (const point of data.points ?? []) if (point.name === 'animal' || point.name === 'spark') people.push([point.at[0], point.at[2]])
   for (const point of data.points ?? []) if (point.name === 'spawn') spawns.push([point.at[0], point.at[2]])

@@ -14,15 +14,6 @@ export interface ColliderData {
   surface: Surface
 }
 
-export interface PropData {
-  name: string
-  at: Vec3
-  yaw: number
-  scale: number
-  dynamic?: boolean
-  group?: string
-}
-
 export interface PointData {
   name: string
   at: Vec3
@@ -93,7 +84,6 @@ export interface BiomeData {
   half: number
   instances: Record<string, [number, number, number, number, number, number][]>
   protos: Record<string, { shadow: boolean; reach: number | null }>
-  props: PropData[]
   plants: Record<string, [number, number, number, number, number, number][]>
   colliders: ColliderData[]
   lights: LampData[]

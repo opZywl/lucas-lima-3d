@@ -78,31 +78,6 @@ async function world() {
   physics.setWaves((x, z) => content.sea(x, z, uTime.value) - ground.water(x, z), riverCurrent(layout))
   const spent: Record<string, number[]> = {}
   let longest = 0
-  const shelf = async () => {
-    const table = (await import('../shared/props.json')).default as unknown as Record<string, { size: number[]; pack: string }>
-    const asked = query.get('props')!.split(',')
-    const names = Object.keys(table).filter((name) => asked.includes('all') || asked.includes(name) || asked.includes(table[name].pack))
-    const [px, pz, wide] = (query.get('shelf') ?? '-18,-4,36').split(',').map(Number)
-    const rows: Record<string, unknown>[] = []
-    let x = 0
-    let z = 0
-    let deep = 0
-    for (const name of names) {
-      const [w, , d] = table[name].size
-      if (w > 8) continue
-      if (x + w > wide) {
-        x = 0
-        z += deep + 0.9
-        deep = 0
-      }
-      const cx = px + x + w / 2
-      const cz = pz + z + d / 2
-      rows.push({ name, at: [cx, ground.height(cx, cz) + 0.02, cz], yaw: 0, scale: 1 })
-      x += w + 0.7
-      deep = Math.max(deep, d)
-    }
-    return rows
-  }
   if (query.has('plants')) {
     const [{ Vegetation }, { loadPlacements }] = await Promise.all([import('../src/vegetation/vegetation.ts'), import('../src/vegetation/placements.ts')])
     const plants = await Vegetation.create(ctx, await loadPlacements(ctx), { snow: (x: number, z: number) => ground.snow(x, z) } as any)
@@ -117,7 +92,6 @@ async function world() {
       const middle = performance.now()
       const rough = longest
       longest = 0
-      if (query.has('props') && id === ids[0]) biome.data.props.push(...((await shelf()) as any[]))
       physics.addStatics(biome.data.colliders)
       await content.add(biome)
       spent[id] = [middle - start, rough, performance.now() - middle, longest].map(Math.round)
@@ -212,7 +186,7 @@ async function world() {
     list.sort((x, y) => x - y)
     return +list[samples >> 1].toFixed(2)
   }
-  const mine = () => ctx.scene.children.filter((child) => /^(texts\/|screens |movers |loose |props )/.test(child.name))
+  const mine = () => ctx.scene.children.filter((child) => /^(texts\/|screens |movers |loose )/.test(child.name))
   const drawn = async () => {
     const { info } = ctx.renderer
     await until(3)
@@ -273,7 +247,6 @@ async function world() {
       movers: [content.movers.count, content.movers.moving, content.movers.solid, +content.movers.cost.toFixed(3)],
       loose: content.loose.count,
       boards: [content.screens.count, content.screens.sharp, content.screens.uploads, +(content.screens.bytes / 1e6).toFixed(1)],
-      props: [content.props.known, content.props.missing],
       glyphs: +content.texts.fill.toFixed(2),
       added: spent,
       times: content.times,

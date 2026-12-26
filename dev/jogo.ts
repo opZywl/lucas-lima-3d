@@ -14,7 +14,7 @@ const points = [
   { name: 'ball', at: [-20, 14, 30], yaw: 0, radius: 0.9 },
   { name: 'goal', at: [-20, 14, 8], yaw: Math.PI }
 ]
-const fake = { id: 'jogo', center: [9000, 0, 9000], half: 1, instances: {}, protos: {}, props: [], plants: {}, colliders: [], lights: [], points, walks: [], spots: [], texts: [], screens: [], movers: [] }
+const fake = { id: 'jogo', center: [9000, 0, 9000], half: 1, instances: {}, protos: {}, plants: {}, colliders: [], lights: [], points, walks: [], spots: [], texts: [], screens: [], movers: [] }
 const real = window.fetch.bind(window)
 const reply = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
 window.fetch = async (input, init) => {

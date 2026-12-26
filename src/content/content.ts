@@ -12,7 +12,6 @@ import { Shelter } from '../weather/shelter'
 import { Loose } from './loose'
 import { Surf, type Pixels } from './motion/surf'
 import { Movers } from './movers'
-import { Props } from './props'
 import { FAR, NEAR, Screens } from './screens/screens'
 import { Studio } from './screens/studio'
 import { wordingOf } from './screens/wording'
@@ -52,7 +51,6 @@ export class Content {
   readonly screens: Screens
   readonly movers: Movers
   readonly loose: Loose
-  readonly props: Props
   readonly sea: (x: number, z: number, time: number) => number
   readonly times: Record<string, number> = {}
   readonly #engine: Engine
@@ -90,7 +88,6 @@ export class Content {
     this.screens = new Screens(ctx, studio, noise, wordingOf(engine.layout), portfolio, lang)
     this.loose = new Loose(ctx, engine, physics)
     this.movers = new Movers(ctx, engine, physics, this.texts, this.sea)
-    this.props = new Props(ctx, engine, physics, this.loose)
     const from = { x: 0, y: 0, z: 0 }
     const down = { x: 0, y: -1, z: 0 }
     this.#shelter = new Shelter(
@@ -149,8 +146,7 @@ export class Content {
       this.texts.add(biome, signs, seats.slice(0, signs.length), warm).then(lap('texts')),
       this.screens.add(biome, boards, seats.slice(signs.length), warm).then(lap('screens')),
       this.movers.add(biome, rest).then(lap('movers')),
-      this.loose.add(biome, rest).then(lap('loose')),
-      this.props.add(biome, rest).then(lap('props'))
+      this.loose.add(biome, rest).then(lap('loose'))
     ])
     if (SNOWY.has(biome.id)) this.#shelter.cover(biome.data.center[0], biome.data.center[2], biome.data.half * 2)
   }
@@ -162,7 +158,6 @@ export class Content {
     this.screens.update(frame.dt, this.#sight.eye, ctx.car.position)
     this.movers.update(frame, this.#sight)
     this.loose.update(frame.dt, this.#sight)
-    this.props.update(this.#sight)
     this.#shelter.work(PROBING)
   }
 
@@ -183,7 +178,6 @@ export class Content {
     this.screens.dispose()
     this.movers.dispose()
     this.loose.dispose()
-    this.props.dispose()
     this.#studio.dispose()
   }
 }
