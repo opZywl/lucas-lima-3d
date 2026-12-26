@@ -166,12 +166,10 @@ def seesaw(hub):
 
 
 def dominoes(hub):
-    n = 17
-    for q in range(n):
-        a = math.radians(14.5 + q * 1.42)
-        r = 71.0 + 1.6 * math.sin(q * 0.55)
-        x, z = ray(r, a)
-        hub.loose('domino_' + 'abc'[q % 3], on(x, z), -a + 0.0)
+    spots = [ray(71.0 + 1.6 * math.sin(q * 0.55), math.radians(14.5 + q * 1.42)) for q in range(17)]
+    for q, (x, z) in enumerate(spots):
+        (ax, az), (bx, bz) = spots[max(0, q - 1)], spots[min(len(spots) - 1, q + 1)]
+        hub.loose('domino_' + 'abc'[q % 3], on(x, z), math.atan2(ax - bx, az - bz))
     for q in (2, 8, 14):
         x, z = ray(74.5, math.radians(14.5 + q * 1.42))
         hub.lamp(on(x, z, 5.0), WARM, 1000, 0.3, angle=130, aim=on(x * 0.96, z * 0.96))
