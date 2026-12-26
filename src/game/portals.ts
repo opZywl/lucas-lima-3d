@@ -105,7 +105,7 @@ export class Portals {
       const beat = fract(row).toVar()
       const wide = max(fwidth(row), 0.002).toVar()
       const arrow = smoothstep(wide.negate(), wide, beat.sub(0.62)).mul(smoothstep(wide.negate(), wide, float(1).sub(beat))).mul(step(aside, 0.62)).mul(smoothstep(0.02, 0.12, at.y)).mul(smoothstep(0.98, 0.86, at.y))
-      const near = smoothstep(3.5, 11, length(cameraPosition.sub(positionWorld)))
+      const near = smoothstep(7, 18, length(cameraPosition.sub(positionWorld)))
       const alpha = arrow.mul(0.62).add(0.15).mul(look.y).mul(near)
       return (vec4 as any)(mix(col('#ff7fb0'), vec3(1), arrow), alpha)
     })().toVar()
@@ -146,7 +146,7 @@ export class Portals {
         look.burst = Math.max(0, look.burst - dt)
         const age = 1 - look.burst / POP
         size = age < 0.45 ? 1 + Math.sin((age / 0.45) * (Math.PI / 2)) * (this.still ? 0.04 : 0.24) : (this.still ? 1.04 : 1.24) * (1 - ((age - 0.45) / 0.55) ** 2)
-        veil = 1 - age
+        veil = (1 - age) * 0.4
         if (look.burst <= 0) {
           look.gate = null
           look.size.rest(0)
