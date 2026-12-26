@@ -3,6 +3,7 @@ import { early } from './core/early'
 import { Events } from './core/events'
 import { again, steady } from './core/net'
 import { Input } from './input/input'
+import { streamed } from './physics/stream'
 import { loadPortfolio } from './portfolio/data'
 import type { BiomeId, Tier } from './types'
 import { Ui, detectLang } from './ui/ui'
@@ -17,6 +18,7 @@ const biome = query.get('biome') as BiomeId | null
 steady(globalThis, (url) => url.origin === location.origin && url.pathname.startsWith(import.meta.env.BASE_URL), location.href)
 const arriving = again(() => import('./world/world'))
 void early(biome ?? 'lucas')
+if (import.meta.env.PROD) void streamed()
 setTimeout(openEarly, 60)
 const portfolio = await loadPortfolio()
 const ui = new Ui({ root, events, portfolio, lang, touch })
