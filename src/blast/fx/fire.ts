@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { normalView, positionViewDirection } from 'three/tsl'
 import { Discard, Fn, cos, dot, exp, faceDirection, mix, positionLocal, sin, smoothstep, step, varyingProperty, vec2, vec3 } from '../../weather/tsl'
 import { moving } from '../../weather/air'
+import { shy } from '../../weather/puffy'
 import { flatInk, ink, lit } from './ink'
 import { Swarm, ageOf, aliveAt, clock, drifted, traits } from './swarm'
 
@@ -22,8 +23,9 @@ export function makeFire(count: number) {
     const age = ageOf(time).toVar()
     const swelling = exp(age.mul(-11)).oneMinus()
     const bulge = lumps((positionLocal as any).mul(1.5).add(tint.w.mul(31))).sub(0.5).mul(0.42).add(1)
-    const size = form.x.mul(swelling.mul(0.82).add(0.18)).mul(age.mul(0.24).add(1)).mul(aliveAt(age))
-    return drifted(time).add((positionLocal as any).mul(size).mul(bulge))
+    const size = form.x.mul(swelling.mul(0.82).add(0.18)).mul(age.mul(0.24).add(1)).mul(aliveAt(age)).toVar()
+    const at = drifted(time).toVar()
+    return at.add((positionLocal as any).mul(size).mul(bulge).mul(shy(at, size)))
   }
   material.positionNode = moving(
     () => {

@@ -1,6 +1,13 @@
 import type { Lang } from '../types'
 
-const tidy = (value: number, lang: Lang, digits: number) => value.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { maximumFractionDigits: digits, useGrouping: false })
+const printers = new Map<string, Intl.NumberFormat>()
+
+const tidy = (value: number, lang: Lang, digits: number) => {
+  const key = `${lang}${digits}`
+  let printer = printers.get(key)
+  if (!printer) printers.set(key, (printer = new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en', { maximumFractionDigits: digits, useGrouping: false })))
+  return printer.format(value)
+}
 
 const digits = (total: number) => (total <= 5 ? 1 : 0)
 

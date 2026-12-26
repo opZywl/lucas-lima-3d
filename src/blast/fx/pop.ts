@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, float, mix, normalize, positionLocal, sin, smoothstep, step, varyingProperty, vec2, vec3 } from '../../weather/tsl'
 import { facing, turned } from '../../weather/air'
+import { shy } from '../../weather/puffy'
 import { flatInk, ink, lit } from './ink'
 import { Swarm, ageOf, aliveAt, clock, drifted, traits } from './swarm'
 
@@ -42,13 +43,13 @@ export function makePops(count: number) {
     const level = (positionLocal as any).z
     const late = age.sub(level.mul(0.07)).max(0)
     const jump = sin(smoothstep(0, 0.42, late).mul(2.05)).mul(1.13)
-    const size = form.x.mul(jump).mul(smoothstep(1, 0.66, age)).mul(aliveAt(age))
+    const size = form.x.mul(jump).mul(smoothstep(1, 0.66, age)).mul(aliveAt(age)).toVar()
     const at = drifted(clock.now).toVar()
     const towards = normalize((cameraPosition as any).sub(at))
     const spin = tint.w.mul(6.28).add(age.mul(tint.w.sub(0.5)).mul(0.9))
     layer.assign(level)
     dye.assign(tint.rgb)
-    return facing(at.add(towards.mul(form.w.add(level.mul(0.05)))), turned(vec2((positionLocal as any).x, (positionLocal as any).y), spin).mul(size))
+    return facing(at.add(towards.mul(form.w.add(level.mul(0.05)))), turned(vec2((positionLocal as any).x, (positionLocal as any).y), spin).mul(size).mul(shy(at, size.mul(0.5), 1, 5)))
   })()
   const yellow = ink('#ffdf2e')
   const white = ink('#fffef6')

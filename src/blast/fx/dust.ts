@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { exp, max, positionLocal, smoothstep, varyingProperty, vec3 } from '../../weather/tsl'
 import { moving } from '../../weather/air'
+import { shy } from '../../weather/puffy'
 import { painted } from '../../core/paint'
 import { lumps } from './fire'
 import { Swarm, ageOf, aliveAt, clock, drifted, traits } from './swarm'
@@ -15,7 +16,7 @@ export function makeDust(count: number) {
     const at = drifted(time).toVar()
     at.y.assign(max(at.y, form.w.add(size.mul(0.42))))
     const bulge = lumps((positionLocal as any).mul(1.35).add(tint.w.mul(23))).sub(0.5).mul(0.3).add(1)
-    return at.add((positionLocal as any).mul(size).mul(bulge))
+    return at.add((positionLocal as any).mul(size).mul(bulge).mul(shy(at, size)))
   }
   material.positionNode = moving(
     () => {

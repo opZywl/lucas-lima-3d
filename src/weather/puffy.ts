@@ -38,6 +38,8 @@ export const pop = (age: any) => {
 
 export const alive = (age: any) => step(0, age).mul(step(age, 1))
 
+export const shy = (at: any, size: any, near = 0.8, far = 3) => smoothstep(near, far, (cameraPosition as any).sub(at).length().sub(size))
+
 export function puffy(name: string, place: (time: any) => Puffy) {
   const right = varyingProperty('vec3', `${name}Right`) as any
   const up = varyingProperty('vec3', `${name}Up`) as any

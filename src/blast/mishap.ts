@@ -131,12 +131,13 @@ export class Mishap {
     const side = Math.random() - 0.5
     this.#at.set(side * 0.9, 1.18, -1.45 + Math.random() * 0.3).applyQuaternion(car.quaternion).add(car.position)
     const sooty = damage > SOOTY
-    const drag = 0.32
-    this.#show.puff(this.#at.x, this.#at.y, this.#at.z, 0.2 + hot * 0.24 + Math.random() * 0.1, {
+    const pace = Math.abs(car.speed)
+    const drag = 0.32 + 0.5 * Math.min(1, pace / 30)
+    this.#show.puff(this.#at.x, this.#at.y, this.#at.z, 0.16 + hot * 0.12 + Math.random() * 0.06, {
       vx: car.velocity.x * drag + side,
       vy: 2.2 + hot * 1.4,
       vz: car.velocity.z * drag + Math.random() - 0.5,
-      life: 0.7 + hot * 0.35,
+      life: Math.min(0.7 + hot * 0.35, 5 / Math.max(1, pace * (1 - drag))),
       dark: sooty,
       tone: sooty ? undefined : STEAM
     })

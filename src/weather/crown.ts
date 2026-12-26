@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { attribute, clamp, cos, max, mix, normalize, positionLocal, sin, step, transformNormalToView, varyingProperty, vec2, vec3 } from './tsl'
-import { alive } from './puffy'
+import { alive, shy } from './puffy'
 import { moving, now, past, staged } from './air'
 import { Ring } from './ring'
 
@@ -50,7 +50,7 @@ export class Crowns {
       const turn = positionLocal.x.add(form.w.mul(6.28)).toVar()
       const lobe = cos(turn.mul(LOBES)).mul(0.5).add(0.5).toVar()
       const uneven = sin(turn.mul(2).add(form.w.mul(30))).mul(0.16).add(sin(turn.mul(5).add(form.w.mul(70))).mul(0.1)).add(1)
-      const rise = sin(a.pow(0.55).mul(Math.PI)).mul(form.y).mul(uneven).toVar()
+      const rise = sin(a.pow(0.55).mul(Math.PI)).mul(form.y).mul(uneven).mul(shy(origin.xyz, form.x, 1, 5.5)).toVar()
       const tall = v.mul(mix(0.5, 1, lobe.pow(1.4).mul(v))).mul(rise)
       const open = a.oneMinus().pow(2).oneMinus().mul(0.75).add(0.35)
       const reach = form.x.mul(open).mul(v.mul(v).mul(a.mul(0.5).add(0.22)).add(1)).mul(alive(age))
