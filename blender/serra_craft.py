@@ -1,5 +1,4 @@
 from serra_clay import *
-
 TIMBER, PALE, BRIGHT, DECK = 'planks_dark', 'planks_weathered', 'planks_brown', 'planks_deck'
 MOSS, ROCK, WARM, IRON, ROPE = 'rock_moss', 'rock_cliff', 'stone_wall', 'metal_black', 'thatch'
 GOLD = 'planks_yellow'
@@ -72,6 +71,7 @@ def horn(c, start, out, up=(0, 1, 0), size=1.0, w=0.24, h=0.2, m=TIMBER, turn=41
     out, up = unit(out), unit(up)
     p = np.asarray(start, float)
     path = [p - out * w * 0.6, p]
+    n = min(n, 6 if size < 0.6 else 7 if size < 1.0 else 9)
     for i in range(1, n + 1):
         a = math.radians(turn) * (i / n) ** 1.12
         p = p + (out * math.cos(a) + up * math.sin(a)) * size * lead * shrink ** i
@@ -155,6 +155,17 @@ def orb(c, at, r, m, sides=6):
     c.lathe([(0, -r), (r * 0.94, -r * 0.45), (r * 0.94, r * 0.45), (0, r)], m, sides, (x, y, z))
 
 
+def plaque(c, w, h, m, thick=0.16, cut=0.22, origin=(0, 0, 0), sway=0.0):
+    x, y = w / 2, h / 2
+    k = min(cut, x * 0.6, y * 0.6)
+    ring = []
+    for sx, sy, a in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+        for i in range(4):
+            t = math.pi / 2 * (a + i / 3)
+            ring.append((sx * (x - k) + math.cos(t) * k, sy * (y - k) + math.sin(t) * k + sway * math.sin((sx * (x - k)) / x * 1.6)))
+    c.slab(ring, thick, m, 0.04, origin=origin)
+
+
 def cairn(c, at, sizes=(0.42, 0.33, 0.25, 0.17), m=WARM, sub=1, snow=False):
     x, y, z = at
     r = c.rng
@@ -164,3 +175,20 @@ def cairn(c, at, sizes=(0.42, 0.33, 0.25, 0.17), m=WARM, sub=1, snow=False):
         y += s * flat * 1.72
     if snow:
         cap(c, (x, y - 0.03, z), sizes[-1] * 1.7, sizes[-1] * 1.7, 0.08)
+
+
+def paver(c, corners, m, thick=0.2, dark=0.0, cut=0.24):
+    q = [np.asarray(p, float) for p in corners]
+    n = len(q)
+    mid = sum(q) / n
+    if sum(np.cross(q[i] - mid, q[(i + 1) % n] - mid)[1] for i in range(n)) < 0:
+        q = q[::-1]
+    ring = []
+    for i in range(n):
+        p, a, b = q[i], q[i - 1], q[(i + 1) % n]
+        ring += [p + (a - p) * cut, p + (b - p) * cut]
+    k = len(ring)
+    top = [mid + (p - mid) * 0.9 + (0, 0.015, 0) for p in ring]
+    low = [p - (0, thick, 0) for p in ring]
+    faces = [tuple(range(k))] + [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)]
+    c.raw(np.array(top + low), faces, m, 1.8, dark=dark)

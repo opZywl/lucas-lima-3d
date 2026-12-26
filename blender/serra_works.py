@@ -262,7 +262,7 @@ def windmill(b, at, yaw, ground):
     with c.at(at, yaw=yaw):
         low = -3.4
         r0, r1 = 3.6, 2.95
-        ring_stones(c, r0, low, 4.6, (0.85, 0.46), 3, taper=r0 - r1, bulge=0.13)
+        ring_stones(c, r0, low, 4.6, (1.2, 0.66), 3, taper=r0 - r1, bulge=0.13)
         n = 8
         body = lambda y: lerp(2.95, 2.15, (y - 4.6) / 5.4)
         for i in range(n):

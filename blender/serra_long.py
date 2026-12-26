@@ -21,9 +21,9 @@ def longhouse(c, inner):
     plinth(c, w + 0.9, d + 0.9, y0, (0.95, 0.5), 3, 0.12, deep=0.4, skip=(FRONT, -4.0, 4.0), top=False)
     roof = fitted(d + 4.8, w / 2 + 2.0, 9.4, w / 2, y0 + wall + 0.2, lift=2.9, flare=0.3, tip=0.8, prow=2.4, power=2.4, sharp=1.75)
     skin = ('roof_shingles', 'planks_blue')
-    cover(c, roof, 5, 0.86, 'planks_blue', 0.1, 5, start=0.0, stop=0.36, lift_by=0.5)
-    cover(c, roof, 5, 0.86, 'roof_shingles', 0.1, 6, start=0.33, stop=0.7, lift_by=0.24)
-    cover(c, roof, 4, 0.86, 'roof_shingles', 0.1, 7, start=0.67, stop=1.0, lift_by=0.0)
+    cover(c, roof, 4, 1.05, 'planks_blue', 0.12, 5, start=0.0, stop=0.36, lift_by=0.5)
+    cover(c, roof, 4, 1.05, 'roof_shingles', 0.12, 6, start=0.33, stop=0.7, lift_by=0.24)
+    cover(c, roof, 4, 1.05, 'roof_shingles', 0.12, 7, start=0.67, stop=1.0, lift_by=0.0)
     for s in (1, -1):
         for q, up in ((0.355, 0.42), (0.695, 0.2)):
             c.path_beam([roof.at(s, u, q, up) for u in np.linspace(-1, 1, 11)], 0.24, 0.3, GOLD, 0.05)
@@ -194,6 +194,11 @@ def build(b, at, yaw):
         b.point('fire', place(0, DECK_Y + 0.55, z), size=1.0)
     b.point('smoke', place(0, roof.top + 1.6, 1.0), size=1.1)
     return roof, place
+
+
+def crest(z):
+    roof = fitted(HALL + 4.8, WIDE / 2 + 2.0, 9.4, WIDE / 2, DECK_Y + 3.2, lift=2.9, flare=0.3, tip=0.8, prow=2.4, power=2.4, sharp=1.75)
+    return float(roof.raw(1, z / (roof.length / 2), 0)[1]) + 0.8
 
 
 def ramp(c):

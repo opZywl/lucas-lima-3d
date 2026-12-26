@@ -450,7 +450,7 @@ class Clay:
         for p in v:
             q = Vector(p)
             cell = noise.cell(q * 1.6 + Vector((s, s, s)))
-            d = 1 + rough * (noise.fractal(q * 1.1 + Vector((s, -s, s * 0.5)), 1.0, 2.0, 3) + (cell - 0.5) * 0.5)
+            d = 1 + rough * (0.75 * noise.fractal(q * 0.9 + Vector((s, -s, s * 0.5)), 1.0, 2.0, 1) + (cell - 0.5) * 0.12)
             w = np.array(p) * d
             w = np.array([w[0] * squash[0], w[2] * squash[1], w[1] * squash[2]])
             if flat and w[1] > flat:

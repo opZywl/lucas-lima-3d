@@ -11,18 +11,18 @@ def launch_curve(t):
 
 def launch(b, c):
     x0, x1, half = -462.6, -480.6, 2.8
-    n = 34
+    n = 24
     pts = [(lerp(x0, x1, i / n), launch_curve(i / n)) for i in range(n + 1)]
     with c.at((0, 0, LAUNCH_Z)):
         for (xa, ya), (xb, yb) in zip(pts[:-1], pts[1:]):
-            c.beam(((xa + xb) / 2, (ya + yb) / 2 - 0.045, -half - c.rng.uniform(0, 0.14)), ((xa + xb) / 2, (ya + yb) / 2 - 0.045, half + c.rng.uniform(0, 0.14)), math.hypot(xb - xa, yb - ya) - 0.012, 0.09, DECK, 0.0, up=unit((yb - ya, xa - xb, 0)), dark=c.rng.uniform(0, 0.24))
+            c.beam(((xa + xb) / 2, (ya + yb) / 2 - 0.045, -half - c.rng.uniform(0, 0.14)), ((xa + xb) / 2, (ya + yb) / 2 - 0.045, half + c.rng.uniform(0, 0.14)), math.hypot(xb - xa, yb - ya) - 0.02, 0.12, DECK, 0.0, up=unit((yb - ya, xa - xb, 0)), dark=c.rng.uniform(0, 0.24))
         for z in (-half + 0.15, -0.9, 0.9, half - 0.15):
-            c.path_beam([(x, y - 0.3, z) for x, y in pts[::3]] + [(x1 - 0.3, pts[-1][1] - 0.24, z)], 0.24 if abs(z) < 2 else 0.34, 0.36, TIMBER, 0.05, up=(0, 1, 0))
+            c.path_beam([(x, y - 0.3, z) for x, y in pts[::4]] + [(x1 - 0.3, pts[-1][1] - 0.24, z)], 0.24 if abs(z) < 2 else 0.34, 0.36, TIMBER, 0.05, up=(0, 1, 0))
         for s in (-1, 1):
-            curb = [(x, y + 0.12, s * (half + 0.05)) for x, y in pts[1::3]]
+            curb = [(x, y + 0.12, s * (half + 0.05)) for x, y in pts[1::2]]
             c.path_beam(curb, 0.22, 0.24, 'paint_white', 0.035, up=(0, 1, 0))
-            for k in range(0, len(pts) - 3, 6):
-                p, q = pts[k + 1], pts[k + 4]
+            for k in range(0, len(pts) - 4, 4):
+                p, q = pts[k + 1], pts[k + 3]
                 c.path_beam([(p[0], p[1] + 0.13, s * (half + 0.05)), (q[0], q[1] + 0.13, s * (half + 0.05))], 0.235, 0.245, 'matte_black', 0.02, up=(0, 1, 0))
             horn(c, (x1 - 0.2, pts[-1][1] - 0.2, s * (half - 0.15)), (-1, 0.32, 0), (0, 1, 0), size=2.1, w=0.36, h=0.42, n=14)
         for i, t in enumerate((0.3, 0.48, 0.66, 0.84, 0.98)):
@@ -49,15 +49,13 @@ def launch(b, c):
     b.point('ramp', (x1, launch_curve(1.0), LAUNCH_Z), RIGHT, width=5.6)
     with c.at((-461.2, b.drop(-461.2, LAUNCH_Z + 4.6), LAUNCH_Z + 4.6), yaw=-RIGHT + 0.45, roll=0.05):
         for x in (-0.95, 0.95):
-            c.log((x, -0.4, 0), (x * 1.06, 2.5, 0), 0.12, 0.1, 'bark', 8, cap_m='wood_plain')
-        for i, (w, y) in enumerate(((2.9, 1.95), (2.7, 1.52), (2.9, 1.09))):
-            c.beam((-w / 2, y, -0.14), (w / 2, y + 0.03 * (i - 1), -0.14), 0.41, 0.09, (BRIGHT, PALE, BRIGHT)[i], 0.02, up=(0, 1, 0), segments=2, wobble=0.01)
-        for x in (-0.95, 0.95):
-            c.lashing((x, 1.98, -0.05), (0, 1, 0), 0.32, 0.34, 3, 0.028, up=(0, 0, 1))
-            c.lashing((x, 1.08, -0.05), (0, 1, 0), 0.32, 0.34, 3, 0.028, up=(0, 0, 1))
+            c.log((x, -0.4, 0.05), (x * 1.06, 2.75, 0.05), 0.17, 0.15, 'bark', 8, cap_m='wood_plain', lip=0.05)
+        with c.at((0, 1.6, 0), yaw=FRONT):
+            plaque(c, 3.5, 1.9, 'planks_red', 0.14, 0.34, (0, 0, 0.17), 0.05)
+            plaque(c, 3.16, 1.56, GOLD, 0.14, 0.26, (0, 0, 0.27), 0.05)
     y = b.drop(-461.2, LAUNCH_Z + 4.6)
-    dx, dz = front(-RIGHT + 0.45, 0.2)
-    b.text('AT YOUR\nOWN RISK||POR SUA\nCONTA', (-461.2 + dx, y + 1.52, LAUNCH_Z + 4.6 + dz), -RIGHT + 0.45, 0.5, '#16130f', width=2.6)
+    dx, dz = front(-RIGHT + 0.45, 0.375)
+    b.text('AT YOUR\nOWN RISK||POR SUA\nCONTA', (-461.2 + dx, y + 1.6, LAUNCH_Z + 4.6 + dz), -RIGHT + 0.45, 0.5, '#302a4c', width=2.7)
     b.collider('box', (-461.2, y + 1.2, LAUNCH_Z + 4.6), half=(1.2, 1.2, 0.18), yaw=-RIGHT + 0.45, surface='wood')
 
 
@@ -144,7 +142,7 @@ def bell(b, c, at, yaw):
         b.wall(at, yaw, s * 1.62, 1.8, 0, (0.22, 1.9, 0.8))
 
 
-def pennants(b, c, posts, drop=1.3, names=(0, 1)):
+def pennants(b, c, posts, drop=1.3, names=(0, 1, 2, 3)):
     for a, e in zip(posts[:-1], posts[1:]):
         bunting(b, c, a, e, drop, names)
 
@@ -168,7 +166,7 @@ def summit(b):
         yaw = face(x, z, -455.6, -108.6)
         mast(c, (x, y, z), yaw, 9.6, 0.95)
         fx, fz = front(yaw, 0.24)
-        b.point('flag', (x + fx, y + 9.2, z + fz), yaw + math.pi, width=1.5, height=5.6, color='#111111' if i % 2 == 0 else '#f2efe6', style='banner', emblem='dot')
+        b.point('flag', (x + fx, y + 9.2, z + fz), yaw + math.pi, width=1.5, height=5.6, color='#302a4c' if i % 2 == 0 else '#fff8ee', style='banner', emblem='dot')
         b.collider('cylinder', (x, y + 2, z), radius=0.3, height=4.2, surface='wood')
         tall.append(np.array((x, y + 8.4, z)))
     ring = lambda p, k: tuple(p + (0, k, 0))
@@ -195,26 +193,23 @@ def summit(b):
 def grounded(b, c, center, r0, r1, seed):
     rnd = random.Random(seed)
     cx, cz = center
+    b.bare(cx, cz, r1)
     r = r0
     while r < r1 - 0.1:
-        d = min(0.8 * rnd.uniform(0.85, 1.25), r1 - r)
-        n = max(3, int(round((r + d / 2) * TAU / 1.05)))
+        d = min(1.35 * rnd.uniform(0.85, 1.2), r1 - r)
+        n = max(3, int(round((r + d / 2) * TAU / 1.75)))
         shift = rnd.uniform(0, 1)
         for i in range(n):
             if rnd.random() < 0.06 + 0.22 * smoothstep(r1 - 2.6, r1, r):
                 continue
             a0, a1 = TAU * (i + shift) / n, TAU * (i + 1 + shift) / n
             e0, e1 = 0.03 / max(r, 0.2), 0.03 / (r + d)
-            pts = [(a0 + e0, r + 0.03), (a1 - e0, r + 0.03), (a1 - e1, r + d - 0.03), ((a0 + a1) / 2, r + d - 0.01), (a0 + e1, r + d - 0.03)]
-            up = rnd.uniform(0.03, 0.06)
-            v = []
-            for a, q in pts:
-                q += rnd.uniform(-0.03, 0.03)
+            up = rnd.uniform(0.06, 0.11)
+            corners = []
+            for a, q in ((a0 + e0, r + 0.04), (a1 - e0, r + 0.04), (a1 - e1, r + d - 0.04), ((a0 + a1) / 2, r + d), (a0 + e1, r + d - 0.04)):
                 x, z = cx + math.cos(a) * q, cz + math.sin(a) * q
-                v.append((x, b.drop(x, z) + up, z))
-            low = [(p[0], p[1] - 0.14, p[2]) for p in v]
-            faces = [(0, 1, 2, 3, 4)] + [(k, k + 5, (k + 1) % 5 + 5, (k + 1) % 5) for k in range(5)]
-            c.raw(v + low, faces, ROCK if rnd.random() < 0.55 else MOSS, 1.8, dark=rnd.uniform(0, 0.2))
+                corners.append((x, b.drop(x, z) + up, z))
+            paver(c, corners, ROCK if rnd.random() < 0.55 else WARM, dark=rnd.uniform(0, 0.1), cut=0.2)
         r += d
 
 

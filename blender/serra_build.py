@@ -127,7 +127,7 @@ def turf(c, roof, thick=0.26, ns=6, seed=0, sides=(1, -1), m='turf', logs=True):
 
 def trim(c, roof, m=TIMBER, board=0.36, thick=0.11, ridge=0.3, horns=0.9, cross=0.0, tails=0, curls=0.0, ends=(-1, 1), purlins=True, sides=(1, -1), turn=410, back_horns=None, lean=True):
     board, thick, ridge = board * 1.2, thick * 1.5, ridge * 1.25
-    line = [roof.raw(1, u, 0) + (0, 0.05, 0) for u in np.linspace(-1, 1, 13)]
+    line = [roof.raw(1, u, 0) + (0, 0.05, 0) for u in np.linspace(-1, 1, 9)]
     c.path_beam(line, ridge, ridge * 1.1, m, ridge * 0.24)
     for end in ends:
         size = horns if end < 0 or back_horns is None else back_horns
@@ -135,7 +135,7 @@ def trim(c, roof, m=TIMBER, board=0.36, thick=0.11, ridge=0.3, horns=0.9, cross=
             tip = roof.raw(1, end, 0) + (0, 0.05, 0)
             horn(c, tip, (0, 0.3, end), (0, 1, 0), size=size * 1.1, w=ridge * 0.98, h=ridge * 0.95, m=m, turn=turn)
         for side in sides:
-            pts = [roof.at(side, end, s, 0.05) + (0, 0, end * 0.06) for s in np.linspace(0, 1.0, 8)]
+            pts = [roof.at(side, end, s, 0.05) + (0, 0, end * 0.06) for s in np.linspace(0, 1.0, 6)]
             if cross:
                 d = unit(pts[0] - pts[1])
                 pts = [pts[0] + d * cross, pts[0] + d * cross * 0.5] + pts
@@ -164,6 +164,7 @@ def hoop(c, center, radius, w, h, m=TIMBER, n=14, basis=None, squash=1.0, dark=0
     o = np.asarray(center, float)
     rings = []
     full = abs(end - start - TAU) < 1e-6
+    n = max(5, int(round(n * 0.8))) if n > 9 else n
     for a in np.linspace(start, end, n + 1):
         x, y = math.cos(a), math.sin(a) * squash
         ring = [(radius - w / 2, h / 2), (radius + w / 2, h / 2), (radius + w / 2, -h / 2), (radius - w / 2, -h / 2)]

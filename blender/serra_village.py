@@ -1,7 +1,6 @@
 import serra_long
 from serra_trail import *
 from serra_house import SPECS, house, hull_house, storehouse
-
 HALL_AT = (-355.5, 24.0, 4.0)
 HALL_YAW = -1.186
 HOMES = (
@@ -16,22 +15,28 @@ HOMES = (
 
 
 def strip(c, b, pts, width, m='dirt', lift=0.03, seed=0, step=1.6, ruts=0.75, wild=0.55, closed=False, scale=1.0):
-    p = resample([(x, 0, z) for x, z in pts], step)
-    p = np.array(p)
+    b.lane(pts, width)
+    p = np.array(resample([(x, 0, z) for x, z in pts], step * 0.75))
+    if not closed:
+        for _ in range(3):
+            p[1:-1] = p[1:-1] * 0.5 + (p[:-2] + p[2:]) * 0.25
     d = np.gradient(p, axis=0)
     if closed:
         d[0] = d[-1] = p[1] - p[-2]
     d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     rows, dark = [], []
-    across = (-1, -0.72, -0.4, -0.16, 0.16, 0.4, 0.72, 1)
+    across = (-1, -0.8, -0.4, 0.4, 0.8, 1)
     for i, (q, t) in enumerate(zip(p, d)):
         row, shade = [], []
+        near = 1.0 if closed else min(1.0, min(run[i], run[-1] - run[i]) / (width * 0.5) + 0.02)
+        cap = math.sqrt(max(0.0, 1 - (1 - near) ** 2))
         for u in across:
             edge = abs(u) == 1
-            half = width / 2 * (1 + (wild * fractal(q[0] * 1.0 + u * 40, q[2] * 1.0, 3.5, seed, 2) if edge else 0.12 * fractal(q[0], q[2] + u * 9, 5.0, seed, 1)))
+            half = width / 2 * max(cap, 0.12) * (1 + wild * 0.5 * fractal(q[0] + math.copysign(40, u), q[2], 7.5, seed, 1))
             x, z = q[0] - t[2] * u * half, q[2] + t[0] * u * half
-            row.append((x, b.drop(x, z) + (-0.05 if edge else lift + 0.012 * (abs(u) < 0.2)), z))
-            shade.append(0.45 * ruts if abs(abs(u) - 0.4) < 0.05 else 0.18 if edge else 0.1 * (1 + fractal(x, z, 4.0, seed + 3, 2)))
+            row.append((x, b.drop(x, z) + (-0.07 if edge else lift), z))
+            shade.append(0.1 * ruts if abs(u) == 0.4 else 0.04)
         rows.append(row)
         dark.append(shade)
     if closed:
@@ -40,9 +45,11 @@ def strip(c, b, pts, width, m='dirt', lift=0.03, seed=0, step=1.6, ruts=0.75, wi
     c.sheet(rows, m, uv=uv, dark=np.clip(np.array(dark), 0, 0.9))
 
 
-def flags(c, b, pts, width=1.6, size=0.62, seed=0, lift=0.05, thin=0.12, m=(ROCK, WARM)):
+def flags(c, b, pts, width=1.6, size=0.62, seed=0, lift=0.08, thin=0.05, m=(ROCK, WARM)):
     rnd = random.Random(seed)
-    path = resample([(x, 0, z) for x, z in pts], size * 0.98)
+    size *= 1.65
+    b.lane(pts, width)
+    path = resample([(x, 0, z) for x, z in pts], size * 0.96)
     n = max(1, int(round(width / size)))
     for i in range(len(path) - 1):
         a, e = np.array(path[i]), np.array(path[i + 1])
@@ -51,19 +58,17 @@ def flags(c, b, pts, width=1.6, size=0.62, seed=0, lift=0.05, thin=0.12, m=(ROCK
         for k in range(n):
             if rnd.random() < thin:
                 continue
-            o = (a + e) / 2 + r * ((k + 0.5) / n - 0.5) * width + r * rnd.uniform(-0.08, 0.08) + t * rnd.uniform(-0.08, 0.08)
-            s = size * rnd.uniform(0.42, 0.53)
+            o = (a + e) / 2 + r * ((k + 0.5) / n - 0.5) * width + r * rnd.uniform(-0.12, 0.12) + t * rnd.uniform(-0.1, 0.1)
+            s = size * rnd.uniform(0.46, 0.56)
             turn = rnd.uniform(0, 1)
-            w = rnd.choice((5, 5, 6))
+            w = rnd.choice((4, 5, 5))
             ring = []
             for j in range(w):
                 q = TAU * (j + turn) / w
-                g = s * rnd.uniform(0.86, 1.16)
+                g = s * rnd.uniform(0.9, 1.15)
                 x, z = o[0] + math.cos(q) * g, o[2] + math.sin(q) * g
                 ring.append((x, b.drop(x, z) + lift * rnd.uniform(0.75, 1.2), z))
-            low = [(x + (x - o[0]) * 0.12, y - 0.13, z + (z - o[2]) * 0.12) for x, y, z in ring]
-            faces = [tuple(range(w - 1, -1, -1))] + [(q, (q + 1) % w, (q + 1) % w + w, q + w) for q in range(w)]
-            c.raw(ring + low, faces, m[0] if rnd.random() < 0.55 else m[1], 1.8, dark=rnd.uniform(0, 0.22))
+            paver(c, ring, m[0] if rnd.random() < 0.55 else m[1], dark=rnd.uniform(0, 0.1))
 
 
 def ground(b):
@@ -77,7 +82,8 @@ def ground(b):
     b.clay(c, shadow=False)
     c = Clay('chao: pedras', 91)
     y = b.drop(*VILLAGE)
-    pave(c, VILLAGE, y, 1.55, 7.4, 5, size=0.78)
+    b.bare(*VILLAGE, 7.6)
+    pave(c, VILLAGE, y, 1.55, 7.4, 5, size=0.78, lift=0.1)
     pave(c, VILLAGE, y, 0.0, 1.5, 6, ('granite_rough', ROCK), size=0.7)
     b.clay(c, shadow=False)
 
@@ -146,20 +152,20 @@ def fence_line(b, pts, name='cerca', span=2.6, gap=(), closed=False):
 
 
 def village_protos(b):
-    for i, (w, h, m, second) in enumerate(((0.7, 0.8, 'cloth_white', None), (1.3, 1.05, 'canvas', None), (0.62, 0.7, 'cloth_red', None), (0.95, 0.9, 'knit', None))):
+    for i, (w, h, m, second) in enumerate(((0.7, 0.8, 'planks_white', None), (1.3, 1.05, 'planks_blue', None), (0.62, 0.7, 'planks_red', None), (0.95, 0.9, 'planks_yellow', None))):
         p = Clay(f'roupa{i}', i + 3)
         g = [[(lerp(-w / 2, w / 2, u) * (1 + 0.04 * math.sin(v * 5)), -h * v, 0.05 * math.sin(u * 9 + i) * (0.3 + v)) for u in np.linspace(0, 1, 7)] for v in np.linspace(0, 1, 5)]
         p.sheet(g, m, uv=[[(q[0], q[1]) for q in row] for row in g])
         p.sheet(np.array(g) - (0, 0, 0.012), m, uv=[[(q[0], q[1]) for q in row] for row in g], flip=True)
         for x in (-w / 2 + 0.06, w / 2 - 0.06):
-            p.block((0.035, 0.11, 0.05), 'wood_plain', 0.0, 0.0, (x, 0.0, 0))
-        b.proto(f'roupa{i}', p, reach=100)
+            p.block((0.06, 0.16, 0.08), 'wood_plain', 0.0, 0.0, (x, 0.0, 0))
+        b.proto(f'roupa{i}', p, reach=100, shadow=False, limit=1)
     b.mover('roupas', [f'roupa{i}' for i in range(4)], 'swing', angle=0.2, period=2.3, axis='x')
-    for i, (m, back) in enumerate((('cloth_black', None), ('cloth_white', None), ('cloth_red', None), ('planks_yellow', None))):
+    for i, (m, back) in enumerate((('planks_red', None), ('planks_white', None), ('planks_yellow', None), ('planks_blue', None))):
         p = Clay(f'flamula{i}', i)
-        w, h = 0.36, 0.46
+        w, h = 0.58, 0.72
         front_ = [[(-w / 2, 0, 0), (0, 0, 0.02), (w / 2, 0, 0)], [(-w / 4, -h / 2, 0.03), (0, -h / 2, 0.05), (w / 4, -h / 2, 0.03)], [(-0.01, -h, 0.0), (0, -h, 0.0), (0.01, -h, 0.0)]]
-        name = m if i < 3 else 'canvas'
+        name = m
         p.sheet(front_, name)
         p.sheet(np.array(front_) - (0, 0, 0.008), name, flip=True)
         b.proto(f'flamula{i}', p, reach=130, shadow=False)
@@ -170,7 +176,7 @@ def village_protos(b):
     b.proto('beira', p, reach=130)
 
 
-def bunting(b, c, a, e, drop=0.9, names=(0, 1), step=0.42, r=0.018):
+def bunting(b, c, a, e, drop=0.9, names=(0, 1, 2, 3), step=0.7, r=0.032):
     pts = sag(a, e, drop, 14)
     c.tube(pts, r, ROPE, 4)
     path = resample(pts, step)
@@ -182,10 +188,10 @@ def bunting(b, c, a, e, drop=0.9, names=(0, 1), step=0.42, r=0.018):
 def laundry(b, c, a, e, high=2.15, seed=0):
     rnd = random.Random(seed)
     for x, z in (a, e):
-        post(c, (x, b.drop(x, z), z), high + 0.15, 0.17, 'flat', foot=0.0, band=False, collar=False)
+        post(c, (x, b.drop(x, z), z), high + 0.15, 0.24, 'flat', foot=0.0, band=False, collar=False)
     p, q = (a[0], b.drop(*a) + high, a[1]), (e[0], b.drop(*e) + high, e[1])
     line = sag(p, q, 0.18, 10)
-    c.tube(line, 0.012, ROPE, 4)
+    c.tube(line, 0.03, ROPE, 4)
     size = math.hypot(e[0] - a[0], e[1] - a[1])
     yaw = math.atan2(-(e[1] - a[1]), e[0] - a[0])
     t = 0.12
@@ -325,7 +331,7 @@ def banners(b):
     spots = []
     for s in (-1, 1):
         x, _, z = np.array(HALL_AT) + turned(HALL_YAW, s * 7.4, 0, -17.2)
-        spots.append((x, z, HALL_YAW, '#111111', 'dot'))
+        spots.append((x, z, HALL_YAW, '#302a4c', 'dot'))
     for x, z, yaw, color, sign in spots:
         y = b.drop(x, z)
         mast(c, (x, y, z), yaw, 9.4)
@@ -393,7 +399,7 @@ def village(b):
     b.clearing(-352.5, -48, 9)
     sawmill(b, (-234.0, 18.9, -15.0), (-227.7, 21.7, -15.0))
     b.clearing(-233, -15, 8)
-    gate(b, (-268.0, b.drop(-268, 0.2), 0.2), RIGHT, 'TIMBER VILLAGE||VILA DE MADEIRA', half=5.2, h=6.0, name='portal da vila', banners=('#111111', '#f2efe6'), seed=5)
+    gate(b, (-268.0, b.drop(-268, 0.2), 0.2), RIGHT, 'TIMBER VILLAGE||VILA DE MADEIRA', half=5.2, h=6.0, name='portal da vila', banners=('#302a4c', '#fff8ee'), seed=5)
     lamps(b)
     dressing(b)
     banners(b)

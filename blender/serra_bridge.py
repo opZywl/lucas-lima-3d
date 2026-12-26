@@ -9,6 +9,7 @@ def along(line, t):
 
 def rope_bridge(c, a, e, width=1.0, drop=1.0, plank=0.3, high=0.95, tall=0.0, cords=1.1, gaps=0.0, thick=0.06, m=(PALE, BRIGHT), rope=0.045, wild=0.05):
     a, e = np.asarray(a, float), np.asarray(e, float)
+    plank, thick, rope, cords = max(plank, 0.5), max(thick * 1.9, 0.13), rope * 1.65, cords * 1.35
     line = np.array(sag(a, e, drop, 24))
     size = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
     f = unit((e - a) * (1, 0, 1))
@@ -21,24 +22,24 @@ def rope_bridge(c, a, e, width=1.0, drop=1.0, plank=0.3, high=0.95, tall=0.0, co
         p, q = along(line, i / n), along(line, (i + 1) / n)
         d = unit(q - p)
         up = unit(np.cross(r, d))
-        mid = (p + q) / 2 + up * c.rng.uniform(-0.012, 0.012)
+        mid = (p + q) / 2 + up * c.rng.uniform(-0.015, 0.015)
         tilt = d * c.rng.uniform(-wild, wild) * 0.6
-        w = half + c.rng.uniform(0.0, 0.1)
-        c.beam(mid - r * w - tilt, mid + r * w + tilt, size / n * 0.88, thick, m[0] if c.rng.random() < 0.6 else m[1], 0.0, up=up, dark=c.rng.uniform(0, 0.3))
+        w = half + c.rng.uniform(0.02, 0.16)
+        c.beam(mid - r * w - tilt, mid + r * w + tilt, size / n * 0.9, thick, m[0] if c.rng.random() < 0.6 else m[1], 0.03, up=up, dark=c.rng.uniform(0, 0.12))
     for s in (-1, 1):
-        under = [along(line, t) + r * s * half * 0.86 - (0, thick * 0.5 + rope, 0) for t in np.linspace(0, 1, 15)]
-        c.tube(under, rope, ROPE, 5, skew=0.5, dark=0.1)
+        under = [along(line, t) + r * s * half * 0.86 - (0, thick * 0.5 + rope, 0) for t in np.linspace(0, 1, 13)]
+        c.tube(under, rope, ROPE, 6, skew=0.5, dark=0.1)
         rails = []
-        for t in np.linspace(0, 1, 19):
+        for t in np.linspace(0, 1, 17):
             h = high + tall * (2 * t - 1) ** 2
             rails.append(along(line, t) + r * s * (half + 0.1 + 0.05 * h) + (0, h, 0))
-        c.tube(rails, rope * 1.1, ROPE, 5, skew=0.5)
+        c.tube(rails, rope * 1.15, ROPE, 6, skew=0.5)
         k = max(2, int(round(size / cords)))
         for i in range(k + 1):
             t = i / k
             h = high + tall * (2 * t - 1) ** 2
             foot, head_ = along(line, t) + r * s * half * 0.9, along(line, t) + r * s * (half + 0.1 + 0.05 * h) + (0, h, 0)
-            c.tube([foot - (0, 0.06, 0), head_], rope * 0.45, ROPE, 3)
+            c.tube([foot - (0, 0.06, 0), head_], rope * 0.62, ROPE, 4)
     return line, r
 
 

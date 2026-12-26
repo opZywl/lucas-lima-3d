@@ -10,6 +10,7 @@ import serra_mud
 import serra_sky
 import serra_spa
 import serra_summit
+import serra_toys
 import serra_trees
 from serra_village import *
 
@@ -53,6 +54,8 @@ def assemble(only=(), lean=False):
         if not only or name in only:
             made[name] = build(b)
             log(name)
+    if made.get('vila'):
+        serra_toys.toys(b, made['vila'])
     if not only:
         serra_life.life(b, made['camp'])
     b.point('spawn', (-282.0, 24.0, 8.0), RIGHT)

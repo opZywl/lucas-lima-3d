@@ -287,10 +287,10 @@ def torch_bowl(c, h=1.35, r=0.52, stone=True):
     for i in range(4):
         a = TAU * i / 4 + 0.4
         p = np.array([math.cos(a), 0, math.sin(a)])
-        c.tube([p * r * 0.55 + (0, h - 0.24, 0), p * r * 1.02 + (0, h - 0.18, 0), p * r * 1.18 + (0, h + 0.06, 0), p * r * 1.1 + (0, h + 0.26, 0)], 0.028, IRON, 5)
-    for i in range(5):
-        a = TAU * i / 5
-        c.log((math.cos(a) * r * 0.72, h - 0.02, math.sin(a) * r * 0.72), (math.cos(a + 2.7) * r * 0.2, h + 0.3, math.sin(a + 2.7) * r * 0.2), 0.055, 0.045, 'bark', 5, lip=0.0, dark=0.5)
+        c.tube([p * r * 0.55 + (0, h - 0.24, 0), p * r * 1.02 + (0, h - 0.18, 0), p * r * 1.18 + (0, h + 0.06, 0), p * r * 1.1 + (0, h + 0.26, 0)], 0.05, IRON, 5)
+    for i in range(3):
+        a = TAU * i / 3
+        c.log((math.cos(a) * r * 0.72, h - 0.02, math.sin(a) * r * 0.72), (math.cos(a + 2.7) * r * 0.2, h + 0.3, math.sin(a + 2.7) * r * 0.2), 0.09, 0.075, 'bark', 6, lip=0.0, dark=0.3)
 
 
 def lamp_post(c, h=3.1, arm=0.95, seed=0):

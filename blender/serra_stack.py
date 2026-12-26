@@ -1,7 +1,7 @@
 from serra_works import *
 
 
-def monolith(c, h, w, t, seed=0, m=ROCK, levels=11, sides=16, lean=0.0, scale=2.0, tip=0.45):
+def monolith(c, h, w, t, seed=0, m=ROCK, levels=9, sides=16, lean=0.0, scale=2.0, tip=0.45):
     rings = []
     for i in range(levels + 1):
         q = i / levels
@@ -11,10 +11,10 @@ def monolith(c, h, w, t, seed=0, m=ROCK, levels=11, sides=16, lean=0.0, scale=2.
         for j in range(sides):
             a = -TAU * j / sides
             cx, cz = math.cos(a), math.sin(a)
-            p = 0.46
+            p = 0.56
             x = math.copysign(abs(cx) ** p, cx) * w / 2 * k
             z = math.copysign(abs(cz) ** 0.7, cz) * t / 2 * (0.75 + 0.25 * k)
-            r = 1 + 0.07 * fractal(x * 1.7 + seed * 3, y * 1.3 + z * 2, 1.0, seed) + 0.05 * (noise.cell(Vector((x * 1.4 + seed, y * 1.1, z))) - 0.5)
+            r = 1 + 0.06 * fractal(x * 0.8 + seed * 3, y * 0.7 + z, 1.0, seed, 1)
             ring.append((x * r + lean * q, y, z * (r + 0.02)))
         rings.append(ring)
     v = np.concatenate([np.array(r) for r in rings])
@@ -27,13 +27,19 @@ def monolith(c, h, w, t, seed=0, m=ROCK, levels=11, sides=16, lean=0.0, scale=2.
     c.raw(v, faces, m, scale)
 
 
-def emblem(c, kind, at, r=0.44, m='metal_gold'):
+EMBLEMS = ('planks_red', 'planks_blue', 'planks_green', 'roof_shingles', 'planks_white')
+
+
+def emblem(c, kind, at, r=0.44, m=GOLD):
     x, y, z = at
-    disc(c, (x, y, z + 0.05), r, TIMBER, 18)
-    hoop(c, (x, y, z + 0.02), r, 0.1, 0.16, IRON, 18)
-    z += 0.09
+    big = r / 0.44
+    disc(c, (x, y, z + 0.05 * big), r, EMBLEMS[kind], 20)
+    hoop(c, (x, y, z + 0.02 * big), r, 0.13 * big, 0.18 * big, m, 20)
+    z += 0.09 * big
     k = r * 0.62
-    line = lambda a, b, w=0.055: c.beam((x + a[0] * k, y + a[1] * k, z), (x + b[0] * k, y + b[1] * k, z), w, 0.05, m, 0.012, up=(0, 0, 1))
+    if kind == 4:
+        m = 'planks_green'
+    line = lambda a, b, w=0.055: c.beam((x + a[0] * k, y + a[1] * k, z), (x + b[0] * k, y + b[1] * k, z), w * 1.7 * big, 0.08 * big, m, 0.02, up=(0, 0, 1))
     if kind == 0:
         line((-0.35, 0.6), (-0.95, 0.0))
         line((-0.95, 0.0), (-0.35, -0.6))
@@ -41,13 +47,13 @@ def emblem(c, kind, at, r=0.44, m='metal_gold'):
         line((0.95, 0.0), (0.35, -0.6))
         line((0.16, 0.75), (-0.16, -0.75))
     elif kind == 1:
-        hoop(c, (x, y, z), k * 0.55, k * 0.3, 0.05, m, 16)
+        hoop(c, (x, y, z), k * 0.55, k * 0.34, 0.08 * big, m, 16)
         for i in range(8):
             a = TAU * i / 8
-            line((math.cos(a) * 0.68, math.sin(a) * 0.68), (math.cos(a) * 1.0, math.sin(a) * 1.0), 0.085)
+            line((math.cos(a) * 0.66, math.sin(a) * 0.66), (math.cos(a) * 1.05, math.sin(a) * 1.05), 0.085)
     elif kind == 2:
         for i in range(3):
-            hoop(c, (x, y + k * (0.56 - 0.56 * i), z), k * 0.74, 0.05, 0.05, m, 18, squash=0.36)
+            hoop(c, (x, y + k * (0.56 - 0.56 * i), z), k * 0.74, 0.09 * big, 0.08 * big, m, 16, squash=0.42)
         for s in (-1, 1):
             line((s * 0.76, 0.56), (s * 0.76, -0.56), 0.045)
     elif kind == 3:
@@ -59,7 +65,7 @@ def emblem(c, kind, at, r=0.44, m='metal_gold'):
     else:
         line((0, -0.7), (0, 0.55), 0.05)
         for s in (-1, 1):
-            c.slab([(x + s * a * k, y + b * k) for a, b in ((0.02, 0.0), (0.45, 0.08), (0.85, 0.5), (0.9, 0.85), (0.45, 0.72), (0.12, 0.38))], 0.05, m, 0.012, origin=(0, 0, z))
+            c.slab([(x + s * a * k, y + b * k) for a, b in ((0.02, 0.0), (0.45, 0.08), (0.85, 0.5), (0.9, 0.85), (0.45, 0.72), (0.12, 0.38))], 0.09 * big, m, 0.02, origin=(0, 0, z))
 
 
 def stand(c, index):
@@ -74,8 +80,10 @@ def stand(c, index):
             c.beam((s * (w / 2 + 0.13), y - h / 2 - 0.42, 0.06), (s * (w / 2 + 0.13), y + h / 2 + 0.42, 0.06), 0.25, 0.26, TIMBER, 0.04, up=(0, 0, 1), segments=2, wobble=0.03)
             c.beam((-w / 2 - 0.5, y + s * (h / 2 + 0.13), 0.1), (w / 2 + 0.5, y + s * (h / 2 + 0.13), 0.1), 0.26, 0.25, TIMBER, 0.04, segments=2, wobble=0.03)
             for q in (-1, 1):
-                c.lashing((s * (w / 2 + 0.13), y + q * (h / 2 + 0.13), 0.1), (1, 1 * q * s, 0), 0.34, 0.36, 3, 0.03, up=(0, 0, 1))
-        emblem(c, index, (0, y + h / 2 + 0.68, 0.06), 0.44)
+                c.lashing((s * (w / 2 + 0.13), y + q * (h / 2 + 0.13), 0.1), (1, 1 * q * s, 0), 0.38, 0.4, 1, 0.07, up=(0, 0, 1))
+        emblem(c, index, (0, y + h / 2 + 0.74, 0.1), 0.52)
+    with c.at((0, 0, 0.5), yaw=BACK):
+        emblem(c, index, (0, 2.75, 0.02), 1.12)
 
 
 def stack(b, center, radius=10.0, spread=33.0, opening=0.0):
@@ -105,26 +113,25 @@ def stack(b, center, radius=10.0, spread=33.0, opening=0.0):
     b.point('panel', (cx, y, cz), panel={'kind': 'stack'}, radius=7)
 
 
-def pave(c, center, y, r0, r1, seed=0, m=(ROCK, WARM), size=0.72, lift=0.035, sweep=TAU, start=0.0):
+def pave(c, center, y, r0, r1, seed=0, m=(ROCK, WARM), size=0.72, lift=0.06, sweep=TAU, start=0.0):
     rnd = random.Random(seed)
     cx, cz = center
+    size *= 1.6
     r = r0
     while r < r1 - 0.1:
-        d = min(size * rnd.uniform(0.8, 1.2), r1 - r)
+        d = min(size * rnd.uniform(0.85, 1.15), r1 - r)
+        if r1 - r - d < size * 0.4:
+            d = r1 - r
         n = max(3, int(round((r + d / 2) * sweep / (size * 1.35))))
         shift = rnd.uniform(0, 1)
+        g = 0.045
         for i in range(n):
             a0, a1 = start + sweep * (i + shift) / n, start + sweep * (i + 1 + shift) / n
-            g = 0.03
-            rr0, rr1 = r + g, r + d - g
-            e0, e1 = g / max(rr0, 0.2), g / rr1
-            up = lift * rnd.uniform(0.6, 1.2)
-            j = lambda: rnd.uniform(-0.03, 0.03)
-            pts = [(a0 + e0, rr0), (a1 - e0, rr0), (a1 - e1, rr1), ((a0 + a1) / 2, rr1 + 0.02), (a0 + e1, rr1)]
-            v = [(cx + math.cos(a) * (q + j()), y + up, cz + math.sin(a) * (q + j())) for a, q in pts]
-            low = [(p[0] + (p[0] - cx) * 0.004, y - 0.05, p[2] + (p[2] - cz) * 0.004) for p in v]
-            faces = [(0, 1, 2, 3, 4)] + [(k, k + 5, (k + 1) % 5 + 5, (k + 1) % 5) for k in range(5)]
-            c.raw(v + low, faces, m[0] if rnd.random() < 0.6 else m[1], 1.8, dark=rnd.uniform(0, 0.2))
+            rr0, rr1 = max(r + g, 0.12), r + d - g
+            e0, e1 = min(g / rr0, (a1 - a0) * 0.3), g / rr1
+            up = lift * rnd.uniform(0.7, 1.25)
+            spots = [(a0 + e0, rr0), (a1 - e0, rr0), (a1 - e1, rr1), ((a0 + a1) / 2, rr1 * 1.03), (a0 + e1, rr1)]
+            paver(c, [(cx + math.cos(a) * q, y + up, cz + math.sin(a) * q) for a, q in spots], m[0] if rnd.random() < 0.6 else m[1], dark=rnd.uniform(0, 0.1), cut=0.2)
         r += d
 
 
@@ -136,7 +143,7 @@ def library(b, at, yaw):
         plinth(c, w + 0.6, d + 0.6, y, (0.9, 0.42), 11, 0.09, deep=0.25, faces=(BACK, RIGHT, LEFT), top=False)
         with c.at((0, 0, -d / 2 - 0.05), yaw=FRONT):
             steps(c, w + 0.4, 2, y / 2, 0.5, seed=12)
-        n = 16
+        n = 11
         for i in range(n):
             z = -d / 2 - 0.2 + (d + 0.3) * (i + 0.5) / n
             c.beam((-w / 2 - 0.2, y - 0.03, z), (w / 2 + 0.2, y - 0.03, z), (d + 0.3) / n - 0.014, 0.08, DECK, 0.0, dark=c.rng.uniform(0, 0.2))
@@ -144,7 +151,7 @@ def library(b, at, yaw):
             roof = fitted(w + 3.0, d / 2 + 1.35, 4.7, d / 2, y + wall, lift=1.25, flare=0.3, prow=1.0, tip=0.45, power=2.6)
             turf(c, roof, 0.34, 7, 13)
             lining(c, roof, nu=10)
-            trim(c, roof, TIMBER, 0.46, 0.14, 0.36, 1.35, 0.0, 12, 0.7, lean=False)
+            trim(c, roof, TIMBER, 0.46, 0.14, 0.36, 1.35, 0.0, 12, lean=False)
             u = w / roof.length
             for yy, s in ((FRONT, -1), (BACK, 1)):
                 with c.at((0, 0, s * w / 2), yaw=yy):
@@ -154,15 +161,13 @@ def library(b, at, yaw):
                     boards(c, -d / 2 + 0.02, 0.4, y, y + 1.15, 'planks_blue', 0.4, 0.06, 15)
                     rail(c, (-d / 2, y + 1.0, 0), (0.4, y + 1.0, 0), 0.25, 2.0)
         with c.at((0, 0, d / 2), yaw=FRONT):
-            boards(c, -w / 2, w / 2, y, y + wall - 0.1, 'planks_deck', 0.55, 0.07, 16)
-            for q in (0.62, 1.96, 3.3):
-                c.beam((-5.35, y + q, 0.1), (5.35, y + q, 0.1), 0.1, 0.13, TIMBER, 0.02)
+            boards(c, -w / 2, w / 2, y, y + wall - 0.1, 'plaster_warm', 0.55, 0.07, 16)
             for i in range(12):
                 x, h = -4.05 + (i % 6) * 1.62, y + 2.63 - 1.34 * (i // 6)
                 c.beam((x - 0.72, h, 0.17), (x + 0.72, h, 0.17), 0.03, 1.04, 'planks_dark', 0.0)
                 for s in (-1, 1):
-                    c.beam((x + s * 0.7, h - 0.55, 0.19), (x + s * 0.7, h + 0.55, 0.19), 0.09, 0.07, 'metal_gold' if i in (0, 5, 8) else BRIGHT, 0.012, up=(0, 0, 1))
-                    c.beam((x - 0.745, h + s * 0.525, 0.19), (x + 0.745, h + s * 0.525, 0.19), 0.07, 0.09, 'metal_gold' if i in (0, 5, 8) else BRIGHT, 0.012)
+                    c.beam((x + s * 0.7, h - 0.55, 0.19), (x + s * 0.7, h + 0.55, 0.19), 0.13, 0.1, GOLD if i % 2 else 'planks_red', 0.0, up=(0, 0, 1))
+                    c.beam((x - 0.745, h + s * 0.525, 0.19), (x + 0.745, h + s * 0.525, 0.19), 0.1, 0.13, GOLD if i % 2 else 'planks_red', 0.0)
         with c.at((0, 0, d / 2 + 0.05), yaw=BACK):
             boards(c, -w / 2, w / 2, y, y + wall - 0.1, 'planks_deck', 0.6, 0.08, 17)
             for x in np.linspace(-w / 2, w / 2, 6):
@@ -170,8 +175,8 @@ def library(b, at, yaw):
         for i, x in enumerate(np.linspace(-w / 2, w / 2, 6)):
             h = wall - 0.15
             p = (x, y - 0.1, -d / 2 + 0.05)
-            carve(c, p, [(0, 0.56), (0.35, 0.56), (0.4, 0.42), (1.1, 0.4), (1.16, 0.5), (1.32, 0.5), (1.38, 0.4), (h - 0.8, 0.36), (h - 0.74, 0.48), (h - 0.5, 0.5), (h - 0.42, 0.38), (h, 0.4)], TIMBER)
-            plait(c, (x, y + 1.42, -d / 2 - 0.15), (x, y + h - 0.95, -d / 2 - 0.13), (0, 0, -1), 0.24, 2.2, 0.036, PALE, 2, 6)
+            carve(c, p, [(0, 0.7), (0.42, 0.7), (0.54, 0.52), (h - 0.9, 0.44), (h - 0.8, 0.6), (h - 0.46, 0.62), (h - 0.36, 0.48), (h, 0.5)], TIMBER)
+            carve(c, (x, y + 1.12, -d / 2 + 0.05), [(0, 0.6), (0.26, 0.6)], ('planks_blue', GOLD)[i % 2], caps=(True, True))
         with c.at((0, 0, -d / 2 + 0.05), yaw=FRONT):
             c.beam((-w / 2 - 0.7, y + wall - 0.05, 0), (w / 2 + 0.7, y + wall - 0.05, 0), 0.4, 0.44, TIMBER, 0.06, segments=5, wobble=0.02)
             xs = np.linspace(-w / 2, w / 2, 6)
@@ -184,11 +189,9 @@ def library(b, at, yaw):
         for s in (-1, 1):
             with c.at((s * (w / 2 - 0.42), y, 1.7), yaw=LEFT if s > 0 else RIGHT):
                 for x in (-1.55, 0, 1.55):
-                    c.beam((x, 0, 0), (x, 2.75, 0), 0.09, 0.42, TIMBER, 0.015, up=(1, 0, 0))
+                    c.beam((x, 0, 0), (x, 2.75, 0), 0.14, 0.46, TIMBER, 0.0, up=(1, 0, 0))
                 for k in range(5):
-                    c.beam((-1.6, 0.12 + k * 0.62, 0), (1.6, 0.12 + k * 0.62, 0), 0.42, 0.06, BRIGHT, 0.012)
-                horn(c, (-1.55, 2.75, 0), (-1, 0.3, 0), (0, 1, 0), size=0.35, w=0.1, h=0.1)
-                horn(c, (1.55, 2.75, 0), (1, 0.3, 0), (0, 1, 0), size=0.35, w=0.1, h=0.1)
+                    c.beam((-1.6, 0.1 + k * 0.62, 0), (1.6, 0.1 + k * 0.62, 0), 0.44, 0.11, DECK, 0.0)
         for i, x in enumerate((-3.4, 3.0)):
             with c.at((x, y, -1.1), yaw=0.06 - 0.1 * i):
                 table(c, 2.7, 1.05, 0.8, i)
@@ -203,9 +206,8 @@ def library(b, at, yaw):
         ladder(c, (-5.9, y, 1.9), (-5.75, y + 3.4, 3.35), 0.55)
         with c.at((6.1, y, -1.9)):
             c.block((0.7, 0.75, 0.7), TIMBER, 0.05, 0.0, (0, 0.37, 0))
-            hoop(c, (0, 1.32, 0), 0.5, 0.05, 0.05, IRON, 20, rotation(0.5, 0.4))
-            hoop(c, (0, 1.32, 0), 0.47, 0.04, 0.05, 'metal_gold', 20, rotation(-0.7, 1.3))
-            c.boulder(0.38, 'paint_blue', 2, (1, 1, 1), 0.0, (0, 1.32, 0))
+            hoop(c, (0, 1.32, 0), 0.56, 0.1, 0.1, GOLD, 16, rotation(0.5, 0.4))
+            c.boulder(0.42, 'paint_blue', 2, (1, 1, 1), 0.0, (0, 1.32, 0))
             c.lathe([(0.2, 0.75), (0.08, 0.8), (0.06, 0.9)], IRON, 8)
     b.clay(c)
     place = lambda x, y_, z: (at[0] + turned(yaw, x, y_, z)[0], at[1] + y_, at[2] + turned(yaw, x, y_, z)[2])

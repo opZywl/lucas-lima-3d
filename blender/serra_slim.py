@@ -78,7 +78,10 @@ class Slim(biome.Glb):
         tone = soup.color[rows].astype(float)
         tone[:, :3] = 0
         tone[:, 3] = np.round(tone[:, 3] * self.dim) / self.dim
-        if 'tex' in spec:
+        floor = extras and extras.get('floor')
+        if floor:
+            pass
+        elif spec.get('drawn'):
             texture = fold(texture, islands(np.round(np.concatenate([position, texture], 1), 4), np.arange(len(rows)).reshape(-1, 3)))
         else:
             texture[:] = 0

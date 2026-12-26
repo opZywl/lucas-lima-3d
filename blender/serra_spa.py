@@ -112,11 +112,11 @@ def notice(b, c, at, yaw):
         c.beam((-1.45, 2.12, 0), (1.45, 2.12, 0), 0.2, 0.22, TIMBER, 0.035)
         for s in (-1, 1):
             c.tube([(s * 0.75, 2.05, 0), (s * 0.75, 1.82, 0)], 0.03, ROPE, 5)
-        c.block((1.95, 0.72, 0.09), BRIGHT, 0.04, 0.02, (0, 1.48, 0))
-        c.block((1.72, 0.52, 0.11), 'planks_white', 0.03, 0.01, (0, 1.48, 0.012))
+        plaque(c, 2.05, 0.9, 'planks_blue', 0.12, 0.2, (0, 1.46, 0))
+        plaque(c, 1.82, 0.68, 'planks_white', 0.12, 0.16, (0, 1.46, 0.06))
         small_roof(c, 1.55, 2.3, 0.55, 0.5, 'plank', 0.35, 5, skin='planks_blue')
     fx, fz = math.sin(yaw), math.cos(yaw)
-    b.text('CAPYBARAS ONLY||SÓ CAPIVARAS', (x + fx * 0.085, y + 1.48, z + fz * 0.085), yaw + math.pi, 0.235, '#2a1c12', width=1.6)
+    b.text('CAPYBARAS ONLY||SÓ CAPIVARAS', (x + fx * 0.135, y + 1.46, z + fz * 0.135), yaw + math.pi, 0.235, '#302a4c', width=1.6)
     b.collider('box', (x, y + 1.1, z), half=(1.35, 1.1, 0.16), yaw=yaw, surface='wood')
 
 

@@ -8,15 +8,15 @@ CAPS = {
 }
 
 
-def mushroom(c, at, h=1.6, r=0.9, kind='red', lean=(0.12, 0.05), seed=0, sides=13, spots=6):
+def mushroom(c, at, h=1.6, r=0.9, kind='red', lean=(0.12, 0.05), seed=0, sides=10, spots=5):
     rnd = random.Random(seed)
     skin, dots, gill = CAPS[kind]
     x, y, z = at
     rings = []
     for q, k in ((-0.1, 0.46), (0.12, 0.38), (0.45, 0.27), (0.93, 0.26)):
         ox, oz = lean[0] * h * q * q, lean[1] * h * q * q
-        rings.append([(x + ox + math.cos(-TAU * j / 9) * r * k, y + q * h, z + oz + math.sin(-TAU * j / 9) * r * k) for j in range(9)])
-    c.rings(rings, 'canvas', caps=(False, False), faces_per_side=[list(range(9))])
+        rings.append([(x + ox + math.cos(-TAU * j / 7) * r * k, y + q * h, z + oz + math.sin(-TAU * j / 7) * r * k) for j in range(7)])
+    c.rings(rings, 'canvas', caps=(False, False), faces_per_side=[list(range(7))])
     top = np.array([x + lean[0] * h * 0.86, y + h * 0.93, z + lean[1] * h * 0.86])
     basis = frame_of(unit((lean[0] * 1.3, 1, lean[1] * 1.3)), (0, 0, 1))
     s, u, f = basis
@@ -40,10 +40,10 @@ def mushroom(c, at, h=1.6, r=0.9, kind='red', lean=(0.12, 0.05), seed=0, sides=1
             p = spin(a, q, t + 0.02 * r)
             n = unit(s * math.cos(a) * math.cos(k) + u * math.sin(a) * math.cos(k) + f * math.sin(k))
             e, g, _ = frame_of(n, (0, 1, 0.01))
-            size = r * rnd.uniform(0.15, 0.24)
-            loop = [p + (e * math.cos(-TAU * j / 7) + g * math.sin(-TAU * j / 7)) * size * rnd.uniform(0.85, 1.1) - n * 0.01 for j in range(7)]
+            size = r * rnd.uniform(0.2, 0.3)
+            loop = [p + (e * math.cos(-TAU * j / 6) + g * math.sin(-TAU * j / 6)) * size * rnd.uniform(0.9, 1.08) - n * 0.01 for j in range(6)]
             high = [v + (p - v) * 0.35 + n * size * 0.3 for v in loop]
-            c.rings([loop, high], dots, caps=(False, True), cap_m=dots, faces_per_side=[list(range(7))])
+            c.rings([loop, high], dots, caps=(False, True), cap_m=dots, faces_per_side=[list(range(6))])
 
 
 def patch_of(b, c, x, z, kind='red', size=1.0, seed=0, solid=True):

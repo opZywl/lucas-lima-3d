@@ -132,7 +132,7 @@ class Serra(Biome):
 
     def __init__(self, lean=False):
         super().__init__('serra', (-350, -40), half=236, chunk=4000, lit=False, seed=11)
-        self.data['clear'] = []
+        self.data['clear'], self.data['bare'] = [], []
         self.lean = lean
         self.trail = Track(LAYOUT['roads']['summit']['points'], 5.0, self.terrain)
         self.count = {}
@@ -240,6 +240,15 @@ class Serra(Biome):
 
     def clearing(self, x, z, radius):
         self.data['clear'].append(rounded((x, z, radius), 2))
+
+    def bare(self, x, z, radius):
+        self.data['bare'].append(rounded((x, z, radius), 1))
+
+    def lane(self, points, width):
+        p = np.asarray(points, float)
+        run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(p[:, 0]), np.diff(p[:, -1])))])
+        for s in np.linspace(0, run[-1], max(2, int(run[-1] / (width * 0.55)) + 1)):
+            self.bare(float(np.interp(s, run, p[:, 0])), float(np.interp(s, run, p[:, -1])), width / 2)
 
     def drop(self, x, z):
         return self.terrain.height(x, z)

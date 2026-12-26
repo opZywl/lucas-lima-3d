@@ -31,7 +31,7 @@ def kicker(b, c, track, s, rise=0.55, long=3.1, half=1.75):
         c.log((foot[0], foot[1] - 0.4, foot[2]), line[-1] - (0, 0.08, 0), 0.15, 0.13, 'bark', 9, cap_m='wood_plain')
         a = track.at(s - 0.1, k * (half + 0.25))
         c.beam(a - (0, 0.3, 0), a + (0, 1.5, 0), 0.1, 0.1, TIMBER, 0.02)
-        b.point('flag', (a[0], a[1] + 1.18, a[2]), yaw + (0 if k > 0 else math.pi) + math.pi / 2, width=0.62, height=0.4, color='#c8402c' if k > 0 else '#f2efe6', style='pennant')
+        b.point('flag', (a[0], a[1] + 1.18, a[2]), yaw + (0 if k > 0 else math.pi) + math.pi / 2, width=0.62, height=0.4, color='#f0463a' if k > 0 else '#fff8ee', style='pennant')
     cross = track.at(s - 0.2, 0)
     c.log(np.array([left[-1][0], left[-1][1] - 0.36, left[-1][2]]), np.array([right[-1][0], right[-1][1] - 0.36, right[-1][2]]), 0.13, 0.13, 'bark', 9, cap_m='wood_plain')
     b.prism(left - (0, 0.03, 0), right - (0, 0.03, 0), 1.0, 'wood')
@@ -100,7 +100,7 @@ def timber_pile(b, c, track):
 def start_gate(b, track):
     s = 9.0
     x, z = track.xz(s, 0)
-    gate(b, (x, b.drop(x, z), z), track.yaw(s), 'MUD TRACK||TRILHA DE LAMA', half=2.75, h=4.4, name='portal da lama', banners=('#6b4a2a', '#c98a2b'), seed=9, size=0.36, light=1.0)
+    gate(b, (x, b.drop(x, z), z), track.yaw(s), 'MUD TRACK||TRILHA DE LAMA', half=2.75, h=4.4, name='portal da lama', banners=('#44adf4', '#ffcf46'), seed=9, size=0.36, light=1.0)
 
 
 def arch_log(b, c, track, s=54.0):

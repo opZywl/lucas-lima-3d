@@ -256,14 +256,13 @@ def bonfire(b, c, at, r=1.05):
     b.point('sound', (x, y + 0.5, z), kind='fire', radius=18)
 
 
-def lights(b, c, posts, drop=0.75, step=0.75):
+def lights(b, c, posts, drop=0.75, step=1.15):
     for a, e in zip(posts[:-1], posts[1:]):
         pts = sag(a, e, drop, 14)
-        c.tube(pts, 0.014, 'rubber', 4)
+        c.tube(pts, 0.032, 'rubber', 4)
         for i, q in enumerate(resample(pts, step)[1:-1]):
             with c.at(tuple(q)):
-                c.log((0, 0, 0), (0, -0.07, 0), 0.02, 0.02, IRON, 5, lip=0)
-                c.lathe([(0.02, -0.06), (0.055, -0.12), (0.05, -0.18), (0.0, -0.215)], 'bulb_warm', 7)
+                c.lathe([(0.05, 0.02), (0.075, -0.07), (0.14, -0.18), (0.115, -0.29), (0.0, -0.34)], ('bulb_warm', 'bulb_red', 'bulb_warm', 'bulb_blue', 'bulb_warm', 'bulb_green')[i % 6], 7)
 
 
 def camp(b):
