@@ -88,6 +88,10 @@ def fence(y, x0, z0, x1, z1, solid=True, rope=False, snow=False, step=2.2, gap=N
         solid_box(y.b, tips[0] + np.array([0, 1.1, 0]), tips[-1] + np.array([0, 1.1, 0]), 0.13, 1.5, 'wood', 0.1)
 
 
+def channel(x, z, room=1.0):
+    return any(math.hypot(x - px, z - pz) < half + room for px, _, pz, half in LAYOUT['river'])
+
+
 def stilts(y, w, near, far):
     c = y.c
     for z in (near, (near + far) / 2, far - 0.4):
@@ -96,6 +100,8 @@ def stilts(y, w, near, far):
             top = y.p(x, z, -0.44)
             low = y.b.terrain.height(top[0], top[2])
             if top[1] - low < 0.35:
+                continue
+            if channel(top[0], top[2]):
                 continue
             foot = np.array([top[0], low - 0.6, top[2]]) + y.z * (0.35 if z == far - 0.4 else 0)
             c.log(foot, top, 0.2, 0.17, 'log_wall', 8, 1, 0.05)

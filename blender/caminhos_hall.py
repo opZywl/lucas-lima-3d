@@ -174,17 +174,19 @@ def northwest(b, net, c):
     for s in (a - 1.32, z + 1.32):
         c.beam(road.at(s, -hw - 0.4, -0.12), road.at(s, hw + 0.4, -0.12), 0.42, 0.3, TIMBER, 0.03, segments=3, wobble=0.02)
     stations = list(np.linspace(start, stop, 7))
-    feet = [stations[0], stations[2], stations[4], stations[6], stop + 7.6]
-    for i, s in enumerate(feet):
-        for side in (-1, 1):
+    feet = {-1: [a + 16.6, a + 24.6, a + 32.6, a + 48.8], 1: [a + 14.6, a + 21.2, a + 40.6, a + 48.4]}
+    channel = {-1: (2, 3), 1: (1, 2)}
+    for side in (-1, 1):
+        for i, s in enumerate(feet[side]):
             u = side * (hw + 0.15)
             drum(c, road, s, u, seed=i * 3 + side)
-            for reach, y, w in ((2.6, -0.78, 0.44), (1.5, -1.12, 0.5)):
+            wide = i in channel[side]
+            for reach, y, w in ((4.4 if wide else 2.6, -0.78, 0.44), (2.5 if wide else 1.5, -1.12, 0.5)):
                 p, q = road.at(s - reach, u, y), road.at(s + reach, u, y)
                 p[1] = q[1] = road.y(s) + y
                 c.beam(p, q, w, 0.34, TIMBER, 0.07)
     for u in (-hw - 0.15, -hw * 0.36, hw * 0.36, hw + 0.15):
-        cuts = [start - 0.6] + feet[1:] + [z + 0.3]
+        cuts = [start - 0.6] + feet[1 if u > 0 else -1][1:] + [z + 0.3]
         for p, q in zip(cuts, cuts[1:]):
             c.log(road.at(p, u, -0.36), road.at(q, u, -0.36), 0.26, 0.24, 'log_wall', 8, 1, 0.05, lip=0)
     for s in stations:

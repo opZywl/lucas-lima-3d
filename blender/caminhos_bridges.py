@@ -263,13 +263,14 @@ def southwest(b, net, c):
     deck_boxes(b, road, a - lap - 1.0, z + lap + 1.0, hw + 0.4)
     for s in (a - lap - 0.12, z + lap + 0.12):
         c.beam(road.at(s, -hw - 0.5, -0.12), road.at(s, hw + 0.5, -0.12), 0.42, 0.3, TIMBER, 0.03, segments=3, wobble=0.02)
-    marks = [s for s in road.steps(a + 2.4, z - 2.4, 4.4)]
+    marks = [a + k * (z - a) for k in (0.08, 0.18, 0.31, 0.445, 0.58, 0.706, 0.812, 0.92)]
+    channel = (a + 0.2 * (z - a), a + 0.7 * (z - a))
     for u in (-hw + 0.1, -hw * 0.36, hw * 0.36, hw - 0.1):
         cuts = [a - 0.4] + marks[1::2] + [z + 0.4]
         for p, q in zip(cuts, cuts[1:]):
             c.log(road.at(p, u, -0.35), road.at(q, u, -0.35), 0.25, 0.23, 'log_wall', 8, 1, 0.05, lip=0)
     for s in marks:
-        if road.ground(s)[1] < road.deck(s) - 1.7:
+        if road.ground(s)[1] < road.deck(s) - 1.7 and not channel[0] < s < channel[1]:
             trestle(c, road, s, hw, -0.58, 'log', 4)
         else:
             c.beam(road.at(s, -hw - 0.7, -0.72), road.at(s, hw + 0.7, -0.72), 0.34, 0.3, TIMBER, 0.04)
