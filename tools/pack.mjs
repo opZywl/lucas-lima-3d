@@ -11,7 +11,7 @@ const flag = (name, fallback) => {
 }
 const [input, output] = args
 if (!input || !output) {
-  console.error('uso: node tools/pack.mjs blender/out/x.glb public/assets/x.glb [--size 1024] [--quality 160] [--simplify 0.5] [--error 0.002] [--keep-normal-uastc]')
+  console.error('uso: node tools/pack.mjs blender/out/x.glb public/assets/x.glb [--size 1024] [--quality 160] [--simplify 0.5] [--error 0.002] [--keep-normal-uastc] [--level high] [--tiles]')
   process.exit(2)
 }
 const cli = fileURLToPath(new URL('../node_modules/@gltf-transform/cli/bin/cli.js', import.meta.url))
@@ -26,6 +26,15 @@ const run = (...cmd) => {
 try {
   const size = flag('size')
   if (size) run('resize', '--width', size, '--height', size)
+  if (args.includes('--tiles')) {
+    const [{ NodeIO }, { ALL_EXTENSIONS }, { tiles }] = await Promise.all([import('@gltf-transform/core'), import('@gltf-transform/extensions'), import('./tiles.mjs')])
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+    const doc = await io.read(current)
+    const { kept, total } = tiles(doc)
+    if (kept) console.log(`[pack] ${kept} de ${total} vertices com desenho largo demais para encolher`)
+    current = path.join(tmp, `${step++}.glb`)
+    await io.write(current, doc)
+  }
   run('dedup')
   run('prune', '--keep-attributes', 'true', '--keep-leaves', 'true')
   if (flag('simplify')) {
@@ -37,7 +46,7 @@ try {
     if (args.includes('--keep-normal-uastc')) run('uastc', '--slots', 'normalTexture', '--level', '2', '--rdo', '--rdo-lambda', '4', '--zstd', '18')
     run('etc1s', ...(args.includes('--keep-normal-uastc') ? ['--slots', '!normalTexture'] : []), '--quality', flag('quality', '160'))
   }
-  run('meshopt', '--level', 'medium')
+  run('meshopt', '--level', flag('level', 'medium'))
   fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true })
   fs.copyFileSync(current, output)
   console.log(`[pack] ${output} ${(fs.statSync(input).size / 1024).toFixed(0)} KB -> ${(fs.statSync(output).size / 1024).toFixed(0)} KB`)

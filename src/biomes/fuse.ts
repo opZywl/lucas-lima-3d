@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import type { Rest } from '../core/rest'
+import { TILE } from './tile'
 
 export interface Chunk {
   geometry: THREE.BufferGeometry
@@ -120,7 +121,7 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
       } else for (let i = 0, to = vertex * 4 + 1; i < count; i++, to += 4) normals[to] = 127
       if (uv) {
         const t = rawOf(uv)
-        const scale = t.unit / span
+        const scale = t.array instanceof Int16Array && !uv.normalized ? 1 / TILE : t.unit / span
         for (let i = 0, from = t.offset, to = vertex * 2; i < count; i++, from += t.stride, to += 2) {
           marks[to] = t.array[from] * scale
           marks[to + 1] = t.array[from + 1] * scale
