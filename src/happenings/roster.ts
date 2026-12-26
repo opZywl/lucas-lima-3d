@@ -1,0 +1,145 @@
+import type { BiomeId, Text } from '../types.ts'
+
+export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep'
+
+export interface Entry {
+  id: HappeningId
+  biomes: readonly BiomeId[]
+  seconds: number
+  goal: number
+  weight: number
+  reach: number
+  name: Text
+  task: Text
+  other?: Partial<Record<BiomeId, { name: Text; task: Text }>>
+}
+
+const ALL: readonly BiomeId[] = ['lucas', 'natal', 'praia', 'serra']
+
+export const ROSTER: readonly Entry[] = [
+  {
+    id: 'balloons',
+    biomes: ALL,
+    seconds: 45,
+    goal: 20,
+    weight: 1,
+    reach: 220,
+    name: { en: 'BALLOONS.', pt: 'BALÕES.' },
+    task: { en: 'Pop 20 before the time runs out', pt: 'Estoure 20 antes do tempo acabar' }
+  },
+  {
+    id: 'meteors',
+    biomes: ALL,
+    seconds: 70,
+    goal: 8,
+    weight: 1.1,
+    reach: 0,
+    name: { en: 'STAR RAIN.', pt: 'CHUVA DE ESTRELAS.' },
+    task: { en: 'Pick up 8 stars where they land', pt: 'Pegue 8 estrelas onde elas caírem' }
+  },
+  {
+    id: 'bombs',
+    biomes: ['lucas', 'praia'],
+    seconds: 40,
+    goal: 40,
+    weight: 1,
+    reach: 0,
+    name: { en: 'BOMB RAIN.', pt: 'CHUVA DE BOMBAS.' },
+    task: { en: 'Stay in one piece for 40 seconds', pt: 'Fique inteiro por 40 segundos' }
+  },
+  {
+    id: 'tornado',
+    biomes: ['serra', 'praia'],
+    seconds: 75,
+    goal: 3,
+    weight: 1.1,
+    reach: 260,
+    name: { en: 'TORNADO.', pt: 'TORNADO.' },
+    task: { en: 'Drive into it and fly 3 times', pt: 'Entre nele e voe 3 vezes' }
+  },
+  {
+    id: 'storm',
+    biomes: ['lucas', 'serra'],
+    seconds: 75,
+    goal: 5,
+    weight: 1,
+    reach: 0,
+    name: { en: 'THUNDERSTORM.', pt: 'TEMPESTADE.' },
+    task: { en: 'Be in the ring when lightning strikes, 5 times', pt: 'Esteja no círculo quando o raio cair, 5 vezes' }
+  },
+  {
+    id: 'fireworks',
+    biomes: ['lucas', 'praia'],
+    seconds: 60,
+    goal: 6,
+    weight: 1,
+    reach: 260,
+    name: { en: 'FIREWORKS.', pt: 'FOGOS.' },
+    task: { en: 'Ram the box to launch more, 6 times', pt: 'Bata na caixa para soltar mais, 6 vezes' }
+  },
+  {
+    id: 'sleigh',
+    biomes: ['natal'],
+    seconds: 80,
+    goal: 8,
+    weight: 1.2,
+    reach: 260,
+    name: { en: 'SLEIGH DROP.', pt: 'TRENÓ NO CÉU.' },
+    task: { en: 'Smash 8 gifts. Some are not gifts', pt: 'Quebre 8 presentes. Nem todos são presentes' }
+  },
+  {
+    id: 'blizzard',
+    biomes: ['natal'],
+    seconds: 80,
+    goal: 8,
+    weight: 1,
+    reach: 0,
+    name: { en: 'BLIZZARD.', pt: 'NEVASCA.' },
+    task: { en: 'Follow the 8 lanterns home', pt: 'Siga as 8 lanternas até a vila' }
+  },
+  {
+    id: 'treasure',
+    biomes: ['praia'],
+    seconds: 90,
+    goal: 3,
+    weight: 1.1,
+    reach: 220,
+    name: { en: 'TREASURE.', pt: 'TESOURO.' },
+    task: { en: 'Faster beeps, closer chest. Find 3', pt: 'Bipe rápido, baú perto. Ache 3' }
+  },
+  {
+    id: 'boulder',
+    biomes: ['serra', 'natal'],
+    seconds: 60,
+    goal: 1,
+    weight: 1,
+    reach: 300,
+    name: { en: 'RUNAWAY BOULDER.', pt: 'PEDRA SOLTA.' },
+    task: { en: 'Reach the flags before it reaches you', pt: 'Chegue nas bandeiras antes dela chegar em você' },
+    other: { natal: { name: { en: 'GIANT SNOWBALL.', pt: 'BOLA DE NEVE GIGANTE.' }, task: { en: 'Reach the flags before it reaches you', pt: 'Chegue nas bandeiras antes dela chegar em você' } } }
+  },
+  {
+    id: 'party',
+    biomes: ALL,
+    seconds: 60,
+    goal: 12,
+    weight: 0.9,
+    reach: 0,
+    name: { en: 'STREET PARTY.', pt: 'FESTA NA RUA.' },
+    task: { en: 'Drive over 12 lit tiles', pt: 'Passe por cima de 12 pisos acesos' }
+  },
+  {
+    id: 'sheep',
+    biomes: ['serra'],
+    seconds: 90,
+    goal: 6,
+    weight: 1.1,
+    reach: 240,
+    name: { en: 'LOST SHEEP.', pt: 'OVELHAS SOLTAS.' },
+    task: { en: 'Push 6 sheep into the pen', pt: 'Leve 6 ovelhas para o cercado' }
+  }
+]
+
+export const entryOf = (id: string) => ROSTER.find((entry) => entry.id === id) ?? null
+
+export const wordsOf = (entry: Entry, biome: BiomeId) => entry.other?.[biome] ?? entry

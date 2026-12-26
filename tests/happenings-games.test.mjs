@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { seeded } from '../src/happenings/ease.ts'
+import { Beat, nextTile } from '../src/happenings/rules/beat.ts'
+import { Chase } from '../src/happenings/rules/chase.ts'
+import { ewe, stepFlock } from '../src/happenings/rules/flock.ts'
+import { chute, glide, glideTime, loaded, pass } from '../src/happenings/rules/glide.ts'
+import { Lives, aim } from '../src/happenings/rules/raid.ts'
+import { FACING, SHELLS, Score, shell, volley } from '../src/happenings/rules/shells.ts'
+import { SHOW, Sonar, heat, interval, word } from '../src/happenings/rules/sonar.ts'
+import { Strike, zigzag } from '../src/happenings/rules/strike.ts'
+import { Toll } from '../src/happenings/rules/toll.ts'
+import { trail } from '../src/happenings/rules/trail.ts'
+import { GRAB, Stroll, Twister, girth, pull } from '../src/happenings/rules/twister.ts'
+
+const DT = 1 / 60
+
+test('bombs lead a moving car and scatter around a parked one', () => {
+  const random = seeded(4)
+  const spot = { x: 0, z: 0 }
+  let ahead = 0
+  let direct = 0
+  for (let i = 0; i < 800; i++) {
+    direct += aim({ x: 0, z: 0, vx: 7, vz: 0 }, 2.4, random, spot) ? 1 : 0
+    ahead += spot.x
+    assert.ok(Math.hypot(spot.x, spot.z) < 42)
+  }
+  assert.ok(ahead / 800 > 10 && ahead / 800 < 18)
+  assert.ok(direct > 280 && direct < 460)
+})
+
+test('one blast takes one life even when the pieces keep falling', () => {
+  const lives = new Lives(3)
+  assert.equal(lives.text, '●●●')
+  assert.ok(lives.hit())
+  assert.ok(!lives.hit())
+  assert.equal(lives.text, '●●○')
+  for (let i = 0; i < 80; i++) lives.step(DT)
+  assert.ok(lives.hit())
+  for (let i = 0; i < 80; i++) lives.step(DT)
+  assert.ok(lives.hit())
+  assert.equal(lives.left, 0)
+  for (let i = 0; i < 80; i++) lives.step(DT)
+  assert.ok(!lives.hit())
+})
+
+test('the tornado grabs, carries, throws and then rests', () => {
+  const twister = new Twister()
+  assert.equal(twister.step(DT, 20), null)
+  assert.equal(twister.step(DT, GRAB - 0.1), 'caught')
+  let news = null
+  let steps = 0
+  while (!news && steps++ < 600) news = twister.step(DT, 1)
+  assert.equal(news, 'thrown')
+  assert.ok(steps * DT > 1.2 && steps * DT < 2.4)
+  for (let i = 0; i < 60; i++) assert.equal(twister.step(DT, 1), null)
+  for (let i = 0; i < 200; i++) news = twister.step(DT, 20)
+  assert.equal(twister.grip, 'free')
+  assert.ok(pull(3) > pull(9) && pull(9) > pull(16) && pull(30) === 0)
+  assert.ok(girth(1) > girth(0.5) && girth(0) > 0.4)
+})
+
+test('the tornado never leaves its stretch of road and turns towards the car', () => {
+  const walk = new Stroll(100, 50)
+  for (let i = 0; i < 60 * 60; i++) {
+    walk.step(DT, 4, i < 1800 ? 0 : 100)
+    assert.ok(walk.at >= 0 && walk.at <= 100)
+    if (i === 1500) assert.ok(walk.at < 30)
+  }
+  assert.ok(walk.at > 60)
+})
+
+test('lightning strikes once, after its warning', () => {
+  const strike = new Strike()
+  strike.start(1, 2, 3, 2)
+  let hits = 0
+  let over = 0
+  for (let i = 0; i < 240; i++) {
+    const news = strike.step(DT)
+    if (news === 'hit') {
+      hits++
+      assert.ok(i * DT > 1.9)
+    }
+    if (news === 'over') over++
+  }
+  assert.deepEqual([hits, over, strike.live], [1, 1, false])
+  const bolt = zigzag(6, 0.2, seeded(3))
+  assert.deepEqual([bolt[0][0], bolt[0][1], bolt[6][0], bolt[6][1]], [0, 0, 0, 1])
+  for (let i = 2; i < 6; i++) assert.ok(bolt[i][0] * bolt[i - 1][0] < 0)
+})
+
+test('every firework shape has the asked number of sparks and stays round', () => {
+  for (const name of SHELLS) {
+    for (const count of [26, 44, 72]) {
+      const shape = shell(name, count)
+      assert.equal(shape.length, count, name)
+      for (const [x, y, z] of shape) {
+        assert.ok([x, y, z].every(Number.isFinite), name)
+        assert.ok(Math.hypot(x, y, z) < 1.4, name)
+        if (FACING.has(name)) assert.equal(z, 0)
+      }
+    }
+  }
+  const braces = shell('braces', 60)
+  assert.ok(Math.abs(braces.reduce((sum, [x]) => sum + x, 0)) < 0.5)
+})
+
+test('the firework show keeps going and answers each hit with three shells', () => {
+  const score = new Score(0.5)
+  let shells = 0
+  let quiet = 0
+  let longest = 0
+  for (let i = 0; i < 60 * 30; i++) {
+    const heads = score.step(DT)
+    if (heads?.length) {
+      shells += heads.length
+      quiet = 0
+    } else quiet += DT
+    longest = Math.max(longest, quiet)
+  }
+  assert.ok(shells > 28 && shells < 50)
+  assert.ok(longest < 1.6)
+  for (let hit = 1; hit < 8; hit++) assert.equal(volley(hit).length, 3)
+})
+
+test('gifts leave the sleigh, sink under the parachute and land where the ring is', () => {
+  const drop = { from: { x: 0, y: 30, z: 0 }, to: { x: 6, y: 5, z: -4 }, age: 0, wait: glideTime(25) }
+  const at = { x: 0, y: 0, z: 0 }
+  glide(drop, at)
+  assert.deepEqual([at.x, at.y, at.z], [0, 30, 0])
+  let before = 31
+  for (; drop.age < drop.wait; drop.age += DT) {
+    glide(drop, at)
+    assert.ok(at.y <= before)
+    before = at.y
+  }
+  drop.age = drop.wait
+  glide(drop, at)
+  assert.ok(Math.hypot(at.x - 6, at.y - 5, at.z + 4) < 1e-6)
+  assert.ok(drop.wait > 4 && drop.wait < 9)
+  assert.ok(chute(0) === 0 && chute(1.2) === 1)
+  assert.equal(Array.from({ length: 16 }, (_, i) => loaded(i)).filter(Boolean).length, 4)
+  const way = pass(10, 20, 0.7, 90, 0)
+  assert.ok(Math.abs((way.from.x + way.to.x) / 2 - 10) < 1e-6 && Math.abs((way.from.z + way.to.z) / 2 - 20) < 1e-6)
+})
+
+test('lanterns lead home from any side without piling up', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const random = seeded(seed)
+    const angle = random() * Math.PI * 2
+    const start = { x: Math.cos(angle) * (20 + seed * 3), z: Math.sin(angle) * (20 + seed * 3) }
+    const way = trail(start, { x: 0, y: 0, z: 0 }, 8, 21, (x, z) => (Math.abs(x % 17) < 4 && Math.abs(z % 19) < 4 ? NaN : 0), random)
+    assert.ok(way.length >= 6 && way.length <= 8)
+    const last = way.at(-1)
+    assert.deepEqual([last.x, last.z], [0, 0])
+    let { x, z } = start
+    for (const spot of way) {
+      const leg = Math.hypot(spot.x - x, spot.z - z)
+      assert.ok(leg < 125, `leg ${leg}`)
+      x = spot.x
+      z = spot.z
+    }
+  }
+})
+
+test('the beeps speed up and the word warms up on the way to the chest', () => {
+  assert.ok(heat(2) === 1 && heat(80) === 0)
+  assert.ok(interval(1) < 0.2 && interval(0) > 1)
+  assert.deepEqual([word(heat(4)).en, word(heat(16)).en, word(heat(30)).en, word(heat(60)).en], ['HERE', 'HOT', 'WARM', 'COLD'])
+  const beeps = (warmth) => {
+    const sonar = new Sonar()
+    let count = 0
+    for (let i = 0; i < 300; i++) if (sonar.step(DT, warmth)) count++
+    return count
+  }
+  assert.ok(beeps(0.95) > beeps(0.5) && beeps(0.5) > beeps(0.05))
+  assert.ok(SHOW > 6)
+})
+
+const race = (pace, lead = 22, goal = 229) => {
+  const chase = new Chase(20 - lead, goal)
+  let car = 20
+  for (let i = 0; i < 60 * 60; i++) {
+    car += pace(i * DT) * DT
+    const news = chase.step(DT, car, 0)
+    if (news) return [news, i * DT]
+  }
+  return ['nothing', 60]
+}
+
+test('the boulder can be outrun without turbo, but not by stopping', () => {
+  assert.equal(race((t) => Math.min(6.4, t * 5))[0], 'safe')
+  assert.equal(race(() => 15)[0], 'safe')
+  assert.equal(race(() => 0)[0], 'caught')
+  assert.equal(race((t) => (t < 8 ? 6.4 : 0))[0], 'caught')
+  assert.equal(race((t) => (t % 6 < 2.6 ? 0 : 6.4))[0], 'caught')
+})
+
+test('the beat keeps time and the next tile is never the same nor under the car', () => {
+  const beat = new Beat(120)
+  let beats = 0
+  for (let i = 0; i < 60 * 30; i++) if (beat.step(DT)) beats++
+  assert.ok(Math.abs(beats - 60) <= 1)
+  const random = seeded(9)
+  const tiles = Array.from({ length: 12 }, (_, i) => ({ x: Math.cos(i) * (6 + i), y: 0, z: Math.sin(i) * (6 + i) }))
+  let last = -1
+  for (let i = 0; i < 200; i++) {
+    const next = nextTile(tiles, last, 0, 0, random)
+    assert.notEqual(next, last)
+    assert.ok(Math.hypot(tiles[next].x, tiles[next].z) >= 6)
+    last = next
+  }
+})
+
+const herd = (seed, seconds = 90) => {
+  const random = seeded(seed)
+  const pen = { x: 0, z: 0, radius: 5.6, dx: 0.5, dz: 0.866 }
+  const flock = Array.from({ length: 8 }, () => ewe(14 + random() * 22, 26 + random() * 22, random))
+  const car = { x: 34, z: 56, pace: 0 }
+  let yaw = 0
+  let came = 0
+  for (let i = 0; i < seconds * 60 && came < 6; i++) {
+    const loose = flock.filter(({ home, fly }) => !home && fly <= 0)
+    let goal = null
+    let gap = Infinity
+    for (const own of loose) {
+      const gx = pen.x + pen.dx * 7.6 - own.x
+      const gz = pen.z + pen.dz * 7.6 - own.z
+      const long = Math.hypot(gx, gz) || 1
+      const spot = { x: own.x - (gx / long) * 3.4, z: own.z - (gz / long) * 3.4 }
+      const away = Math.hypot(spot.x - car.x, spot.z - car.z)
+      if (away < gap) [gap, goal] = [away, spot]
+    }
+    if (goal) {
+      const wanted = Math.atan2(goal.x - car.x, goal.z - car.z)
+      const turn = Math.atan2(Math.sin(wanted - yaw), Math.cos(wanted - yaw))
+      yaw += Math.max(-1.7 * DT, Math.min(1.7 * DT, turn))
+      car.pace = Math.min(6.4, 2 + gap)
+      car.x += Math.sin(yaw) * car.pace * DT
+      car.z += Math.cos(yaw) * car.pace * DT
+    }
+    came += stepFlock(flock, car, pen, DT)
+    for (const own of flock) assert.ok(Number.isFinite(own.x) && Number.isFinite(own.z))
+  }
+  return came
+}
+
+test('sheep run from the car, and a patient driver brings six of them home', () => {
+  const pen = { x: 0, z: -100, radius: 5.6, dx: 0, dz: 1 }
+  const own = ewe(0, 0, seeded(1))
+  for (let i = 0; i < 120; i++) stepFlock([own], { x: 0, z: 5, pace: 3 }, pen, DT)
+  assert.ok(own.z < -4)
+  const wins = Array.from({ length: 12 }, (_, seed) => herd(seed + 1)).filter((came) => came >= 6).length
+  assert.ok(wins >= 7, `${wins} of 12`)
+})
+
+test('the bell rings when the car goes under it, never flips over and falls quiet', () => {
+  const toll = new Toll()
+  let loud = 0
+  let most = 0
+  let rings = 0
+  for (let i = 0; i < 60 * 40; i++) {
+    const under = i > 10 && i < 45 ? 1 : 0
+    const now = toll.step(DT, under, 17)
+    loud = Math.max(loud, now)
+    if (now > 0.12) rings++
+    most = Math.max(most, Math.abs(toll.angle))
+    if (under && i > 25) assert.ok(toll.angle > 0.2)
+  }
+  assert.ok(loud > 0.9)
+  assert.ok(most < 1.75)
+  assert.ok(rings > 3 && rings < 30)
+  assert.ok(Math.abs(toll.angle) < 0.06)
+})
