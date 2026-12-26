@@ -78,7 +78,7 @@ export class Fire {
       const x = uv().x.mul(2).sub(1).toVar()
       const waved = x.add(sin(h.mul(6.5).sub(time.mul(8.4)).add(phase.mul(50))).mul(h).mul(0.17)).add(sin(h.mul(11).sub(time.mul(12.6)).add(phase.mul(90))).mul(h).mul(0.08)).toVar()
       const lick = (texture as any)(noise, vec2(x.mul(0.11).add(phase), h.mul(0.13).sub(time.mul(0.2)))).r.sub(0.5).mul(2).toVar()
-      const high = clamp(h.add(lick.mul(h).mul(0.62)), 0, 1.2).toVar()
+      const high = clamp(h.add(lick.mul(h).mul(h.oneMinus()).mul(1.9)), 0, 1).toVar()
       const belly = sqrt(clamp(h.mul(4.5).add(0.32), 0, 1)).mul(high.oneMinus().max(0).pow(0.8)).mul(0.92).toVar()
       const depth = belly.sub(waved.abs()).toVar()
       Discard(depth.lessThan(0.03))

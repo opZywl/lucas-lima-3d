@@ -39,7 +39,6 @@ const POOL = 0.62
 
 interface Textures {
   emblem: THREE.Texture
-  noise: THREE.Texture
   shore: THREE.Texture
   shapes: THREE.Texture
 }
@@ -55,12 +54,11 @@ const plain = (map: THREE.Texture) => {
 
 async function gather(ctx: Ctx): Promise<Textures> {
   const { assets } = ctx
-  const [emblem, noise, shore] = await Promise.all([
+  const [emblem, shore] = await Promise.all([
     assets.texture('fx/emblem.webp', { repeat: false, srgb: false, anisotropy: 1 }).then(plain, () => solid(0, 0, 0, 0)),
-    assets.texture('tex/noise.webp').catch(() => solid(128, 128, 128, 128)),
     assets.texture('terrain/shore.webp', { repeat: false }).catch(() => solid(0, 0, 0))
   ])
-  return { emblem, noise, shore, shapes: drawShapes() }
+  return { emblem, shore, shapes: drawShapes() }
 }
 
 const hashOf = (at: [number, number, number]) => {
@@ -68,12 +66,12 @@ const hashOf = (at: [number, number, number]) => {
   return s - Math.floor(s)
 }
 
-const crew = (air: Air, { emblem, noise, shore, shapes }: Textures, layout: Engine['layout']) => ({
+const crew = (air: Air, { emblem, shore, shapes }: Textures, { layout, maps }: Engine) => ({
   snow: () => new Snow(air, shapes),
   motes: () => new Motes(air, shapes),
   leaves: () => new Leaves(air, shapes),
   fireflies: () => new Fireflies(air, layout),
-  fire: () => new Fire(air, noise),
+  fire: () => new Fire(air, maps.noise),
   glow: () => new Glow(air),
   smoke: () => new Smoke(air),
   fountains: () => new Fountains(air),
@@ -112,7 +110,7 @@ export class Weather {
   static async create(ctx: Ctx, engine: Engine): Promise<Weather> {
     const air = new Air(ctx, engine.maps, engine.sky)
     const made: Record<string, unknown> = {}
-    for (const [name, make] of Object.entries(crew(air, await gather(ctx), engine.layout))) {
+    for (const [name, make] of Object.entries(crew(air, await gather(ctx), engine))) {
       await rest()
       made[name] = make()
     }

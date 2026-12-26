@@ -50,7 +50,7 @@ export class Glow {
       const veiled = smoothstep(1.2, 4.5, away).mul(smoothstep(820, 420, away))
       shine.assign(vec4(vivid(color.rgb, 1.45).mul(flutter(traits.x, traits.y)).mul(strength.mul(0.034).add(0.12)).mul(mix(float(0.8), float(1.9), smoothstep(30, 240, away))).mul(uSteady), veiled))
       flame.assign(traits.y.mul(smoothstep(120, 40, away)))
-      const at = place.xyz.add(normalize(towards).mul(0.12))
+      const at = place.xyz.add(normalize(towards).mul(mix(float(0.12), size.mul(0.45), traits.y)))
       return at.add(viewRight().mul(positionLocal.x.mul(size))).add(viewUp().mul(positionLocal.y.mul(size)))
     })()
     material.colorNode = (Fn as any)(() => {

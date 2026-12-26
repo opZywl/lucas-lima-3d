@@ -3,6 +3,7 @@ import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, sm
 import type { Layout, Span } from '../core/layout'
 import { readPixels, readPlanes, type Pixels } from '../core/pixels'
 import { spend } from '../core/spend'
+import { hold } from '../core/held'
 import { shared, uLamp } from '../core/uniforms'
 import type { Ground } from './ground'
 
@@ -50,6 +51,7 @@ export const PAINT = { a: 0, b: 1, c: 2, light: 3 } as const
 export const climateOf = (natal: any, praia: any, serra: any) => vec4(natal.add(praia).add(serra).oneMinus().max(0), natal, praia, serra)
 const LAMP_SIDE = 1024
 const LAMP_SLOTS = 3
+const LAMP_FULL = 2
 const WORLD_SLOT = LAMP_SLOTS - 1
 const WORLD_GAIN = 6
 const LANTERN = { color: new THREE.Color('#ffb469'), power: 34, reach: 12, every: 9, rise: 2.6 }
@@ -299,7 +301,7 @@ export class WorldMaps {
       const gap = place.xyz.sub(point).length().toVar()
       sum.addAssign(color.mul(smoothstep(place.w, 0, gap)).div(gap.mul(gap).add(8)))
     })
-    return sum
+    return hold(sum.div(LAMP_FULL)).mul(LAMP_FULL)
   })
 
   snow(xz: any) {
