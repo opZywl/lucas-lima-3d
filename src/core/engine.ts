@@ -92,7 +92,7 @@ export class Engine {
     installPaint()
     const renderer = new THREE.WebGPURenderer({ canvas: options.canvas, antialias: false, forceWebGL: options.webgl, powerPreference: 'high-performance' } as any)
     await renderer.init()
-    if (!new URLSearchParams(location.search).has('lento')) await Swift.create(renderer)
+    await Swift.create(renderer)
     const webgpu = (renderer.backend as any).isWebGPUBackend === true
     const quality = { ...makeQuality(options.tier ?? savedTier() ?? guessTier(webgpu), webgpu), ...options.quality }
     renderer.setPixelRatio(quality.pixelRatio)
