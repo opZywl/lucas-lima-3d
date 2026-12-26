@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu'
 import { rest } from './rest'
+import { weave } from './weave'
 
 export interface Stage {
   camera: THREE.Camera
@@ -14,6 +15,7 @@ interface Item {
   [key: string]: any
   lamps: THREE.Light[]
   dress: { source: unknown; worn: unknown[] } | null
+  loom?: { drawn: unknown; builder: any; steps: Generator<void>; done: boolean }
 }
 
 interface Job {
@@ -31,6 +33,7 @@ export class Warmer {
   readonly #engine: any
   readonly #scene: THREE.Scene
   readonly #jobs: Job[] = []
+  readonly #woven = new WeakMap<object, any>()
   #lamps: THREE.Light[] = []
   #fresh: Item[] = []
   #busy = false
@@ -46,6 +49,15 @@ export class Warmer {
       item.lamps = this.#lamps
       item.dress = material.isShadowPassMaterial ? { source: engine._currentSourceMaterial, worn: WORN.map((key) => material[key]) } : null
       this.#fresh.push(item)
+    }
+    const nodes = engine._nodes
+    const create = nodes._createNodeBuilder
+    nodes._createNodeBuilder = (drawn: object, material: unknown) => {
+      const builder = this.#woven.get(drawn)
+      this.#woven.delete(drawn)
+      if (builder?.material !== material) return create.call(nodes, drawn, material)
+      builder.build = () => builder
+      return builder
     }
   }
 
@@ -107,7 +119,9 @@ export class Warmer {
       const pause = rest()
       if (pause) await pause
       const job = this.#jobs.reduce((best, other) => (other.rank < best.rank ? other : best))
-      const baking = this.#build(job.items[job.at++])
+      const baking = this.#build(job.items[job.at])
+      if (baking === undefined) continue
+      job.at++
       if (baking) {
         const wait = baking.then(() => void job.baking.delete(wait))
         job.baking.add(wait)
@@ -120,7 +134,22 @@ export class Warmer {
     this.#busy = false
   }
 
-  #build(item: Item): Promise<unknown> | null {
+  #weave(item: Item, drawn: object) {
+    const nodes = this.#engine._nodes
+    if (!item.loom) {
+      if (nodes.get(drawn).nodeBuilderState || nodes.nodeBuilderCache.has(nodes.getForRenderCacheKey(drawn))) return false
+      const builder = nodes._createNodeBuilder(drawn, item.material)
+      item.loom = { drawn, builder, steps: weave(builder), done: false }
+    }
+    const { loom } = item
+    if (loom.done || loom.drawn !== drawn) return false
+    loom.done = true
+    if (loom.steps.next().done) this.#woven.set(drawn, loom.builder)
+    else loom.done = false
+    return true
+  }
+
+  #build(item: Item): Promise<unknown> | null | undefined {
     const engine = this.#engine
     const scene = this.#scene
     const state = item.precompilationState
@@ -138,6 +167,7 @@ export class Warmer {
       const drawn = engine._objects.get(item.object, item.material, item.scene, item.camera, item.lightsNode, item.renderContext, item.clippingContext, item.passId)
       drawn.drawRange = item.object.geometry.drawRange
       drawn.group = item.group
+      if (this.#weave(item, drawn)) return undefined
       engine._nodes.updateBefore(drawn)
       engine._geometries.updateForRender(drawn)
       engine._nodes.updateForRender(drawn)
