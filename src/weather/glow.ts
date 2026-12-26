@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, cameraWorldMatrix, cross, dFdx, dFdy, dot, exp, float, length, max, mix, normalize, positionLocal, screenUV, sin, smoothstep, step, uv, varyingProperty, vec3, vec4 } from './tsl'
+import { Fn, attribute, cameraPosition, cameraWorldMatrix, cross, dFdx, dFdy, dot, exp, float, length, max, mix, normalize, positionLocal, positionWorld, screenUV, sin, smoothstep, step, uv, varyingProperty, vec3, vec4 } from './tsl'
 import { uTime } from '../core/uniforms'
 import { cards, staged, uCalm, uLens, uSteady, veil, viewRight, viewUp, vivid, type Air } from './air'
 import type { Beacon } from './pool'
@@ -80,9 +80,10 @@ export class Glow {
       const r = length(uv().mul(2).sub(1)).toVar()
       const d = r.mul(8).toVar()
       const gap = d.mul(d).add(power.w.mul(power.w)).add(0.5)
-      return vec4(power.rgb.mul(smoothstep(1, 0.2, r)).mul(power.w).div(gap.mul(gap.sqrt())).min(10), 1)
+      const resting = smoothstep(0.8, 0.2, (positionWorld as any).y.sub(air.floorAt((positionWorld as any).xz)).abs())
+      return vec4(power.rgb.mul(smoothstep(1, 0.2, r)).mul(power.w).div(gap.mul(gap.sqrt())).min(10).mul(resting), 1)
     })()
-    return staged(cards(ROOM, this.#attributes(), 62), material, 'pools', -5)
+    return staged(cards(ROOM, this.#attributes(), 62, 5), material, 'pools', -5)
   }
 
   #resize() {

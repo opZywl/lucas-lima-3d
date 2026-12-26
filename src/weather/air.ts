@@ -55,16 +55,27 @@ export const moving = (now: () => any, before: () => any) =>
 
 export const spaced = (width: any) => smoothstep(0.2, 1.4, positionView.z.negate()).mul(float(width).mul(0).add(1))
 
-export function cards(count: number, extras: Record<string, THREE.InstancedBufferAttribute> = {}, seed = 7) {
+export function cards(count: number, extras: Record<string, THREE.InstancedBufferAttribute> = {}, seed = 7, grid = 1) {
   const random = seeded(seed * 7919 + 13)
   const seeds = new Float32Array(count * 4)
   for (let i = 0; i < seeds.length; i++) seeds[i] = random()
   const geometry = new THREE.InstancedBufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2))
+  const spots: number[] = []
+  const marks: number[] = []
+  const faces: number[] = []
+  for (let y = 0; y <= grid; y++) {
+    for (let x = 0; x <= grid; x++) {
+      const at = y * (grid + 1) + x
+      spots.push((x / grid) * 2 - 1, (y / grid) * 2 - 1, 0)
+      marks.push(x / grid, 1 - y / grid)
+      if (x < grid && y < grid) faces.push(at, at + 1, at + grid + 2, at, at + grid + 2, at + grid + 1)
+    }
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(marks, 2))
   geometry.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4))
   for (const [name, attributeData] of Object.entries(extras)) geometry.setAttribute(name, attributeData)
-  geometry.setIndex([0, 1, 2, 0, 2, 3])
+  geometry.setIndex(faces)
   geometry.instanceCount = count
   return geometry
 }
@@ -182,6 +193,10 @@ export class Air {
 
   heightAt(xz: any) {
     return this.maps.heightAt(xz)
+  }
+
+  floorAt(xz: any) {
+    return this.maps.floorAt(xz)
   }
 
   size(distance: any, metres: any) {

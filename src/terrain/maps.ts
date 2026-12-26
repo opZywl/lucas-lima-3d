@@ -169,6 +169,10 @@ export class WorldMaps {
     return mix(mix(load(0, 0), load(1, 0), f.x), mix(load(0, 1), load(1, 1), f.x), f.y)
   })
 
+  floorAt(xz: any) {
+    return (texture as any)(this.normal, this.texel(xz)).b
+  }
+
   normalAt(xz: any) {
     const packed = (texture as any)(this.normal, this.texel(xz))
     const flat = packed.xy
