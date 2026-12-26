@@ -133,11 +133,11 @@ def pack():
             sheet[spot + (3,)] = alpha
     top = round(float(np.max(peaks)) * 1.12, 3)
     json.dump({'columns': COLUMNS, 'rows': rows, 'peak': top, 'kinds': list(KINDS)}, open(os.path.join(ROOT, 'shared', 'clouds.json'), 'w'), separators=(',', ':'))
-    for name, sheet in zip('ab', sheets):
-        code = np.dstack([np.sqrt(np.clip(sheet[..., :3] / top, 0, 1)), sheet[..., 3]])
-        picture = Image.fromarray(np.round(code * 255).astype(np.uint8), 'RGBA')
-        path = os.path.join(ROOT, 'public', 'assets', 'sky', f'clouds_{name}.webp')
-        picture.save(path, 'WEBP', quality=88, alpha_quality=92, method=6, exact=True)
+    pages = [(f'puffs_{name}', np.sqrt(np.clip(sheet[..., :3] / top, 0, 1)), 84) for name, sheet in zip('ab', sheets)]
+    for name, page, quality in [*pages, ('puffs_shape', sheets[0][..., 3], 88)]:
+        picture = Image.fromarray(np.round(page * 255).astype(np.uint8))
+        path = os.path.join(ROOT, 'public', 'assets', 'sky', f'{name}.webp')
+        picture.save(path, 'WEBP', quality=quality, method=6)
         print(os.path.basename(path), picture.size, os.path.getsize(path) // 1024, 'KB')
     print('picos', [[round(v, 2) for v in row] for row in peaks])
     warm = np.array([1.0, 0.86, 0.7])

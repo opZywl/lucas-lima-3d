@@ -1,11 +1,14 @@
-import { DataTexture, LinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type WebGPURenderer } from 'three/webgpu'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type WebGPURenderer } from 'three/webgpu'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { again } from './net'
+import { readPlanes } from './pixels'
 import { assetUrl } from './url'
 
 export { assetUrl }
+
+export const PATCHES = ['tex/patches.webp', 1, 3] as const
 
 export interface TextureOptions {
   srgb?: boolean
@@ -75,6 +78,20 @@ export class Assets {
       const texture: Texture = path.endsWith('.ktx2') ? await this.#ktx2.loadAsync(assetUrl(path)) : await again(() => this.#image.loadAsync(assetUrl(path)))
       texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
       if (repeat) texture.wrapS = texture.wrapT = RepeatWrapping
+      texture.anisotropy = anisotropy
+      texture.needsUpdate = true
+      return texture
+    })
+  }
+
+  planes(path: string, columns: number, rows: number, anisotropy = 8): Promise<Texture> {
+    return this.#once(path, async () => {
+      const { data, width, height } = await readPlanes(path, columns, rows)
+      const texture = new DataTexture(data, width, height)
+      texture.wrapS = texture.wrapT = RepeatWrapping
+      texture.magFilter = LinearFilter
+      texture.minFilter = LinearMipmapLinearFilter
+      texture.generateMipmaps = true
       texture.anisotropy = anisotropy
       texture.needsUpdate = true
       return texture

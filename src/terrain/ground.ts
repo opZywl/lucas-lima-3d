@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu'
 import type { Layout } from '../core/layout'
-import { readPixels, type Pixels } from '../core/pixels'
+import { readPlanes, type Pixels } from '../core/pixels'
 import { assetUrl } from '../core/assets'
 import type { Ground as GroundApi, Surface } from '../types'
 
@@ -49,9 +49,9 @@ export class Ground implements GroundApi {
     const [bytes, floors, ...layers] = await Promise.all([
       inflate('terrain/height.bin'),
       inflate('terrain/floors.bin'),
-      readPixels('terrain/layers_a.webp'),
-      readPixels('terrain/layers_b.webp'),
-      readPixels('terrain/layers_c.webp')
+      readPlanes('terrain/soil_a.webp', 1, 3),
+      readPlanes('terrain/soil_b.webp', 1, 3),
+      readPlanes('terrain/soil_c.webp', 1, 3)
     ])
     return new Ground(layout, decodeHeights(bytes, layout.samples, layout.height.min, layout.height.max), layers, floors)
   }

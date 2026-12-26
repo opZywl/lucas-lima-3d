@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import map_ink
 import numpy as np
+from planes import store
 from scipy import ndimage as ndi
 from scipy.interpolate import CubicSpline, RBFInterpolator
 
@@ -504,10 +505,14 @@ def picture(name, r, g, b, size=SIZE):
     cv2.imwrite(os.path.join(DATA, name), np.round(img * 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 101])
 
 
-picture('layers_a.webp', layers[0], layers[1], layers[2])
-picture('layers_b.webp', layers[3], layers[4], layers[5])
-picture('layers_c.webp', layers[6], layers[7], grass)
-picture('light.webp', sunlit, sky, (snow * 0.9 + wn * 0.1).clip(0, 1))
+def soil(name, *planes):
+    store(os.path.join(DATA, name), [[cv2.resize(plane.clip(0, 1).astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_AREA)] for plane in planes], 92)
+
+
+soil('soil_a.webp', layers[0], layers[1], layers[2])
+soil('soil_b.webp', layers[3], layers[4], layers[5])
+soil('soil_c.webp', layers[6], layers[7], grass)
+soil('sunlight.webp', sunlit, sky, (snow * 0.9 + wn * 0.1).clip(0, 1))
 picture('climate.webp', wn, wp, ws, 256)
 
 np.save(os.path.join(OUT, 'height.npy'), height)

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, length, max, mix, mod, normalize, positionLocal, positionView, screenUV, smoothstep, texture, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import sheet from '@shared/clouds.json'
-import { solid } from '../core/assets'
+import { PATCHES, solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
 import { hold } from '../core/held'
@@ -13,6 +13,13 @@ const HEAPS = [0, 1, 2, 3, 4, 5]
 const BANKS = [6, 7]
 const WISPS = [8, 9]
 const REACH = 2900
+
+interface Prints {
+  a: THREE.Texture
+  b: THREE.Texture
+  shape: THREE.Texture
+  noise: THREE.Texture
+}
 
 interface Puff {
   x: number
@@ -44,18 +51,18 @@ export class Clouds {
   #tick = 0
 
   static async create(ctx: Ctx, layout: Layout, sky: Sky) {
-    const load = (name: string) => ctx.assets.texture(`sky/clouds_${name}.webp`, { repeat: false, anisotropy: 1 }).catch(() => solid(128, 128, 128, 0))
-    const [a, b, noise] = await Promise.all([load('a'), load('b'), ctx.assets.texture('tex/noise.webp').catch(() => solid(128, 128, 128, 128))])
-    for (const map of [a, b]) {
+    const load = (name: string) => ctx.assets.texture(`sky/puffs_${name}.webp`, { repeat: false, anisotropy: 1 }).catch(() => solid(0, 0, 0))
+    const [a, b, shape, noise] = await Promise.all([load('a'), load('b'), load('shape'), ctx.assets.planes(...PATCHES).catch(() => solid(128, 128, 128, 128))])
+    for (const map of [a, b, shape]) {
       map.flipY = false
       map.generateMipmaps = true
       map.minFilter = THREE.LinearMipmapLinearFilter
       map.needsUpdate = true
     }
-    return new Clouds(ctx, layout, sky, a, b, noise)
+    return new Clouds(ctx, layout, sky, { a, b, shape, noise })
   }
 
-  private constructor(ctx: Ctx, layout: Layout, sky: Sky, a: THREE.Texture, b: THREE.Texture, noise: THREE.Texture) {
+  private constructor(ctx: Ctx, layout: Layout, sky: Sky, prints: Prints) {
     this.#ctx = ctx
     this.#puffs = this.#plan(layout)
     const count = this.#puffs.length
@@ -72,7 +79,7 @@ export class Clouds {
     geometry.setIndex([0, 1, 2, 0, 2, 3])
     geometry.instanceCount = count
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 8000)
-    this.mesh = new THREE.Mesh(geometry, this.#material(sky, a, b, noise))
+    this.mesh = new THREE.Mesh(geometry, this.#material(sky, prints))
     this.mesh.name = 'clouds'
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
@@ -136,7 +143,7 @@ export class Clouds {
     return found
   }
 
-  #material(sky: Sky, a: THREE.Texture, b: THREE.Texture, noise: THREE.Texture) {
+  #material(sky: Sky, { a, b, shape, noise }: Prints) {
     const place = (attribute as any)('place', 'vec4')
     const look = (attribute as any)('look', 'vec4')
     const cell = varyingProperty('vec2', 'cloudCell') as any
@@ -178,7 +185,7 @@ export class Clouds {
       const veil = float(1).sub(exp(traits.w.mul(-0.00026))).mul(0.62)
       const colour = mix(lit, skyline, veil)
       const near = smoothstep(traits.y.mul(0.2), traits.y.mul(0.85), traits.w)
-      const alpha = smoothstep(0.16, 0.62, first.a).mul(traits.x).mul(near).toVar()
+      const alpha = smoothstep(0.16, 0.62, (texture as any)(shape, spot).r).mul(traits.x).mul(near).toVar()
       return vec4(hold(colour.toVar()), alpha)
     })()
     material.colorNode = shaded.rgb

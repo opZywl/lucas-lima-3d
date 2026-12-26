@@ -36,12 +36,12 @@ class Beach(Biome):
         west, east = (np.array(LAYOUT['roads'][n]['points'], float) for n in ('ring_sw', 'beach'))
         points = np.concatenate([west[west[:, 0] > -160], east[1:]])
         self.road = Line(points[:, (0, 2)])
-        image = bpy.data.images.load(os.path.join(ROOT, 'public', 'assets', 'terrain', 'layers_b.webp'))
+        image = bpy.data.images.load(os.path.join(ROOT, 'public', 'assets', 'terrain', 'soil_b.webp'))
         image.colorspace_settings.name = 'Non-Color'
         w, h = image.size
         flat = np.empty(w * h * 4, 'f4')
         image.pixels.foreach_get(flat)
-        self.damp = flat.reshape(h, w, 4)[::-1, :, 2]
+        self.damp = flat.reshape(h, w, 4)[::-1][2 * w:, :, 0]
 
     def wet(self, x, z):
         h, w = self.damp.shape

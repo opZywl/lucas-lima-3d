@@ -11,7 +11,7 @@ import { WorldMaps } from '../terrain/maps'
 import { Terrain } from '../terrain/terrain'
 import { Water } from '../water/water'
 import type { BiomeId, CarState, Frame, Quality, Tier } from '../types'
-import { Assets, solid } from './assets'
+import { Assets, PATCHES, solid } from './assets'
 import { Climate } from './climate'
 import type { Ctx } from './context'
 import { Events } from './events'
@@ -111,7 +111,7 @@ export class Engine {
     const assets = new Assets(renderer)
     const [ground, climate, sky] = await Promise.all([Ground.create(layout), Climate.create(layout.size, events), Sky.create(renderer, quality, layout, options.first)])
     climate.settle(...options.start)
-    const [noise, strokes] = await Promise.all([assets.texture('tex/noise.webp').catch(() => solid(128, 128, 128, 128)), loadStrokes(quality.mobile ? 2 : 6)])
+    const [noise, strokes] = await Promise.all([assets.planes(...PATCHES).catch(() => solid(128, 128, 128, 128)), loadStrokes(quality.mobile ? 2 : 6)])
     const maps = await WorldMaps.create(ground, layout, noise)
     const ctx: Ctx = { renderer, scene, camera, assets, quality, events, ground, car: freshCar(), climate }
     const [terrain, water, clouds] = await Promise.all([new Terrain(ctx, maps, noise, strokes), Water.create(ctx, layout, maps, sky), Clouds.create(ctx, layout, sky)])

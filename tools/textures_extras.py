@@ -4,32 +4,14 @@ import sys
 
 import cv2
 import numpy as np
-from PIL import Image
 from scipy.spatial import cKDTree
 
-from textures_common import CACHE, PUBLIC, digest, fresh, pool, quantize, remember, save
-from textures_encode import create
+from planes import store
+from textures_common import PUBLIC, digest, fresh, pool, remember
 from textures_field import blur, cells, edge_distance, encode_normal, fbm, frequencies, grid_points, jittered, mix, normal_from_height, normalized, rng, smoothstep, spectral
 
 TARGET = os.path.join(PUBLIC, 'tex')
-WORK = os.path.join(CACHE, 'png')
 WATER_TILE = 6.0
-
-
-def spread(field):
-    order = np.argsort(field, axis=None, kind='stable')
-    ranks = np.empty(field.size, np.float32)
-    ranks[order] = np.linspace(0, 1, field.size, dtype=np.float32)
-    return ranks.reshape(field.shape)
-
-
-def blue_noise(size, seed, rounds=24):
-    fx, fy = frequencies((size, size))
-    high = 1 - np.exp(-(np.hypot(fx, fy) / 0.27) ** 4)
-    field = rng(seed).uniform(0, 1, (size, size)).astype(np.float32)
-    for _ in range(rounds):
-        field = spread(np.fft.irfft2(np.fft.rfft2(field - 0.5) * high, s=(size, size)).astype(np.float32))
-    return field
 
 
 def worley(size, count, octaves, seed):
@@ -43,20 +25,12 @@ def worley(size, count, octaves, seed):
     return total / weight
 
 
-def noise():
+def patches():
     size = 512
     soft = fbm(size, 4, 6, 301, 0.52)
     ridged = fbm(size, 4, 6, 341, 0.5, ridged=True)
-    channels = [
-        np.clip(0.5 + soft / soft.std() * 0.185, 0, 1),
-        normalized(worley(size, 6, 4, 321)),
-        blue_noise(size, 331),
-        0.25 + 0.75 * normalized(ridged)
-    ]
-    file = os.path.join(TARGET, 'noise.webp')
-    partial = f'{file}.{os.getpid()}.part'
-    Image.fromarray(quantize(np.dstack(channels))).save(partial, 'WEBP', lossless=True, quality=100, method=6, exact=True)
-    os.replace(partial, file)
+    planes = [np.clip(0.5 + soft / soft.std() * 0.185, 0, 1), normalized(worley(size, 6, 4, 321)), 0.25 + 0.75 * normalized(ridged)]
+    store(os.path.join(TARGET, 'patches.webp'), [[plane[::-1]] for plane in planes], 92)
 
 
 def even(field, reach):
@@ -100,9 +74,7 @@ def water():
     bands = ((1.15, 0.3, 0.17, 0.35, 3.0), (0.3, 0.07, 0.13, 1.15, 1.2))
     height = ripples(size, WATER_TILE, bands, 401, 1.05)
     normal = cv2.resize(normal_from_height(height, WATER_TILE / size), (512, 512), interpolation=cv2.INTER_AREA)
-    file = os.path.join(WORK, 'water_n.png')
-    save(file, encode_normal(normal / np.linalg.norm(normal, axis=2, keepdims=True)))
-    create([file], os.path.join(TARGET, 'water_n.ktx2'), ('uastc', 1.0), False)
+    return encode_normal(normal / np.linalg.norm(normal, axis=2, keepdims=True)).astype(np.float32) / 255
 
 
 def lace(size, seed):
@@ -174,13 +146,15 @@ def bubbles(size, seed):
 
 def foam():
     size = 512
-    data = np.dstack([cv2.resize(lace(size * 2, 501), (size, size), interpolation=cv2.INTER_AREA), bubbles(size, 551), np.zeros((size, size), np.float32)])
-    file = os.path.join(WORK, 'foam.png')
-    save(file, quantize(data))
-    create([file], os.path.join(TARGET, 'foam.ktx2'), ('uastc', 2.0), False)
+    return cv2.resize(lace(size * 2, 501), (size, size), interpolation=cv2.INTER_AREA), bubbles(size, 551)
 
 
-MAKERS = {'noise.webp': (noise, blue_noise, worley, spread), 'water_n.ktx2': (water, ripples, even), 'foam.ktx2': (foam, lace, bubbles, packed)}
+def sea():
+    slope = water()
+    store(os.path.join(TARGET, 'water.webp'), [[slope[..., 0], slope[..., 1]], foam()], 88)
+
+
+MAKERS = {'patches.webp': (patches, worley, store), 'water.webp': (sea, water, ripples, even, foam, lace, bubbles, packed, store)}
 
 
 def make(name):
@@ -194,7 +168,6 @@ def make(name):
 
 
 def run(names=None):
-    os.makedirs(WORK, exist_ok=True)
     os.makedirs(TARGET, exist_ok=True)
     chosen = [name for name in MAKERS if not names or name in names]
     done = [name for name, changed in pool(make, chosen, 3) if changed]

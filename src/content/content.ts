@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import type { Biome } from '../biomes/biome'
 import type { Ctx } from '../core/context'
 import type { Engine } from '../core/engine'
+import { PATCHES } from '../core/assets'
 import { rest } from '../core/rest'
 import type { Physics } from '../physics/world'
 import { dataUrl } from '../portfolio/data'
@@ -38,8 +39,9 @@ const TOTALS = { projects: 'projects', certificates: 'certificates', downloads: 
 const absolute = (path: string) => new URL(dataUrl(path), document.baseURI).href
 
 function pixelsOf(texture: THREE.Texture): Pixels {
-  const image = texture.image as HTMLImageElement
-  const { width, height } = image
+  const image = texture.image as HTMLImageElement & { data?: ArrayLike<number> }
+  const { width, height, data } = image
+  if (data) return { width, height, data, flipped: texture.flipY }
   const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
   pen.drawImage(image, 0, 0)
   return { width, height, data: pen.getImageData(0, 0, width, height).data, flipped: texture.flipY }
@@ -67,7 +69,7 @@ export class Content {
     const { tier } = ctx.quality
     const setup = { font: absolute('fonts/space-grotesk.woff2'), near: NEAR[tier], far: FAR[tier], map: { image: absolute('terrain/map.webp'), size: layout.size, roads } }
     const [noise, shore, glyphs, studio] = await Promise.all([
-      ctx.assets.texture('tex/noise.webp'),
+      ctx.assets.planes(...PATCHES),
       ctx.assets.texture('terrain/shore.webp', { repeat: false, anisotropy: 1 }),
       Glyphs.create(),
       Studio.create(setup, options.threaded !== false)

@@ -140,7 +140,7 @@ function printMaterial({ near, far, noise }: BoardLook, baked: boolean) {
   const cloudy = (texture as any)(noise, metres.div(2.1).add(offset)).r
   const fine = (texture as any)(noise, metres.div(0.4).add(offset)).r
   const streak = (texture as any)(noise, vec2(metres.x.div(2.7), metres.y.div(0.3)).add(offset)).g
-  const veins = (texture as any)(noise, metres.div(1.35).add(offset.yx)).a
+  const veins = (texture as any)(noise, metres.div(1.35).add(offset.yx)).b
   const grain = streak.mul(0.6).add(fine.mul(0.28)).add(cloudy.mul(0.12))
   const worn = smoothstep(0.655, 0.74, grain).mul(wood).mul(0.8)
   const { shown } = wipe(base, size, live.z, 0.2)

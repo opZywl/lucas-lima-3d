@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, pow, reflect, screenUV, sin, smoothstep, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
-import { solid } from '../core/assets'
+import { PATCHES, solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
 import { linear, WATER } from '../core/palette'
@@ -34,32 +34,28 @@ export class Water {
   #ctx: Ctx
   #maps: WorldMaps
   #sky: Sky
-  #ripple: THREE.Texture
-  #froth: THREE.Texture
+  #surface: THREE.Texture
   #noise: THREE.Texture
   #shore: THREE.Texture
 
   static async create(ctx: Ctx, layout: Layout, maps: WorldMaps, sky: Sky) {
-    const load = (path: string, fallback: THREE.Texture) => ctx.assets.texture(path, { anisotropy: ctx.quality.mobile ? 2 : 8 }).catch(() => fallback)
-    const [ripple, froth, noise, shore] = await Promise.all([
-      load('tex/water_n.ktx2', solid(128, 128, 255)),
-      load('tex/foam.ktx2', solid(90, 40, 0)),
-      load('tex/noise.webp', solid(128, 128, 128, 128)),
+    const [surface, noise, shore] = await Promise.all([
+      ctx.assets.planes('tex/water.webp', 2, 2, ctx.quality.mobile ? 2 : 8).catch(() => solid(128, 128, 90, 40)),
+      ctx.assets.planes(...PATCHES).catch(() => solid(128, 128, 128)),
       ctx.assets.texture('terrain/shore.webp', { repeat: false, anisotropy: 1 })
     ])
     shore.flipY = false
     shore.generateMipmaps = false
     shore.minFilter = THREE.LinearFilter
     shore.needsUpdate = true
-    return new Water(ctx, layout, maps, sky, ripple, froth, noise, shore)
+    return new Water(ctx, layout, maps, sky, surface, noise, shore)
   }
 
-  private constructor(ctx: Ctx, layout: Layout, maps: WorldMaps, sky: Sky, ripple: THREE.Texture, froth: THREE.Texture, noise: THREE.Texture, shore: THREE.Texture) {
+  private constructor(ctx: Ctx, layout: Layout, maps: WorldMaps, sky: Sky, surface: THREE.Texture, noise: THREE.Texture, shore: THREE.Texture) {
     this.#ctx = ctx
     this.#maps = maps
     this.#sky = sky
-    this.#ripple = ripple
-    this.#froth = froth
+    this.#surface = surface
     this.#noise = noise
     this.#shore = shore
     this.group.name = 'water'
@@ -119,7 +115,7 @@ export class Water {
       const c = Math.cos(turn)
       const s = Math.sin(turn)
       const turned = vec2(xz.x.mul(c).sub(xz.y.mul(s)), xz.x.mul(s).add(xz.y.mul(c)))
-      const n = (texture as any)(this.#ripple, turned.div(size).add(drift.mul(speed))).xy.mul(2).sub(1)
+      const n = (texture as any)(this.#surface, turned.div(size).add(drift.mul(speed))).xy.mul(2).sub(1)
       return vec2(n.x.mul(c).add(n.y.mul(s)), n.y.mul(c).sub(n.x.mul(s)))
     }
     return read(6.1, 0.35, 0.043).add(read(16.7, 2.1, -0.021).mul(1.1)).add(read(57, 4.4, 0.0083).mul(1.25)).mul(strength)
@@ -127,10 +123,10 @@ export class Water {
 
   #lace(xz: any, cover: any, drift: any) {
     const warp = (texture as any)(this.#noise, xz.div(23).add(drift.mul(0.01))).r.sub(0.5).mul(0.35)
-    const wide = (texture as any)(this.#froth, xz.div(9.5).add(drift.mul(0.016)).add(warp))
-    const fine = (texture as any)(this.#froth, xz.div(3.7).sub(drift.mul(0.023)).add(warp))
+    const wide = (texture as any)(this.#surface, xz.div(9.5).add(drift.mul(0.016)).add(warp))
+    const fine = (texture as any)(this.#surface, xz.div(3.7).sub(drift.mul(0.023)).add(warp))
     const clots = (texture as any)(this.#noise, xz.div(5.3).add(drift.mul(0.02))).g
-    const web = max(wide.r, fine.r.mul(0.82)).add(fine.g.mul(0.2)).add(clots.sub(0.5).mul(0.3))
+    const web = max(wide.b, fine.b.mul(0.82)).add(fine.a.mul(0.2)).add(clots.sub(0.5).mul(0.3))
     const edge = cover.oneMinus().mul(0.92)
     const veil = cover.mul(cover).mul(0.42)
     return clamp(smoothstep(edge.add(0.1), edge.add(0.2), web).mul(smoothstep(0, 0.2, cover)).add(veil.mul(0.4)), 0, 1)

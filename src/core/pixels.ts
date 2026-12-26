@@ -1,4 +1,4 @@
-import { assetUrl } from './assets'
+import { assetUrl } from './url'
 
 export interface Pixels {
   width: number
@@ -19,6 +19,24 @@ export async function readPixels(path: string, side?: number): Promise<Pixels> {
   const out = { width: canvas.width, height: canvas.height, data }
   bitmap.close()
   return out
+}
+
+export async function readPlanes(path: string, columns: number, rows: number): Promise<Pixels> {
+  const page = await readPixels(path)
+  const width = page.width / columns
+  const height = page.height / rows
+  const count = columns * rows
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let plane = 0; plane < count; plane++) {
+    const left = (plane % columns) * width
+    const top = Math.floor(plane / columns) * height
+    for (let y = 0, to = plane; y < height; y++) {
+      let from = ((top + y) * page.width + left) * 4
+      for (let x = 0; x < width; x++, from += 4, to += 4) data[to] = page.data[from]
+    }
+  }
+  if (count < 4) for (let at = 3; at < data.length; at += 4) data[at] = 255
+  return { width, height, data }
 }
 
 export function sampleChannel(image: Pixels, u: number, v: number, channel: number) {

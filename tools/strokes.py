@@ -411,7 +411,7 @@ def main():
             page[y : y + SIDE, x : x + SIDE] = tile
     picture = Image.fromarray((page * 255 + 0.5).astype(np.uint8), 'L')
     target = os.path.join(ROOT, 'public/assets/tex/strokes.webp')
-    picture.save(target, quality=86, method=6)
+    picture.save(target, quality=76, method=6)
     names = [draw.__name__ for draw in SHEETS]
     with open(os.path.join(ROOT, 'shared/strokes.json'), 'w', encoding='utf-8', newline='\n') as file:
         json.dump({'side': SIDE, 'columns': COLUMNS, 'names': names}, file, indent=2)

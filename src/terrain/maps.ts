@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, vec3, vec4 } from 'three/tsl'
 import type { Layout, Span } from '../core/layout'
-import { readPixels, type Pixels } from '../core/pixels'
+import { readPixels, readPlanes, type Pixels } from '../core/pixels'
 import { spend } from '../core/spend'
 import { shared, uLamp } from '../core/uniforms'
 import type { Ground } from './ground'
@@ -114,7 +114,7 @@ export class WorldMaps {
   readonly #regions = Array.from({ length: WORLD_SLOT }, () => ({ center: shared(new THREE.Vector2()), half: shared(1), gain: shared(0) }))
 
   static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
-    const [climate, light] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPixels('terrain/light.webp')])
+    const [climate, light] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPlanes('terrain/sunlight.webp', 1, 3)])
     return new WorldMaps(ground, layout, noise, stack([...ground.layers, light], climate))
   }
 
