@@ -49,6 +49,28 @@ const DEEPEST = 0.17
 const FACING = 0.25
 const MOST = 4200
 
+export function looseSeat(at: ArrayLike<number>, yaw = 0, pitch = 0, baked = false): Seat {
+  return {
+    origin: [at[0], at[1], at[2]],
+    axes: axesOf(yaw, pitch),
+    flipped: false,
+    found: false,
+    baked,
+    matter: 'wood',
+    pale: false,
+    span: null,
+    columns: 2,
+    rows: 2,
+    width: 1,
+    height: 1,
+    relief: 0,
+    top: 0,
+    peak: 0,
+    lift: new Float32Array(4),
+    light: new Float32Array(16).fill(1)
+  }
+}
+
 export function axesOf(yaw: number, pitch: number): Axes {
   const cy = Math.cos(yaw)
   const sy = Math.sin(yaw)

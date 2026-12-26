@@ -1,33 +1,13 @@
 import * as THREE from 'three/webgpu'
 import type { Biome } from '../../biomes/biome'
-import type { Part } from '../../biomes/instances'
+import { rawOf } from '../../biomes/fuse'
+import type { Rest } from '../../core/rest'
 import { SPECS } from '../../core/materials'
 import { BRIGHT, Field, MATTERS, type Ask, type Matter, type Seat } from './field'
 
-export type Rest = () => Promise<void> | null
-
-interface Raw {
-  array: ArrayLike<number>
-  stride: number
-  offset: number
-  unit: number
-}
-
-const UNITS = new Map<Function, number>([[Int16Array, 1 / 32767], [Uint16Array, 1 / 65535], [Int8Array, 1 / 127], [Uint8Array, 1 / 255]])
 const MATTER: Record<string, Matter> = { wood: 'wood', stone: 'stone', asphalt: 'stone', metal: 'metal' }
 const HEAVY = 24000
 const PALE = new Set(['planks_white', 'paint_white', 'matte_white', 'plaster_white', 'plaster_warm', 'cloth_white', 'canvas', 'planks_yellow', 'paint_yellow', 'snow_fresh', 'snow_packed'])
-
-const rawOf = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Raw => {
-  const mixed = attribute as THREE.InterleavedBufferAttribute
-  const array = mixed.isInterleavedBufferAttribute ? mixed.data.array : (attribute as THREE.BufferAttribute).array
-  return {
-    array,
-    stride: mixed.isInterleavedBufferAttribute ? mixed.data.stride : attribute.itemSize,
-    offset: mixed.isInterleavedBufferAttribute ? mixed.offset : 0,
-    unit: attribute.normalized ? (UNITS.get(array.constructor) ?? 1) : 1
-  }
-}
 
 const box = new THREE.Box3()
 const whole = new THREE.Box3()
@@ -36,12 +16,22 @@ const place = new THREE.Matrix4()
 const world = new Float32Array(9)
 const shades = new Float32Array(12)
 
-function scan(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, fields: Field[], matter: number, baked: boolean) {
+interface Reach {
+  geometry: THREE.BufferGeometry
+  matrix: THREE.Matrix4
+  start?: number
+  count?: number
+  matter: number | ((vertex: number) => number)
+}
+
+const BAKED = 256
+
+function scan({ geometry, matrix, start = 0, count: many, matter }: Reach, fields: Field[]) {
   const position = rawOf(geometry.attributes.position as THREE.BufferAttribute)
   const paint = geometry.attributes.color ? rawOf(geometry.attributes.color as THREE.BufferAttribute) : null
   const fourth = geometry.attributes.color?.itemSize === 4
   const index = geometry.index?.array
-  const count = index ? index.length : geometry.attributes.position.count
+  const end = start + (many ?? (index ? index.length : geometry.attributes.position.count))
   const { array, stride, offset, unit } = position
   place.copy(matrix).multiply(inverse.makeScale(unit, unit, unit))
   inverse.copy(place).invert()
@@ -54,7 +44,7 @@ function scan(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, fields: Fie
   whole.makeEmpty()
   for (const each of bounds) whole.union(each)
   const { min, max } = whole
-  for (let i = 0; i + 2 < count; i += 3) {
+  for (let i = start; i + 2 < end; i += 3) {
     const a = (index ? index[i] : i) * stride + offset
     const b = (index ? index[i + 1] : i + 1) * stride + offset
     const c = (index ? index[i + 2] : i + 2) * stride + offset
@@ -91,64 +81,54 @@ function scan(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, fields: Fie
           shades[j * 4 + 3] = fourth ? paint.array[from + 3] * paint.unit : 1
         }
       }
-      fields[k].add(world, paint ? shades : null, matter, baked)
+      const code = typeof matter === 'number' ? matter : matter(index ? index[i] : i)
+      fields[k].add(world, paint ? shades : null, code & 255, code >= BAKED)
     }
   }
 }
 
 const matterOf = (name: string) => MATTERS.indexOf(MATTER[SPECS[name]?.surface ?? ''] ?? 'plain') + (PALE.has(name) ? BRIGHT : 0)
-const solid = (material: THREE.Material) => SPECS[material.name]?.kind !== 'glass'
+const solid = (name: string) => SPECS[name]?.kind !== 'glass'
 
-function near(bounds: THREE.Box3, fields: Field[]) {
+function near(bounds: THREE.Sphere, fields: Field[]) {
   return fields.filter((field) => {
     box.min.fromArray(field.low)
     box.max.fromArray(field.high)
-    return box.intersectsBox(bounds)
+    return box.intersectsSphere(bounds)
   })
 }
 
-export async function survey(biome: Biome, asks: Ask[], rest: Rest): Promise<Seat[]> {
+export async function survey(biome: Biome, names: string[], asks: Ask[], rest: Rest): Promise<Seat[]> {
   const fields = asks.map((ask) => new Field(ask))
   if (!fields.length) return []
-  const bounds = new THREE.Box3()
-  for (const child of biome.group.children) {
-    const mesh = child as THREE.Mesh
-    if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || !solid(mesh.material as THREE.Material)) continue
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
-    const touched = near(bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrix), fields)
-    if (!touched.length) continue
-    const material = mesh.material as THREE.Material
-    scan(mesh.geometry, mesh.matrix, touched, matterOf(material.name), !!material.userData.baked)
-    const pause = rest()
-    if (pause) await pause
-  }
-  const moving = new Set(biome.data.movers.flatMap((mover) => mover.protos))
+  const kinds = names.map(matterOf)
+  const clear = new Set(names.flatMap((name, row) => (solid(name) ? [] : [row])))
+  const sphere = new THREE.Sphere()
   const pose = new THREE.Matrix4()
-  const spin = new THREE.Quaternion()
-  const up = new THREE.Vector3(0, 1, 0)
-  for (const [name, rows] of Object.entries(biome.data.instances)) {
-    const parts: Part[] | undefined = biome.protos.get(name)
-    if (!parts || moving.has(name)) continue
-    for (const part of parts) {
-      const { geometry } = part
-      if (!solid(part.material) || (geometry.index?.count ?? 0) > HEAVY * 3) continue
-      if (!geometry.boundingBox) geometry.computeBoundingBox()
-      for (const [x, y, z, yaw, scale] of rows) {
-        pose.compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, yaw), new THREE.Vector3().setScalar(scale))
-        if (part.local) pose.multiply(part.local)
-        const touched = near(bounds.copy(geometry.boundingBox!).applyMatrix4(pose), fields)
-        if (touched.length) scan(geometry, pose, touched, matterOf(part.material.name), false)
-      }
+  for (const batch of biome.batches) {
+    if ((batch.material as THREE.Material).transparent) continue
+    const { geometry, shapes, seats, matrices } = batch
+    const codes = (geometry.attributes.matter as THREE.BufferAttribute).array
+    const matter = (vertex: number) => {
+      const at = vertex * 4
+      const row = codes[at] + codes[at + 1] * 256
+      return clear.has(row) ? 0 : kinds[row] + (codes[at + 2] ? BAKED : 0)
     }
-    const pause = rest()
-    if (pause) await pause
+    for (let i = 0; i < seats.length; i++) {
+      const { start, count } = shapes[seats[i].shape]
+      const touched = near(batch.sphereAt(i, sphere), fields)
+      if (!touched.length || (seats[i].reach && count > HEAVY * 3)) continue
+      scan({ geometry, matrix: pose.fromArray(matrices, i * 16), start, count, matter }, touched)
+      const pause = rest()
+      if (pause) await pause
+    }
   }
   return fields.map((field) => field.settle())
 }
 
-export function surveyPieces(pieces: { geometry: THREE.BufferGeometry; material: THREE.Material }[], asks: Ask[]): Seat[] {
+export function surveyPieces(pieces: { geometry: THREE.BufferGeometry; name: string }[], asks: Ask[]): Seat[] {
   const fields = asks.map((ask) => new Field(ask))
-  const still = new THREE.Matrix4()
-  for (const { geometry, material } of pieces) if (solid(material)) scan(geometry, still, fields, matterOf(material.name), false)
+  const matrix = new THREE.Matrix4()
+  for (const { geometry, name } of pieces) if (solid(name)) scan({ geometry, matrix, matter: matterOf(name) }, fields)
   return fields.map((field) => field.settle())
 }

@@ -1,18 +1,19 @@
 import * as THREE from 'three/webgpu'
-import { abs, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, fract, hash, length, max, min, mix, normalGeometry, normalize, output, positionWorld, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, fract, hash, length, max, min, mix, normalGeometry, normalize, output, positionWorld, sin, smoothstep, step, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { LIGHT_RANGE } from '../../core/materials'
-import { uNight, uTime } from '../../core/uniforms'
+import { shared, uLamp, uNight, uTime } from '../../core/uniforms'
 import { emboss } from '../emboss'
 
-export interface BoardLook {
+export type Finish = 'led' | 'lit' | 'baked'
+
+interface BoardLook {
   near: THREE.DataArrayTexture
-  far: THREE.DataArrayTexture
+  far: any
   noise: THREE.Texture
-  baked: boolean
 }
 
-export const uGlow: any = uniform(new THREE.Vector2(2.6, 1.25))
-export const uCalm = uniform(1)
+export const uGlow: any = shared(new THREE.Vector2(2.6, 1.25))
+export const uCalm = shared(1)
 
 interface Sampled {
   color: any
@@ -29,7 +30,7 @@ const BLACK = 0.0052
 const KNEE = 0.55
 const CEILING = 1.02
 
-function look(near: THREE.DataArrayTexture, far: THREE.DataArrayTexture, led: boolean): Sampled {
+function look(near: THREE.DataArrayTexture, far: any, led: boolean): Sampled {
   const tile = (attribute as any)('tile', 'vec4')
   const live = (attribute as any)('live', 'vec4')
   const frame = (attribute as any)('frame', 'vec4')
@@ -60,7 +61,7 @@ function look(near: THREE.DataArrayTexture, far: THREE.DataArrayTexture, led: bo
   const gx = dFdx(swap(base))
   const gy = dFdy(swap(base))
   const place = swap(spot)
-  const low = (texture as any)(far, place).depth(tile.x.add(0.5).toInt()).grad(gx, gy)
+  const low = far.sample(place).depth(tile.x.add(0.5).toInt()).grad(gx, gy)
   const high = (texture as any)(near, place).depth(live.x.max(0).add(0.5).toInt()).grad(gx, gy)
   return { color: (mix as any)(low, high, live.y).toVar(), base, size, live, seed, crisp }
 }
@@ -76,7 +77,7 @@ function wipe(base: any, size: any, phase: any, block: number) {
   return { shown, flash }
 }
 
-export function ledMaterial({ near, far }: BoardLook) {
+function ledMaterial({ near, far }: BoardLook) {
   const material = new THREE.MeshStandardNodeMaterial()
   material.name = 'led wall'
   material.polygonOffset = true
@@ -120,7 +121,7 @@ export function ledMaterial({ near, far }: BoardLook) {
   return material
 }
 
-export function printMaterial({ near, far, noise, baked }: BoardLook) {
+function printMaterial({ near, far, noise }: BoardLook, baked: boolean) {
   const material = new THREE.MeshPhysicalNodeMaterial()
   material.name = baked ? 'print baked' : 'print'
   material.transparent = true
@@ -155,7 +156,7 @@ export function printMaterial({ near, far, noise, baked }: BoardLook) {
   ;(material as any).specularIntensityNode = (mix as any)((mix as any)(float(1), float(0.2), paper), float(0.7), wood)
   material.metalnessNode = float(0)
   material.aoNode = shade.a
-  material.emissiveNode = baked ? tone.mul(shade.rgb.mul(shade.rgb)).mul(LIGHT_RANGE) : vec3(0)
+  material.emissiveNode = baked ? tone.mul(shade.rgb.mul(shade.rgb)).mul(uLamp.mul(LIGHT_RANGE)) : vec3(0)
   const relief = veins.mul(0.0032).add(cloudy.mul(0.006)).add(fine.mul(0.0006)).mul(paper).add(color.a.mul(worn.mul(0.6).oneMinus()).mul(0.0008).mul(wood))
   material.normalNode = (emboss as any)(relief)
   const lightness = (output as any).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).max(1e-4)
@@ -165,4 +166,29 @@ export function printMaterial({ near, far, noise, baked }: BoardLook) {
   const bright = held.div(lightness)
   material.outputNode = vec4((output as any).rgb.mul((mix as any)(float(1), bright, paper)), (output as any).a)
   return material
+}
+
+export class BoardInk {
+  readonly #look: BoardLook
+  readonly #made = new Map<Finish, THREE.Material>()
+
+  constructor(near: THREE.DataArrayTexture, blank: THREE.DataArrayTexture, noise: THREE.Texture) {
+    const far = (texture as any)(blank)
+    far.mergeable = false
+    far.onObjectUpdate(({ object }: { object: THREE.Object3D }) => {
+      far.value = object.userData.far ?? blank
+    })
+    this.#look = { near, far, noise }
+  }
+
+  get(finish: Finish) {
+    let material = this.#made.get(finish)
+    if (!material) this.#made.set(finish, (material = finish === 'led' ? ledMaterial(this.#look) : printMaterial(this.#look, finish === 'baked')))
+    return material
+  }
+
+  dispose() {
+    for (const material of this.#made.values()) material.dispose()
+    this.#made.clear()
+  }
 }

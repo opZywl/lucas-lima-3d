@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { assetUrl } from '../../core/assets'
-import type { Rest } from '../surface/survey'
+import type { Rest } from '../../core/rest'
 import { distances } from './edt'
 import { Shelf } from './shelf'
 

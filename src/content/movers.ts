@@ -1,12 +1,15 @@
 import * as THREE from 'three/webgpu'
 import type { Biome } from '../biomes/biome'
+import { Corral } from '../biomes/corral'
 import type { BodyData, TextData } from '../biomes/data'
+import type { Rest } from '../core/rest'
 import type { Ctx } from '../core/context'
 import type { Engine } from '../core/engine'
 import type { Physics } from '../physics/world'
 import type { Frame } from '../types'
-import { Herd } from './herd'
+import { Herd, type Extra } from './herd'
 import { Kinematics } from './motion/kinematics'
+import { Gales } from './motion/gale'
 import { hullOf } from './motion/hull'
 import { plan, wets, type Planned, type Size } from './motion/plan'
 import { Still, seconds, type Stage, type Unit } from './motion/units'
@@ -21,6 +24,7 @@ interface Band {
   units: Unit[]
   sphere: THREE.Sphere
   reach: number
+  girth: number
   solid: boolean
   shown: boolean
   seat: number
@@ -30,7 +34,8 @@ interface Band {
 const PAD = 14
 const UNDER_WATER = -25
 const CLOSE = 110
-const PACES = [70, 160, 320]
+const COARSE = [0.016, 0.0065]
+const STALE = 0.4
 
 export class Movers {
   readonly #ctx: Ctx
@@ -40,10 +45,13 @@ export class Movers {
   readonly #bands: Band[] = []
   readonly #groups: THREE.Group[] = []
   readonly #stage: Stage
-  readonly #cover = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.DoubleSide })
+  readonly #gales = new Gales()
+  readonly #off: (() => void)[]
+  readonly #cover = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true })
   #zone = 0
   #minute = -1
   #tick = 0
+  #now = 0
   count = 0
   cost = 0
   moving = 0
@@ -54,7 +62,13 @@ export class Movers {
     this.#texts = texts
     this.#kinematics = new Kinematics(physics)
     this.#cover.name = 'dry hull'
-    const { ground } = ctx
+    const { ground, events } = ctx
+    this.#off = [
+      events.on('boom', ({ position, radius }) => this.#gales.blow(position.x, position.z, Math.max(14, radius * 3.6), 1.1, this.#now)),
+      events.on('impact', ({ force, position }) => {
+        if (force > 0.1) this.#gales.blow(position.x, position.z, 3.2 + Math.min(1.2, force) * 3, 0.35 + Math.min(1.2, force) * 0.6, this.#now)
+      })
+    ]
     this.#stage = {
       windX: 0,
       windZ: 0,
@@ -66,6 +80,7 @@ export class Movers {
       carVZ: 0,
       carSpeed: 0,
       calm: false,
+      gales: this.#gales.live,
       water: sea,
       still: (x, z) => ground.water(x, z),
       ground: (x, z) => ground.height(x, z),
@@ -81,13 +96,14 @@ export class Movers {
     this.#stage.calm = value
   }
 
-  async add(biome: Biome) {
+  async add(biome: Biome, rest?: Rest) {
     const { data, protos } = biome
     if (!data.movers.length) return
     const names = new Set(data.movers.flatMap((mover) => (Array.isArray(mover.protos) ? mover.protos : [])))
     const pieces = new Map<string, Piece[]>()
     const sizes = new Map<string, Size>()
-    const lids = new Map<string, Piece>()
+    const lids = new Map<string, Extra>()
+    const corral = new Corral(this.#engine.materials, biome.id)
     const wet = new Set(data.movers.filter(wets).flatMap((mover) => mover.protos))
     for (const name of names) {
       const parts = protos.get(name)
@@ -126,8 +142,9 @@ export class Movers {
       for (const [proto, rows] of camp) {
         const extent = sizes.get(proto)!
         const largest = rows.reduce((most, { unit }) => Math.max(most, unit.home.scale), 0)
-        const reach = (data.protos[proto]?.reach ?? clamp(extent.radius * largest * 150, 150, 1500)) * thrift
-        const herd = new Herd(`${proto}/${area}`, pieces.get(proto)!, rows.length, reach, rows.map((row) => row.tint))
+        const reach = (data.protos[proto]?.reach ?? clamp(extent.radius * largest * 110, 110, 900)) * thrift
+        const herd = new Herd(`${proto}/${area}`, rows.length, reach)
+        herd.enter(corral, proto, pieces.get(proto)!, rows.map((row) => row.tint))
         rows.forEach(({ unit, mover }, index) => {
           unit.slots.push({ herd, index })
           herd.enclose(...unit.range(extent.radius))
@@ -136,7 +153,7 @@ export class Movers {
         })
         const lid = lids.get(proto)
         if (lid) {
-          const mesh = herd.add(lid, true)
+          const mesh = herd.add(lid)
           mesh.renderOrder = UNDER_WATER
           mesh.receiveShadow = false
         }
@@ -147,12 +164,13 @@ export class Movers {
       const [{ sphere }] = herds
       const whole = sphere.clone()
       for (const herd of herds) whole.union(herd.sphere)
-      bands.push({ herds, units: [...units], sphere: whole, reach: Math.max(...herds.map((herd) => herd.reach)), solid, shown: true, seat: bands.length, last: 0 })
+      bands.push({ herds, units: [...units], sphere: whole, reach: Math.max(...herds.map((herd) => herd.reach)), girth: Math.max(...[...camp].map(([proto, rows]) => sizes.get(proto)!.radius * rows.reduce((most, { unit }) => Math.max(most, unit.home.scale), 0))), solid, shown: true, seat: bands.length, last: 0 })
     }
     this.#set(0)
     for (const { unit } of planned) unit.step(1 / 60, 0, this.#stage)
     for (const { herds } of bands) for (const herd of herds) herd.commit()
     for (const item of planned) this.#harden(item, sizes)
+    for (const batch of await corral.close(`movers ${biome.id}`, { fine: true, snowy: biome.id === 'natal', rest })) group.add(batch as unknown as THREE.Object3D)
     await this.#engine.warm(group)
     this.#ctx.scene.add(group)
     this.#groups.push(group)
@@ -160,7 +178,7 @@ export class Movers {
     this.count += planned.length
   }
 
-  #lid(points: number[]): Piece {
+  #lid(points: number[]): Extra {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
     geometry.computeBoundingSphere()
@@ -174,7 +192,7 @@ export class Movers {
     await this.#texts.prepare(signs, () => null)
     const seats = surveyPieces(pieces, this.#texts.asks(signs))
     const { geometry, material, follow } = this.#texts.letter(signs, seats)
-    const mesh = herd.add({ geometry, material, shadow: false }, true)
+    const mesh = herd.add({ geometry, material, shadow: false })
     mesh.renderOrder = 3
     follow((next) => {
       const old = mesh.geometry
@@ -218,6 +236,8 @@ export class Movers {
   update({ time }: Frame, sight: Sight) {
     const start = performance.now()
     const stage = this.#stage
+    this.#now = time
+    this.#gales.settle(time)
     this.#set(time)
     this.#tick++
     let moving = 0
@@ -231,9 +251,11 @@ export class Movers {
       }
       const seen = near && (gap < PAD * 2 || sight.sees(sphere, PAD))
       if (!units.length || !(seen || (band.solid && this.#close(sphere)))) continue
-      const pace = !band.solid && gap > PACES[0] ? (gap > PACES[1] ? (gap > PACES[2] ? 4 : 3) : 2) : 1
-      if (pace > 1 && (this.#tick + band.seat) % pace) continue
-      const dt = Math.min(0.1, Math.max(0, time - band.last))
+      const share = band.girth / Math.max(gap, 1)
+      const pace = band.solid || share > COARSE[0] ? 1 : share > COARSE[1] ? 2 : 3
+      const idle = time - band.last
+      if (pace > 1 && idle < STALE && (this.#tick + band.seat) % pace) continue
+      const dt = Math.min(0.1, Math.max(0, idle))
       band.last = time
       for (const unit of units) unit.step(dt, time, stage)
       moving += units.length
@@ -252,6 +274,7 @@ export class Movers {
   }
 
   dispose() {
+    for (const off of this.#off) off()
     this.#kinematics.dispose()
     for (const group of this.#groups) group.removeFromParent()
     for (const { herds } of this.#bands) for (const herd of herds) herd.dispose()

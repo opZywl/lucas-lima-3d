@@ -5,9 +5,9 @@ import type { Ctx } from '../../core/context'
 import { dataUrl } from '../../portfolio/data'
 import type { Lang, Portfolio, Tier } from '../../types'
 import { clamp, mashText, num, ramp } from '../random'
-import type { Ask, Seat } from '../surface/field'
+import { looseSeat, type Ask, type Seat } from '../surface/field'
 import { Easel, Shift, type Board, type Sheet } from './boards'
-import { ledMaterial, printMaterial } from './material'
+import { BoardInk, type Finish } from './material'
 import type { Painted } from './painter'
 import { panelOf, styleOf, type Wording } from './panels'
 import type { Studio } from './studio'
@@ -71,7 +71,7 @@ function lay(texture: THREE.DataArrayTexture, layer: number, pixels: ArrayBuffer
 export class Screens {
   readonly #ctx: Ctx
   readonly #studio: Studio
-  readonly #noise: THREE.Texture
+  readonly #ink: BoardInk
   readonly #words: Wording
   readonly #walls: Wall[] = []
   readonly #boards: Board[] = []
@@ -87,13 +87,13 @@ export class Screens {
   constructor(ctx: Ctx, studio: Studio, noise: THREE.Texture, words: Wording, portfolio: Portfolio, lang: Lang) {
     this.#ctx = ctx
     this.#studio = studio
-    this.#noise = noise
     this.#words = words
     this.#portfolio = portfolio
     this.#lang = lang
     const { tier } = ctx.quality
     this.#slots = new Array(SLOTS[tier]).fill(null)
     this.#near = stack(NEAR[tier], SLOTS[tier], 8)
+    this.#ink = new BoardInk(this.#near, stack([4, 4], 2, 4), noise)
   }
 
   get count() {
@@ -176,7 +176,7 @@ export class Screens {
     const { tier } = this.#ctx.quality
     const far = stack(FAR[tier], boards.length, 4)
     const wall: Wall = { id: biome.id, far, sheets: [], center: new THREE.Vector3(), radius: 0, reach: 0 }
-    const easels = new Map<string, Easel>()
+    const easels = new Map<Finish, Easel>()
     boards.forEach((board, i) => {
       const seat = seats[i]
       const { origin, axes, top } = seat
@@ -194,10 +194,9 @@ export class Screens {
     const group = new THREE.Group()
     group.name = `screens ${biome.id}`
     group.matrixAutoUpdate = false
-    const look = { near: this.#near, far, noise: this.#noise }
     for (const [key, easel] of easels) {
-      const material = key === 'led' ? ledMaterial({ ...look, baked: false }) : printMaterial({ ...look, baked: key === 'baked' })
-      const sheet = easel.build(material, `screens/${biome.id}/${key}`, key !== 'led')
+      const sheet = easel.build(this.#ink.get(key), `screens/${biome.id}/${key}`, key !== 'led')
+      sheet.mesh.userData.far = far
       for (const board of sheet.boards) this.#write(board)
       wall.sheets.push(sheet)
       group.add(sheet.mesh)
@@ -210,6 +209,18 @@ export class Screens {
     this.#ctx.scene.add(group)
     this.#walls.push(wall)
     this.#boards.push(...boards)
+  }
+
+  rehearse() {
+    return (['led', 'lit', 'baked'] as const).map((finish) => {
+      const [board] = this.boards([{ width: 1, height: 1 }])
+      board.seat = looseSeat([0, 0, 0], 0, 0, finish === 'baked')
+      if (finish === 'led') board.style = 'led'
+      else if (board.style === 'led') board.style = 'paper'
+      const easel = new Easel()
+      easel.add(board)
+      return easel.build(this.#ink.get(finish), `rehearsal ${finish}`, finish !== 'led').mesh
+    })
   }
 
   set lang(lang: Lang) {
@@ -412,11 +423,11 @@ export class Screens {
       for (const { mesh } of sheets) {
         mesh.removeFromParent()
         mesh.geometry.dispose()
-        ;(mesh.material as THREE.Material).dispose()
       }
       far.dispose()
     }
     this.#near.dispose()
+    this.#ink.dispose()
     this.#walls.length = 0
     this.#boards.length = 0
   }

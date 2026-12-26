@@ -1,5 +1,13 @@
 import * as THREE from 'three/webgpu'
+import type { Batch } from '../biomes/batch'
+import type { Corral } from '../biomes/corral'
 import type { Piece } from './parts'
+
+export interface Extra {
+  geometry: THREE.BufferGeometry
+  material: THREE.Material
+  shadow: boolean
+}
 
 export class Herd {
   readonly name: string
@@ -9,31 +17,41 @@ export class Herd {
   readonly meshes: THREE.InstancedMesh[] = []
   readonly sphere = new THREE.Sphere(new THREE.Vector3(), -1)
   #shown = true
-  readonly #matrix: THREE.InstancedBufferAttribute
-  readonly #color: THREE.InstancedBufferAttribute | null
+  #shared: THREE.InstancedBufferAttribute | null = null
+  readonly #pens: { batch: Batch; first: number }[] = []
 
-  constructor(name: string, pieces: Piece[], count: number, reach: number, tints: number[] | null = null) {
+  constructor(name: string, count: number, reach: number) {
     this.name = name
     this.count = count
     this.reach = reach
     this.matrices = new Float32Array(count * 16)
     for (let i = 0; i < count; i++) this.matrices[i * 16 + 15] = 1
-    this.#matrix = new THREE.InstancedBufferAttribute(this.matrices, 16)
-    this.#matrix.setUsage(THREE.DynamicDrawUsage)
-    this.#color = tints?.some((tint) => tint !== 1) ? new THREE.InstancedBufferAttribute(new Float32Array(tints.flatMap((tint) => [tint, tint, tint])), 3) : null
-    for (const piece of pieces) this.add(piece)
   }
 
-  add({ geometry, material, shadow }: Piece, plain = false) {
+  enter(corral: Corral, key: string, pieces: Piece[], tints: number[] | null = null) {
+    const plain = pieces.filter(({ material }) => !material)
+    for (const { geometry, material, shadow } of pieces) if (material) this.add({ geometry, material, shadow })
+    if (!plain.length) return
+    const seats = Array.from({ length: this.count }, (_, i) => ({ tint: tints?.[i], flat: !plain[0].shadow }))
+    corral.seat(key, corral.cast(key, plain), seats, (batch, first) => {
+      this.#pens.push({ batch, first })
+      batch.write(first, this.matrices)
+      if (!this.#shown) batch.show(first, this.count, false)
+    })
+  }
+
+  add({ geometry, material, shadow }: Extra) {
+    if (!this.#shared) {
+      this.#shared = new THREE.InstancedBufferAttribute(this.matrices, 16)
+      this.#shared.setUsage(THREE.DynamicDrawUsage)
+    }
     const mesh = new THREE.InstancedMesh(geometry, material, this.count)
-    mesh.instanceMatrix = this.#matrix
-    if (this.#color && !plain) mesh.instanceColor = this.#color
+    mesh.instanceMatrix = this.#shared
     mesh.name = `${this.name}/${material.name}`
     mesh.boundingSphere = this.sphere
     mesh.castShadow = shadow
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
-    mesh.renderOrder = (material.userData.order as number | undefined) ?? 0
     this.meshes.push(mesh)
     return mesh
   }
@@ -79,10 +97,12 @@ export class Herd {
     if (value === this.#shown) return
     this.#shown = value
     for (const mesh of this.meshes) mesh.visible = value
+    for (const { batch, first } of this.#pens) batch.show(first, this.count, value)
   }
 
   commit() {
-    this.#matrix.needsUpdate = true
+    if (this.#shared) this.#shared.needsUpdate = true
+    for (const { batch, first } of this.#pens) batch.write(first, this.matrices)
   }
 
   dispose() {

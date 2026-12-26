@@ -1,13 +1,16 @@
 import * as THREE from 'three/webgpu'
 import type { Biome } from '../biomes/biome'
 import type { BodyData, PropData } from '../biomes/data'
-import { instanceChunks, partsOf, type Part } from '../biomes/instances'
+import { Corral } from '../biomes/corral'
+import type { Rest } from '../core/rest'
+import { partsOf, type Part } from '../biomes/instances'
 import type { Ctx } from '../core/context'
 import type { Engine } from '../core/engine'
 import { SPECS } from '../core/materials'
 import { LIGHT, STATIC } from '../physics/groups'
 import type { Physics, StaticSpec } from '../physics/world'
 import type { ImpactKind, Surface } from '../types'
+import { Herd } from './herd'
 import type { Crowd, Loose } from './loose'
 import { extentOf, settlePart, type Extent } from './parts'
 import { clamp } from './random'
@@ -46,7 +49,14 @@ interface Model {
 const tables = import.meta.glob('../../shared/props.json', { eager: true, import: 'default' }) as Record<string, unknown>
 const SURFACES: Partial<Record<ImpactKind, Surface>> = { wood: 'wood', stone: 'stone', metal: 'metal', snow: 'snow', sand: 'sand', glass: 'stone', plastic: 'wood', ball: 'wood', soft: 'wood' }
 const POINTS = 40
+const CELL = 72
+const UP = new THREE.Vector3(0, 1, 0)
 const NET = ((STATIC << 16) | LIGHT) >>> 0
+
+const pose = new THREE.Matrix4()
+const spot = new THREE.Vector3()
+const turn = new THREE.Quaternion()
+const size = new THREE.Vector3()
 
 export const reachOf = (radius: number) => clamp(radius * 250, 60, 1600)
 
@@ -113,7 +123,7 @@ export class Props {
   readonly #loose: Loose
   readonly #table = table()
   readonly #models = new Map<string, Promise<Model | null>>()
-  readonly #culls: { mesh: THREE.Object3D; sphere: THREE.Sphere; reach: number }[] = []
+  readonly #herds: Herd[] = []
   readonly #groups: THREE.Group[] = []
   readonly #missing = new Set<string>()
 
@@ -155,23 +165,14 @@ export class Props {
       if (!node && ((child.userData.name as string | undefined) === (spec.node ?? name) || child.name === (spec.node ?? name))) node = child
     })
     const root: THREE.Object3D = node ?? scene
-    const parts = partsOf(root, spec.shadow !== false)
+    const parts = partsOf(root, (material) => !!SPECS[material], spec.shadow !== false)
     if (!parts.length) return null
     root.updateMatrix()
-    await this.#dress(parts, root.matrix)
+    for (const part of parts) part.local = new THREE.Matrix4().multiplyMatrices(root.matrix, part.local!)
     return { parts, extent: extentOf(parts.map(settlePart)), spec }
   }
 
-  async #dress(parts: Part[], seat: THREE.Matrix4) {
-    const { materials } = this.#engine
-    await materials.load(parts.map((part) => part.material.name).filter((name) => SPECS[name]))
-    for (const part of parts) {
-      part.local = new THREE.Matrix4().multiplyMatrices(seat, part.local!)
-      if (SPECS[part.material.name]) part.material = materials.get(part.material.name)
-    }
-  }
-
-  async add(biome: Biome) {
+  async add(biome: Biome, rest?: Rest) {
     const rows = new Map<string, PropData[]>()
     for (const prop of biome.data.props) {
       if (!this.#table[prop.name]) {
@@ -190,6 +191,7 @@ export class Props {
     const statics: StaticSpec[] = []
     const nets: StaticSpec[] = []
     const crowds: Crowd[] = []
+    const corral = new Corral(this.#engine.materials, biome.id)
     const thrift = this.#ctx.quality.tier === 'low' ? 0.6 : 1
     ;[...rows].forEach(([name, list], i) => {
       const model = models[i]
@@ -199,10 +201,11 @@ export class Props {
       const loose = list.filter((prop) => prop.dynamic ?? !heavy)
       const fixed = list.filter((prop) => !(prop.dynamic ?? !heavy))
       const shapes = shapesOf(model)
+      const pieces = parts.map(settlePart)
       if (loose.length) {
         crowds.push({
           name: `${biome.id}/${name}`,
-          pieces: parts.map(settlePart),
+          pieces,
           body: { mass: spec.mass ?? 20, impact: spec.impact ?? 'wood', parts: shapes, friction: spec.friction, restitution: spec.restitution, sinkRatio: spec.sinkRatio },
           rows: loose.map(({ at, yaw, scale }) => ({ at, yaw: yaw || 0, scale: scale || 1, tint: 1 })),
           reach: spec.reach
@@ -211,9 +214,22 @@ export class Props {
       if (!fixed.length) return
       const largest = fixed.reduce((most, { scale }) => Math.max(most, scale || 1), 0)
       const reach = (spec.reach ?? reachOf(extent.radius * largest)) * thrift
-      for (const mesh of instanceChunks(`prop ${name}`, parts, fixed.map(({ at, yaw, scale }) => ({ x: at[0], y: at[1], z: at[2], yaw: yaw || 0, scale: scale || 1, tint: 1 })), 72, reach)) {
-        group.add(mesh)
-        this.#culls.push({ mesh, sphere: mesh.boundingSphere!, reach })
+      const cells = new Map<string, PropData[]>()
+      for (const prop of fixed) {
+        const key = `${Math.floor(prop.at[0] / CELL)}_${Math.floor(prop.at[2] / CELL)}`
+        const list = cells.get(key)
+        if (list) list.push(prop)
+        else cells.set(key, [prop])
+      }
+      for (const [key, list] of cells) {
+        const herd = new Herd(`prop ${name}/${key}`, list.length, reach)
+        herd.enter(corral, name, pieces)
+        list.forEach(({ at, yaw, scale }, i) => {
+          pose.compose(spot.fromArray(at), turn.setFromAxisAngle(UP, yaw || 0), size.setScalar(scale || 1)).toArray(herd.matrices, i * 16)
+          herd.enclose(at[0], at[1], at[2], extent.radius * (scale || 1))
+        })
+        for (const mesh of herd.meshes) group.add(mesh)
+        this.#herds.push(herd)
       }
       if (spec.solid === false) return
       const surface = spec.surface ?? SURFACES[spec.impact ?? 'wood'] ?? 'wood'
@@ -224,7 +240,8 @@ export class Props {
     })
     if (statics.length) this.#physics.addStatics(statics)
     for (const handle of this.#physics.addStatics(nets)) this.#physics.world.getCollider(handle)?.setCollisionGroups(NET)
-    await this.#loose.place(`props ${biome.id}`, crowds)
+    for (const batch of await corral.close(`props ${biome.id}`, { fine: true, snowy: biome.id === 'natal', rest })) group.add(batch as unknown as THREE.Object3D)
+    if (crowds.length) await this.#loose.place(`props ${biome.id}`, crowds, new Corral(this.#engine.materials, biome.id), rest)
     if (!group.children.length) return
     await this.#engine.warm(group)
     this.#ctx.scene.add(group)
@@ -232,12 +249,13 @@ export class Props {
   }
 
   update(sight: Sight) {
-    for (const { mesh, sphere, reach } of this.#culls) mesh.visible = sight.gap(sphere) < reach
+    for (const herd of this.#herds) herd.visible = sight.gap(herd.sphere) < herd.reach
   }
 
   dispose() {
     for (const group of this.#groups) group.removeFromParent()
-    this.#culls.length = 0
+    for (const herd of this.#herds) herd.dispose()
+    this.#herds.length = 0
   }
 }
 

@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu'
 import type { Biome } from '../biomes/biome'
+import { Corral } from '../biomes/corral'
 import type { BodyData, LooseData } from '../biomes/data'
+import type { Rest } from '../core/rest'
 import type { Ctx } from '../core/context'
 import type { Engine } from '../core/engine'
 import type { DynamicSpec, Physics, SyncTarget } from '../physics/world'
@@ -56,7 +58,7 @@ export class Loose {
     this.#physics = physics
   }
 
-  async add(biome: Biome) {
+  async add(biome: Biome, rest?: Rest) {
     const { data, protos } = biome
     const crowds: Crowd[] = []
     for (const [name, body] of Object.entries(data.bodies ?? {})) {
@@ -65,11 +67,10 @@ export class Loose {
       if (!parts?.length || !rows.length) continue
       crowds.push({ name: `${biome.id}/${name}`, pieces: parts.map(settlePart), body, rows, reach: data.protos[name]?.reach })
     }
-    await this.place(biome.id, crowds)
+    await this.place(biome.id, crowds, new Corral(this.#engine.materials, biome.id), rest)
   }
 
-  async place(id: string, crowds: Crowd[]) {
-    if (!crowds.length) return
+  async place(id: string, crowds: Crowd[], corral: Corral, rest?: Rest) {
     const group = new THREE.Group()
     group.name = `loose ${id}`
     group.matrixAutoUpdate = false
@@ -86,7 +87,8 @@ export class Loose {
       }
       for (const [key, list] of cells) {
         const largest = list.reduce((most, row) => Math.max(most, row.scale || 1), 0)
-        const herd = new Herd(`${name}/${key}`, pieces, list.length, (reach ?? reachOf(extent.radius * largest)) * thrift, list.map((row) => row.tint ?? 1))
+        const herd = new Herd(`${name}/${key}`, list.length, (reach ?? reachOf(extent.radius * largest)) * thrift)
+        herd.enter(corral, name, pieces, list.map((row) => row.tint ?? 1))
         const scales = new Float32Array(list.length)
         const specs: DynamicSpec[] = list.map((row, i) => {
           const scale = row.scale || 1
@@ -114,6 +116,8 @@ export class Loose {
         this.count += list.length
       }
     }
+    for (const batch of await corral.close(`loose ${id}`, { fine: true, snowy: id.endsWith('natal'), rest })) group.add(batch as unknown as THREE.Object3D)
+    if (!group.children.length) return
     await this.#engine.warm(group)
     this.#ctx.scene.add(group)
     this.#groups.push(group)

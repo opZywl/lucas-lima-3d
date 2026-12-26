@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { hullOf } from '../src/content/motion/hull.ts'
 import { plan, wets } from '../src/content/motion/plan.ts'
+import { Gales, galeAt, PACE } from '../src/content/motion/gale.ts'
 import { Surf, draw } from '../src/content/motion/surf.ts'
 import { Bobber, Runner, Still } from '../src/content/motion/units.ts'
 
 const size = { low: { x: -0.7, y: -0.3, z: -2 }, high: { x: 0.7, y: 0.6, z: 2 }, radius: 2.2, rim: 0.45 }
 const sizes = new Map([['boat', size], ['lamp', { ...size, rim: undefined }], ['cart', size]])
-const calm = { windX: 1, windZ: 0, wind: 1, carX: 0, carY: 0, carZ: 0, carVX: 0, carVZ: 0, carSpeed: 0, calm: false, water: () => 0, still: () => 0, ground: () => 0, seconds: 0 }
+const calm = { windX: 1, windZ: 0, wind: 1, carX: 0, carY: 0, carZ: 0, carVX: 0, carVZ: 0, carSpeed: 0, calm: false, gales: [], water: () => 0, still: () => 0, ground: () => 0, seconds: 0 }
 const wavy = { ...calm, water: (x, z, time) => 0.6 * Math.sin(x * 0.13 - time * 1.1) + 0.2 * Math.sin(z * 0.4 + time * 1.7) }
 
 const sail = (unit, stage, seconds, watch) => {
@@ -123,4 +124,62 @@ test('the surf rolls near the coast and is silent far out', () => {
   assert.equal(new Surf(flat(255, 255), noise, 1000).height(10, 20, 3), 0)
   assert.equal(new Surf(flat(100, 0), noise, 1000).height(10, 20, 3), 0)
   for (let i = 0; i < 50; i++) assert.ok(draw(i) >= 0 && draw(i) <= 1)
+})
+
+const steps = (unit, stage, seconds, change = () => {}) => {
+  const matrices = new Float32Array(16)
+  unit.slots.push({ herd: { matrices }, index: 0 })
+  const before = new Float32Array(16)
+  let far = 0
+  let turned = 0
+  for (let time = 0; time < seconds; time += 1 / 60) {
+    change(stage, time)
+    unit.step(1 / 60, time, stage)
+    if (time > 0) {
+      far = Math.max(far, Math.hypot(matrices[12] - before[12], matrices[13] - before[13], matrices[14] - before[14]))
+      for (const k of [0, 2, 8, 10]) turned = Math.max(turned, Math.abs(matrices[k] - before[k]))
+    }
+    before.set(matrices)
+  }
+  return { far, turned }
+}
+
+test('a gale travels outwards, pushes away from its middle and dies', () => {
+  const gales = new Gales()
+  gales.blow(0, 0, 40, 1, 10)
+  const push = { x: 0, z: 0, power: 0 }
+  const arrive = 20 / PACE
+  assert.equal(galeAt(gales.live, 10 + arrive - 0.05, 20, 0, push).power, 0)
+  galeAt(gales.live, 10 + arrive + 0.05, 20, 0, push)
+  assert.ok(push.x > 0.3 && Math.abs(push.z) < 1e-9)
+  assert.equal(galeAt(gales.live, 10 + arrive + 0.05, 60, 0, push).power, 0)
+  gales.settle(12)
+  assert.equal(gales.live.length, 0)
+  for (let i = 0; i < 20; i++) gales.blow(i, 0, 10, 1, 12)
+  assert.ok(gales.live.length <= 6)
+})
+
+test('nothing leaps when the wind changes late in the game', () => {
+  const kinds = [
+    { kind: 'drift', radius: 8, height: 2, speed: 0.6 },
+    { kind: 'swing' },
+    { kind: 'spin', axis: 'z', speed: 0.7 }
+  ]
+  for (const kind of kinds) {
+    const [{ unit }] = plan({ movers: [{ name: 'a', protos: ['lamp'], at: [10, 5, 5], ...kind }], instances: {} }, sizes)
+    const { far, turned } = steps(unit, { ...calm }, 1200, (stage, time) => {
+      stage.wind = 1 + Math.sin(time * 0.43) * 0.22 + Math.sin(time * 1.31 + 2) * 0.12
+      stage.windX = Math.cos(time * 0.07)
+      stage.windZ = Math.sin(time * 0.07)
+    })
+    assert.ok(far < 0.12, `${kind.kind} ${far}`)
+    assert.ok(turned < 0.12, `${kind.kind} ${turned}`)
+  }
+})
+
+test('a shuttle rests at both ends and never flips around', () => {
+  const [{ unit }] = plan({ movers: [{ name: 'a', kind: 'path', protos: ['cart'], points: [[0, 0, 0], [60, 10, 0]], bounce: true, speed: 5 }], instances: {} }, sizes)
+  const { far, turned } = steps(unit, { ...calm }, 80)
+  assert.ok(far > 0.03 && far < 0.35, `${far}`)
+  assert.ok(turned < 0.1, `${turned}`)
 })

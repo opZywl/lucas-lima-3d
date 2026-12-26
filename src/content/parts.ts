@@ -3,7 +3,8 @@ import type { Part } from '../biomes/instances'
 
 export interface Piece {
   geometry: THREE.BufferGeometry
-  material: THREE.Material
+  name: string
+  material: THREE.Material | null
   shadow: boolean
 }
 
@@ -38,10 +39,10 @@ function moved(source: THREE.BufferGeometry, local: THREE.Matrix4) {
   return geometry
 }
 
-export const settlePart = (part: Part): Piece => {
-  const still = !part.local || part.local.elements.every((value, i) => Math.abs(value - IDENTITY.elements[i]) < 1e-6)
-  if (still && !part.geometry.boundingSphere) part.geometry.computeBoundingSphere()
-  return { geometry: still ? part.geometry : moved(part.geometry, part.local!), material: part.material, shadow: part.shadow }
+export const settlePart = ({ geometry, name, material, shadow, local }: Part): Piece => {
+  const still = !local || local.elements.every((value, i) => Math.abs(value - IDENTITY.elements[i]) < 1e-6)
+  if (still && !geometry.boundingSphere) geometry.computeBoundingSphere()
+  return { geometry: still ? geometry : moved(geometry, local!), name, material, shadow }
 }
 
 export interface Extent {

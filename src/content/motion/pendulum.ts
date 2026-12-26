@@ -28,7 +28,7 @@ export function gust(time: number, seed: number) {
   return breath * breath * 1.7
 }
 
-export function swing(p: Pendulum, time: number, dt: number, wind: number, push: number, cross = 1) {
+export function swing(p: Pendulum, time: number, dt: number, wind: number, push: number, cross = 1, across = 0) {
   const { beat, seed, reach } = p
   const steps = Math.min(3, Math.ceil(dt / 0.034))
   const h = Math.min(dt, 0.1) / (steps || 1)
@@ -43,7 +43,7 @@ export function swing(p: Pendulum, time: number, dt: number, wind: number, push:
     p.angle += p.omega * h
     const other = beat * 1.13
     const slip = wander(t * other * 0.79, seed + 0.27)
-    p.spin += (-p.side * other * other - 2 * LOSS * other * p.spin + jolt * slip * other * other * 0.42 * CROSS * cross) * h
+    p.spin += (-p.side * other * other - 2 * LOSS * other * p.spin + jolt * slip * other * other * 0.42 * CROSS * cross + across) * h
     p.side += p.spin * h
   }
 }

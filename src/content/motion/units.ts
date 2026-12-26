@@ -1,5 +1,6 @@
 import { clamp, mash, ramp, wander } from '../random.ts'
 import { handAngle, localSeconds } from './clock.ts'
+import { galeAt, type Gale, type Push } from './gale.ts'
 import { gust, hang, swing, type Pendulum } from './pendulum.ts'
 import { writePose } from './pose.ts'
 import type { Track } from './track.ts'
@@ -15,6 +16,7 @@ export interface Stage {
   carVZ: number
   carSpeed: number
   calm: boolean
+  gales: readonly Gale[]
   water(x: number, z: number, time: number): number
   still(x: number, z: number): number
   ground(x: number, z: number): number
@@ -85,7 +87,9 @@ export class Still extends Unit {
   }
 }
 
-const WAKE = 8
+const WAKE = 11
+const SHAKE = 11
+const push3: Push = { x: 0, z: 0, power: 0 }
 
 export class Swinger extends Unit {
   readonly #axis: Axis
@@ -98,7 +102,8 @@ export class Swinger extends Unit {
   }
 
   step(dt: number, time: number, stage: Stage) {
-    const { x, y, z, yaw, scale } = this.home
+    const { home } = this
+    const { x, y, z, yaw, scale } = home
     const p = this.#p
     const s = Math.sin(yaw)
     const c = Math.cos(yaw)
@@ -106,19 +111,34 @@ export class Swinger extends Unit {
     const dirX = sideways ? c : -s
     const dirZ = sideways ? -s : -c
     const along = stage.windX * dirX + stage.windZ * dirZ
+    const gain = p.beat * p.reach
     let push = 0
-    if (stage.carSpeed > 4) {
+    let across = 0
+    if (stage.carSpeed > 3) {
       const dx = x - stage.carX
       const dz = z - stage.carZ
       const away = Math.sqrt(dx * dx + dz * dz)
       const above = Math.abs(y - stage.carY)
       if (away < WAKE && above < 9) {
         const near = 1 - away / WAKE
-        push = (stage.carVX * dirX + stage.carVZ * dirZ) * near * near * p.beat * p.reach * 0.55 * clamp(1.4 - above * 0.12, 0.2, 1)
+        const level = near * near * gain * 0.85 * clamp(1.4 - above * 0.12, 0.25, 1)
+        const flat = Math.max(away, 0.5)
+        const blownX = stage.carVX * 0.8 + (dx / flat) * stage.carSpeed * 0.45
+        const blownZ = stage.carVZ * 0.8 + (dz / flat) * stage.carSpeed * 0.45
+        push = (blownX * dirX + blownZ * dirZ) * level
+        across = (blownX * dirZ - blownZ * dirX) * level * 0.35
+      }
+    }
+    if (stage.gales.length) {
+      galeAt(stage.gales, time, x, z, push3)
+      if (push3.power > 0) {
+        const toss = push3.x * dirX + push3.z * dirZ
+        push += (toss + push3.power * (home.seed > 0.5 ? 0.45 : -0.45)) * gain * SHAKE
+        across += (push3.x * dirZ - push3.z * dirX) * gain * SHAKE * 0.4
       }
     }
     const strength = clamp(stage.wind, 0.35, 1.7) * (stage.calm ? 0.35 : 1)
-    swing(p, time, dt, strength, push + along * p.reach * p.beat * p.beat * 0.05)
+    swing(p, time, dt, strength, push + along * p.reach * p.beat * p.beat * 0.05, 1, across)
     if (this.#axis === 'y') this.put(x, y, z, yaw + p.angle, p.side * 0.12, 0, scale)
     else if (sideways) this.put(x, y, z, yaw, p.side, p.angle, scale)
     else this.put(x, y, z, yaw, p.angle, p.side, scale)
@@ -130,6 +150,7 @@ export class Spinner extends Unit {
   readonly #speed: number
   readonly #windy: boolean
   #angle: number
+  #rush = 0
 
   constructor(home: Home, axis: Axis, speed: number, windy: boolean) {
     super(home)
@@ -140,7 +161,17 @@ export class Spinner extends Unit {
   }
 
   step(dt: number, time: number, stage: Stage) {
-    const pace = this.#windy ? 0.62 + 0.3 * clamp(stage.wind, 0, 1.6) + 0.22 * wander(time * 0.19, this.home.seed) + 0.12 * gust(time * 0.6, this.home.seed) : 1
+    let pace = 1
+    if (this.#windy) {
+      const { x, z } = this.home
+      const dx = x - stage.carX
+      const dz = z - stage.carZ
+      const away = dx * dx + dz * dz
+      if (away < WAKE * WAKE) this.#rush = Math.max(this.#rush, stage.carSpeed * 0.14 * (1 - Math.sqrt(away) / WAKE))
+      if (stage.gales.length) this.#rush = Math.max(this.#rush, galeAt(stage.gales, time, x, z, push3).power * 6)
+      this.#rush *= Math.exp(-dt * 0.8)
+      pace = 0.62 + 0.3 * clamp(stage.wind, 0, 1.6) + 0.22 * wander(time * 0.19, this.home.seed) + 0.12 * gust(time * 0.6, this.home.seed) + this.#rush
+    }
     this.#angle = (this.#angle + this.#speed * pace * dt) % (Math.PI * 2)
     this.spin(this.#axis, this.#angle)
   }
@@ -261,6 +292,14 @@ export class Bobber extends Unit {
     const h = Math.min(dt, 0.05)
     const k = this.#spring * this.#spring
     const drag = this.#spring * 0.9
+    if (stage.gales.length) {
+      galeAt(stage.gales, time, x, z, push3)
+      if (push3.power > 0) {
+        this.#vy += push3.power * 11 * h
+        this.#vp += ((push3.x * fx + push3.z * fz) / this.#long) * 9 * h
+        this.#vt += ((push3.x * sx + push3.z * sz) / this.#wide) * 11 * h
+      }
+    }
     this.#vy += ((y - this.#y) * k * 1.6 - this.#vy * drag * 1.5) * h
     this.#y += this.#vy * h
     this.#vp += ((pitch - this.#pitch) * k - this.#vp * drag) * h
@@ -294,6 +333,11 @@ export class Drifter extends Unit {
   #heading = 0
   #x = 0
   #z = 0
+  #run: number
+  #offX = 0
+  #offZ = 0
+  #rushX = 0
+  #rushZ = 0
 
   constructor(home: Home, radius: number, height: number, speed: number, face: boolean) {
     super(home)
@@ -304,18 +348,29 @@ export class Drifter extends Unit {
     this.#heading = home.yaw
     this.#x = home.x
     this.#z = home.z
+    this.#run = home.seed * 60
   }
 
   override get roam() {
-    return this.#radius + this.#height
+    return this.#radius + this.#height + 5
   }
 
   step(dt: number, time: number, stage: Stage) {
     const { home } = this
     const { seed } = home
-    const t = time * this.#rate * (stage.calm ? 0.4 : 1)
-    const x = home.x + this.#radius * wander(t, seed)
-    const z = home.z + this.#radius * wander(t * 0.93, seed + 0.37)
+    this.#run += dt * this.#rate * (stage.calm ? 0.4 : 1)
+    const t = this.#run
+    if (stage.gales.length) {
+      galeAt(stage.gales, time, this.#x, this.#z, push3)
+      this.#rushX += push3.x * 34 * dt
+      this.#rushZ += push3.z * 34 * dt
+    }
+    this.#rushX += (-this.#offX * 1.1 - this.#rushX * 1.3) * dt
+    this.#rushZ += (-this.#offZ * 1.1 - this.#rushZ * 1.3) * dt
+    this.#offX += this.#rushX * dt
+    this.#offZ += this.#rushZ * dt
+    const x = home.x + this.#radius * wander(t, seed) + this.#offX
+    const z = home.z + this.#radius * wander(t * 0.93, seed + 0.37) + this.#offZ
     const y = home.y + this.#height * wander(t * 0.71 + 3, seed + 0.61)
     let yaw = home.yaw + wander(time * 0.045, seed + 0.2) * 0.9
     if (this.#face) {
@@ -331,7 +386,11 @@ export class Drifter extends Unit {
     this.#x = x
     this.#z = z
     const sway = 0.045 * (0.6 + stage.wind * 0.4)
-    this.put(x, y, z, yaw, sway * wander(time * 0.55, seed + 0.5), sway * wander(time * 0.47, seed + 0.8), home.scale)
+    const c = Math.cos(yaw)
+    const d = Math.sin(yaw)
+    const leanX = clamp(this.#rushX * 0.05, -0.4, 0.4)
+    const leanZ = clamp(this.#rushZ * 0.05, -0.4, 0.4)
+    this.put(x, y, z, yaw, sway * wander(time * 0.55, seed + 0.5) + leanZ * c + leanX * d, sway * wander(time * 0.47, seed + 0.8) - leanX * c + leanZ * d, home.scale)
   }
 }
 
@@ -353,12 +412,28 @@ export interface Ride {
   rim: number
 }
 
+const SOFT = 0.09
+const REST = 2.6
+
+export const glide = (share: number, soft = SOFT) => {
+  const fast = 1 / (1 - soft)
+  if (share <= 0) return 0
+  if (share >= 1) return 1
+  if (share < soft) return (0.5 * fast * share * share) / soft
+  if (share > 1 - soft) return 1 - (0.5 * fast * (1 - share) * (1 - share)) / soft
+  return fast * (share - soft / 2)
+}
+
 export class Runner extends Unit {
   readonly #ride: Ride
   readonly #wash = new Wash()
   #y = NaN
   #pitch = 0
   #roll = 0
+  #at = NaN
+  #pace = 0
+  #sway = 0
+  #reel = 0
 
   constructor(home: Home, ride: Ride) {
     super(home)
@@ -379,29 +454,36 @@ export class Runner extends Unit {
       const rest = run % loop
       return rest < 0 ? rest + loop : rest
     }
-    const turn = (run / track.length) % 2
+    const trip = track.length + Math.abs(speed) * REST
+    const turn = (run / trip) % 2
     const share = turn < 0 ? turn + 2 : turn
-    return share < 1 ? share * track.length : (2 - share) * track.length
+    const leg = ((share % 1) * trip) / track.length
+    return (share < 1 ? glide(leg) : 1 - glide(leg)) * track.length
+  }
+
+  #swing(at: number, dt: number) {
+    if (dt <= 0) return this.#sway
+    const pace = Number.isNaN(this.#at) ? 0 : clamp((at - this.#at) / dt, -30, 30)
+    const pull = clamp((pace - this.#pace) / dt, -6, 6)
+    this.#at = at
+    this.#pace = pace
+    const h = Math.min(dt, 0.05)
+    this.#reel += (-this.#sway * 7.2 - this.#reel * 0.75 - pull * 0.55) * h
+    this.#sway = clamp(this.#sway + this.#reel * h, -0.5, 0.5)
+    return this.#sway
   }
 
   step(dt: number, time: number, stage: Stage) {
     const { home } = this
-    const { track, half, wide, tilt, follow, fade, speed, bounce, offset, rim } = this.#ride
+    const { track, half, wide, tilt, follow, fade, speed, bounce, rim } = this.#ride
     const at = this.#where(time)
     track.at(at + half, front)
     track.at(at - half, rear)
     let shrink = 1
-    let turn = 0
-    if (!track.closed) {
+    if (!track.closed && !bounce) {
       const { length } = track
-      if (bounce) {
-        const run = (((speed * time + offset) / length) % 2 + 2) % 2
-        const zone = Math.min(0.12, (Math.abs(speed) * 1.4) / length)
-        turn = Math.PI * (run < zone ? 1 + ramp(-zone, zone, run) : run > 2 - zone ? 1 + ramp(2 - zone, 2 + zone, run) : ramp(1 - zone, 1 + zone, run))
-      } else {
-        shrink = ramp(-half, fade, at) * (1 - ramp(length - fade, length + half, at))
-        if (at > length + half) shrink = 0
-      }
+      shrink = ramp(-half, fade, at) * (1 - ramp(length - fade, length + half, at))
+      if (at > length + half) shrink = 0
     }
     const x = (front[0] + rear[0]) / 2
     const z = (front[2] + rear[2]) / 2
@@ -442,8 +524,9 @@ export class Runner extends Unit {
       pitch = this.#pitch + 0.018 * wander(time * 2.3, home.seed + 0.3)
       roll = this.#roll
     }
+    if (bounce) pitch = this.#swing(at, dt) + pitch * 0.15
     this.shown = shrink > 0.001
-    this.put(x, y, z, yaw + turn, turn ? pitch * Math.cos(turn) : pitch, turn ? roll * Math.cos(turn) : roll, home.scale * shrink)
+    this.put(x, y, z, yaw, pitch, roll, home.scale * shrink)
   }
 }
 

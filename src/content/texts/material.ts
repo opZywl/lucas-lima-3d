@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraProjectionMatrix, clamp, dFdx, dFdy, float, floor, fract, length, max, mix, modelWorldMatrix, normalize, output, positionLocal, screenSize, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, cameraProjectionMatrix, clamp, dFdx, dFdy, float, floor, fract, length, max, mix, modelWorldMatrix, normalize, output, positionLocal, screenSize, smoothstep, texture, uv, varying, vec2, vec3, vec4, uniform } from 'three/tsl'
 import { LIGHT_RANGE } from '../../core/materials'
-import { uNight } from '../../core/uniforms'
+import { uLamp, uNight } from '../../core/uniforms'
 import { emboss } from '../emboss'
 
 export interface TextLook {
@@ -68,7 +68,7 @@ export function textMaterial({ atlas, noise, baked }: TextLook): TextMaterial {
   const core = smoothstep(0.6, 0.86, field).mul(neon)
   const tone = ink.rgb.mul(cloudy.mul(0.26).add(0.86)).mul(streak.mul(wood).mul(0.18).add(1).sub(wood.mul(0.09)))
   const power = ink.w.mul((mix as any)(float(0.3), float(1), dusk))
-  const lamps = baked ? tone.mul(shade.rgb.mul(shade.rgb)).mul(LIGHT_RANGE) : vec3(0)
+  const lamps = baked ? tone.mul(shade.rgb.mul(shade.rgb)).mul(uLamp.mul(LIGHT_RANGE)) : vec3(0)
   const tube = (mix as any)(ink.rgb, vec3(1, 1, 1), core.mul(0.72))
   material.colorNode = (mix as any)(tone, tone.mul(0.4), neon)
   material.roughnessNode = clamp(float(0.52).add(fine.mul(0.3)), 0.2, 1)

@@ -4,8 +4,8 @@ import type { TextData } from '../../biomes/data'
 import type { Ctx } from '../../core/context'
 import type { Lang, Portfolio } from '../../types'
 import { mashText, num, ramp, words } from '../random'
-import { axesOf, type Ask, type Seat } from '../surface/field'
-import type { Rest } from '../surface/survey'
+import { looseSeat, type Ask, type Seat } from '../surface/field'
+import type { Rest } from '../../core/rest'
 import type { Glyphs } from './glyphs'
 import { textMaterial, type TextMaterial } from './material'
 import { LEADING, Sheet, type Align } from './sheet'
@@ -27,7 +27,6 @@ interface Sign {
 interface Page {
   signs: Sign[]
   mesh: THREE.Mesh
-  look: TextMaterial
   center: THREE.Vector3
   radius: number
   reach: number
@@ -35,7 +34,6 @@ interface Page {
 
 interface Lettered {
   signs: Sign[]
-  look: TextMaterial
   adopt: (geometry: THREE.BufferGeometry) => void
 }
 
@@ -53,6 +51,7 @@ export class Texts {
   readonly #read: Reader
   readonly #pages: Page[] = []
   readonly #lettered: Lettered[] = []
+  readonly #looks = new Map<boolean, TextMaterial>()
   #lang: Lang
   #dip = 0
   #queue: (() => void)[] = []
@@ -139,15 +138,10 @@ export class Texts {
     for (const baked of [false, true]) {
       const own = signs.filter((sign) => sign.seat!.baked === baked)
       if (!own.length) continue
-      const look = textMaterial({ atlas: this.#glyphs.texture, noise: this.#noise, baked })
-      const geometry = this.#print(own, this.#lang)
-      const mesh = new THREE.Mesh(geometry, look.material)
+      const mesh = this.#sheet(own, baked)
       mesh.name = `texts/${biome.id}/${baked ? 'baked' : 'lit'}`
-      mesh.receiveShadow = true
-      mesh.matrixAutoUpdate = false
-      mesh.renderOrder = 3
-      const { center, radius } = geometry.boundingSphere!
-      const page: Page = { signs: own, mesh, look, center: center.clone(), radius, reach: own.reduce((most, sign) => Math.max(most, sign.size), 0) * SEEN }
+      const { center, radius } = mesh.geometry.boundingSphere!
+      const page: Page = { signs: own, mesh, center: center.clone(), radius, reach: own.reduce((most, sign) => Math.max(most, sign.size), 0) * SEEN }
       await warm(mesh)
       this.#ctx.scene.add(mesh)
       this.#pages.push(page)
@@ -157,32 +151,36 @@ export class Texts {
   letter(signs: Sign[], seats: Seat[] | null): { geometry: THREE.BufferGeometry; material: THREE.Material; follow: (adopt: (geometry: THREE.BufferGeometry) => void) => void } {
     signs.forEach((sign, i) => {
       const at = sign.data.at ?? [0, 0, 0]
-      sign.seat = seats?.[i] ?? {
-        origin: [at[0], at[1], at[2]],
-        axes: axesOf(num(sign.data.yaw, 0), num(sign.data.pitch, 0)),
-        flipped: false,
-        found: false,
-        baked: false,
-        matter: 'wood',
-        pale: false,
-        span: null,
-        columns: 2,
-        rows: 2,
-        width: 1,
-        height: 1,
-        relief: 0,
-        top: 0,
-        peak: 0,
-        lift: new Float32Array(4),
-        light: new Float32Array(16).fill(1)
-      }
+      sign.seat = seats?.[i] ?? looseSeat(at, num(sign.data.yaw, 0), num(sign.data.pitch, 0))
     })
-    const look = textMaterial({ atlas: this.#glyphs.texture, noise: this.#noise, baked: false })
+    const look = this.#look(false)
     return {
       geometry: this.#print(signs, this.#lang),
       material: look.material,
-      follow: (adopt) => this.#lettered.push({ signs, look, adopt })
+      follow: (adopt) => this.#lettered.push({ signs, adopt })
     }
+  }
+
+  #look(baked: boolean) {
+    let look = this.#looks.get(baked)
+    if (!look) this.#looks.set(baked, (look = textMaterial({ atlas: this.#glyphs.texture, noise: this.#noise, baked })))
+    return look
+  }
+
+  #sheet(signs: Sign[], baked: boolean) {
+    const mesh = new THREE.Mesh(this.#print(signs, this.#lang), this.#look(baked).material)
+    mesh.receiveShadow = true
+    mesh.matrixAutoUpdate = false
+    mesh.renderOrder = 3
+    return mesh
+  }
+
+  rehearse() {
+    return [false, true].map((baked) => {
+      const signs = this.signs([{ text: 'L' }])
+      signs[0].seat = looseSeat([0, 0, 0], 0, 0, baked)
+      return this.#sheet(signs, baked)
+    })
   }
 
   #print(signs: Sign[], lang: Lang) {
@@ -221,18 +219,17 @@ export class Texts {
       this.#queue.shift()!()
     }
     const level = this.#dip <= DIP ? 1 - ramp(0, DIP, this.#dip) : ramp(DIP, DIP * 2.6, this.#dip)
-    for (const page of this.#pages) page.look.shown.value = level
-    for (const page of this.#lettered) page.look.shown.value = level
+    for (const { shown } of this.#looks.values()) shown.value = level
     if (this.#dip >= DIP * 2.6) this.#dip = 0
   }
 
   dispose() {
-    for (const { mesh, look } of this.#pages) {
+    for (const { mesh } of this.#pages) {
       mesh.removeFromParent()
       mesh.geometry.dispose()
-      look.material.dispose()
     }
-    for (const { look } of this.#lettered) look.material.dispose()
+    for (const { material } of this.#looks.values()) material.dispose()
+    this.#looks.clear()
     this.#pages.length = 0
     this.#lettered.length = 0
   }
