@@ -4,12 +4,11 @@ import type { Materials } from '../core/materials'
 import type { Rest } from '../core/rest'
 import { empty } from '../core/spend'
 import type { WorldMaps } from '../terrain/maps'
-import type { Batch } from './batch'
+import { Batch } from './batch'
 import { Corral, type Slab } from './corral'
 import type { BiomeData } from './data'
 import type { Part } from './instances'
 
-const DETAIL_REACH = 110
 const UP = new THREE.Vector3(0, 1, 0)
 
 interface Extras {
@@ -100,8 +99,8 @@ export class Biome {
       }
     })
     for (const [cell, slabs] of cells) {
-      const [, shadow, detail] = cell.split('|')
-      corral.seat(cell, corral.cast(cell, slabs), [{ matrix: new THREE.Matrix4(), flat: shadow === '0', reach: detail === '1' ? DETAIL_REACH : 0 }])
+      const [, shadow] = cell.split('|')
+      corral.seat(cell, corral.cast(cell, slabs), [{ matrix: new THREE.Matrix4(), flat: shadow === '0' }])
     }
     const moving = new Set(data.movers.flatMap((mover) => mover.protos))
     const wanted = new Set([...moving, ...Object.keys(data.bodies ?? {})])
@@ -111,7 +110,7 @@ export class Biome {
     for (const [name, list] of parts) {
       const rows = data.instances[name]
       if (rows?.length && !moving.has(name)) {
-        const reach = data.protos[name]?.reach ?? 0
+        const reach = (data.protos[name]?.reach ?? 0) * Batch.thrift
         const seats = rows.map(([x, y, z, yaw, scale, tint]) => ({ matrix: new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromAxisAngle(UP, yaw), size.setScalar(scale)), tint, reach, flat: !list[0].shadow }))
         corral.seat(name, corral.cast(name, list.map(({ geometry, name: material, local }) => ({ geometry, name: material, matrix: local }))), seats)
       }

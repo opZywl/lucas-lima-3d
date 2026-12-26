@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, If, abs, attribute, clamp, dFdx, dFdy, exp2, float, fract, int, length, max, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, pow, property, smoothstep, texture, transformNormalToView, vec2, vec3, vec4 } from 'three/tsl'
 import type { Ctx } from '../core/context'
+import { growing } from '../core/grow'
 import { GROUND, SOIL, chalkOf, inkOf } from '../core/palette'
 import { strokeOf } from '../core/strokes'
 import { shared, uWet } from '../core/uniforms'
@@ -76,6 +77,8 @@ export class Terrain {
       const river = (texture as any)(maps.channel, maps.uv(kept)).level(0).r
       return vec3(flat.x, maps.heightAt(kept).sub(over.mul(0.4)).sub(river.mul(coarse).mul(5)), flat.y)
     })()
+
+    else material.positionNode = growing()
 
     const bump = property('vec3', 'groundBump') as any
 

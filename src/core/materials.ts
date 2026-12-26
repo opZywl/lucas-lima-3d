@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu'
 import type { WorldMaps } from '../terrain/maps'
 import type { Surface } from '../types'
 import type { Ctx } from './context'
-import { LIGHT_RANGE, Matter } from './matter'
+import { growing } from './grow'
+import { BULB, LIGHT_RANGE, Matter } from './matter'
 import { LINES, OWN, PAINTS, chalkOf, inkOf } from './palette'
 import { strokeOf } from './strokes'
 import table from '@shared/materials.json'
@@ -67,7 +68,9 @@ export class Materials {
   }
 
   #glass(spec: MaterialSpec) {
-    return new THREE.MeshPhysicalNodeMaterial({ color: spec.color, roughness: spec.rough ?? 0.05, metalness: 0, transparent: true, opacity: spec.opacity ?? 0.3, ior: 1.5, depthWrite: false })
+    const material = new THREE.MeshPhysicalNodeMaterial({ color: spec.color, roughness: spec.rough ?? 0.05, metalness: 0, transparent: true, opacity: spec.opacity ?? 0.3, ior: 1.5, depthWrite: false })
+    material.positionNode = growing()
+    return material
   }
 
   #look(name: string, own?: string) {
@@ -93,7 +96,7 @@ export class Materials {
       snow: spec.snow ? spec.snow * 1.6 : 0.82,
       glow,
       dusk: spec.lit === 'night' ? 1 : 0,
-      vary: spec.lit === 'night' && (spec.power ?? 1) < 5 ? 1 : 0
+      vary: name.startsWith('bulb') ? BULB : spec.lit === 'night' && (spec.power ?? 1) < 5 ? 1 : 0
     }
   }
 

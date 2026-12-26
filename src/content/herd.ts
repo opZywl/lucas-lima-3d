@@ -32,7 +32,7 @@ export class Herd {
     const plain = pieces.filter(({ material }) => !material)
     for (const { geometry, material, shadow } of pieces) if (material) this.add({ geometry, material, shadow })
     if (!plain.length) return
-    const seats = Array.from({ length: this.count }, (_, i) => ({ tint: tints?.[i], flat: !plain[0].shadow }))
+    const seats = Array.from({ length: this.count }, (_, i) => ({ tint: tints?.[i], reach: this.reach, flat: !plain[0].shadow }))
     corral.seat(key, corral.cast(key, plain), seats, (batch, first) => {
       this.#pens.push({ batch, first })
       batch.write(first, this.matrices)

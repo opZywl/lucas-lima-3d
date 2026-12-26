@@ -15,6 +15,7 @@ export interface Shape {
   matrix: THREE.Matrix4
   center: THREE.Vector3
   radius: number
+  foot: number
 }
 
 export interface Fused {
@@ -150,7 +151,8 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
       count: corner - start,
       matrix: fine ? new THREE.Matrix4() : new THREE.Matrix4().makeTranslation(center.x, center.y, center.z).scale(size.setScalar(half)),
       center,
-      radius: whole.isEmpty() ? 0 : whole.getSize(size).length() / 2
+      radius: whole.isEmpty() ? 0 : whole.getSize(size).length() / 2,
+      foot: fine || whole.isEmpty() ? 0 : whole.getSize(size).y / 2
     })
   }
   const geometry = new THREE.BufferGeometry()

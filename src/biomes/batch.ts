@@ -94,10 +94,13 @@ export class Batch extends (THREE.BatchedMesh as any) {
   }
 
   #settle(seat: number, matrix: THREE.Matrix4) {
-    const { matrix: own, center, radius } = this.shapes[this.#shape[seat]]
+    const { matrix: own, center, radius, foot } = this.shapes[this.#shape[seat]]
+    const scale = matrix.getMaxScaleOnAxis()
     joint.multiplyMatrices(matrix, own).toArray(this.matrices, seat * 16)
+    this.matrices[seat * 16 + 3] = this.#reach[seat]
+    this.matrices[seat * 16 + 7] = foot * scale
     spot.copy(center).applyMatrix4(matrix).toArray(this.#sphere, seat * 4)
-    this.#sphere[seat * 4 + 3] = radius * matrix.getMaxScaleOnAxis()
+    this.#sphere[seat * 4 + 3] = radius * scale
   }
 
   write(first: number, source: Float32Array) {
@@ -107,6 +110,7 @@ export class Batch extends (THREE.BatchedMesh as any) {
     const reach = center.length() + radius
     const sphere = this.#sphere
     for (let from = 0, to = first * 4; from < source.length; from += 16, to += 4) {
+      matrices[to * 4 + 3] = this.#reach[to / 4]
       const x = source[from]
       const y = source[from + 1]
       const z = source[from + 2]
@@ -244,7 +248,7 @@ export class Batch extends (THREE.BatchedMesh as any) {
         const y = sphere[at + 1]
         const z = sphere[at + 2]
         const away = Math.sqrt((x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2)
-        const reach = this.#reach[seat] * Batch.thrift
+        const reach = this.#reach[seat]
         if (reach && away > reach + radius) continue
         const room = -radius - away * lean
         if (

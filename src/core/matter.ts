@@ -1,12 +1,19 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, attribute, clamp, float, floor, hash, int, ivec2, max, mix, normalWorld, normalWorldGeometry, positionWorld, smoothstep, texture, textureLoad, uv, varying, vec2, vec3 } from 'three/tsl'
+import { Fn, If, attribute, clamp, float, floor, hash, int, ivec2, length, max, mix, modelWorldMatrix, normalLocal, normalWorld, normalWorldGeometry, normalize, positionWorld, smoothstep, step, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import type { WorldMaps } from '../terrain/maps'
-import { uLamp, uNight, uWet } from './uniforms'
+import { growing } from './grow'
+import { uEye, uLamp, uNight, uWet, uZoom } from './uniforms'
 
 export const LIGHT_RANGE = 8
+export const BULB = -1
 const LIGHT_KNEE = 2.4
+const BULB_SIZE = 0.06
+const BULB_SPAN = 0.0015
+const BULB_LEAST = 0.12
 const COLUMNS = 8
 const ROWS = 512
+
+const wanted = (place: any): any => length(place.sub(uEye)).mul(uZoom).mul(BULB_SPAN).max(0.001)
 
 export interface Look {
   name: string
@@ -99,9 +106,17 @@ export class Matter {
     })()
     const pane = floor(positionWorld.xz.mul(0.62)).add(floor(positionWorld.y.mul(0.4)).mul(17))
     const variety = mix(float(0.28), float(1.25), (hash as any)(pane.x.mul(13.1).add(pane.y.mul(71.7))))
-    const glow = shine.rgb.mul(mix(float(1), smoothstep(0.12, 0.6, uNight), shine.a)).mul(mix(float(1), variety, habit.z))
+    const shy: any = float(BULB_SIZE).div(wanted(positionWorld)).min(1)
+    const dim: any = mix(float(1), shy.mul(shy).max(BULB_LEAST), step(habit.z, -0.5))
+    const glow = shine.rgb.mul(mix(float(1), smoothstep(0.12, 0.6, uNight), shine.a)).mul(mix(float(1), variety, habit.z.max(0))).mul(dim)
     const material = new THREE.MeshStandardNodeMaterial()
     material.name = snowy ? 'matter snowy' : 'matter'
+    material.positionNode = growing((place) => {
+      If((textureLoad as any)(this.#table, ivec2(int(4), row)).z.lessThan(-0.5), () => {
+        const swell = wanted((modelWorldMatrix as any).mul(vec4(place, 1)).xyz).sub(BULB_SIZE).clamp(0, 0.4)
+        place.addAssign(normalize(normalLocal).mul(swell))
+      })
+    })
     material.colorNode = tone
     material.roughnessNode = clamp(mix(rough, rough.mul(0.45), soaked), 0.03, 1)
     material.metalnessNode = float(0)
