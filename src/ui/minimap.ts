@@ -1,7 +1,7 @@
 import type { PlaceBook, PlaceData } from '../progress/places'
 import { TONES } from '../progress/tones'
 import { BIOMES, type BiomeId } from '../types'
-import { biomeIcons, type Chart } from './chart'
+import { biomeIcons, type Chart, type MapExit } from './chart'
 import { h } from './dom'
 import { iconImage } from './icons'
 
@@ -20,6 +20,7 @@ export class Minimap {
   #age = 0
   #target: PlaceData | null = null
   #found = 0
+  #beacon: MapExit | null = null
 
   constructor() {
     this.element = h('button', { type: 'button', class: 'minimap', tabindex: '-1' }, this.#canvas)
@@ -46,7 +47,9 @@ export class Minimap {
     if (!this.#chart || !this.#size || this.#age < 1 / 20) return
     const { places } = this.#chart
     const moved = !(Math.abs(x - this.#x) < 0.25 && Math.abs(z - this.#z) < 0.25 && Math.abs(yaw - this.#yaw) < 0.008)
-    if (!moved && (!places || (places.target === this.#target && places.found === this.#found))) return
+    const { beacon } = this.#chart
+    if (!moved && beacon === this.#beacon && (!places || (places.target === this.#target && places.found === this.#found))) return
+    this.#beacon = beacon
     this.#target = places?.target ?? null
     this.#found = places?.found ?? 0
     this.#age = 0
@@ -88,6 +91,8 @@ export class Minimap {
     }
     if (chart.places) this.#places(chart.places, x, z, yaw, zoom)
     this.#compass(x, z, yaw, half, size)
+    this.#exits(chart.exits, x, z, yaw, zoom)
+    if (this.#beacon) this.#way(this.#beacon, x, z, yaw)
     if (this.#target) this.#goal(this.#target, x, z, yaw)
     this.#car(size)
   }
@@ -113,6 +118,79 @@ export class Minimap {
       context.fillStyle = '#fafafa'
       context.fillText('?', 0, size * 0.006)
     }
+  }
+
+  #exits(exits: readonly MapExit[], x: number, z: number, yaw: number, zoom: number) {
+    const half = this.#size / 2
+    const cos = Math.cos(yaw)
+    const sin = Math.sin(yaw)
+    for (const exit of exits) {
+      const dx = (exit.x - x) * zoom
+      const dy = (exit.z - z) * zoom
+      if (dx * dx + dy * dy > (half * 0.92) ** 2) continue
+      this.#pennant(half + dx * cos - dy * sin, half + dx * sin + dy * cos, exit.color, 1)
+    }
+  }
+
+  #way(exit: MapExit, x: number, z: number, yaw: number) {
+    const gap = Math.hypot(exit.x - x, exit.z - z)
+    if (gap < RANGE * 0.92) return
+    const context = this.#context
+    const size = this.#size
+    const half = size / 2
+    const angle = Math.atan2(exit.z - z, exit.x - x) + yaw
+    const px = half + Math.cos(angle) * half * 0.56
+    const py = half + Math.sin(angle) * half * 0.56
+    context.setTransform(1, 0, 0, 1, half, half)
+    context.beginPath()
+    context.moveTo(Math.cos(angle) * half * 0.2, Math.sin(angle) * half * 0.2)
+    context.lineTo(Math.cos(angle) * half * 0.42, Math.sin(angle) * half * 0.42)
+    context.setLineDash([size * 0.02, size * 0.03])
+    context.lineCap = 'round'
+    context.lineWidth = size * 0.014
+    context.strokeStyle = exit.color
+    context.stroke()
+    context.setLineDash([])
+    context.setTransform(1, 0, 0, 1, 0, 0)
+    context.font = `700 ${Math.round(size * 0.07)}px 'Space Grotesk', sans-serif`
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.lineJoin = 'round'
+    context.lineWidth = size * 0.03
+    context.strokeStyle = '#110f10'
+    const text = `${Math.round(gap / 10) * 10} m`
+    context.strokeText(text, px, py + size * 0.058)
+    context.fillStyle = '#fafafa'
+    context.fillText(text, px, py + size * 0.058)
+    this.#pennant(px, py + size * 0.012, exit.color, 1.25)
+  }
+
+  #pennant(x: number, y: number, color: string, grow: number) {
+    const context = this.#context
+    const unit = this.#size * 0.056 * grow
+    context.setTransform(1, 0, 0, 1, x, y)
+    context.lineCap = context.lineJoin = 'round'
+    context.strokeStyle = '#110f10'
+    context.beginPath()
+    context.moveTo(0, 0)
+    context.lineTo(0, -unit * 1.8)
+    context.lineWidth = unit * 0.62
+    context.stroke()
+    context.beginPath()
+    context.moveTo(0, -unit * 1.8)
+    context.lineTo(unit * 1.45, -unit * 1.3)
+    context.lineTo(0, -unit * 0.8)
+    context.closePath()
+    context.lineWidth = unit * 0.42
+    context.stroke()
+    context.fillStyle = color
+    context.fill()
+    context.beginPath()
+    context.moveTo(0, 0)
+    context.lineTo(0, -unit * 1.8)
+    context.lineWidth = unit * 0.26
+    context.strokeStyle = '#fafafa'
+    context.stroke()
   }
 
   #goal(place: PlaceData, x: number, z: number, yaw: number) {

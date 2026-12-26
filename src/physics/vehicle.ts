@@ -10,7 +10,7 @@ import { Drivetrain, REDLINE } from './drivetrain.ts'
 import { Escape } from './escape.ts'
 import { FIXED, GROUPS } from './groups.ts'
 import { Legs } from './legs.ts'
-import { approach, clamp, ease, mix, quat, slopeQuat, unit, vec, type Vec } from './math.ts'
+import { approach, clamp, ease, mix, quat, slopeQuat, unit, vec, type Quat, type Vec } from './math.ts'
 import { PACE } from './pace.ts'
 import { Squash } from './squash.ts'
 import { Stunts } from './stunts.ts'
@@ -101,6 +101,7 @@ const JOURNEY = 60
 const DRIVEN = 4
 const ASLANT = 0.72
 const HALTED = 1.2
+const WAFT = 28
 const WRECKED = 2.1
 const WRECK_DRIFT = 1.4
 const SLOW_FROM = 3.6
@@ -142,6 +143,12 @@ const DOWN = vec(0, -1, 0)
 
 const calmly = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+export interface Ride {
+  readonly hang: boolean
+  readonly leave: Vec
+  carry(real: number, position: Vec, rotation: Quat): boolean
+}
+
 export class Vehicle implements PhysicsPart {
   readonly physics: Physics
   readonly state: CarState
@@ -169,6 +176,7 @@ export class Vehicle implements PhysicsPart {
   #escape = new Escape()
   #legs = new Legs()
   #boat: Boat
+  #ride: Ride | null = null
   #detach: () => void
   #deaf: () => void
   #hands: Helm = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: false }
@@ -283,6 +291,24 @@ export class Vehicle implements PhysicsPart {
     return this.#stunts
   }
 
+  get ride() {
+    return this.#ride
+  }
+
+  carry(ride: Ride | null) {
+    if (ride && this.#wreck > 0) return false
+    const { R } = this.physics
+    const body = this.#body
+    this.#ride = ride
+    this.#resting = false
+    this.#turn = this.#drive = this.#brake = this.#slide = this.#air = this.#fall = this.#quiet = this.#safeFor = this.#over = this.stuck = 0
+    this.#settling = this.#blowing = 0
+    this.#stunts.reset()
+    this.#legs.rest()
+    body.setBodyType(ride ? R.RigidBodyType.KinematicPositionBased : R.RigidBodyType.Dynamic, true)
+    return true
+  }
+
   setInput(input: Partial<DriveInput>) {
     const own = this.input
     own.throttle = unit(input.throttle ?? own.throttle)
@@ -308,6 +334,7 @@ export class Vehicle implements PhysicsPart {
     const body = this.#body
     const own = this.#frame
     const pace = speed / PACE
+    if (this.#ride) this.carry(null)
     body.setTranslation({ x, y: base + 0.02, z }, true)
     body.setRotation(turn, true)
     own.read(body)
@@ -346,7 +373,7 @@ export class Vehicle implements PhysicsPart {
   }
 
   blast(at: Vec, radius: number, power: number) {
-    if (this.#immune > 0) return
+    if (this.#immune > 0 || this.#ride) return
     const own = this.#frame
     own.read(this.#body)
     const { position, velocity, spin, up } = own
@@ -393,6 +420,7 @@ export class Vehicle implements PhysicsPart {
     const body = this.#body
     const { input, wheels, physics } = this
     const real = dt / PACE
+    if (this.#ride) return this.#hoist(this.#ride, real, dt)
     const asked = input.throttle > 0.02 || input.brake > 0.02 || Math.abs(input.steer) > 0.02 || Number(input.hop) > 0.5 || this.#honk > 0 || input.lift.some(Boolean)
     if (this.#resting) {
       if (!asked && body.isSleeping()) return
@@ -510,7 +538,7 @@ export class Vehicle implements PhysicsPart {
   after(dt: number) {
     this.#before.set(this.#after)
     const body = this.#body
-    if (!this.#resting) this.#feel(body, dt / PACE)
+    if (!this.#resting && !this.#ride) this.#feel(body, dt / PACE)
     this.#keep()
   }
 
@@ -573,6 +601,47 @@ export class Vehicle implements PhysicsPart {
     this.#deaf()
     this.physics.release([...this.#colliders, ...this.#boat.colliders])
     this.physics.world.removeRigidBody(this.#body)
+  }
+
+  #hoist(ride: Ride, real: number, dt: number) {
+    const body = this.#body
+    const own = this.#frame
+    own.read(body)
+    const { position, rotation, velocity } = own
+    const { focus, water } = this.physics
+    this.#boat.sense(own, real, 0, 0)
+    this.#wet = approach(this.#wet, water.height(position.x, position.z) - position.y > 0.03 ? this.#wet : 0, real * 3)
+    this.speed = this.drift = this.yawRate = 0
+    this.drivetrain.sound(real, 0, 0, 1)
+    for (const wheel of this.wheels) {
+      wheel.load = wheel.slip = wheel.steer = 0
+      wheel.whirl *= 1 - Math.min(1, real * 1.2)
+      wheel.angle += wheel.whirl * dt
+      if (!ride.hang) continue
+      wheel.stretch = 0
+      wheel.stance = 'low'
+      wheel.contact = false
+      wheel.hang(dt)
+    }
+    const going = ride.carry(real, position, rotation)
+    focus.x = position.x
+    focus.y = position.y
+    focus.z = position.z
+    if (going) {
+      body.setNextKinematicTranslation(position)
+      body.setNextKinematicRotation(rotation)
+      return
+    }
+    this.carry(null)
+    velocity.x = ride.leave.x / PACE
+    velocity.y = ride.leave.y / PACE
+    velocity.z = ride.leave.z / PACE
+    body.setTranslation(position, true)
+    body.setRotation(rotation, true)
+    body.setLinvel(velocity, true)
+    body.setAngvel(vec(), true)
+    body.linvel(this.#expected)
+    this.#mercy = MERCY
   }
 
   #toot() {
@@ -1388,9 +1457,10 @@ export class Vehicle implements PhysicsPart {
     b[4] = rotation.y
     b[5] = rotation.z
     b[6] = rotation.w
-    b[7] = velocity.x * PACE
-    b[8] = velocity.y * PACE
-    b[9] = velocity.z * PACE
+    const shown = this.#ride ? Math.min(PACE, WAFT / Math.max(0.01, Math.hypot(velocity.x, velocity.y, velocity.z))) : PACE
+    b[7] = velocity.x * shown
+    b[8] = velocity.y * shown
+    b[9] = velocity.z * shown
     for (let i = 0; i < 4; i++) {
       const wheel = this.wheels[i]
       const s = POSE + i * 3

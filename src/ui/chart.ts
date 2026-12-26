@@ -12,6 +12,14 @@ export interface MapPoint {
   request?: PanelRequest
 }
 
+export interface MapExit {
+  id: string
+  x: number
+  z: number
+  color: string
+  label: Text
+}
+
 export interface MapRoad {
   width: number
   surface: string
@@ -47,6 +55,9 @@ export const biomeIcons: Record<BiomeId, IconName> = { lucas: 'brace', natal: 't
 
 const PIXELS = 2048
 
+export const pennant = (color: string, size: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" stroke="#110f10" stroke-linejoin="round" stroke-linecap="round"><path d="M4 23V3" stroke-width="6"/><path d="M4 3l17 5.5L4 14z" fill="${color}" stroke-width="3.4"/><path d="M4 23V3" stroke="#fafafa" stroke-width="2.6"/></svg>`
+
 function trace(context: CanvasRenderingContext2D, road: MapRoad, world: number, scale: number) {
   context.beginPath()
   road.points.forEach((point, index) => {
@@ -62,6 +73,8 @@ export class Chart {
   readonly world: WorldMap
   readonly scale: number
   places: PlaceBook | null = null
+  exits: readonly MapExit[] = []
+  beacon: MapExit | null = null
   onReady: () => void = () => {}
 
   constructor(world: WorldMap, small: boolean) {
@@ -70,6 +83,12 @@ export class Chart {
     this.scale = this.canvas.width / world.size
     this.#paint(null)
     if (world.image) void this.#load(world.image)
+  }
+
+  setExits(exits: readonly MapExit[]) {
+    this.exits = exits
+    this.beacon = null
+    this.onReady()
   }
 
   async #load(path: string) {

@@ -2,6 +2,7 @@ import '../styles/map.css'
 import { clamp } from '../../input/mapping'
 import { BIOMES } from '../../types'
 import { mapHints } from '../controls'
+import { pennant } from '../chart'
 import { drawing, h } from '../dom'
 import { icon } from '../icons'
 import { L, biomes, sections } from '../labels'
@@ -32,6 +33,11 @@ export function map(shell: Shell): View {
   }
   const list = placeList(shell)
   sheet.append(...placeMarks(shell, place, (id) => !moved && list.reveal(id)))
+  for (const exit of chart!.exits) {
+    const flag = drawing(pennant(exit.color, 19), '')
+    flag.style.cssText = `position:absolute;left:-3px;top:${exit.z / world.size < -0.46 ? -6 : -18}px;line-height:0`
+    sheet.append(h('button', { type: 'button', class: 'map-point', style: place(exit.x, exit.z), tabindex: '-1', 'aria-hidden': 'true' }, flag, h('span', { class: 'tip', style: 'bottom:22px' }, h('b', { text: t(exit.label) }))))
+  }
   for (const id of BIOMES) sheet.append(h('span', { class: 'map-name', 'aria-hidden': 'true', style: place(world.biomes[id].x, world.biomes[id].z), text: `${t(biomes[id].name)}.` }))
   sheet.append(h('i', { class: 'map-car', 'aria-hidden': 'true', style: `${place(spot.x, spot.z)};--turn:${(-spot.yaw).toFixed(3)}rad` }))
 

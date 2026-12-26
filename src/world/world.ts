@@ -22,6 +22,8 @@ import { clearLanes, runways } from '../physics/runway'
 import { Vehicle, type Spot } from '../physics/vehicle'
 import { Physics } from '../physics/world'
 import { Progress } from '../progress/progress'
+import { CLEARINGS, LAWNS } from '../shores/rules/lawns'
+import type { Shores } from '../shores/shores'
 import { BIOMES, type BiomeId, type Frame, type Portfolio, type Text, type Tier } from '../types'
 import { leafTone } from '../core/palette'
 import { PAINT } from '../terrain/maps'
@@ -90,6 +92,7 @@ export class World {
   content: Content | null = null
   weather: Weather | null = null
   wings: Wings | null = null
+  shores: Shores | null = null
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
@@ -194,7 +197,7 @@ export class World {
     const { ctx, ground, maps, layout } = engine
     const packs = [...this.regions.data.values()]
     const ramps = this.regions.points('ramp')
-    const open = runways(ramps, packs.flatMap((data) => data.clear ?? []))
+    const open = runways(ramps, [...packs.flatMap((data) => data.clear ?? []), ...CLEARINGS])
     const wild = await loadPlacements(ctx, undefined, (name, x, z) => SPECIES[name].kind === 'plant' || !open(x, z, 0.5))
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...packs.map((data) => data.plants))
     clearVerge(placed, SPECIES, layout, (x, z) => ground.height(x, z))
@@ -203,7 +206,7 @@ export class World {
     await engine.enter(plants.group, 0)
     this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
-    mow(ground, maps, layout.size, packs.flatMap((data) => data.mown ?? []))
+    mow(ground, maps, layout.size, [...packs.flatMap((data) => data.mown ?? []), ...LAWNS])
     const layer = (index: number, channel: 'r' | 'g' | 'b') => (xz: any) => maps.paint(xz, index).level(0)[channel]
     const grass = await Grass.create(ctx, {
       heightTexture: maps.height,
@@ -278,6 +281,11 @@ export class World {
     this.blast = await this.#join(Blast.create(this), 0)
   }
 
+  async #moor() {
+    const { Shores } = await import('../shores/shores')
+    this.shores = await this.#join(Shores.create(this))
+  }
+
   async #play() {
     this.progress = await this.#join(Progress.create(this))
     this.happenings = await this.#join(Happenings.create(this))
@@ -300,6 +308,7 @@ export class World {
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
       { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
       { label: { en: 'calling the dragon', pt: 'chamando o dragão' }, weight: 2, run: () => this.#soar() },
+      { label: { en: 'inflating the balloons', pt: 'enchendo os balões' }, weight: 2, run: () => this.#moor() },
       { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
       { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
       { label: { en: 'painting the sky', pt: 'pintando o céu' }, weight: 2, run: () => this.#skies(this.#first) },
