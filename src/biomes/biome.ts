@@ -2,11 +2,11 @@ import * as THREE from 'three/webgpu'
 import type { Ctx } from '../core/context'
 import type { Materials } from '../core/materials'
 import type { Rest } from '../core/rest'
+import { empty } from '../core/spend'
 import type { WorldMaps } from '../terrain/maps'
 import type { Batch } from './batch'
 import { Corral, type Slab } from './corral'
 import type { BiomeData } from './data'
-import { unload } from './fuse'
 import type { Part } from './instances'
 
 const DETAIL_REACH = 110
@@ -124,8 +124,8 @@ export class Biome {
     for (const batch of this.batches) this.group.add(batch as unknown as THREE.Object3D)
   }
 
-  release() {
+  release(renderer: THREE.WebGPURenderer) {
     this.protos.clear()
-    for (const batch of this.batches) unload(batch.geometry)
+    for (const batch of this.batches) empty(batch.geometry, renderer)
   }
 }

@@ -54,7 +54,11 @@ export class Assets {
   }
 
   gltf(path: string): Promise<GLTF> {
-    return this.#once(path, () => this.#gltf.loadAsync(assetUrl(path)))
+    return this.#once(path, async () => {
+      const gltf = await this.#gltf.loadAsync(assetUrl(path))
+      ;(gltf as { parser: unknown }).parser = null
+      return gltf
+    })
   }
 
   json<T = any>(path: string): Promise<T> {

@@ -162,10 +162,3 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
   geometry.setIndex(new THREE.BufferAttribute(index, 1))
   return { geometry, shapes }
 }
-
-export function unload(geometry: THREE.BufferGeometry) {
-  for (const attribute of [...Object.values(geometry.attributes), geometry.index]) {
-    const own = attribute as THREE.BufferAttribute | null
-    if (own?.array.length) own.array = new (own.array.constructor as new (length: number) => THREE.TypedArray)(0)
-  }
-}

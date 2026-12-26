@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, vec3, vec4 } from 'three/tsl'
 import type { Layout, Span } from '../core/layout'
 import { readPixels, type Pixels } from '../core/pixels'
+import { spend } from '../core/spend'
 import { shared, uTime, uWeights, uWind } from '../core/uniforms'
 import type { Ground } from './ground'
 
@@ -122,6 +123,7 @@ export class WorldMaps {
     this.normal.magFilter = THREE.LinearFilter
     this.normal.generateMipmaps = true
     this.normal.needsUpdate = true
+    spend(this.normal)
     this.channel = traceRiver(layout)
     for (const tunnel of layout.tunnels) this.#addTunnel(tunnel)
   }

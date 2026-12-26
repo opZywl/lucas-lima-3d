@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import page from '@shared/strokes.json'
 import { solid } from './assets'
 import { readPixels } from './pixels'
+import { spend } from './spend'
 
 const POWER: Record<string, number> = {
   brush: 0.4,
@@ -65,5 +66,6 @@ export async function loadStrokes(anisotropy: number): Promise<THREE.Texture> {
   sheet.generateMipmaps = true
   sheet.anisotropy = anisotropy
   sheet.needsUpdate = true
+  spend(sheet)
   return sheet as unknown as THREE.Texture
 }

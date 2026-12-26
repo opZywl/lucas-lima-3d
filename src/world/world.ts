@@ -221,7 +221,10 @@ export class World {
     this.content = content
     this.parts.push(content)
     this.#adopt()
-    await regions.invite((biome) => content.add(biome))
+    await regions.invite(async (biome) => {
+      await content.add(biome)
+      biome.release(ctx.renderer)
+    })
   }
 
   async #breathe() {
