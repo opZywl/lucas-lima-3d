@@ -8,6 +8,7 @@ import { COLOURS, FACTORY, patternOf, roughOf } from './palette'
 const { Fn, If, abs, attribute, diffuseColor, dot, float, floor, fract, int, length, max, min, mix, mx_noise_float: noise, normalGeometry, normalLocal, normalWorld, output, positionGeometry, positionLocal, positionView, positionWorld, sin, smoothstep, step, uniform, uniformArray, varying, vec2, vec3, vec4 } = nodes as any
 
 const LIFT = { main: 0.3, trim: 0.4, rest: 1.1, veil: [2.2, 1.7, 0.8], cloth: 0.42, cabin: 0.34 }
+const LOGO = { y: 1, z: 1.86, reach: 0.42 }
 const INSET = 0.012
 const SHY = 0.09
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
@@ -194,7 +195,8 @@ export class Coat {
         const tail = smoothstep(1.3, 1.8, at.z).mul(smoothstep(1.8, 0.7, at.y))
         const shell = near.mul(0.72).add(low.mul(0.42)).add(tail.mul(0.36))
         const wheel = smoothstep(0.3, 0.5, reach).mul(0.6).add(0.4)
-        const share = shell.mul(traits.y).add(wheel.mul(traits.z)).add(traits.w.mul(0.1)).toVar()
+        const logo = smoothstep(LOGO.reach, LOGO.reach - 0.03, length(at.xy.sub(vec2(0, LOGO.y)))).mul(step(LOGO.z, at.z))
+        const share = shell.mul(traits.y).add(wheel.mul(traits.z)).add(traits.w.mul(0.1)).mul(logo.mul(0.92).oneMinus()).toVar()
         const top = smoothstep(0.4, 0.8, face.y).mul(traits.z.oneMinus())
         const cloud = this.#cloud(at.add(vec3(0, 0, traits.z.mul(3))), simple).toVar()
         this.#film(at, face, share, top, cloud, base, cover)
