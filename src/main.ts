@@ -2,7 +2,6 @@ import { openEarly } from './audio/audio'
 import { early } from './core/early'
 import { Events } from './core/events'
 import { again, steady } from './core/net'
-import { assetUrl } from './core/url'
 import { Input } from './input/input'
 import { loadPortfolio } from './portfolio/data'
 import type { BiomeId, Tier } from './types'
@@ -15,7 +14,7 @@ const touch = matchMedia('(pointer: coarse)').matches
 const events = new Events()
 const lang = detectLang()
 const biome = query.get('biome') as BiomeId | null
-steady(globalThis, (url) => url.origin === location.origin && url.pathname.startsWith(assetUrl('')), location.href)
+steady(globalThis, (url) => url.origin === location.origin && url.pathname.startsWith(import.meta.env.BASE_URL), location.href)
 const arriving = again(() => import('./world/world'))
 void early(biome ?? 'lucas')
 setTimeout(openEarly, 60)
