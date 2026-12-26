@@ -1,6 +1,7 @@
 import type { Biome } from '../biomes/biome'
 import type { BiomeData, PointData } from '../biomes/data'
 import type { Engine } from '../core/engine'
+import { loadSolids } from '../physics/solids'
 import type { Physics } from '../physics/world'
 
 export type Guest = (biome: Biome) => void | Promise<void>
@@ -26,6 +27,7 @@ export class Regions {
       regions.data.set(data.id, data)
       physics.addStatics(data.colliders)
     }
+    physics.addStatics(await loadSolids(packs))
     return regions
   }
 

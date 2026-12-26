@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { createRig } from '../dev/fisica.rig.ts'
+import { sizeOf } from '../src/physics/shapes.ts'
 
 const within = (value, low, high, label) => assert.ok(value >= low && value <= high, `${label} ${value.toFixed(2)} is outside ${low}..${high}`)
 const folder = new URL('../public/assets/biomes/', import.meta.url)
@@ -58,4 +59,20 @@ test('the faster the hit, the farther it goes, also with long steps', async () =
     const fast = await strike(crate, 56, { dt })
     within(fast.far / slow.far, 1.5, 12, `boost against walking pace at ${Math.round(1 / dt)} frames per second`)
   }
+})
+
+test('a heavy log on its side is shoved away, the car neither climbs it nor stops', async () => {
+  const lying = { shape: 'cylinder', at: [0, 0, 0], radius: 0.33, height: 3.5, quat: [0, 0, Math.SQRT1_2, Math.SQRT1_2] }
+  const { height, width } = sizeOf([lying])
+  within(height, 0.5, 0.67, 'metres a lying log is tall')
+  within(width, 0.5, 0.67, 'metres a lying log is thick')
+  const standing = sizeOf([{ ...lying, quat: undefined }])
+  within(standing.height, 3.4, 3.6, 'metres a standing log is tall')
+  const log = { mass: 150, impact: 'wood', friction: 0.75, restitution: 0.05, parts: [lying] }
+  for (const speed of [12, 25, 40])
+    for (const yaw of [0, 0.6, 1.2]) {
+      const { kept, far } = await strike(log, speed, { yaw, seconds: 2.5 })
+      within(kept, 0.82, 1.01, `share of ${speed} m/s kept, log turned ${yaw}`)
+      within(far, 8, 200, `metres the log goes at ${speed} m/s`)
+    }
 })

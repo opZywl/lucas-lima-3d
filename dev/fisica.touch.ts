@@ -54,6 +54,14 @@ export async function drive() {
   lift('hop', 2)
   out.hop = { height: +(car.position.y - engine.ctx.ground.height(car.position.x, car.position.z)).toFixed(2), air: vehicle.airTime > 0, heard: [...heard], stillGas: input.throttle }
   await wait(700)
+  const [hopX, hopY] = middle(find(PARTS.hop))
+  press('hop', 6)
+  send(find(PARTS.hop), 'pointermove', 6, hopX - 40, hopY)
+  await wait(700)
+  out.lean = { lift: [...input.lift], hop: input.hop, degrees: Math.round(Math.asin(2 * (car.quaternion.x * car.quaternion.y + car.quaternion.z * car.quaternion.w)) * 57.3) }
+  lift('hop', 6)
+  await wait(300)
+  out.level = [...input.lift]
   vehicle.respawn({ x: 0, z: 62, yaw: 0, speed: 20 })
   const [x, y] = middle(find('.touch-steer'))
   send(find('.touch-steer'), 'pointerdown', 3, x, y)

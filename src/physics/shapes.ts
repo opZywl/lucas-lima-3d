@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { ColliderDesc } from '@dimforge/rapier3d-compat'
 import type { ImpactKind, Surface } from '../types.ts'
-import type { Quat } from './math.ts'
+import { quat, type Quat } from './math.ts'
 
 export type Rapier = typeof RAPIER
 
@@ -91,6 +91,21 @@ export const isSlender = ({ shape, half, radius = 0.5 }: ShapeSpec) => {
   return Math.max(Math.min(half[0], half[1]), Math.min(Math.max(half[0], half[1]), half[2])) < 0.22
 }
 
+export const sizeOf = (parts: DynamicPart[], measure: (part: DynamicPart) => number[] = spanOf) => {
+  const low = [Infinity, Infinity, Infinity]
+  const high = [-Infinity, -Infinity, -Infinity]
+  for (const part of parts) {
+    const size = measure(part)
+    for (let axis = 0; axis < 3; axis++) {
+      const at = part.at?.[axis] ?? 0
+      low[axis] = Math.min(low[axis], at - size[axis])
+      high[axis] = Math.max(high[axis], at + size[axis])
+    }
+  }
+  const [x, height, z] = high.map((value, axis) => value - low[axis])
+  return { height, width: Math.min(x, z), foot: low[1] }
+}
+
 export const boundsOf = (spec: ShapeSpec): [x: number, y: number, z: number, reach: number] => {
   const { shape, half, radius = 0.5, height = 1, points } = spec
   if (shape === 'box' && half) return [0, 0, 0, Math.hypot(half[0], half[1], half[2])]
@@ -114,4 +129,16 @@ export const extentOf = (spec: ShapeSpec): [number, number, number] => {
   const extent: [number, number, number] = [0.05, 0.05, 0.05]
   for (let i = 0; points && i < points.length; i++) extent[i % 3] = Math.max(extent[i % 3], Math.abs(points[i]))
   return extent
+}
+
+export const spanOf = (part: ShapeSpec & { yaw?: number; quat?: ArrayLike<number> }): [number, number, number] => {
+  const [a, b, c] = extentOf(part)
+  if (!part.quat && !part.yaw) return [a, b, c]
+  const { x, y, z, w } = rotationOf(part, quat())
+  const mix = (i: number, j: number, k: number) => Math.abs(i) * a + Math.abs(j) * b + Math.abs(k) * c
+  return [
+    mix(1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)),
+    mix(2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)),
+    mix(2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y))
+  ]
 }

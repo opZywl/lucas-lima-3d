@@ -40,6 +40,27 @@ test('only what is near the car takes part in the simulation, and it follows the
   assert.equal(statics.length, 51)
 })
 
+test('coming back to a place wakes nothing, however often, and a pile stands as it was left', async () => {
+  const { physics, vehicle, run } = await land()
+  const { dynamics } = physics
+  const pile = []
+  for (let level = 0; level < 4; level++) for (let i = 0; i < 4 - level; i++) pile.push({ ...crate(`pile${level}${i}`, 0, 0), at: [30, 0.5 + level * 1.001, (i - (3 - level) / 2) * 1.02] })
+  physics.addDynamics(pile)
+  run(0.5)
+  for (let visit = 0; visit < 4; visit++) {
+    vehicle.respawn({ x: 0, z: visit % 2 ? 0 : 300 })
+    let most = 0
+    run(0.6, () => ({}), () => {
+      most = Math.max(most, dynamics.bodies.filter((body) => body.isEnabled() && !body.isSleeping()).length)
+    })
+    assert.equal(most, 0, `things awake after visit ${visit}`)
+  }
+  for (const { id, at } of pile) {
+    const { x, y, z } = dynamics.bodies[dynamics.find(id)].translation()
+    within(Math.hypot(x - at[0], y - at[1], z - at[2]), 0, 0.005, `${id} moved`)
+  }
+})
+
 test('rays find what is far away as if nothing had been switched off', async () => {
   const { physics, statics } = await land()
   for (const { at } of statics) {

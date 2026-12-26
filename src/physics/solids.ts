@@ -1,0 +1,43 @@
+import type { BiomeData } from '../biomes/data.ts'
+import type { Surface } from '../types.ts'
+import type { StaticSpec } from './shapes.ts'
+
+export interface SolidPack {
+  stamp: number
+  rows: number[][]
+}
+
+const SURFACES: Surface[] = ['stone', 'wood', 'metal']
+const BOX = 8
+
+export const unpackSolid = (row: number[]): StaticSpec => {
+  const surface = SURFACES[row[0]]
+  if (row.length === BOX) return { shape: 'box', surface, at: [row[1] / 100, row[2] / 100, row[3] / 100], yaw: (row[4] * Math.PI) / 180, half: [row[5] / 100, row[6] / 100, row[7] / 100] }
+  const points = new Float32Array(row.length - 1)
+  for (let i = 0; i < points.length; i++) points[i] = (row[i + 1] + (i < 3 ? 0 : row[(i % 3) + 1])) / 100
+  return { shape: 'hull', surface, points }
+}
+
+const mix = (seed: number, value: unknown): number => {
+  if (typeof value === 'number') return (Math.imul(seed, 31) + Math.round(value * 100)) | 0
+  if (typeof value === 'string') {
+    for (let i = 0; i < value.length; i++) seed = (Math.imul(seed, 31) + value.charCodeAt(i)) | 0
+    return seed
+  }
+  if (Array.isArray(value)) return value.reduce(mix, mix(seed, value.length))
+  if (!value || typeof value !== 'object') return Math.imul(seed, 31) + (value ? 1 : 0)
+  return Object.entries(value).reduce((sum, [key, item]) => mix(mix(sum, key), item), seed)
+}
+
+export const stampOf = ({ instances, colliders, movers, loose, points, light }: BiomeData) => mix(7, [instances, colliders, movers, loose, points, light])
+
+export const solidsFor = (regions: BiomeData[], packs: Record<string, SolidPack>): StaticSpec[] =>
+  regions.flatMap((data) => {
+    const pack = packs[data.id]
+    if (!pack) return []
+    if (pack.stamp === stampOf(data)) return pack.rows.map(unpackSolid)
+    console.warn(`solids of ${data.id} are older than the region: node --experimental-strip-types dev/fisica.solids.mjs ${data.id} --write`)
+    return []
+  })
+
+export const loadSolids = async (regions: BiomeData[]) => solidsFor(regions, ((await import('./solids.json')) as unknown as { default: Record<string, SolidPack> }).default)

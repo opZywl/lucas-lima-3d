@@ -4,7 +4,7 @@ export interface Seat {
   front: boolean
 }
 
-export type Stance = 'low' | 'mid' | 'high'
+export type Stance = 'low' | 'side' | 'mid' | 'high'
 
 export const SEATS: Seat[] = [
   { x: -0.82, z: -1.3, front: true },
@@ -26,6 +26,7 @@ export const MIDDLE = 1.1
 
 export const LEGS: Record<Stance, { free: number; stiff: number }> = {
   low: { free: 0.265, stiff: 9.25 },
+  side: { free: 0.63, stiff: 12.8 },
   mid: { free: 0.77, stiff: 13.9 },
   high: { free: 1.35, stiff: 18.5 }
 }

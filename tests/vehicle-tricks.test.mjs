@@ -258,3 +258,25 @@ test('a wall throws it back, squashes it and tells how hard it was', async () =>
   run(12, () => ({}))
   assert.ok(vehicle.damage < hurt, 'heals slowly')
 })
+
+test('crashes at town speed only bruise it and are forgotten within seconds', async () => {
+  const { physics, vehicle, state, events, run } = await createRig({ size: 800, cell: 40 })
+  const { of } = listen(events, ['wreck'])
+  physics.addStatics([{ shape: 'box', half: [40, 5, 1], at: [0, 5, -61], surface: 'stone' }])
+  vehicle.respawn({ x: 0, z: 0 })
+  let hits = 0
+  let worst = 0
+  for (let i = 0; i < 3; i++) {
+    const before = vehicle.damage
+    run(5, () => ({ throttle: 1 }), () => vehicle.damage > before)
+    hits++
+    worst = Math.max(worst, vehicle.damage - before)
+    run(1.6, () => ({ brake: 1 }))
+  }
+  assert.equal(hits, 3)
+  within(worst, 0.08, 0.36, 'damage of one crash')
+  assert.equal(of('wreck').length, 0, 'three in a row are survived')
+  run(11, () => ({}))
+  assert.equal(vehicle.damage, 0)
+  assert.ok(upright(state) > 0.99)
+})

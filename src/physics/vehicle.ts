@@ -7,7 +7,8 @@ import { createChassis } from './chassis.ts'
 import { Damage } from './damage.ts'
 import { Drivetrain, REDLINE } from './drivetrain.ts'
 import { Escape } from './escape.ts'
-import { GROUPS } from './groups.ts'
+import { FIXED, GROUPS } from './groups.ts'
+import { Legs } from './legs.ts'
 import { approach, clamp, ease, mix, quat, slopeQuat, unit, vec, type Vec } from './math.ts'
 import { PACE } from './pace.ts'
 import { Squash } from './squash.ts'
@@ -122,6 +123,16 @@ const HULL: Hull = {
 }
 
 const TAU = Math.PI * 2
+const ALL = 0xffff
+const FLAT = 0.75
+const TILTED = 0.5
+const BRACED = 0.4
+const PATIENCE = 0.12
+const YIELD = 0.22
+const INSIST = 0.75
+const FLOP = -14
+const HOLLOW = { x: 0.8, y: 0.13, z: 1.88 }
+const HOLLOW_AT = 0.67
 const DOWN = vec(0, -1, 0)
 
 const calmly = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -141,12 +152,17 @@ export class Vehicle implements PhysicsPart {
   #body: RigidBody
   #colliders: number[]
   #shells: number[]
+  #low: number[]
+  #flat = true
+  #braced = 0
+  #ghost = false
   #frame = new BodyState()
   #tyres = new Tyres()
   #damage = new Damage()
   #squash = new Squash()
   #stunts = new Stunts()
   #escape = new Escape()
+  #legs = new Legs()
   #detach: () => void
   #deaf: () => void
   #pedals: Pedals = { pull: 0, brake: 0, hard: false, slide: 0, free: 0, grip: 1 }
@@ -154,6 +170,7 @@ export class Vehicle implements PhysicsPart {
   #after = new Float64Array(SEEN)
   #lean = quat()
   #whole = quat()
+  #turned = quat()
   #roll = 0
   #pitch = 0
   #turn = 0
@@ -180,6 +197,7 @@ export class Vehicle implements PhysicsPart {
   #lying = 0
   #home = false
   #polite = false
+  #eager = 0
   #sinks = 0
   #turns = 0
   #mercy = 0
@@ -208,16 +226,17 @@ export class Vehicle implements PhysicsPart {
   #crash: GameEvents['crash']
   #wreckage: GameEvents['wreck']
   #turtle: GameEvents['turtle'] = { seconds: 0 }
-  #slid = { seconds: 0, meters: 0, calm: 0 }
   #news = { hop: false, lift: 0, crash: false, wreck: false, turtle: false, fixed: false, lost: false, back: false }
 
   constructor(physics: Physics, state: CarState) {
     this.physics = physics
     this.state = state
-    const { body, colliders } = createChassis(physics)
+    const { body, colliders, low } = createChassis(physics)
     this.#body = body
     this.#colliders = colliders
     this.#shells = colliders.map((handle) => physics.world.colliders.get(handle)!.collisionGroups())
+    this.#low = low
+    this.#dress()
     this.#crash = { force: 0, speed: 0, position: state.position.clone() }
     this.#wreckage = { position: state.position.clone() }
     this.#detach = physics.attach(this)
@@ -290,6 +309,8 @@ export class Vehicle implements PhysicsPart {
     this.physics.focus.z = z
     this.physics.attend()
     for (const wheel of this.wheels) wheel.reset(pace / RADIUS)
+    this.#legs.rest()
+    this.#braced = 0
     this.drivetrain.reset(speed)
     this.#squash.reset()
     this.#stunts.reset()
@@ -301,7 +322,6 @@ export class Vehicle implements PhysicsPart {
     }
     this.#wreck = this.#touching = this.#loose = this.#settling = this.#honk = this.#blowing = this.#hushed = this.#immune = this.stuck = 0
     this.#blow.x = this.#blow.y = this.#blow.z = 0
-    this.#slid.seconds = this.#slid.meters = this.#slid.calm = 0
     this.#reverse = this.#resting = this.#sailing = false
     this.safe.x = x
     this.safe.y = base
@@ -376,6 +396,13 @@ export class Vehicle implements PhysicsPart {
     own.read(body)
     this.#home = false
     const { velocity: v, right, up, back, spin } = own
+    if (v.y < FLOP || (this.#braced > 0 && this.#touching > 0)) this.#braced = BRACED
+    else this.#braced -= real
+    const flat = this.#braced <= 0 && this.#wreck <= 0 && up.y > (this.#flat ? TILTED : FLAT)
+    if (flat !== this.#flat) {
+      this.#flat = flat
+      this.#dress()
+    }
     if (!(own.position.y > ABYSS && Number.isFinite(v.x + v.y + v.z + spin.x + spin.y + spin.z))) return this.#fetch()
     if (this.#sunk(own)) return
     const along = -(v.x * back.x + v.y * back.y + v.z * back.z)
@@ -390,7 +417,9 @@ export class Vehicle implements PhysicsPart {
     let grip = 0
     let firm = 0
     this.#steer(dt, pace)
+    this.#legs.step(physics, own, along, real, flat && this.#air < 0.1 && this.#wreck <= 0, body.handle)
     for (const wheel of wheels) {
+      wheel.stretch = this.#legs.reach
       wheel.probe(physics, own, body.handle)
       if (!wheel.contact) continue
       grounded++
@@ -411,9 +440,12 @@ export class Vehicle implements PhysicsPart {
       const { normal, point } = wheel
       own.hit(normal.x * push, normal.y * push, normal.z * push, point.x - own.centre.x, point.y - own.centre.y, point.z - own.centre.z)
     }
-    const block = physics.walkers.count && this.#wreck <= 0 ? physics.walkers.brace(own, along, MASS) : 0
-    this.#polite = Math.abs(block) > 0.2
-    if (block * this.#pedals.pull > 0) this.#pedals.pull *= 1 - Math.abs(block)
+    const manners = input.boost ? 0 : 1 - unit((this.#eager - PATIENCE) / YIELD)
+    const block = physics.walkers.count && this.#wreck <= 0 ? physics.walkers.brace(own, along, MASS * manners) : 0
+    const facing = Math.abs(block) > 0.2 && block * this.#pedals.pull > 0
+    this.#eager = facing && Math.max(input.throttle, input.brake) > INSIST ? Math.min(PATIENCE + YIELD, this.#eager + real) : Math.max(0, this.#eager - real)
+    this.#polite = Math.abs(block) * manners > 0.2
+    if (block * this.#pedals.pull > 0) this.#pedals.pull *= 1 - Math.abs(block) * manners
     if (grounded) {
       const x = v.x
       const z = v.z
@@ -443,7 +475,8 @@ export class Vehicle implements PhysicsPart {
       this.#fly(own, dt)
     }
     this.#swim(own, dt, grounded, along)
-    this.#stunts.step(own, grounded, dt)
+    if (this.#wreck > 0) this.#stunts.reset()
+    else this.#stunts.step(own, grounded, dt)
     this.#mercy = Math.max(0, this.#mercy - real)
     this.#right(own, real)
     this.#free(own, real, grounded, pace * PACE)
@@ -513,7 +546,6 @@ export class Vehicle implements PhysicsPart {
     this.#damage.heal(dt)
     this.#immune = Math.max(0, this.#immune - dt)
     this.#hushed = Math.max(0, this.#hushed - dt)
-    this.#sliding(dt)
     this.#stranded(dt)
     this.#tell(dt)
   }
@@ -537,11 +569,13 @@ export class Vehicle implements PhysicsPart {
     const free = this.#wreck <= 0
     const hop = free && Number(input.hop) > 0.5
     this.#honk = Math.max(0, this.#honk - real)
+    const [a, b, c, d] = input.lift
+    const lifted = a > 0.5 === c > 0.5 && b > 0.5 === d > 0.5 && a > 0.5 !== b > 0.5 ? 'side' : 'mid'
     let raised = 0
     for (let i = 0; i < 4; i++) {
       const up = free && input.lift[i] > 0.5
       if (up) raised++
-      wheels[i].stance = hop ? 'high' : up || (this.#honk > 0 && this.#honked === i) ? 'mid' : 'low'
+      wheels[i].stance = hop ? 'high' : up ? lifted : this.#honk > 0 && this.#honked === i ? 'mid' : 'low'
     }
     if (hop && !this.#hopping) {
       this.#leaping = this.#wet > 0.3
@@ -642,7 +676,7 @@ export class Vehicle implements PhysicsPart {
     const dive = back.x * n.x + back.y * n.y + back.z * n.z
     const deep = mix(DIVE, PLUNGE, unit((this.#charge - 8) / 5))
     if (this.#held && pace > 3 && dive < Math.sin(deep)) {
-      const nod = NOD * unit(pace / 9) * dt
+      const nod = NOD * unit((pace - 2.4) / 8) * dt
       spin.x -= right.x * nod
       spin.y -= right.y * nod
       spin.z -= right.z * nod
@@ -868,7 +902,7 @@ export class Vehicle implements PhysicsPart {
       this.#over = this.#lying = 0
       return
     }
-    const wait = this.#turns ? RETRY : TURTLE
+    const wait = this.#turns || this.#escape.leaps ? RETRY : TURTLE
     const held = Number(this.input.handbrake) > 0.5
     this.#lying += real
     this.#over += this.#drive > 0.5 ? real * 1.4 : real
@@ -1077,6 +1111,7 @@ export class Vehicle implements PhysicsPart {
     if (size > SHOVE) this.#restrain(body, now)
     const blow = this.#blow
     if (size > HIT_FROM) {
+      if (this.#flat && this.#braced <= 0 && x * x + z * z > y * y) this.#brace(body)
       if (this.#blowing <= 0) {
         this.#blowing = HIT_WINDOW
         this.#blown = Math.sqrt(expected.x * expected.x + expected.y * expected.y + expected.z * expected.z) * PACE
@@ -1092,6 +1127,16 @@ export class Vehicle implements PhysicsPart {
     if (this.#blowing <= 0) return
     this.#blowing -= real
     if (this.#blowing <= 0) this.#hit(body)
+  }
+
+  #brace(body: RigidBody) {
+    const { x, y, z } = body.translation(this.#point)
+    const { up } = this.#frame
+    const at = this.#point
+    at.x = x + up.x * HOLLOW_AT
+    at.y = y + up.y * HOLLOW_AT
+    at.z = z + up.z * HOLLOW_AT
+    if (!this.physics.occupied(at, body.rotation(this.#turned), HOLLOW)) this.#braced = BRACED
   }
 
   #restrain(body: RigidBody, now: Vec) {
@@ -1148,13 +1193,13 @@ export class Vehicle implements PhysicsPart {
     const reach = Math.min(HALF.x / Math.max(1e-3, Math.abs(x)), HALF.y / Math.max(1e-3, Math.abs(y)), HALF.z / Math.max(1e-3, Math.abs(z)))
     const force = Math.min(6, hard * 0.2)
     this.#squash.press(Math.abs(y) * force * 0.8, Math.abs(z) * force, Math.abs(x) * force)
-    if (this.#hushed <= 0) {
+    if (this.#hushed <= 0 && this.#wreck <= 0) {
       this.#hushed = 0.28
       this.#crash.force = unit((hard - 4) / 34)
       this.#crash.speed = this.#blown
       own.toWorld(x * reach, MIDDLE + y * reach, z * reach, this.#crash.position as Vec)
       this.#news.crash = true
-      if (flat * PACE > 9 && this.#wreck <= 0) {
+      if (flat * PACE > 9) {
         const pop = Math.min(2.5, flat * 0.13)
         const nose = clamp(z * flat * 0.13, -1.7, 1.7)
         v.y = Math.max(v.y, 0) + pop
@@ -1169,9 +1214,17 @@ export class Vehicle implements PhysicsPart {
   }
 
   #haunt(ghost: boolean) {
+    this.#ghost = ghost
+    this.#dress()
+  }
+
+  #dress() {
     const { colliders } = this.physics.world
     this.#colliders.forEach((handle, i) => {
-      if (this.#shells[i] !== GROUPS.belly) colliders.get(handle)?.setCollisionGroups(ghost ? GROUPS.ghost : this.#shells[i])
+      const shell = this.#shells[i]
+      if (shell === GROUPS.belly) return
+      const meets = (this.#ghost ? FIXED : ALL) & (this.#flat && this.#low.includes(i) ? ALL ^ FIXED : ALL)
+      colliders.get(handle)?.setCollisionGroups(((shell & ~ALL) | (shell & meets)) >>> 0)
     })
   }
 
@@ -1241,23 +1294,6 @@ export class Vehicle implements PhysicsPart {
     lean.y = -Math.sin(p) * Math.sin(r)
     lean.z = Math.cos(p) * Math.sin(r)
     lean.w = Math.cos(p) * Math.cos(r)
-  }
-
-  #sliding(dt: number) {
-    const slid = this.#slid
-    const speed = this.state.speed
-    const sideways = Math.abs(this.drift)
-    const good = this.#air === 0 && this.#wreck <= 0 && speed > 7 && sideways > 0.3 && sideways < 1.9
-    if (good) {
-      slid.seconds += dt
-      slid.meters += speed * dt
-      slid.calm = 0
-      return
-    }
-    if (!slid.seconds) return
-    slid.calm += dt
-    if (slid.calm < 0.25) return
-    slid.seconds = slid.meters = slid.calm = 0
   }
 
   #stranded(dt: number) {

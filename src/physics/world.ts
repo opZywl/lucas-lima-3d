@@ -1,15 +1,15 @@
-import type { Collider, EventQueue, RayColliderIntersection, World } from '@dimforge/rapier3d-compat'
+import type { Collider, Cuboid, EventQueue, RayColliderIntersection, World } from '@dimforge/rapier3d-compat'
 import type { Events } from '../core/events.ts'
 import type { GameEvents, Ground, ImpactKind, Surface } from '../types.ts'
 import { Dynamics, type SyncTarget } from './dynamics.ts'
 import { loadRapier, stepWorld } from './engine.ts'
 import { GROUPS, RAYS, SLENDER, STATIC, TERRAIN, type RayFilter } from './groups.ts'
 import { Impacts } from './impacts.ts'
-import { quat, turnBy, unit, vec, type Vec } from './math.ts'
+import { quat, turnBy, unit, vec, type Quat, type Vec } from './math.ts'
 import { PACE } from './pace.ts'
 import { Scope } from './scope.ts'
 import { boundsOf, describeShape, isSlender, rotationOf, type DynamicSpec, type Rapier, type StaticSpec } from './shapes.ts'
-import { SURFACES } from './surfaces.ts'
+import { BOUNCE, FLOOR, SURFACES } from './surfaces.ts'
 import { Walkers } from './walkers.ts'
 import { Water, type Flow, type Waves } from './water.ts'
 
@@ -27,6 +27,7 @@ const LAZY = 1 / 45
 const BRISK = 1 / 54
 const NUDGE = 0.004
 const GLANCE = 1e-6
+const BESIDE = 5
 const ORIGIN = [0, 0, 0]
 const FIXED = STATIC | SLENDER
 
@@ -76,6 +77,7 @@ export class Physics {
   #queue: EventQueue
   #bank = 0
   #coarse = false
+  #sweeping = true
   #debt = 0
   #lag = 1 / 60
   #stale = false
@@ -90,6 +92,7 @@ export class Physics {
   #hit: RayHit = { distance: 0, point: vec(), normal: vec(0, 1, 0), surface: 'asphalt', dynamic: -1, collider: -1 }
   #splash: GameEvents['splash']
   #way = vec()
+  #room: Cuboid
   #aside = vec()
 
   static async create(options: PhysicsOptions): Promise<Physics> {
@@ -98,12 +101,13 @@ export class Physics {
 
   constructor(R: Rapier, { ground, events }: PhysicsOptions) {
     this.R = R
+    this.#room = new R.Cuboid(1, 1, 1)
     this.ground = ground
     this.events = events
     this.world = new R.World({ x: 0, y: -9.81, z: 0 })
     this.water = new Water(ground)
-    this.walkers = new Walkers(R, this.world, this.focus)
     this.dynamics = new Dynamics(R, this.world, ground, this.focus)
+    this.walkers = new Walkers(R, this.world, this.focus, this.dynamics)
     this.scope = new Scope(this.dynamics)
     const blank = () => ground.normal(0, 0).clone().set(0, 0, 0)
     this.#splash = { force: 0, position: blank() }
@@ -117,7 +121,8 @@ export class Physics {
         massOf: (index) => this.dynamics.masses[index],
         nameOf: (index) => this.dynamics.kinds[index],
         dozing: (index) => this.dynamics.dozing(index),
-        struck: (index, time) => this.dynamics.toss(index, time)
+        struck: (index, time) => this.dynamics.toss(index, time),
+        leaned: (first, second) => this.dynamics.lean(first, second)
       },
       blank()
     )
@@ -142,10 +147,12 @@ export class Physics {
     this.#bank = Math.max(0, this.#bank - steps * step)
     this.steps = steps
     this.walkers.drive(steps * sim)
+    const beside = steps > 0 && this.dynamics.rests(this.focus.x, this.focus.z, BESIDE)
     for (let i = 0; i < steps; i++) {
       this.water.time = this.time
       for (const part of this.#parts) part.before?.(sim)
       this.dynamics.scan()
+      this.#sweep(beside || this.dynamics.stirring)
       if (i === steps - 1) this.dynamics.prepare(i > 0)
       this.dynamics.float(this.water, sim, this.splash)
       stepWorld(this.world, this.#queue)
@@ -186,9 +193,11 @@ export class Physics {
     for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) turned[column * rows + row] = heights[row * columns + column]
     this.#terrain = world.createCollider(
       R.ColliderDesc.heightfield(rows - 1, columns - 1, turned, { x: sizeX, y: 1, z: sizeZ }, R.HeightFieldFlags.FIX_INTERNAL_EDGES)
-        .setFriction(0.75)
+        .setFriction(FLOOR)
+        .setRestitution(BOUNCE)
         .setCollisionGroups(GROUPS.terrain)
     )
+    this.#terrain.clearShapeCache()
   }
 
   addStatics(list: StaticSpec[]): number[] {
@@ -202,12 +211,13 @@ export class Physics {
         .setTranslation(at[0], at[1], at[2])
         .setRotation(rotationOf(spec, turn))
         .setFriction(spec.friction ?? feel.friction)
-        .setRestitution(spec.restitution ?? 0)
+        .setRestitution(spec.restitution ?? BOUNCE)
         .setCollisionGroups((spec.slender ?? isSlender(spec)) ? GROUPS.slender : GROUPS.static)
       if (spec.surface === 'ice') desc.setFrictionCombineRule(R.CoefficientCombineRule.Min)
       const collider = world.createCollider(desc)
       const [bx, by, bz, reach] = boundsOf(spec)
       const middle = turnBy(vec(bx, by, bz), turn, vec())
+      collider.clearShapeCache()
       this.scope.add(collider, at[0] + middle.x, at[2] + middle.z, reach)
       this.#surfaces.set(collider.handle, spec.surface)
       return collider.handle
@@ -324,6 +334,14 @@ export class Physics {
     return hit
   }
 
+  occupied(at: Vec, turn: Quat, half: Vec) {
+    const room = this.#room
+    room.halfExtents.x = half.x
+    room.halfExtents.y = half.y
+    room.halfExtents.z = half.z
+    return this.world.intersectionWithShape(at, turn, room, undefined, RAYS.fixed) !== null
+  }
+
   clearance(from: Vec, to: Vec, filter: RayFilter = 'camera') {
     const way = this.#way
     way.x = to.x - from.x
@@ -367,6 +385,12 @@ export class Physics {
     this.#parts.length = 0
     this.#queue.free()
     this.world.free()
+  }
+
+  #sweep(on: boolean) {
+    if (on === this.#sweeping) return
+    this.#sweeping = on
+    this.world.integrationParameters.maxCcdSubsteps = on ? 1 : 0
   }
 
   #refresh() {

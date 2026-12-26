@@ -17,6 +17,12 @@ export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const approach = (value: number, target: number, step: number) => (value < target ? Math.min(value + step, target) : Math.max(value - step, target))
 export const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 
+export const grow = <T extends Float32Array | Uint32Array | Uint8Array | Int32Array>(old: T, size: number): T => {
+  const next = new (old.constructor as any)(size) as T
+  next.set(old as any)
+  return next
+}
+
 export const turnBy = (v: Vec, q: Quat, out: Vec) => {
   const x = 2 * (q.y * v.z - q.z * v.y)
   const y = 2 * (q.z * v.x - q.x * v.z)

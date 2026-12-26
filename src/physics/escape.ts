@@ -79,7 +79,7 @@ export class Escape {
       return 'none'
     }
     if (!way) return 'none'
-    this.#pushing += dt
+    if (!(flat && pace > PACE)) this.#pushing += dt
     this.#hanging = wheels < 3 && (wheels > 0 || touching) ? this.#hanging + dt : 0
     this.#tilted = up < LEVEL ? this.#tilted + dt * (up < STEEP ? 2 : 1) : 0
     const haste = this.leaps ? AGAIN : 1

@@ -3,8 +3,10 @@ import { gunzipSync } from 'node:zlib'
 import { Vector3 } from 'three'
 import { Events } from '../src/core/events.ts'
 import { Vehicle } from '../src/physics/vehicle.ts'
+import { solidsFor } from '../src/physics/solids.ts'
 import { Physics, type DynamicSpec, type StaticSpec } from '../src/physics/world.ts'
 import type { Ground, Surface } from '../src/types.ts'
+import type { BiomeData } from '../src/biomes/data.ts'
 import { createCarState } from './fisica.rig.ts'
 
 const root = new URL('../', import.meta.url)
@@ -46,6 +48,21 @@ const decode = () => {
   return heights
 }
 
+const heightOf = (heights: Float32Array) => {
+  const n = layout.samples
+  return (x: number, z: number) => {
+    const px = x + HALF
+    const pz = z + HALF
+    if (!(px >= 0 && pz >= 0 && px < n - 1 && pz < n - 1)) return layout.height.min
+    const ix = Math.floor(px)
+    const iz = Math.floor(pz)
+    const fx = px - ix
+    const fz = pz - iz
+    const at = iz * n + ix
+    return (heights[at] * (1 - fx) + heights[at + 1] * fx) * (1 - fz) + (heights[at + n] * (1 - fx) + heights[at + n + 1] * fx) * fz
+  }
+}
+
 const grown = (parts: any[], scale: number) =>
   parts.map((part) => ({
     ...part,
@@ -59,10 +76,11 @@ const grown = (parts: any[], scale: number) =>
 export interface IslandOptions {
   regions?: string[]
   loose?: boolean
+  solids?: boolean
   surface?: (x: number, z: number) => Surface | null
 }
 
-export const createIsland = async ({ regions = REGIONS, loose = false, surface }: IslandOptions = {}) => {
+export const createIsland = async ({ regions = REGIONS, loose = false, solids = true, surface }: IslandOptions = {}) => {
   const heights = decode()
   const n = layout.samples
   const water = new Float32Array(CELLS * CELLS).fill(DRY)
@@ -79,17 +97,7 @@ export const createIsland = async ({ regions = REGIONS, loose = false, surface }
     const j = Math.floor((z + HALF) / 2)
     return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i
   }
-  const height = (x: number, z: number) => {
-    const px = x + HALF
-    const pz = z + HALF
-    if (!(px >= 0 && pz >= 0 && px < n - 1 && pz < n - 1)) return layout.height.min
-    const ix = Math.floor(px)
-    const iz = Math.floor(pz)
-    const fx = px - ix
-    const fz = pz - iz
-    const at = iz * n + ix
-    return (heights[at] * (1 - fx) + heights[at + 1] * fx) * (1 - fz) + (heights[at + n] * (1 - fx) + heights[at + n + 1] * fx) * fz
-  }
+  const height = heightOf(heights)
   const ground: Ground = {
     height,
     normal: (x, z, out = new Vector3() as never) => out.set(height(x - 0.6, z) - height(x + 0.6, z), 1.2, height(x, z - 0.6) - height(x, z + 0.6)).normalize(),
@@ -110,10 +118,12 @@ export const createIsland = async ({ regions = REGIONS, loose = false, surface }
   const physics = await Physics.create({ ground, events })
   physics.setTerrain({ heights, columns: n, rows: n, sizeX: 1024, sizeZ: 1024 })
   const statics: StaticSpec[] = []
+  const packs: BiomeData[] = []
   for (const id of regions) {
     const path = new URL(`public/assets/biomes/${id}.json`, root)
     if (!existsSync(path)) continue
     const data = JSON.parse(readFileSync(path).toString())
+    packs.push(data)
     statics.push(...(data.colliders ?? []))
     if (!loose) continue
     for (const [name, body] of Object.entries<any>(data.bodies ?? {})) {
@@ -128,6 +138,7 @@ export const createIsland = async ({ regions = REGIONS, loose = false, surface }
       )
     }
   }
+  if (solids) statics.push(...solidsFor(packs, JSON.parse(file('src/physics/solids.json').toString())))
   physics.addStatics(statics)
   const state = createCarState()
   const vehicle = new Vehicle(physics, state)

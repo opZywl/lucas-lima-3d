@@ -136,6 +136,37 @@ test('objects sync into instance matrices, only when they moved', async () => {
   assert.equal(target.matrices[14], 0)
 })
 
+test('sync never misses anything that moved, whatever the order of events', async () => {
+  const { physics, run } = await world()
+  let seed = 5
+  const dice = (sides) => Math.floor(((seed = (seed * 16807) % 2147483647) / 2147483647) * sides)
+  const box = (i) => ({ id: `box-${i}`, shape: 'box', half: [0.4, 0.4, 0.4], at: [(i % 10) * 3, 0.4, Math.floor(i / 10) * 3], mass: 10, impact: 'wood', sleeping: true })
+  const targets = []
+  const add = (count) => {
+    const handles = physics.addDynamics(Array.from({ length: count }, (_, i) => box(physics.dynamics.count + i)))
+    targets.push({ handles, positions: new Float32Array(count * 3) })
+  }
+  add(40)
+  add(7)
+  targets.push({ handles: [3, 44, 12, 9], positions: new Float32Array(12) })
+  for (let round = 0; round < 160; round++) {
+    const at = dice(physics.dynamics.count)
+    const what = dice(5)
+    if (what === 0) physics.kick(`box-${at}`, dice(60) - 30, 40, dice(60) - 30)
+    if (what === 1) physics.reset(at)
+    if (what === 2 && physics.dynamics.count < 90) add(1 + dice(5))
+    if (what === 3) physics.reset(dice(physics.dynamics.count))
+    if (what !== 4) run(1 / 60)
+    for (const target of targets) {
+      if (dice(3) === 0) continue
+      physics.sync(target)
+      const fresh = { handles: target.handles, positions: new Float32Array(target.positions.length) }
+      physics.sync(fresh)
+      assert.deepEqual([...target.positions], [...fresh.positions], `round ${round}`)
+    }
+  }
+})
+
 test('objects can be found, kicked, put back one by one, all together or when far', async () => {
   const { physics, run } = await world()
   const specs = [0, 1, 2, 3].map((i) => ({ id: `can-${i}`, shape: 'cylinder', radius: 0.3, height: 0.9, at: [i * 5 - 40, 0.45, 40], mass: 5, impact: 'metal' }))
@@ -240,6 +271,40 @@ test('people nudge light things and leave heavy ones', async () => {
   const spot = at(0, 0, 0)
   assert.ok(physics.positionOf('ball', spot).z < -3)
   assert.equal(physics.positionOf('safe', spot).z, -2)
+})
+
+test('people only have a body while something loose is near, and it stops a fast ball', async () => {
+  for (const fps of [30, 75, 144]) {
+    const { physics } = await world()
+    physics.addDynamics([{ id: 'ball', shape: 'ball', radius: 0.3, at: [0, 0.3, 12], mass: 4, impact: 'ball' }])
+    physics.addWalkers(3)
+    const run = (seconds, each = () => {}) => {
+      for (let i = 0; i < seconds * fps; i++) {
+        for (const k of [0, 1, 2]) physics.setWalker(k, k * 9 - 9, 0, -10)
+        physics.update(1 / fps)
+        each()
+      }
+    }
+    run(1)
+    assert.equal(physics.walkers.solid, 0, `${fps} fps: nobody has a body while the ball sleeps`)
+    const spot = at(0, 0, 0)
+    let least = 9
+    let most = 0
+    physics.kick('ball', 0, 0, -4 * 24)
+    run(4, () => {
+      least = Math.min(least, physics.positionOf('ball', spot).z)
+      most = Math.max(most, physics.walkers.solid)
+    })
+    within(least, -9.9, -9, `${fps} fps: the ball turns back at the person`)
+    assert.equal(most, 1, `${fps} fps: only the person near the ball`)
+    run(4)
+    let stirred = 0
+    run(6, () => (stirred = Math.max(stirred, physics.dynamics.awake)))
+    assert.equal(stirred, 0, `${fps} fps: the ball sleeps at the feet of the person`)
+    physics.kick('ball', 0, 0, 4 * 24)
+    run(8)
+    assert.equal(physics.walkers.solid, 0, `${fps} fps: and nobody has a body once the ball is gone`)
+  }
 })
 
 test('the car stops softly for somebody at low speed, forwards and backwards', async () => {

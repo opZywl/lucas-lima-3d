@@ -10,6 +10,7 @@ const PROBES = [0, 0.27, -0.27].map((along) => ({ along, arch: Math.sqrt(RADIUS 
 const STEEP = 0.3
 const SINK = 4.4
 const RISE = 1.9
+const REIN = 7.9
 const SOFT = 0.1
 const STOP = 70
 const MOST = 46
@@ -30,6 +31,7 @@ export class Wheel {
   forward = 0
   sideways = 0
   running = 0
+  stretch = 0
   sliding = 0
   point = vec()
   normal = vec(0, 1, 0)
@@ -48,7 +50,8 @@ export class Wheel {
   probe(physics: Physics, state: BodyState, ignore: number) {
     const { right, up, back } = state
     const { normal, point } = this
-    const { free, stiff } = LEGS[this.stance]
+    const { stiff } = LEGS[this.stance]
+    const free = this.#free()
     const sin = Math.sin(this.steer)
     const cos = Math.cos(this.steer)
     const hx = -right.x * sin - back.x * cos
@@ -119,18 +122,21 @@ export class Wheel {
     const rate = -(this.velocity.x * normal.x + this.velocity.y * normal.y + this.velocity.z * normal.z) / facing
     const over = -this.drop - SOFT
     const stop = over > 0 ? STOP * over : 0
-    this.load = MASS * Math.min(MOST, Math.max(0, (stiff * (free - this.drop)) / facing + rate * (rate > 0 ? SINK : RISE) + stop)) * (length < BURIED ? 0.25 + (length / BURIED) * 0.75 : 1)
+    this.load = MASS * Math.min(MOST, Math.max(0, (stiff * (free - this.drop)) / facing + rate * (rate > 0 ? SINK : over > 0 ? REIN : RISE) + stop)) * (length < BURIED ? 0.25 + (length / BURIED) * 0.75 : 1)
   }
 
   hang(step: number) {
     if (this.contact) return
-    const { free } = LEGS[this.stance]
-    this.drop += (free - this.drop) * (1 - Math.exp(-step * 20))
+    this.drop += (this.#free() - this.drop) * (1 - Math.exp(-step * 20))
+  }
+
+  #free() {
+    return Math.max(LEGS[this.stance].free, LEGS.low.free + this.stretch)
   }
 
   reset(turn = 0) {
     this.stance = 'low'
-    this.angle = this.steer = this.drop = this.load = this.slip = this.forward = this.sideways = this.running = this.sliding = 0
+    this.angle = this.steer = this.drop = this.load = this.slip = this.forward = this.sideways = this.running = this.sliding = this.stretch = 0
     this.whirl = turn
     this.contact = false
     this.dynamic = -1

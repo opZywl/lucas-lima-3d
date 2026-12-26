@@ -1,7 +1,7 @@
 import type { RigidBody, World } from '@dimforge/rapier3d-compat'
 import type { BodyState } from './body.ts'
 import { GROUPS } from './groups.ts'
-import { unit, vec, type Vec } from './math.ts'
+import { grow, unit, vec, type Vec } from './math.ts'
 import { PACE } from './pace.ts'
 import type { Rapier } from './shapes.ts'
 
@@ -16,40 +16,53 @@ const CAR_HALF_X = 0.9
 const CAR_HALF_Z = 2.08
 const LATE_BRAKE = 12
 const HARD_BRAKE = 70
+const ARM = 3
+const TURNS = 12
+const STANDING = 0.002
+const STILL = 1e-4
+const FEET = 0.4
+
+export interface Company {
+  stirs(x: number, z: number, margin: number): boolean
+  rests(x: number, z: number, margin: number): boolean
+}
 
 export class Walkers {
   count = 0
+  solid = 0
   pressed = new Float32Array(0)
   #R: Rapier
   #world: World
   #focus: Vec
+  #company: Company
   #bodies: RigidBody[] = []
   #goal = new Float32Array(0)
   #here = new Float32Array(0)
   #active = new Uint8Array(0)
+  #solid = new Uint8Array(0)
+  #beside = new Uint8Array(0)
+  #moves = new Uint8Array(0)
+  #turn = 0
   #v = vec()
 
-  constructor(R: Rapier, world: World, focus: Vec) {
+  constructor(R: Rapier, world: World, focus: Vec, company: Company) {
     this.#R = R
     this.#world = world
     this.#focus = focus
+    this.#company = company
   }
 
   add(count: number) {
     const R = this.#R
     const first = this.count
     this.count += count
-    const widen = (old: Float32Array, size: number) => {
-      const next = new Float32Array(size)
-      next.set(old)
-      return next
-    }
-    this.#goal = widen(this.#goal, this.count * 3)
-    this.#here = widen(this.#here, this.count * 3)
-    this.pressed = widen(this.pressed, this.count)
-    const active = new Uint8Array(this.count)
-    active.set(this.#active)
-    this.#active = active
+    this.#goal = grow(this.#goal, this.count * 3)
+    this.#here = grow(this.#here, this.count * 3)
+    this.pressed = grow(this.pressed, this.count)
+    this.#active = grow(this.#active, this.count)
+    this.#solid = grow(this.#solid, this.count)
+    this.#beside = grow(this.#beside, this.count)
+    this.#moves = grow(this.#moves, this.count)
     for (let i = first; i < this.count; i++) {
       this.#goal[i * 3 + 1] = this.#here[i * 3 + 1] = -500
       const body = this.#world.createRigidBody(R.RigidBodyDesc.kinematicVelocityBased().setTranslation(0, -500, 0).setEnabled(false))
@@ -67,41 +80,47 @@ export class Walkers {
 
   drive(span: number) {
     if (span <= 0) return
+    this.#turn = (this.#turn + 1) % TURNS
+    this.solid = 0
     for (let i = 0; i < this.count; i++) {
       const s = i * 3
       const x = this.#goal[s]
       const y = this.#goal[s + 1]
       const z = this.#goal[s + 2]
-      const near = Math.abs(x - this.#focus.x) < NEAR && Math.abs(z - this.#focus.z) < NEAR && y > -400
-      const body = this.#bodies[i]
-      const v = this.#v
-      if (!near) {
-        if (this.#active[i]) body.setEnabled(false)
-        this.#active[i] = 0
-        this.pressed[i] = 0
-        this.#store(s, x, y, z)
-        continue
-      }
       const dx = x - this.#here[s]
       const dy = y - this.#here[s + 1]
       const dz = z - this.#here[s + 2]
-      const jump = dx * dx + dy * dy + dz * dz > (SPRINT * span) ** 2 + 0.25
-      if (!this.#active[i] || jump) {
-        if (!this.#active[i]) body.setEnabled(true)
-        this.#active[i] = 1
+      this.#here[s] = x
+      this.#here[s + 1] = y
+      this.#here[s + 2] = z
+      const near = Math.abs(x - this.#focus.x) < NEAR && Math.abs(z - this.#focus.z) < NEAR && y > -400
+      this.#active[i] = near ? 1 : 0
+      if (!near) this.pressed[i] = 0
+      const body = this.#bodies[i]
+      if (!near || !this.#meets(i, x, z, Math.abs(dx) + Math.abs(dz))) {
+        if (this.#solid[i]) body.setEnabled(false)
+        this.#solid[i] = this.#moves[i] = 0
+        continue
+      }
+      this.solid++
+      const v = this.#v
+      const fresh = !this.#solid[i]
+      if (fresh || dx * dx + dy * dy + dz * dz > (SPRINT * span) ** 2 + 0.25) {
+        if (fresh) body.setEnabled(true)
+        this.#solid[i] = this.#moves[i] = 1
         v.x = x
         v.y = y + FOOT
         v.z = z
         body.setTranslation(v, true)
         v.x = v.y = v.z = 0
-        body.setLinvel(v, true)
       } else {
         v.x = dx / span
         v.y = dy / span
         v.z = dz / span
-        body.setLinvel(v, true)
       }
-      this.#store(s, x, y, z)
+      const moves = Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > STILL
+      if (moves || this.#moves[i]) body.setLinvel(v, moves)
+      this.#moves[i] = moves ? 1 : 0
     }
   }
 
@@ -142,9 +161,10 @@ export class Walkers {
     this.pressed.fill(0)
   }
 
-  #store(s: number, x: number, y: number, z: number) {
-    this.#here[s] = x
-    this.#here[s + 1] = y
-    this.#here[s + 2] = z
+  #meets(i: number, x: number, z: number, pace: number) {
+    const company = this.#company
+    if (i % TURNS === this.#turn) this.#beside[i] = pace > STANDING && company.rests(x, z, FEET + Math.min(pace, 0.1) * TURNS * 1.5) ? 1 : 0
+    if (this.#beside[i] || company.stirs(x, z, ARM)) return true
+    return this.#solid[i] > 0 && company.rests(x, z, FEET)
   }
 }

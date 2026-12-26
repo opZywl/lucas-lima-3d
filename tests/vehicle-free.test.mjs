@@ -148,3 +148,20 @@ test('after a journey a wreck never sends it back to the region it came from', a
   within(Math.hypot(state.position.x - 400, state.position.z + 300), 0, 40, 'metres from the place of the wreck')
   within(upright(state), 0.98, 1, 'upright again')
 })
+
+test('a person in front holds the car for a moment, never for good', async () => {
+  const { physics, vehicle, state, run } = await createRig({ size: 300, cell: 5 })
+  physics.addWalkers(1)
+  for (const [input, side, most] of [[{ throttle: 1 }, -1, 0.7], [{ throttle: 1, boost: true }, -1, 0.3], [{ brake: 1 }, 1, 0.7]]) {
+    vehicle.respawn({ x: 0, z: 0 })
+    physics.setWalker(0, 0, 0, 2.6 * side)
+    run(1.2, () => ({}))
+    within(Math.abs(state.position.z), 0, 0.02, 'metres while nobody touches the pedals')
+    const time = run(4, () => input, () => state.position.z * side > 0.5)
+    within(time, 0, most, 'seconds until it moves')
+  }
+  vehicle.respawn({ x: 0, z: 0, speed: 5 })
+  physics.setWalker(0, 0, 0, -7)
+  run(3, () => ({}))
+  assert.ok(state.position.z > -5, 'rolling without pedals it stops before the person')
+})

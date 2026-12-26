@@ -1,6 +1,7 @@
 import type { Collider, EventQueue, TempContactForceEvent, TempContactManifold, World } from '@dimforge/rapier3d-compat'
 import type { Events } from '../core/events.ts'
 import type { GameEvents, ImpactKind } from '../types.ts'
+import { felt } from './felt.ts'
 import { quat, turnBy, unit, vec } from './math.ts'
 import { PACE } from './pace.ts'
 
@@ -9,6 +10,8 @@ const REST = 0.14
 const CAR = -1
 const FULL_BLOW = 18
 const TOUCHING = 0.05
+const TAP = 0.12
+const HEFT = 3
 
 export interface ImpactSource {
   dynamicOf(collider: number): number | undefined
@@ -18,6 +21,7 @@ export interface ImpactSource {
   nameOf(index: number): ImpactKind
   dozing(index: number): boolean
   struck(index: number, time: number): void
+  leaned(first: number, second: number): void
 }
 
 interface Slot {
@@ -27,6 +31,7 @@ interface Slot {
   y: number
   z: number
   owner: number
+  felt: number
 }
 
 export class Impacts {
@@ -34,7 +39,7 @@ export class Impacts {
   #world: World
   #events: Events
   #source: ImpactSource
-  #slots: Slot[] = Array.from({ length: SLOTS }, () => ({ kind: 'soft', force: 0, x: 0, y: 0, z: 0, owner: 0 }))
+  #slots: Slot[] = Array.from({ length: SLOTS }, () => ({ kind: 'soft', force: 0, x: 0, y: 0, z: 0, owner: 0, felt: 0 }))
   #last = new Map<number, number>()
   #payload: GameEvents['impact']
   #time = 0
@@ -56,17 +61,21 @@ export class Impacts {
     queue.drainContactForceEvents(this.#take)
   }
 
-  strike(kind: ImpactKind, force: number, x: number, y: number, z: number, owner = CAR) {
+  strike(kind: ImpactKind, force: number, x: number, y: number, z: number, owner = CAR, share = 1) {
     if (force < 0.02) return
     let weakest = this.#slots[0]
+    let known = false
     for (const slot of this.#slots) {
       if (slot.force > 0 && slot.owner === owner) {
         weakest = slot
+        known = true
         break
       }
       if (slot.force < weakest.force) weakest = slot
     }
+    if (known) share = weakest.felt = Math.max(weakest.felt, share)
     if (weakest.force >= force) return
+    weakest.felt = share
     weakest.kind = kind
     weakest.force = force
     weakest.x = x
@@ -83,8 +92,10 @@ export class Impacts {
       this.#payload.position.set(slot.x, slot.y, slot.z)
       this.#last.set(slot.owner, this.#time)
       slot.force = 0
+      felt.share = slot.felt
       this.#events.emit('impact', this.#payload)
     }
+    felt.share = 1
   }
 
   #take = (event: TempContactForceEvent) => {
@@ -97,6 +108,7 @@ export class Impacts {
     if ((first !== undefined && source.dozing(first)) || (second !== undefined && source.dozing(second))) return
     const owner = first ?? second ?? CAR
     if (car && owner !== CAR) source.struck(owner, this.#time)
+    if (first !== undefined && second !== undefined) source.leaned(first, second)
     if (this.#time - (this.#last.get(owner) ?? -9) < REST) return
     const a = first === undefined ? Infinity : source.massOf(first)
     const b = second === undefined ? Infinity : source.massOf(second)
@@ -112,7 +124,7 @@ export class Impacts {
     this.#locate(c1, c2)
     const { x, y, z } = this.#point
     const kind = first !== undefined ? source.nameOf(first) : second !== undefined ? source.nameOf(second) : source.kindOf(source.isCar(one) ? two : one, x, z)
-    this.strike(kind, force, x, y, z, owner)
+    this.strike(kind, force, x, y, z, owner, !car ? 0 : owner === CAR ? 1 : Math.min(1, TAP + (HEFT * mass) / this.carMass))
   }
 
   #locate(one: Collider, two: Collider) {

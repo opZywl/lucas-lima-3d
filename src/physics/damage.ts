@@ -1,11 +1,11 @@
 import { unit } from './math.ts'
 
 const HARMLESS = 9
-const HARM = 0.38
+const HARM = 0.256
 const AT = 31
-const CURVE = 1.42
-const REST = 4
-const HEAL = 0.05
+const CURVE = 2
+const REST = 3
+const HEAL = 0.08
 const BOMB = 0.44
 const BOMB_POWER = 9
 
