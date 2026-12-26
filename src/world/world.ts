@@ -38,6 +38,7 @@ import { Weather } from '../weather/weather'
 import { Wings } from '../wings/wings'
 import { Pace } from './pace'
 import { Regions } from './regions'
+import { titleShot } from './title'
 import { Trunks } from './trunks'
 
 export interface WorldOptions {
@@ -67,11 +68,7 @@ const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', 
 const STRETCH = { near: 0.82, normal: 1, far: 1.32 }
 const RESUME = 'lucas-lima-3d:resume'
 const PATIENCE = 1200
-const TITLE = {
-  start: { x: 3.4, z: 48.2, yaw: 0.24 } as Spot,
-  wide: { eye: [0.1, 20.8, 62.4], look: [-0.3, 15.9, 38], fov: 42 },
-  tall: { eye: [0, 27, 80], look: [-0.2, 15.4, 38], fov: 50 }
-}
+const START: Spot = { x: 3.4, z: 48.2, yaw: 0.24 }
 
 export class World {
   readonly engine: Engine
@@ -133,7 +130,7 @@ export class World {
     physics.setTerrain({ heights, columns: samples, rows: samples, sizeX: size, sizeZ: size })
     const regions = await Regions.create(engine, physics)
     const world = new World(engine, physics, regions, ui, input, car, portfolio)
-    const spawn = at ? start : first === 'lucas' ? { ...TITLE.start, y: engine.ground.height(TITLE.start.x, TITLE.start.z) + 0.6 } : world.spawn(first)
+    const spawn = at ? start : first === 'lucas' ? { ...START, y: engine.ground.height(START.x, START.z) + 0.6 } : world.spawn(first)
     world.#staged = !at && first === 'lucas'
     engine.climate.settle(spawn.x, spawn.z)
     world.#first = first
@@ -460,7 +457,7 @@ export class World {
     this.#tour += frame.dt
     const wide = camera.aspect > 1.1
     if (this.#staged) {
-      const { eye, look, fov } = wide ? TITLE.wide : TITLE.tall
+      const { eye, look, fov } = titleShot(camera.aspect)
       const sway = Math.sin(this.#tour * 0.21) * 0.5
       camera.position.set(eye[0] + sway, eye[1] + Math.sin(this.#tour * 0.17) * 0.16, eye[2])
       this.#tourLook.set(look[0] + sway * 0.3, look[1], look[2])
