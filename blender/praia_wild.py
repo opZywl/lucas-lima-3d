@@ -27,7 +27,7 @@ def camp(b):
         del i
     for s in (-1, 1):
         with c.at((x + s * 6.4, b.ground(x + s * 6.4, z - 2.2), z - 2.2), yaw=0.3 * s):
-            post(c, (0, 0, 0), 2.6, 0.24, 'spire', TIMBER, 0.3)
+            post(c, (0, 0, 0), 2.5, 0.28, 'knob', TIMBER, 0.24)
     p = [(x + s * 6.4, b.ground(x + s * 6.4, z - 2.2) + 2.5, z - 2.2) for s in (-1, 1)]
     hang(b, 'varal_9', p[0], p[1], 9)
 

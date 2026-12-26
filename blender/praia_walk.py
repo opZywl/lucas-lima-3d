@@ -108,7 +108,7 @@ class Promenade:
         for x, half in OPENINGS[:3]:
             for side in (-1, 1):
                 (px, y, pz), yaw = self.place(x + side * (half + 0.35), HALF + 0.35)
-                post(c, (px, y, pz), 1.5, 0.34, 'knob', TIMBER, 0.34, True, MOSS, 0.86)
+                post(c, (px, y, pz), 1.25, 0.36, 'knob', TIMBER, 0.24)
 
     def dress(self):
         b = self.b
@@ -180,7 +180,7 @@ def track(b, c, points, width=3.5, step=0.52, m=PALE, lift=0.035, sides=True):
             ends.append(q)
         h0, h1 = b.ground(x - along[0] * 0.3, z - along[2] * 0.3), b.ground(x + along[0] * 0.3, z + along[2] * 0.3)
         rise = np.array([along[0], (h1 - h0) / 0.6, along[2]])
-        slim(c, ends[0], ends[1], rise, step * c.rng.uniform(0.78, 0.86), m, 0.03, c.rng.uniform(0, 0.26))
+        slim(c, ends[0], ends[1], rise, step * c.rng.uniform(0.9, 0.95), m, 0.03, c.rng.uniform(0, 0.26))
         for k in (0, 1):
             edges[k].append(ends[k])
     if sides:
@@ -241,45 +241,46 @@ def plank(c, a, b_, along, width, m=PALE, thick=0.07, bevel=0.014, dark=0.0):
 HOOK = (0.0, 3.62, 1.02)
 
 
+def swirl(c, path, r, m, turn=(0, 0, 1), size=0.34, n=9, sides=6):
+    p, q = np.asarray(path[-2], float), np.asarray(path[-1], float)
+    d, up = unit(q - p), unit(turn)
+    pts, at = [q], q
+    for i in range(n):
+        a = math.radians(400) * ((i + 1) / n) ** 1.1
+        at = at + (d * math.cos(a) + up * math.sin(a)) * size * 0.34 * 0.87 ** i
+        pts.append(at)
+    full = [np.asarray(v, float) for v in path] + pts[1:]
+    c.tube(full, lambda t: r * (1.0 - 0.5 * t), m, sides, caps=True, dark=-0.3)
+
+
 def lamp_post(c):
-    h = 4.1
-    for i in range(5):
-        a = TAU * i / 5 + 0.3
-        c.stone((0.34, 0.5, 0.26), MOSS if i % 2 else ROCK, 0.05, 0.03, (math.cos(a) * 0.25, 0.1, math.sin(a) * 0.25), rotation(-a + math.pi / 2))
-    carve(c, (0, 0, 0), [(-0.3, 0.38), (0.35, 0.36), (0.42, 0.29), (1.5, 0.27), (1.55, 0.33), (1.7, 0.33), (1.75, 0.27)], TIMBER)
-    carve(c, (0, 1.72, 0), [(0, 0.25), (1.4, 0.215)], TIMBER, spin=1.5, caps=(False, False))
-    carve(c, (0, 3.08, 0), [(0, 0.27), (0.05, 0.31), (0.2, 0.31), (0.26, 0.24), (0.8, 0.22), (0.86, 0.3), (1.0, 0.32), (1.12, 0.24), (1.26, 0.06)], TIMBER)
-    for y in (0.5, 1.5, 3.12):
-        carve(c, (0, y, 0), [(0, 0.34 if y < 1 else 0.36 if y < 3 else 0.33), (0.045, 0.34 if y < 1 else 0.36 if y < 3 else 0.33)], IRON, caps=(True, True))
-    path = [(0, 3.3, 0.05), (0, 3.72, 0.34), (0, 3.98, 0.68), (0, 3.96, 1.0), (0, 3.78, 1.13)]
-    path = smooth(path, 0.12)
-    c.path_beam(path, 0.13, 0.17, TIMBER, 0.03, up=(1, 0, 0), width_at=lambda t: 1 - 0.3 * t)
-    horn(c, path[-1], unit(path[-1] - path[-2]), (0, 0, -1), 0.44, 0.115, 0.13, TIMBER, 400, 13)
-    brace(c, (0, 2.62, 0.1), (0, 3.66, 0.52), 0.09, 0.35, TIMBER, 5, up=(0, 0.4, -1))
-    c.lashing((0, 3.5, 0.16), (0, 0.8, 0.6), 0.2, 0.24, 4, 0.022, up=(1, 0, 0))
-    c.tube([(0, 3.94, 1.02), (0, 3.62, 1.02)], 0.014, IRON, 4)
+    c.lathe([(0.5, -0.3), (0.5, 0.1), (0.42, 0.24), (0.27, 0.32)], STONE, 10)
+    r = lambda y: 0.175 - 0.013 * y
+    c.tube([(0, 0.2, 0), (0, 2.2, 0), (0, 4.0, 0)], lambda t: r(0.2 + 3.8 * t), SNOW, 9, dark=-0.35)
+    for y, h in ((0.3, 0.52), (1.55, 0.36), (2.75, 0.32)):
+        c.tube([(0, y, 0), (0, y + h, 0)], lambda t: r(y) * 1.14, BAND, 9, caps=True, dark=-0.35)
+    c.lathe([(0.12, 3.96), (0.23, 4.04), (0.26, 4.2), (0.19, 4.36), (0.0, 4.43)], BAND, 9, dark=-0.35)
+    path = smooth([(0, 3.4, 0.04), (0, 3.74, 0.34), (0, 3.98, 0.68), (0, 3.96, 1.0), (0, 3.78, 1.13)], 0.2)
+    swirl(c, path, 0.08, BAND, (0, 0, -1), 0.44)
+    c.tube([(0, 3.94, 1.02), (0, 3.6, 1.02)], 0.02, BAND, 4)
 
 
 def bin_(c):
-    barrel(c, 0.3, 0.82, PALE, IRON, 12, INKED)
-    c.lathe([(0.3, 0.84), (0.36, 0.86), (0.33, 0.95), (0.16, 1.05), (0.07, 1.07), (0.08, 1.13), (0.0, 1.17)], TIMBER, 10)
-
-
-INKED = 'matte_black'
+    barrel(c, 0.32, 0.86, SNOW, BAND, 10, TIMBER)
+    c.lathe([(0.31, 0.86), (0.37, 0.89), (0.34, 1.0), (0.18, 1.1), (0.08, 1.12), (0.09, 1.2), (0.0, 1.25)], BAND, 10, dark=-0.3)
 
 
 def planter(c):
     s = 0.92
     for i in range(4):
         with c.at((0, 0, 0), yaw=i * math.pi / 2):
-            for k in range(3):
-                y = 0.18 + k * 0.23
-                c.beam((-s + 0.1, y, s - 0.06), (s - 0.1, y, s - 0.06), 0.1, 0.215, PALE, 0.02, ends=False, dark=c.rng.uniform(0, 0.18))
-            c.beam((-s, 0.8, s - 0.05), (s, 0.8, s - 0.05), 0.2, 0.075, TIMBER, 0.02)
-            c.stone((s * 1.3, 0.14, 0.2), 'concrete_light', 0.03, 0.01, (0, 0.03, s - 0.04))
+            for k in range(2):
+                y = 0.2 + k * 0.32
+                c.beam((-s + 0.1, y, s - 0.05), (s - 0.1, y, s - 0.05), 0.13, 0.305, SNOW, 0.05, ends=False, dark=-0.45)
+            c.beam((-s, 0.77, s - 0.04), (s, 0.77, s - 0.04), 0.28, 0.14, BAND, 0.05, dark=-0.4)
             with c.at((s - 0.05, 0, s - 0.05)):
-                carve(c, (0, 0, 0), [(-0.1, 0.25), (0.86, 0.23), (0.9, 0.17), (0.95, 0.17), (0.99, 0.25), (1.08, 0.25), (1.17, 0.06)], TIMBER)
-            c.lashing((s - 0.05, 0.42, s - 0.05), (0, 1, 0.001), 0.24, 0.24, 4, 0.02, up=(0, 0, 1))
+                carve(c, (0, 0, 0), [(-0.1, 0.32), (0.92, 0.28)], TIMBER, caps=(False, False))
+                carve(c, (0, 0, 0), head(0.28, 0.92, 'knob'), SNOW, caps=(True, True))
     c.patch([(-s + 0.1, 0.72, s - 0.1), (s - 0.1, 0.72, s - 0.1), (s - 0.1, 0.72, -s + 0.1), (-s + 0.1, 0.72, -s + 0.1)], 'sand_dry')
 
 
@@ -323,21 +324,17 @@ def bicycle(c, m='paint_red'):
 
 
 def shower(c):
-    c.lathe([(0.75, -0.1), (0.75, 0.05), (0.7, 0.09), (0.55, 0.05), (0.0, 0.03)], 'concrete_light', 14)
-    post(c, (0, 0.03, -0.42), 2.5, 0.24, 'spire', TIMBER, 0.0, True)
-    path = smooth([(0, 2.15, -0.38), (0, 2.5, -0.2), (0, 2.52, 0.05), (0, 2.34, 0.1)], 0.1)
-    c.path_beam(path, 0.08, 0.1, TIMBER, 0.02, up=(1, 0, 0))
-    c.lathe([(0.17, 2.18), (0.18, 2.22), (0.06, 2.33), (0.03, 2.36)], 'metal_gold', 12, (0, 0, 0.1))
-    c.tube([(0.1, 0.1, -0.3), (0.1, 1.2, -0.3)], 0.018, 'metal_gold', 5)
-    disc(c, (0.0, 1.1, -0.29), (0, 0, 1), 0.07, 'metal_gold', 8, 0.04)
+    c.lathe([(0.8, -0.12), (0.8, 0.05), (0.72, 0.1), (0.56, 0.05), (0.0, 0.03)], STONE, 14)
+    post(c, (0, 0.03, -0.42), 2.5, 0.24, 'spire', SNOW, 0.0, 'planks_blue', BAND)
+    c.tube(smooth([(0, 2.15, -0.38), (0, 2.5, -0.2), (0, 2.52, 0.05), (0, 2.34, 0.1)], 0.14), 0.05, BAND, 6)
+    c.lathe([(0.24, 2.16), (0.25, 2.22), (0.08, 2.34), (0.04, 2.38)], 'metal_gold', 12, (0, 0, 0.1))
+    disc(c, (0.0, 1.1, -0.27), (0, 0, 1), 0.1, 'metal_gold', 8, 0.05)
 
 
 def fountain_post(c):
-    c.lathe([(0.34, -0.1), (0.34, 0.12), (0.26, 0.18), (0.2, 0.3), (0.19, 0.7), (0.28, 0.8), (0.4, 0.88), (0.43, 0.98), (0.4, 1.02), (0.33, 1.0), (0.26, 0.92), (0.0, 0.9)], 'granite_rough', 14)
-    for i in range(6):
-        a = TAU * i / 6
-        c.stone((0.1, 0.36, 0.07), 'concrete_light', 0.02, 0.0, (math.cos(a) * 0.2, 0.5, math.sin(a) * 0.2), rotation(-a + math.pi / 2))
-    c.lathe([(0.03, 0.9), (0.025, 1.0), (0.04, 1.03), (0.0, 1.06)], 'metal_gold', 8)
+    c.lathe([(0.36, -0.1), (0.36, 0.12), (0.27, 0.2), (0.2, 0.32), (0.19, 0.7), (0.28, 0.8), (0.42, 0.88), (0.46, 0.98), (0.42, 1.03), (0.34, 1.0), (0.26, 0.92), (0.0, 0.9)], STONE, 14, dark=-0.4)
+    c.lathe([(0.215, 0.36), (0.225, 0.42), (0.225, 0.6), (0.215, 0.66)], 'planks_blue', 12, dark=-0.4)
+    c.lathe([(0.05, 0.9), (0.04, 1.0), (0.06, 1.04), (0.0, 1.08)], 'metal_gold', 8)
 
 
 def mow(b, p, q, half, over=0.5):

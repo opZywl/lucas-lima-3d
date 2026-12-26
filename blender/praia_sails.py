@@ -121,17 +121,13 @@ def gateway(b, walk):
     for s in (-1, 1):
         x = x0 + s * (GATE_HALF + 0.55)
         g = b.ground(x, z0)
-        for i in range(8):
-            a = TAU * i / 8 + 0.2 * s
-            c.stone((0.74, 0.95, 0.62), MOSS if i % 3 else ROCK, 0.12, 0.05, (x + math.cos(a) * 0.62, g + 0.12, z0 + math.sin(a) * 0.62), rotation(-a + math.pi / 2, 0.1))
-        for i in range(6):
-            a = TAU * i / 6 + 0.5
-            c.stone((0.6, 0.5, 0.46), ROCK if i % 2 else MOSS, 0.1, 0.04, (x + math.cos(a) * 0.46, g + 0.7, z0 + math.sin(a) * 0.46), rotation(-a + math.pi / 2, 0.08))
+        carve(c, (x, g, z0), [(-0.5, 1.72), (0.3, 1.66), (0.46, 1.4)], STONE, 0.24)
+        carve(c, (x, g, z0), [(0.4, 1.3), (0.78, 1.22), (0.94, 0.94)], STONE, 0.24)
         lean = -s * 0.045
         spans = [(-0.4, 1.35, 1.12, 1.04, TIMBER), (1.35, 1.5, 1.2, 1.2, 'planks_white'), (1.5, 2.05, 0.98, 0.98, 'planks_red'), (2.05, 2.2, 1.2, 1.2, 'planks_white'), (2.2, 4.1, 1.0, 0.92, TIMBER), (4.1, 4.22, 1.1, 1.1, 'planks_white'), (4.22, 4.62, 0.9, 0.9, 'planks_blue'), (4.62, 4.74, 1.1, 1.1, 'planks_white'), (4.74, 6.7, 0.9, 0.8, TIMBER)]
         painted(c, (x, y, z0), spans, w, lean)
         with c.at((x, y, z0), roll=lean):
-            carve(c, (0, 6.7, 0), head(w * 0.86, 0, 'spire'), TIMBER)
+            carve(c, (0, 6.7, 0), head(w * 0.86, 0, 'knob'), 'planks_yellow', caps=(True, True))
             for f in (-1, 1):
                 spiral(c, (0, 3.2, f * w * 0.5), np.stack([(f, 0, 0), (0, 1, 0), (0, 0, f)], 1).astype(float), 0.56, 0.1, 'planks_white', 1.55, s * f > 0, 18, 0.22)
             c.lashing((0, 5.05, 0), (0, 1, 0.001), w * 0.92, w * 0.92, 6, 0.04, up=(0, 0, 1))

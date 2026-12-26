@@ -33,10 +33,8 @@ def rings_of(tall, tone):
 def totem(b, c, x, z, tall, w, tone, solid=True, tip='spire'):
     g = b.ground(x, z)
     painted(c, (x, g, z), rings_of(tall, tone), w)
-    carve(c, (x, g + tall, z), head(w * 0.84, 0, tip), TIMBER)
-    for i in range(4):
-        a = TAU * i / 4 + x
-        c.stone((w * 1.2, w * 1.4, w), MOSS if i % 2 else ROCK, 0.07, 0.04, (x + math.cos(a) * w * 0.75, g + 0.04, z + math.sin(a) * w * 0.75), rotation(-a + math.pi / 2, 0.1))
+    carve(c, (x, g + tall, z), head(w * 0.84, 0, tip), RED if tone == YELLOW else YELLOW, caps=(True, True))
+    footing(c, (x, g, z), w, w * 0.9)
     if solid:
         b.collider('cylinder', (x, g + 1.2, z), radius=round(w * 0.62, 2), height=2.4, surface='wood')
     return np.array([x, g + tall, z])
@@ -48,13 +46,11 @@ def portal(c, at, yaw, width, height, w=0.56, lift=0.5, curl_=1.0, tone=RED):
             x = s * (width / 2 + w * 0.7)
             painted(c, (x, 0, 0), rings_of(height + 0.6, tone), w, s * 0.05)
             with c.at((x, 0, 0), roll=s * 0.05):
-                carve(c, (0, height + 0.6, 0), head(w * 0.84, 0, 'knob'), TIMBER)
+                carve(c, (0, height + 0.6, 0), head(w * 0.84, 0, 'knob'), YELLOW, caps=(True, True))
                 c.lashing((0, height * 0.72, 0), (0, 1, 0.001), w * 1.08, w * 1.08, 5, 0.036, up=(0, 0, 1))
                 for f in (-1, 1):
                     spiral(c, (0, height * 0.5, f * w * 0.49), np.stack([(f, 0, 0), (0, 1, 0), (0, 0, f)], 1).astype(float), w * 0.86, 0.08, CLEAN, 1.4, s * f > 0, 11, 0.24)
-            for i in range(5):
-                a = TAU * i / 5 + s
-                c.stone((w * 1.1, w * 1.1, w * 0.85), MOSS if i % 3 else ROCK, 0.09, 0.05, (x + math.cos(a) * w * 0.85, 0.1, math.sin(a) * w * 0.85), rotation(-a + math.pi / 2, 0.12))
+            footing(c, (x, 0, 0), w, w * 0.8)
         l = width / 2 + w * 2.1
         for h, k in ((height - 0.25, 0.85), (height + 0.55, 1.0)):
             path = [(q * k, h + lift * (abs(q) / l) ** 2.2, 0) for q in np.linspace(-l, l, 9)]
@@ -484,7 +480,7 @@ class Park:
                 c.lathe([(0.39, 0.36), (0.3, 0.54), (0.13, 0.66), (0.09, 0.74)], one, 10)
                 c.tube(arc((0, 0.83, 0), 0.1, -math.pi / 2, TAU - math.pi / 2, 8)[:-1], 0.032, two, 5, closed=True)
             b.model(name, make, reach=260, seed=97)
-            b.body(name, 7, 'plastic', [{'shape': 'cylinder', 'at': (0, 0.05, 0), 'radius': 0.34, 'height': 0.1}, {'shape': 'ball', 'at': (0, 0.32, 0), 'radius': 0.36}], friction=0.7, restitution=0.35, sink=0.1)
+            b.body(name, 7, 'plastic', [{'shape': 'cylinder', 'at': (0, 0.05, 0), 'radius': 0.34, 'height': 0.1}, {'shape': 'ball', 'at': (0, 0.42, 0), 'radius': 0.33}], friction=0.8, restitution=0.3, sink=1.7)
         marks = [(x, 315.9) for x in np.arange(124.6, 161, 4.0)] + [(x, 323.1) for x in (124.6, 128.4, 132.2, 155.4, 159.4)]
         marks += [(x, 331.7) for x in (136.4, 149.4, 153.4, 157.4)] + [(x, 338.7) for x in (141.0, 145.0, 149.4, 153.4, 157.4, 161.4)]
         marks += [(170.5 + math.cos(a) * 4.7, 327.25 + math.sin(a) * 4.7) for a in np.linspace(-1.35, 1.35, 6)]

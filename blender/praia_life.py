@@ -188,7 +188,7 @@ def volley(b):
     for sz in (-1, 1):
         g = b.ground(cx, cz + sz * 4.7)
         painted(c, (cx, g, cz + sz * 4.7), [(-0.5, 0.9, 1.0, 1.0, TIMBER), (0.9, 1.15, 1.12, 1.12, 'planks_white'), (1.15, 1.5, 1.0, 1.0, 'planks_red'), (1.5, 1.75, 1.12, 1.12, 'planks_white'), (1.75, 2.75, 0.94, 0.86, TIMBER)], 0.24)
-        carve(c, (cx, g + 2.75, cz + sz * 4.7), head(0.21, 0, 'knob'), TIMBER)
+        carve(c, (cx, g + 2.75, cz + sz * 4.7), head(0.21, 0, 'knob'), 'planks_yellow', caps=(True, True))
         c.lashing((cx, g + 2.4, cz + sz * 4.7), (0, 1, 0.001), 0.26, 0.26, 4, 0.026, up=(0, 0, 1))
         c.tube([(cx, g + 2.5, cz + sz * 4.7), (cx, g - 0.02, cz + sz * 6.4)], 0.022, ROPE, 4)
         b.collider('cylinder', (cx, g + 1.3, cz + sz * 4.7), radius=0.15, height=2.6, surface='wood')
@@ -246,7 +246,7 @@ def slack(b):
     ends = []
     for x, z in ((57.6, 318.6), (49.8, 312.4)):
         g = b.ground(x, z)
-        post(c, (x, g, z), 1.5, 0.34, 'knob', TIMBER, 0.3)
+        post(c, (x, g, z), 1.4, 0.36, 'knob', TIMBER, 0.24)
         ends.append(np.array([x, g + 0.85, z]))
         b.collider('cylinder', (x, g + 0.8, z), radius=0.24, height=1.6, surface='wood')
     c.path_beam(sag(ends[0], ends[1], 0.12, 8), 0.07, 0.012, 'cloth_red', 0.0)

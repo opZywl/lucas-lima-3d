@@ -119,7 +119,7 @@ def bleachers(b):
             g = b.ground(px, pz)
             top = g + 3.5
             painted(c, (px, g, pz), [(-0.6, 0.8, 1.05, 1.0, TIMBER), (0.8, 1.0, 1.12, 1.12, 'planks_white'), (1.0, 1.35, 1.0, 1.0, 'planks_red' if k % 2 else 'planks_blue'), (1.35, 1.55, 1.12, 1.12, 'planks_white'), (1.55, 3.5, 0.94, 0.8, TIMBER)], 0.24)
-            carve(c, (px, top, pz), head(0.2, 0, 'spire'), TIMBER)
+            carve(c, (px, top, pz), head(0.2, 0, 'knob'), 'planks_yellow', caps=(True, True))
             b.collider('cylinder', (px, g + 1.2, pz), radius=0.17, height=2.4, surface='wood')
             hang(b, 'bandeirolas', tuple(last), (px, top - 0.12, pz), 8)
             last = np.array([px, top - 0.12, pz])

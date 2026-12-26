@@ -28,9 +28,8 @@ def socials(b, walk, x0=0.5, gap=2.85, size=1.12):
             origin = c.world((0, 1.78, face + 0.012))
             foot = c.world((0, 0.95, 0))
         b.text(label, origin, yaw + math.pi, 0.27 * size, '#f6f4ee' if base == 'matte_black' else '#141414', 0.075, width=0.86 * size, key=None)
-        for k in range(7):
-            a = TAU * k / 7 + i
-            c.stone((0.42, 0.42, 0.34), MOSS if (k + i) % 3 else ROCK, 0.07, 0.05, (x + math.cos(a) * 0.62, g + 0.06, z + math.sin(a) * 0.4), rotation(-a + math.pi / 2, 0.15))
+        with c.at((x, g, z), yaw=yaw):
+            carve(c, (0, 0, 0.02), [(-0.4, 1.62), (0.16, 1.54), (0.3, 1.24)], STONE, 0.24, flat=0.62)
         b.collider('box', (x, g + 1.6, z), half=(0.5, 1.7, 0.16), yaw=yaw, surface='wood')
         px, pz = x, z - 4.3
         b.point('panel', (px, walk.y(px, pz), pz), math.pi, panel={'kind': 'social', 'id': key}, radius=5)
@@ -41,7 +40,7 @@ def socials(b, walk, x0=0.5, gap=2.85, size=1.12):
         bend = (x - mid) / (gap * 2)
         z = 290.45 - 0.5 * bend * bend
         g = b.ground(x, z)
-        post(c, (x, g, z), 2.0 + (0.7 if i in (0, 5) else 0), 0.3, 'spire' if i in (0, 5) else 'knob', TIMBER, 0.28)
+        post(c, (x, g, z), 2.0 + (0.5 if i in (0, 5) else 0), 0.32, 'knob', TIMBER, 0.24, (BAND, 'planks_blue')[i % 2])
         posts.append(np.array([x, g + 1.55, z - 0.02]))
         b.collider('cylinder', (x, g + 1, z), radius=0.24, height=2.0, surface='wood')
     level = float(np.mean([p[1] for p in posts]))

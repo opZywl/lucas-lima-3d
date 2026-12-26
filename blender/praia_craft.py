@@ -19,12 +19,20 @@ def carve(c, base, levels, m=TIMBER, corner=0.2, basis=None, flat=1.0, spin=0.0,
     c.rings(rings, m, caps=caps, faces_per_side=[[0, 1], [2, 3], [4, 5], [6, 7]])
 
 
+SNOW, BAND, STONE = 'planks_white', 'planks_red', 'concrete_light'
+
+
 def head(w, y, style='knob'):
+    u = max(0.2, w)
     if style == 'knob':
-        return [(y, w), (y + 0.03, w * 0.76), (y + 0.10, w * 0.76), (y + 0.15, w * 1.2), (y + 0.30, w * 1.28), (y + 0.42, w * 0.9), (y + 0.50, w * 0.2)]
+        return [(y, w), (y + u * 0.05, w * 1.28), (y + u * 0.28, w * 1.46), (y + u * 0.72, w * 1.4), (y + u * 1.05, w * 0.98), (y + u * 1.18, w * 0.3)]
     if style == 'spire':
-        return [(y, w), (y + 0.04, w * 0.74), (y + 0.12, w * 0.74), (y + 0.17, w * 1.15), (y + 0.26, w * 1.15), (y + 0.34, w * 0.8), (y + 0.86, w * 0.12)]
+        return [(y, w), (y + u * 0.05, w * 1.26), (y + u * 0.28, w * 1.44), (y + u * 0.7, w * 1.3), (y + u * 1.35, w * 0.72), (y + u * 1.72, w * 0.18)]
     return [(y, w), (y + 0.05, w * 0.7)]
+
+
+def footing(c, base, w, h=0.3, deep=0.4, m=STONE):
+    carve(c, base, [(-deep, w * 2.0), (h * 0.55, w * 1.9), (h, w * 1.45)], m, 0.25)
 
 
 def painted(c, base, spans, w, lean=0.0, corner=0.2):
@@ -33,29 +41,14 @@ def painted(c, base, spans, w, lean=0.0, corner=0.2):
             carve(c, (0, 0, 0), [(y0, w * k0), (y0 + 0.02, w * k0), (y1 - 0.02, w * k1), (y1, w * k1)] if y1 - y0 > 0.1 else [(y0, w * k0), (y1, w * k1)], m, corner, caps=(True, True))
 
 
-def post(c, base, h, w=0.34, style='knob', m=TIMBER, foot=0.3, band=True, stone=MOSS, taper=0.9, lean=None, collar=True):
-    b = np.eye(3)
-    if lean is not None:
-        side, up, f = frame_of(lean, (0, 0, 1))
-        b = np.stack([side, f, np.cross(side, f)], 1)
-    x, y, z = base
-    levels = [(-0.5, w * 1.06), (0.0, w * 1.06), (h * 0.3, w * 1.0), (h * 0.62, w * (0.5 + taper / 2))]
-    if collar:
-        k = h * 0.72
-        q = w * (0.35 + taper * 0.65)
-        levels += [(k, q), (k + 0.02, q * 0.82), (k + 0.09, q * 0.82), (k + 0.11, q), (k + 0.2, q), (k + 0.22, q * 0.82), (k + 0.29, q * 0.82), (k + 0.31, q)]
-    levels += head(w * taper, h, style)
-    with c.at((x, y, z), basis=b):
-        carve(c, (0, 0, 0), levels, m)
+def post(c, base, h, w=0.34, style='knob', m=TIMBER, foot=0.3, tone=BAND, cap=SNOW):
+    with c.at(tuple(base)):
+        carve(c, (0, 0, 0), [(-0.5, w), (h * 0.5, w * 0.94), (h, w * 1.06)], m, caps=(False, False))
+        carve(c, (0, 0, 0), head(w * 1.06, h, style), cap, caps=(True, True))
         if foot:
-            s = w * 1.9
-            for i in range(4):
-                a = i * TAU / 4 + c.rng.uniform(-0.1, 0.1)
-                c.stone((s * 0.62, foot * c.rng.uniform(0.8, 1.15) + 0.4, s * 0.5), stone, 0.07, 0.03, (math.cos(a) * s * 0.42, foot * 0.5 - 0.2, math.sin(a) * s * 0.42), rotation(-a + math.pi / 2))
-        if band:
-            for q in (0.52, 0.56):
-                k = w * (1.0 - (1 - taper) * q) * 1.045
-                carve(c, (0, h * q, 0), [(0, k), (0.05, k)], IRON, caps=(True, True))
+            footing(c, (0, 0, 0), w, foot)
+        if tone:
+            carve(c, (0, 0, 0), [(h * 0.58, w * 1.14), (h * 0.82, w * 1.18)], tone, caps=(True, True))
 
 
 def rivet(c, at, normal, r=0.035, m=IRON):

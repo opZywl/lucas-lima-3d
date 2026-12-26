@@ -84,18 +84,20 @@ def deck(c, z0, z1, half, y, center=PIER_X, seed=0, m=PALE, keep=None):
         z += w
 
 
-def rail_post(c, h=1.12, w=0.2, style='knob'):
-    carve(c, (0, -0.55, 0), [(0, w), (0.55, w), (0.62, w * 0.78), (h * 0.55 + 0.55, w * 0.86), (h * 0.6 + 0.55, w * 1.12), (h * 0.68 + 0.55, w * 1.12), (h * 0.72 + 0.55, w * 0.8), (h * 0.84 + 0.55, w * 0.8)] + head(w * 0.92, h * 0.84 + 0.55, style)[1:], TIMBER)
-    carve(c, (0, 0.04, 0), [(0, w * 1.1), (0.05, w * 1.1)], IRON, caps=(True, True))
+def rail_post(c, h=1.12, w=0.21, style='knob'):
+    carve(c, (0, 0, 0), [(-0.55, w), (0.0, w), (h * 0.86, w * 1.08)], TIMBER, caps=(False, style == 'none'))
+    if style != 'none':
+        carve(c, (0, 0, 0), head(w * 1.08, h * 0.86, style), SNOW, caps=(True, True))
 
 
 def lamp_mast(c):
-    rail_post(c, 1.3, 0.26, 'none')
-    carve(c, (0, 1.0, 0), [(0, 0.2), (1.7, 0.16), (1.74, 0.22), (1.86, 0.24), (1.98, 0.14), (2.1, 0.03)], TIMBER)
-    path = smooth([(0, 2.1, 0.05), (0, 2.5, 0.28), (0, 2.62, 0.55), (0, 2.5, 0.72)], 0.12)
-    c.path_beam(path, 0.09, 0.12, TIMBER, 0.02, up=(1, 0, 0), width_at=lambda t: 1 - 0.3 * t)
-    horn(c, path[-1], unit(path[-1] - path[-2]), (0, 0, -1), 0.32, 0.08, 0.09, TIMBER, 380, 11)
-    c.lashing((0, 2.22, 0.08), (0, 0.8, 0.5), 0.17, 0.19, 3, 0.02, up=(1, 0, 0))
+    rail_post(c, 1.3, 0.28, 'none')
+    c.tube([(0, 1.05, 0), (0, 2.9, 0)], lambda t: 0.115 - 0.025 * t, SNOW, 8, dark=-0.35)
+    for y, h in ((1.12, 0.3), (1.9, 0.26)):
+        c.tube([(0, y, 0), (0, y + h, 0)], 0.125, BAND, 8, caps=True, dark=-0.35)
+    c.lathe([(0.08, 2.86), (0.16, 2.92), (0.18, 3.02), (0.12, 3.14), (0.0, 3.18)], BAND, 8, dark=-0.35)
+    path = smooth([(0, 2.2, 0.05), (0, 2.5, 0.28), (0, 2.62, 0.55), (0, 2.5, 0.72)], 0.16)
+    swirl(c, path, 0.055, BAND, (0, 0, -1), 0.32, 8, 5)
 
 
 class Pier:

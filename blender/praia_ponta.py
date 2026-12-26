@@ -29,7 +29,7 @@ def crane(b, c):
     y = DECK_Y
     x, z = PIER_X - 9.4, 386.6
     painted(c, (x, y, z), [(-0.6, 0.5, 1.2, 1.15, TIMBER), (0.5, 0.65, 1.3, 1.3, SNOWY), (0.65, 1.5, 1.05, 1.0, 'planks_red'), (1.5, 1.65, 1.2, 1.2, SNOWY), (1.65, 4.7, 0.98, 0.84, TIMBER)], 0.56)
-    carve(c, (x, y + 4.7, z), head(0.5, 0, 'knob'), TIMBER)
+    carve(c, (x, y + 4.7, z), head(0.5, 0, 'knob'), 'planks_yellow', caps=(True, True))
     tip = np.array([x - 3.9, y + 5.5, z])
     c.beam((x + 0.9, y + 3.5, z), tuple(tip), 0.3, 0.36, 'planks_yellow', 0.06)
     c.beam((x - 0.1, y + 2.1, z), (x - 1.9, y + 4.55, z), 0.22, 0.24, TIMBER, 0.04)

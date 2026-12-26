@@ -397,7 +397,7 @@ def stage(b):
     rays = 13
     for i in range(rays):
         a0, a1 = math.pi * i / rays, math.pi * (i + 1) / rays
-        m = ('paint_yellow', 'cloth_red', CREAM)[i % 3]
+        m = ('matte_white', 'paint_red')[i % 2]
         rows = []
         for t in (0.0, 0.5, 1.0):
             row = []
@@ -406,8 +406,8 @@ def stage(b):
                 row.append((x + px * t, y + 0.1 + py * t, z + d / 2 - 0.25 - 0.75 * t - 0.2 * math.sin(math.pi * t)))
             rows.append(row)
         g = np.array(rows)
-        c.sheet(g, m, flip=True, dark=np.full((3, 2), -0.55))
-        c.sheet(g + (0, 0, 0.03), m, dark=np.full((3, 2), 0.1))
+        c.sheet(g, m, flip=True, dark=np.full((3, 2), -0.9))
+        c.sheet(g + (0, 0, 0.03), m, dark=np.full((3, 2), -0.3))
     with c.at((x, y + 0.1, z + 1.4)):
         kit_drums(c)
     for s in (-1, 1):

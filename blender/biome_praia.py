@@ -13,6 +13,7 @@ import praia_sport
 import praia_park
 import praia_wild
 import praia_ponta
+import praia_gigante
 import praia_sand
 import praia_rock
 import praia_ship
@@ -32,6 +33,7 @@ praia_sport.build(b)
 praia_park.build(b)
 praia_wild.build(b, walk)
 praia_ponta.build(b)
+praia_gigante.build(b)
 praia_sand.scatter(b)
 praia_rock.arch(b)
 praia_ship.ship(b)
