@@ -6,7 +6,7 @@ import { Crowd } from '../crowd'
 import { clamp, damp } from '../ease'
 import { Funnel, TALL } from '../funnel'
 import type { Mark } from '../marks'
-import { blankStep, closestLane, stretch, type Path } from '../path'
+import { blankStep, onward, type Path } from '../path'
 import { Play, type Verdict } from '../play'
 import { FAR, GRAB, Stroll, Twister, bendX, bendZ, girth, pull, sideways } from '../rules/twister'
 import { shapeOf } from '../shapes'
@@ -67,9 +67,7 @@ export default class Tornado extends Play {
   open() {
     const { kit } = this
     const { position, forward } = kit.car
-    const near = closestLane(kit.lanes, position.x, position.z)
-    if (!near || near.gap > 110) return false
-    const run = stretch(near.lane.path, near.at, forward.x, forward.z, 34, 150)
+    const run = onward(kit.lanes, position.x, position.z, forward.x, forward.z, 34, 150, 110)
     if (!run) return false
     this.#road = run
     this.#walk = new Stroll(run.length, 0)

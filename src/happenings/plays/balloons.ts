@@ -5,7 +5,7 @@ import { tempo } from '../../core/tempo'
 import { Crowd } from '../crowd'
 import { elastic, smooth } from '../ease'
 import type { Mark } from '../marks'
-import { closestLane, stretch } from '../path'
+import { onward } from '../path'
 import { Play, type Verdict } from '../play'
 import { Streak, rung, slalom, type Seat } from '../rules/slalom'
 import { PARTY, WHITE, type Tone } from '../tones'
@@ -48,9 +48,7 @@ export default class Balloons extends Play {
   open() {
     const { kit } = this
     const { position, forward } = kit.car
-    const near = closestLane(kit.lanes, position.x, position.z)
-    if (!near || near.gap > 130) return false
-    const run = stretch(near.lane.path, near.at, forward.x, forward.z, 24, SPACING * (COUNT - 1))
+    const run = onward(kit.lanes, position.x, position.z, forward.x, forward.z, 24, SPACING * (COUNT - 1), 130)
     if (!run) return false
     this.#seats = slalom(run, COUNT, 2.7, (x, z) => kit.free(x, z, 0.9))
     if (this.#seats.length < this.entry.goal) this.goal = Math.floor(this.#seats.length * 0.84)

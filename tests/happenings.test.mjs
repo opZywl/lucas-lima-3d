@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { Director } from '../src/happenings/director.ts'
 import { ROSTER, entryOf, wordsOf } from '../src/happenings/roster.ts'
 import { Trophies } from '../src/happenings/trophies.ts'
-import { Path, closestLane, stretch, blankStep } from '../src/happenings/path.ts'
+import { Path, onward, stretch, blankStep } from '../src/happenings/path.ts'
 import { gapToCar } from '../src/happenings/reach.ts'
 import { Drizzle, blankFall, stepFall } from '../src/happenings/rules/fall.ts'
 import { Streak, slalom } from '../src/happenings/rules/slalom.ts'
@@ -135,7 +135,34 @@ test('a path samples by distance, finds the nearest point and gives a stretch ah
   const turned = stretch(path, 190, 0, -1, 20, 100)
   assert.ok(turned.sample(0, blankStep()).z > -180)
   assert.equal(stretch(line(5), 0, 0, -1, 10, 100), null)
-  assert.equal(closestLane([{ name: 'a', path }, { name: 'b', path: new Path([[30, 0, 0], [30, 0, -100]]) }], 24, -20).lane.name, 'b')
+})
+
+test('an event on the road starts in front of the car, even when a lane behind is closer', () => {
+  const lanes = [{ name: 'behind', path: new Path([[-90, 0, 10], [0, 0, 10], [90, 0, 10], [180, 0, 10]]) }, { name: 'ahead', path: line() }]
+  const first = (run) => run.sample(0, blankStep())
+  assert.ok(first(onward(lanes, 0, 0, 0, -1, 20, 100, 100)).z < -15)
+  assert.equal(first(onward(lanes, 0, 4, 0, 1, 20, 100, 100)).z, 10)
+  assert.equal(onward(lanes, 0, 400, 0, -1, 20, 100, 100), null)
+})
+
+test('on the real roads almost every event starts ahead, even near a crossing', () => {
+  const read = (name) => JSON.parse(fs.readFileSync(new URL(`../shared/${name}.json`, import.meta.url), 'utf8'))
+  const lanes = [...Object.entries(read('layout').roads).map(([name, { points }]) => ({ name, path: new Path(points) })), ...read('happenings').lines.map(({ name, points }) => ({ name, path: new Path(points) }))]
+  const from = blankStep()
+  const first = blankStep()
+  let all = 0
+  let good = 0
+  for (const { path } of lanes)
+    for (let at = 5; at < path.length; at += 19)
+      for (const way of [1, -1]) {
+        path.sample(at, from)
+        const run = onward(lanes, from.x, from.z, from.dx * way, from.dz * way, 24, 165, 130)
+        all++
+        if (!run) continue
+        run.sample(0, first)
+        if (((first.x - from.x) * from.dx + (first.z - from.z) * from.dz) * way > 0.3 * Math.hypot(first.x - from.x, first.z - from.z)) good++
+      }
+  assert.ok(good / all > 0.94, `${good} de ${all}`)
 })
 
 test('the distance to the car box is zero inside, right outside and follows the yaw', () => {

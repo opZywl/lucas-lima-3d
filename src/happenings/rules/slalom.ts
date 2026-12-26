@@ -15,7 +15,7 @@ export function slalom(path: Path, count: number, swing: number, settle: (x: num
   for (let i = 0; i < count; i++) {
     const at = i * gap
     path.sample(at, step)
-    const lean = Math.sin(i * 0.62) * swing
+    const lean = Math.sin(i * 0.62 + 1.1) * swing
     for (const side of [lean, 0, -lean]) {
       const x = step.x - step.dz * side
       const z = step.z + step.dx * side
