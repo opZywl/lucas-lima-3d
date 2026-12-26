@@ -28,6 +28,14 @@ free = ((~water) & (height > 1.6)).astype(np.float32) * np.clip((near_road - 2.5
 for pad in layout['pads']:
     free *= np.hypot(X - pad['x'], Z - pad['z']) > pad['radius'] + (1 if pad['name'] in ('camp', 'falls', 'summit') else 4)
 free *= ~((X > -142) & (X < 170) & (Z > 258) & (Z < 292))
+course = np.array(layout['river'], np.float32)
+stream = np.zeros_like(height, np.uint8)
+for x, _, z, width in course:
+    cv2.circle(stream, (round((x + SIZE / 2) * 8), round((z + SIZE / 2) * 8)), round((width + 1.5) * 8), 1, -1, cv2.LINE_8, 3)
+free *= stream == 0
+channel = np.zeros_like(height, np.uint8)
+for x, _, z, width in course:
+    cv2.circle(channel, (round((x + SIZE / 2) * 8), round((z + SIZE / 2) * 8)), round(min(3.4, width * 0.8) * 8), 1, -1, cv2.LINE_8, 3)
 free *= np.hypot((X - layout['lake']['x']) / layout['lake']['rx'], (Z - layout['lake']['z']) / layout['lake']['rz']) > 1.08
 
 
@@ -79,7 +87,7 @@ for index in order:
     name, gap, density = RULES[index]
     density = np.clip(density * free, 0, 1)
     if name == 'reed':
-        density = np.clip(RULES[index][2] * (near_road > 1), 0, 1)
+        density = np.clip(RULES[index][2] * (near_road > 1) * (channel == 0), 0, 1)
     pick = np.argwhere(density > 0.03)
     tries = min(len(pick), int(density.sum() / (gap * gap) * 5) + 200)
     rows = pick[rng.choice(len(pick), tries, replace=False)] if len(pick) else []
