@@ -4,6 +4,7 @@ import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { shape } from '../src/blast/forms.ts'
 import { GIRTH, laneGap, problemsOf, slopeAt } from '../src/blast/rules.ts'
+import { runways } from '../src/physics/runway.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
@@ -175,12 +176,16 @@ const settle = (kind, list) => {
   return spots
 }
 
+const ramps = ids.flatMap((id) => (read(`public/assets/biomes/${id}.json`).points ?? []).filter((p) => p.name === 'ramp'))
+const onRunway = runways(ramps)
+
 const faults = (kind, spots, facts, piled) => {
   const found = new Set()
   for (const s of spots) {
     if (s.up < 0.01) for (const problem of problemsOf(s, facts)) found.add(problem)
     if (piled && s.up < 0.01 && slopeAt(s.x, s.z, height) > 0.1) found.add('tilted')
     if (taken.some((t) => Math.hypot(t.x - s.x, t.z - s.z) < 3.4)) found.add('crowded')
+    if (onRunway(s.x, s.z, GIRTH[kind].radius)) found.add('runway')
   }
   return [...found]
 }
@@ -250,8 +255,7 @@ const curve = ({ name, road, bend, kind, count, step = 2.6, edge = 0.15, shift =
   console.log(`sem lugar: ${name} (${least})`)
 }
 
-const ramps = ids.flatMap((id) => (read(`public/assets/biomes/${id}.json`).points ?? []).filter((p) => p.name === 'ramp'))
-const beforeRamp = (index, kind, back = 7.5, side = 0) => {
+const beforeRamp = (index, kind, back = 7.5, side = 4.4) => {
   const ramp = ramps[index]
   const x = ramp.at[0] + Math.sin(ramp.yaw) * back + Math.cos(ramp.yaw) * side
   const z = ramp.at[2] + Math.cos(ramp.yaw) * back - Math.sin(ramp.yaw) * side
