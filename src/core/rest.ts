@@ -1,0 +1,43 @@
+export type Rest = () => Promise<void> | null
+
+const BUDGET = { loading: 24, title: 7, driving: 3 }
+const world = globalThis as any
+
+export type Tempo = keyof typeof BUDGET
+
+let tempo: Tempo = 'loading'
+let opened = 0
+let hushed = 0
+let turn: Promise<void> | null = null
+
+const breathe = () =>
+  new Promise<void>((done) => {
+    if (tempo !== 'loading' && world.requestAnimationFrame && !world.document?.hidden) world.requestAnimationFrame(() => setTimeout(done, 0))
+    else if (world.scheduler?.yield) void world.scheduler.yield().then(done)
+    else setTimeout(done, 0)
+  })
+
+const next = () =>
+  (turn ??= breathe().then(() => {
+    turn = null
+    opened = performance.now()
+  }))
+
+const silent = () => tempo !== 'loading' && performance.now() < hushed
+
+const spent = () => silent() || performance.now() - opened >= BUDGET[tempo]
+
+async function wait() {
+  do await next()
+  while (spent())
+}
+
+export const rest: Rest = () => (spent() ? wait() : null)
+
+export function workDuring(value: Tempo) {
+  tempo = value
+}
+
+export function hush(seconds: number) {
+  hushed = performance.now() + seconds * 1000
+}

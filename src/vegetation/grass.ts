@@ -205,7 +205,6 @@ export class Grass {
       })
       return { ring, spacing, data, buffer, range: { start: 0, count: 0 }, parts, count: 0, capacity }
     })
-    ctx.scene.add(this.group)
     this.update({ dt: 0, time: 0 })
   }
 

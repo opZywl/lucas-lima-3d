@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
+import { Batch } from '../biomes/batch'
 import { Biome } from '../biomes/biome'
+import { rehearsal } from '../biomes/rehearsal'
 import { Clouds } from '../sky/clouds'
 import { LampLight } from '../sky/lamps'
 import { RingShadows } from '../sky/shadows'
@@ -19,14 +21,17 @@ import { Materials } from './materials'
 import { installPaint } from './paint'
 import { Pipeline } from './pipeline'
 import { guessTier, makeQuality, savedTier } from './quality'
+import { rest } from './rest'
+import { loadStrokes } from './strokes'
+import { Swift } from './swift'
 import { uCar, uCarVelocity, uDelta, uFocus, uTime } from './uniforms'
 import layoutData from '@shared/layout.json'
 
 const RINGS: Record<Tier, { reach: number[]; every: number[] }> = {
   low: { reach: [46], every: [1] },
   medium: { reach: [28, 130], every: [1, 3] },
-  high: { reach: [22, 80, 300], every: [1, 2, 7] },
-  ultra: { reach: [18, 60, 190, 520], every: [1, 1, 3, 9] }
+  high: { reach: [26, 150], every: [1, 3] },
+  ultra: { reach: [22, 80, 260], every: [1, 2, 5] }
 }
 
 export const freshCar = (): CarState => ({
@@ -77,6 +82,8 @@ export class Engine {
   readonly focus = new THREE.Vector3()
   pipeline: Pipeline
   #tasks: ((frame: Frame) => void)[] = []
+  readonly #rehearsed: THREE.Object3D[] = []
+  blind = false
   #frame: Frame = { dt: 0, time: 0 }
   #ratio: number
   #average = 1 / 60
@@ -86,6 +93,7 @@ export class Engine {
     installPaint()
     const renderer = new THREE.WebGPURenderer({ canvas: options.canvas, antialias: false, forceWebGL: options.webgl, powerPreference: 'high-performance' } as any)
     await renderer.init()
+    if (!new URLSearchParams(location.search).has('lento')) await Swift.create(renderer)
     const webgpu = (renderer.backend as any).isWebGPUBackend === true
     const quality = { ...makeQuality(options.tier ?? savedTier() ?? guessTier(webgpu), webgpu), ...options.quality }
     renderer.setPixelRatio(quality.pixelRatio)
@@ -93,15 +101,22 @@ export class Engine {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFShadowMap
     const scene = new THREE.Scene()
+    scene.matrixWorldAutoUpdate = false
+    Batch.joined = webgpu
+    Batch.thrift = quality.tier === 'low' ? 0.6 : 1
+    scene.onBeforeRender = (_renderer, _scene, lens) => {
+      Batch.camera = lens
+    }
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.2, 5200)
     const events = options.events ?? new Events()
     const assets = new Assets(renderer)
     const [ground, climate, sky] = await Promise.all([Ground.create(layout), Climate.create(layout.size, events), Sky.create(renderer, quality, layout, options.first)])
     climate.settle(...options.start)
-    const noise = await assets.texture('tex/noise.webp').catch(() => solid(128, 128, 128, 128))
+    const [noise, strokes] = await Promise.all([assets.texture('tex/noise.webp').catch(() => solid(128, 128, 128, 128)), loadStrokes(quality.mobile ? 2 : 6)])
     const maps = await WorldMaps.create(ground, layout, noise)
     const ctx: Ctx = { renderer, scene, camera, assets, quality, events, ground, car: freshCar(), climate }
-    const [terrain, water, clouds, materials] = await Promise.all([Terrain.create(ctx, maps), Water.create(ctx, layout, maps, sky), Clouds.create(ctx, layout, sky), Materials.create(ctx, maps)])
+    const [terrain, water, clouds] = await Promise.all([new Terrain(ctx, maps, noise, strokes), Water.create(ctx, layout, maps, sky), Clouds.create(ctx, layout, sky)])
+    const materials = new Materials(ctx, maps, noise, strokes)
     return new Engine(ctx, layout, ground, maps, sky, terrain, water, clouds, materials, climate)
   }
 
@@ -128,7 +143,8 @@ export class Engine {
     if (this.pool.light) scene.add(this.pool.light)
     scene.add(this.sun, this.sun.target, new LampLight(maps), sky.dome, terrain.group, water.group, clouds.mesh)
     ;(scene as any).environmentNode = sky.environment
-    this.pipeline = new Pipeline(ctx.renderer, scene, ctx.camera, quality, sky, maps)
+    this.pipeline = new Pipeline(ctx.renderer, scene, ctx.camera, quality, sky, maps, this.shadows)
+    if (import.meta.env.DEV) Object.assign(globalThis, { __engine: this })
   }
 
   get quality(): Quality {
@@ -139,19 +155,25 @@ export class Engine {
     this.#tasks.push(task)
   }
 
-  async addBiome(id: string) {
-    const biome = await Biome.create(this.ctx, id, this.materials, this.maps)
-    await this.enter(biome.group)
+  async addBiome(id: string, rank?: number) {
+    const biome = await Biome.create(this.ctx, id, this.materials, this.maps, rest)
+    await this.enter(biome.group, rank)
     this.biomes.set(id, biome)
     return biome
   }
 
-  warm(object: THREE.Object3D) {
-    return this.pipeline.compile(object)
+  warm(object: THREE.Object3D, rank?: number) {
+    return this.pipeline.compile(object, rank)
   }
 
-  async enter(object: THREE.Object3D) {
-    await this.warm(object)
+  async rehearse(cast: THREE.Object3D | Promise<THREE.Object3D> = rehearsal(this.materials)) {
+    const group = await cast
+    this.#rehearsed.push(group)
+    await this.warm(group)
+  }
+
+  async enter(object: THREE.Object3D, rank?: number) {
+    await this.warm(object, rank)
     this.ctx.scene.add(object)
   }
 
@@ -212,7 +234,9 @@ export class Engine {
     this.terrain.update(eye.x, eye.z)
     this.water.update(eye)
     this.clouds.update(eye, frame.time)
-    for (const biome of this.biomes.values()) biome.update(eye)
+    Batch.eye.copy(eye)
+    if (this.blind) return
+    ctx.scene.updateMatrixWorld()
     this.pipeline.sync()
     this.pipeline.hazeFloor = Math.max(0, this.ground.height(eye.x, eye.z) - 6)
     this.pipeline.render()

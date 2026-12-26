@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { SHADE_ONLY } from '../sky/shadows'
 import type { Ctx } from '../core/context'
 import { uFocus } from '../core/uniforms'
 import type { Frame, Tier } from '../types'
@@ -53,7 +54,6 @@ export class Vegetation {
   #materials: THREE.Material[] = []
   #horizon: Horizon | null
   #reach: number
-  #tick = 0
   #size = new THREE.Vector2()
 
   static async create(ctx: Ctx, placements: Placements, options: VegetationOptions = {}): Promise<Vegetation> {
@@ -129,13 +129,10 @@ export class Vegetation {
       const caster = library.part(name, 1, 'leaf')
       if (caster) {
         const mesh = shadow.add(caster, shade, `${name} shadow`)
-        const geometry = mesh.geometry as THREE.InstancedBufferGeometry
         mesh.userData.motion = sway
         mesh.castShadow = true
         mesh.receiveShadow = false
-        mesh.onBeforeRender = (_renderer, _scene, camera) => {
-          geometry.instanceCount = (camera as THREE.OrthographicCamera).isOrthographicCamera ? shadow.count : 0
-        }
+        mesh.layers.set(SHADE_ONLY)
         this.group.add(mesh)
       }
       this.#kin.push({
@@ -158,17 +155,12 @@ export class Vegetation {
     if (horizon) this.group.add(...horizon.meshes)
     for (const kin of this.#kin) for (const batch of [kin.close, kin.middle, kin.shadow]) batch.flush()
     this.update({ dt: 0, time: 0 })
-    ctx.scene.add(this.group)
   }
 
   update(_frame: Frame) {
-    const { camera, quality, renderer } = this.#ctx
+    const { camera, renderer } = this.#ctx
     camera.updateMatrixWorld()
     const view = this.#view
-    if (quality.taa) {
-      this.#tick = (this.#tick + 1) % 32
-      uGrain.value.set(this.#tick * 5.588238, this.#tick * 3.127)
-    }
     uEye.value.setFromMatrixPosition(camera.matrixWorld)
     renderer.getDrawingBufferSize(this.#size)
     const zoom = (Math.tan((camera.fov * Math.PI) / 360) / 0.4663) * THREE.MathUtils.clamp(980 / this.#size.y, 0.72, 1.5)

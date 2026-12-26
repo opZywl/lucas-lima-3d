@@ -19,6 +19,8 @@ export interface Mood {
   orb: Tone
   vivid: number
   lift: number
+  lamp: number
+  veil: number
   orbSize: number
   moon: number
   stars: number
@@ -47,7 +49,7 @@ export const tone = (hex: string, gain = 1): Tone => {
 
 export const MOODS: Record<BiomeId, Mood> = {
   lucas: {
-    sun: tone('#ffa872', 3.3),
+    sun: tone('#ffe6cf', 2.5),
     shadeLow: tone('#4a2fc4', 0.62),
     shadeHigh: tone('#8f7bff', 0.62),
     crease: tone('#6a35d8'),
@@ -62,6 +64,8 @@ export const MOODS: Record<BiomeId, Mood> = {
     orb: tone('#fff0dc', 2.2),
     vivid: 1.22,
     lift: 0.8,
+    lamp: 0.25,
+    veil: 0.4,
     orbSize: 3.4,
     moon: 1,
     stars: 1,
@@ -76,7 +80,7 @@ export const MOODS: Record<BiomeId, Mood> = {
     contrast: 1.04,
     tint: [1, 1, 1],
     vignette: 0.2,
-    bloom: 0.22,
+    bloom: 0.16,
     glare: 4,
     shafts: 0.2
   },
@@ -96,6 +100,8 @@ export const MOODS: Record<BiomeId, Mood> = {
     orb: tone('#f4fbff', 2.4),
     vivid: 1.2,
     lift: 0.82,
+    lamp: 0.85,
+    veil: 0.25,
     orbSize: 2.6,
     moon: 1,
     stars: 1,
@@ -130,6 +136,8 @@ export const MOODS: Record<BiomeId, Mood> = {
     orb: tone('#fff6cf', 6),
     vivid: 1.26,
     lift: 0.84,
+    lamp: 0.4,
+    veil: 0.2,
     orbSize: 2.6,
     moon: 0,
     stars: 0,
@@ -164,6 +172,8 @@ export const MOODS: Record<BiomeId, Mood> = {
     orb: tone('#fff0b0', 6),
     vivid: 1.24,
     lift: 0.82,
+    lamp: 0.5,
+    veil: 0.08,
     orbSize: 3.2,
     moon: 0,
     stars: 0,

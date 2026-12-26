@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, positionWorld, pow, sign, sin, smoothstep, step, uint, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, output, positionWorld, pow, sign, sin, smoothstep, step, uint, uv, vec2, vec3, vec4 } from 'three/tsl'
 import type { Layout } from '../core/layout'
-import { uCrease, uLift, uRim, uShadeHigh, uShadeLow, uVivid } from '../core/paint'
-import { uSunColor, uSunDirection, uTime } from '../core/uniforms'
+import { uCrease, uLift, uRim, uShadeHigh, uShadeLow, uVeil, uVivid } from '../core/paint'
+import { shared, uLamp, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
 import { Ambient } from './ambient'
 import { MOODS, type Mood, type Tone } from './moods'
@@ -47,16 +47,16 @@ export class Sky {
   readonly dome: THREE.Mesh
   readonly environment: any
   readonly spells: Weathering[] = []
-  readonly cloudTop: any = uniform(new THREE.Vector3())
-  readonly cloudLow: any = uniform(new THREE.Vector3())
+  readonly cloudTop: any = shared(new THREE.Vector3())
+  readonly cloudLow: any = shared(new THREE.Vector3())
   #lights = new Map<BiomeId, THREE.Texture>()
   #directions = {} as Record<BiomeId, THREE.Vector3>
-  #shades = { zenith: uniform(new THREE.Vector3()), middle: uniform(new THREE.Vector3()), skyline: uniform(new THREE.Vector3()), halo: uniform(new THREE.Vector3()), below: uniform(new THREE.Vector3()), towards: uniform(new THREE.Vector2(1, 0)) }
-  #orb = uniform(new THREE.Vector3())
-  #orbSize = uniform(0.05)
-  #moon = uniform(0)
-  #stars = uniform(0)
-  #aurora = uniform(0)
+  #shades = { zenith: shared(new THREE.Vector3()), middle: shared(new THREE.Vector3()), skyline: shared(new THREE.Vector3()), halo: shared(new THREE.Vector3()), below: shared(new THREE.Vector3()), towards: shared(new THREE.Vector2(1, 0)) }
+  #orb = shared(new THREE.Vector3())
+  #orbSize = shared(0.05)
+  #moon = shared(0)
+  #stars = shared(0)
+  #aurora = shared(0)
   #ambient: Ambient
   #renderer: THREE.WebGPURenderer
   #generator: THREE.PMREMGenerator | null = null
@@ -81,8 +81,8 @@ export class Sky {
 
   #makeDome() {
     const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false })
-    const center = uniform(new THREE.Vector3()).onRenderUpdate((frame: any, self: any) => self.value.setFromMatrixPosition(frame.camera.matrixWorld))
-    material.colorNode = (Fn as any)(() => {
+    const center = shared(new THREE.Vector3()).onRenderUpdate((frame: any, self: any) => self.value.setFromMatrixPosition(frame.camera.matrixWorld))
+    const seen = (Fn as any)(() => {
       const direction = normalize(positionWorld.sub(center)).toVar()
       const facing = dot(direction, uSunDirection).clamp(-1, 1).toVar()
       const above = smoothstep(-0.02, 0.03, direction.y).toVar()
@@ -97,6 +97,8 @@ export class Sky {
       base.addAssign((this.#orb as any).mul(ring).mul(0.22).mul(above))
       return mix(base, orb, disc.mul(above))
     })()
+    material.colorNode = seen
+    material.outputNode = vec4((output as any).rgb, 0)
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material)
     dome.name = 'sky'
     dome.scale.setScalar(3600)
@@ -238,6 +240,8 @@ export class Sky {
     uRim.value.setRGB(...mood.rim)
     uVivid.value = mood.vivid
     uLift.value = mood.lift
+    uLamp.value = mood.lamp
+    uVeil.value = mood.veil
     this.dome.position.copy(eye)
   }
 }

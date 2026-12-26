@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, length, max, mix, mod, normalize, positionLocal, positionView, screenUV, smoothstep, texture, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import sheet from '@shared/clouds.json'
 import { solid } from '../core/assets'
-import { backdropDepth } from '../core/backdrop'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
 import { uSunDirection, uTime, uWind } from '../core/uniforms'
@@ -137,7 +136,6 @@ export class Clouds {
   }
 
   #material(sky: Sky, a: THREE.Texture, b: THREE.Texture, noise: THREE.Texture) {
-    const rich = this.#ctx.quality.tier !== 'low'
     const place = (attribute as any)('place', 'vec4')
     const look = (attribute as any)('look', 'vec4')
     const cell = varyingProperty('vec2', 'cloudCell') as any
@@ -145,7 +143,7 @@ export class Clouds {
     const upwards = varyingProperty('vec3', 'cloudUp') as any
     const facing = varyingProperty('vec3', 'cloudFacing') as any
     const traits = varyingProperty('vec4', 'cloudTraits') as any
-    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
+    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, forceSinglePass: true, side: THREE.DoubleSide })
 
     material.positionNode = (Fn as any)(() => {
       const towards = normalize(cameraPosition.sub(place.xyz)).toVar()
@@ -180,9 +178,6 @@ export class Clouds {
       const colour = mix(lit, skyline, veil)
       const near = smoothstep(traits.y.mul(0.2), traits.y.mul(0.85), traits.w)
       const alpha = smoothstep(0.16, 0.62, first.a).mul(traits.x).mul(near).toVar()
-      if (rich) {
-        alpha.mulAssign(smoothstep(0, traits.y.mul(0.3), positionView.z.sub(backdropDepth(screenUV))))
-      }
       return vec4(colour, alpha)
     })()
     material.colorNode = shaded.rgb

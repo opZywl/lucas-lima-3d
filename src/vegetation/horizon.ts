@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, If, atan, cos, cross, dFdx, dFdy, dot, float, fract, int, length, mix, positionGeometry, positionPrevious, property, sin, smoothstep, texture, transformNormalToView, uniformArray, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { SHADE_ONLY } from '../sky/shadows'
+import { Discard, Fn, If, atan, cos, cross, dFdx, dFdy, dot, float, fract, int, length, mix, positionGeometry, positionPrevious, property, sin, smoothstep, texture, transformNormalToView, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import table from '@shared/vegetation.json'
 import type { Ctx } from '../core/context'
-import { uSunDirection, uWind } from '../core/uniforms'
+import { shared, sharedArray, uSunDirection, uWind } from '../core/uniforms'
 import type { Tier } from '../types'
 import { Batch, STRIDE } from './batch'
 import type { Cell, Chunk, Planted } from './cells'
@@ -58,9 +59,9 @@ export class Horizon {
       const { far, soft } = limits(name)
       return new THREE.Vector4(SPECIES[name].lod.impostor!.snowy, far - soft, far + soft, GLOW[SPECIES[name].group])
     })
-    const shapes: any = uniformArray(shape as any, 'vec4')
-    const extras: any = uniformArray(extra as any, 'vec4')
-    const frames: any = uniformArray(sheet.frames.map((r) => new THREE.Vector4(...r)) as any, 'vec4')
+    const shapes: any = sharedArray(shape as any, 'vec4')
+    const extras: any = sharedArray(extra as any, 'vec4')
+    const frames: any = sharedArray(sheet.frames.map((r) => new THREE.Vector4(...r)) as any, 'vec4')
     const low = THREE.MathUtils.degToRad(sheet.elevations[0])
     const high = THREE.MathUtils.degToRad(sheet.elevations[1])
     const vUv: any = varyingProperty('vec4', 'vFarUv')
@@ -167,6 +168,7 @@ export class Horizon {
     far.receiveShadow = true
     const shadow = this.#shade.add(quad, shade, 'far shadow')
     shadow.castShadow = true
+    shadow.layers.set(SHADE_ONLY)
     const drawn = shadow.geometry as THREE.InstancedBufferGeometry
     shadow.onBeforeRender = (_renderer, _scene, camera) => {
       const lens = camera as THREE.OrthographicCamera

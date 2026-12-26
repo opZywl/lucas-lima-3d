@@ -1,80 +1,104 @@
 import { Color } from 'three/webgpu'
 import type { BiomeId } from '../types'
 
-export type Paint = [hex: string, detail: number]
+export type Paint = [hex: string, stroke?: string, span?: number, power?: number]
 
 export const PAINTS: Record<string, Paint> = {
-  granite_black: ['#453d80', 0.12],
-  granite_rough: ['#6558a8', 0.12],
-  concrete_light: ['#e3d9f2', 0.2],
-  concrete_dark: ['#7d72a6', 0.2],
-  concrete_panels: ['#b9add6', 0.35],
-  concrete_floor: ['#c4b8de', 0.2],
-  asphalt: ['#5a5384', 0.12],
-  asphalt_snow: ['#b8c9f2', 0.25],
-  cobble: ['#b49bc8', 0.6],
-  cobble_snow: ['#c3d0f4', 0.5],
-  snow_fresh: ['#f4f9ff', 0.15],
-  snow_packed: ['#e2edff', 0.2],
-  ice: ['#a4e0ff', 0.4],
-  log_wall: ['#c2703a', 0.6],
-  planks_dark: ['#8c4a38', 0.55],
-  planks_weathered: ['#c79a74', 0.5],
-  planks_brown: ['#c66f38', 0.55],
-  planks_deck: ['#e2a766', 0.55],
-  wood_plain: ['#e6a862', 0.35],
-  bark: ['#94593e', 0.5],
-  bamboo: ['#e2cf62', 0.6],
-  thatch: ['#f4c651', 0.5],
-  roof_shingles: ['#5f50a6', 0.6],
-  roof_planks: ['#b04d38', 0.55],
-  roof_clay: ['#f57043', 0.6],
-  stone_wall: ['#b3a4c4', 0.6],
-  stone_blocks: ['#c1afc8', 0.6],
-  brick_red: ['#e05f42', 0.55],
-  rock_cliff: ['#9a88b8', 0.45],
-  rock_moss: ['#88a84e', 0.45],
-  plaster_white: ['#fff4e6', 0.15],
-  plaster_warm: ['#ffdca4', 0.15],
-  terracotta: ['#f5975a', 0.45],
-  mosaic_wave: ['#ffffff', 1],
-  sand_dry: ['#ffe3a2', 0.2],
-  sand_wet: ['#e0b478', 0.2],
-  dirt: ['#d1955e', 0.3],
-  mud: ['#94593c', 0.3],
-  gravel: ['#c4b39c', 0.35],
-  pebbles: ['#cbbab2', 0.5],
-  hedge: ['#58b444', 0.55],
-  metal_plate: ['#99a2be', 0.35],
-  metal_corrugated: ['#aabccc', 0.5],
-  metal_shutter: ['#dadeea', 0.5],
-  metal_rust: ['#d26c36', 0.4],
-  canvas: ['#ffedc8', 0.12],
-  knit: ['#ca9470', 0.35],
-  cloth_red: ['#f23d36', 0.12],
-  cloth_green: ['#34b264', 0.12],
-  cloth_blue: ['#3697f0', 0.12],
-  cloth_white: ['#fffaf1', 0.12],
-  cloth_black: ['#383150', 0.12],
-  planks_white: ['#fff6e8', 0.45],
-  planks_red: ['#f0463a', 0.45],
-  planks_green: ['#38b87a', 0.45],
-  planks_blue: ['#44adf4', 0.45],
-  planks_yellow: ['#ffcf46', 0.45],
-  planks_striped: ['#ffffff', 1],
-  metal_black: ['#37335a', 0],
-  metal_brushed: ['#dbdef0', 0],
-  metal_gold: ['#ffc956', 0],
-  matte_white: ['#fdf9ff', 0],
-  matte_black: ['#302a4c', 0],
-  paint_red: ['#f23b36', 0],
-  paint_green: ['#26ad6a', 0],
-  paint_blue: ['#3a8bf0', 0],
-  paint_yellow: ['#ffc83a', 0],
-  paint_white: ['#fff8ee', 0],
-  rubber: ['#36314c', 0],
-  rope: ['#e6c084', 0],
-  window_white: ['#3a2a52', 0]
+  floor_sun: ['#f59a3e', 'tiles', 9, 0.9],
+  floor_ember: ['#e97230', 'tiles', 9, 0.9],
+  floor_cream: ['#ffbe74', 'pavers', 5, 0.7],
+  floor_walk: ['#f7a860', 'pavers', 4, 0.7],
+  floor_road: ['#8a70c8', 'brush', 7],
+  floor_lawn: ['#aaa03a', 'meadow', 5],
+  granite_black: ['#453d80', 'pavers', 4],
+  granite_rough: ['#6558a8', 'pavers', 3],
+  concrete_light: ['#e3d9f2', 'brush', 5],
+  concrete_dark: ['#7d72a6', 'brush', 5],
+  concrete_panels: ['#b9add6', 'pavers', 5],
+  concrete_floor: ['#c4b8de', 'pavers', 6],
+  asphalt: ['#5a5384', 'brush', 7],
+  asphalt_snow: ['#b8c9f2', 'drift', 6],
+  cobble: ['#b49bc8', 'cobbles', 3],
+  cobble_snow: ['#c3d0f4', 'cobbles', 3],
+  snow_fresh: ['#f4f9ff', 'drift', 7],
+  snow_packed: ['#e2edff', 'drift', 5],
+  ice: ['#a4e0ff', 'frozen', 8],
+  log_wall: ['#c2703a', 'logs', 2.4],
+  planks_dark: ['#8c4a38', 'boards', 2.4],
+  planks_weathered: ['#c79a74', 'boards', 2.4],
+  planks_brown: ['#c66f38', 'boards', 2.1],
+  planks_deck: ['#e2a766', 'deck', 3],
+  wood_plain: ['#e6a862', 'grainy', 1.6],
+  bark: ['#94593e', 'husk', 2.4],
+  bamboo: ['#e2cf62', 'canes', 2],
+  thatch: ['#f4c651', 'straw', 2.6],
+  roof_shingles: ['#5f50a6', 'shingles', 4],
+  roof_planks: ['#b04d38', 'battens', 2.6],
+  roof_clay: ['#f57043', 'scales', 3.2],
+  stone_wall: ['#b3a4c4', 'rubble', 3.6],
+  stone_blocks: ['#c1afc8', 'blocks', 3.2],
+  brick_red: ['#e05f42', 'bricks', 3.2],
+  rock_cliff: ['#9a88b8', 'cliffs', 8],
+  rock_moss: ['#88a84e', 'cliffs', 5],
+  plaster_white: ['#fff4e6', 'brush', 4],
+  plaster_warm: ['#ffdca4', 'brush', 4],
+  terracotta: ['#f5975a', 'tiles', 3.2],
+  mosaic_wave: ['#fffaf0', 'surf', 6],
+  sand_dry: ['#ffe3a2', 'dunes', 5],
+  sand_wet: ['#e0b478', 'dunes', 5],
+  dirt: ['#d1955e', 'earth', 4],
+  mud: ['#94593c', 'earth', 4],
+  gravel: ['#c4b39c', 'shingle', 2.4],
+  pebbles: ['#cbbab2', 'shingle', 3],
+  hedge: ['#58b444', 'leaves', 1.6],
+  metal_plate: ['#99a2be', 'plate', 1.2],
+  metal_corrugated: ['#aabccc', 'ribs', 2.7],
+  metal_shutter: ['#dadeea', 'slats', 2],
+  metal_rust: ['#d26c36', 'brush', 2.5],
+  canvas: ['#ffedc8', 'woven', 2],
+  knit: ['#ca9470', 'knitted', 1],
+  cloth_red: ['#f23d36', 'woven', 2],
+  cloth_green: ['#34b264', 'woven', 2],
+  cloth_blue: ['#3697f0', 'woven', 2],
+  cloth_white: ['#fffaf1', 'woven', 2],
+  cloth_black: ['#383150', 'woven', 2],
+  planks_white: ['#fff6e8', 'battens', 2.4],
+  planks_red: ['#f0463a', 'battens', 2.4],
+  planks_green: ['#38b87a', 'battens', 2.4],
+  planks_blue: ['#44adf4', 'battens', 2.4],
+  planks_yellow: ['#ffcf46', 'battens', 2.4],
+  planks_striped: ['#fffaf0', 'stripes', 1.72],
+  metal_black: ['#37335a'],
+  metal_brushed: ['#dbdef0'],
+  metal_gold: ['#ffc956'],
+  matte_white: ['#fdf9ff'],
+  matte_black: ['#302a4c'],
+  paint_red: ['#f23b36'],
+  paint_green: ['#26ad6a'],
+  paint_blue: ['#3a8bf0'],
+  paint_yellow: ['#ffc83a'],
+  paint_white: ['#fff8ee'],
+  rubber: ['#36314c'],
+  rope: ['#e6c084', 'grainy', 0.5],
+  window_white: ['#3a2a52']
+}
+
+export const LINES: Record<string, { ink?: string; chalk?: string }> = {
+  floor_sun: { ink: '#b85030', chalk: '#ffc888' },
+  floor_ember: { ink: '#a83e34', chalk: '#ffa658' },
+  mosaic_wave: { ink: '#3b2f63' },
+  planks_striped: { ink: '#f23b36' },
+  brick_red: { chalk: '#ffd9c0' },
+  terracotta: { chalk: '#ffe6cc' },
+  ice: { chalk: '#ffffff' },
+  snow_fresh: { ink: '#c3d6ff' },
+  snow_packed: { ink: '#a9c2f7' },
+  asphalt_snow: { ink: '#7f95d6', chalk: '#ffffff' },
+  cobble_snow: { ink: '#7c90cf', chalk: '#ffffff' },
+  hedge: { ink: '#1f7a4a', chalk: '#b8e65a' },
+  thatch: { ink: '#b5742e', chalk: '#ffe9a0' },
+  sand_dry: { ink: '#f0bd78', chalk: '#fff6d8' },
+  sand_wet: { ink: '#b97e54', chalk: '#f4d3a0' }
 }
 
 export const OWN: Record<string, Record<string, string>> = {
@@ -127,13 +151,22 @@ export const OWN: Record<string, Record<string, string>> = {
 }
 
 export const GROUND: Record<BiomeId, string[]> = {
-  lucas: ['#5cb084', '#6a4fae', '#8674c6', '#e9e0ff', '#dba6d8', '#9a78c4', '#9a6fc0', '#544a86'],
+  lucas: ['#aca83e', '#a0743e', '#8d7ccb', '#efe6ff', '#ffc98e', '#cf8f7c', '#efa256', '#6a589a'],
   natal: ['#86b8e4', '#6c98d8', '#7f9ce0', '#f0f7ff', '#d6e6fb', '#a4c0e8', '#b49ac0', '#8090c4'],
   praia: ['#8bcf45', '#5fb441', '#f0a878', '#ffffff', '#ffe49c', '#e6b872', '#eeb06a', '#9a8cac'],
   serra: ['#86c544', '#d08c4c', '#9a9cb4', '#fff6ee', '#f2c886', '#bd9256', '#dc9a58', '#8a7088']
 }
 
-export const DETAIL = [0.22, 0.3, 0.4, 0.12, 0.16, 0.14, 0.26, 0.12]
+export const SOIL: [stroke: string, span: number, power: number][] = [
+  ['meadow', 7, 0.42],
+  ['earth', 6, 0.5],
+  ['cliffs', 13, 0.6],
+  ['drift', 9, 0.4],
+  ['dunes', 8, 0.45],
+  ['dunes', 7, 0.5],
+  ['earth', 6, 0.5],
+  ['shingle', 3.6, 0.5]
+]
 
 type Leaves = [prefix: string, hexes: string[]][]
 
@@ -190,6 +223,20 @@ export const WATER: Record<BiomeId, { body: string; deep: string }> = {
 }
 
 const scratch = new Color()
+const hsl = { h: 0, s: 0, l: 0 }
+
+export const inkOf = (tint: Color) => {
+  tint.getHSL(hsl)
+  const cold = hsl.h > 0.12 && hsl.h < 0.72
+  const turn = hsl.h + (cold ? (0.7 - hsl.h) * 0.16 : ((hsl.h < 0.2 ? hsl.h + 1 : hsl.h) - 0.94) * -0.4)
+  return new Color().setHSL((turn + 1) % 1, Math.min(1, hsl.s * 0.92 + 0.08), hsl.l * 0.5)
+}
+
+export const chalkOf = (tint: Color) => {
+  tint.getHSL(hsl)
+  return new Color().setHSL(hsl.h, hsl.s, hsl.l + (1 - hsl.l) * 0.42).lerp(new Color('#fff1d6'), 0.12)
+}
+
 
 export const linear = (hex: string): [number, number, number] => {
   scratch.set(hex)

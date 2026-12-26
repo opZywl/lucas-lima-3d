@@ -3,10 +3,10 @@ import type { Quality, Tier } from '../types'
 export const TIERS: Tier[] = ['low', 'medium', 'high', 'ultra']
 
 const PRESETS: Record<Tier, Omit<Quality, 'tier' | 'webgpu' | 'mobile'>> = {
-  low: { pixelRatio: 1, shadowSize: 1024, cascades: 1, viewDistance: 700, density: 0.35, people: 18, reflections: false, ao: false, taa: false, bloom: true },
-  medium: { pixelRatio: 1, shadowSize: 1536, cascades: 2, viewDistance: 1100, density: 0.65, people: 34, reflections: false, ao: false, taa: true, bloom: true },
-  high: { pixelRatio: 1.25, shadowSize: 2048, cascades: 3, viewDistance: 1800, density: 1, people: 60, reflections: true, ao: true, taa: true, bloom: true },
-  ultra: { pixelRatio: 2, shadowSize: 3072, cascades: 4, viewDistance: 2600, density: 1.35, people: 84, reflections: true, ao: true, taa: true, bloom: true }
+  low: { pixelRatio: 1, samples: 0, shadowSize: 1024, cascades: 1, viewDistance: 700, density: 0.35, people: 18, reflections: false, ao: false, taa: false, bloom: true },
+  medium: { pixelRatio: 1, samples: 4, shadowSize: 1536, cascades: 2, viewDistance: 1100, density: 0.65, people: 34, reflections: false, ao: false, taa: false, bloom: true },
+  high: { pixelRatio: 1.25, samples: 4, shadowSize: 2048, cascades: 2, viewDistance: 1800, density: 1, people: 60, reflections: false, ao: false, taa: false, bloom: true },
+  ultra: { pixelRatio: 2, samples: 4, shadowSize: 3072, cascades: 3, viewDistance: 2600, density: 1.35, people: 84, reflections: false, ao: false, taa: false, bloom: true }
 }
 
 const STORE = 'll3d.quality'

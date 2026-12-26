@@ -1,8 +1,10 @@
-import { Matrix4, Object3D, ShadowBaseNode, Vector3, type DirectionalLight, type NodeFrame } from 'three/webgpu'
+import { Matrix4, Object3D, ShadowBaseNode, Vector3, type DirectionalLight, type Material, type NodeFrame, type OrthographicCamera, type RenderTarget } from 'three/webgpu'
 import { Fn, If, abs, float, lightShadowMatrix, max, positionWorld, shadow, smoothstep, vec4 } from 'three/tsl'
 
 const UP = new Vector3(0, 1, 0)
 const DEPTH = 420
+export const SHADE_ONLY = 2
+const SWEEP = 20
 
 class Caster extends Object3D {
   target = new Object3D()
@@ -59,6 +61,8 @@ export class RingShadows extends (ShadowBaseNode as any) {
       own.normalBias = 0.018 * (1 + i * 2.6)
       Object.assign(own.camera, { left: -size, right: size, top: size, bottom: -size, near: 0.5, far: DEPTH * 2 })
       own.camera.updateProjectionMatrix()
+      own.camera.layers.set(SHADE_ONLY)
+      own.camera.userData.shade = { least: i ? 0.8 : 0 }
       caster.shadow = own
       this.#rings.push({ caster, node: (shadow as any)(caster, own), reach: size, every: every[i] ?? 1 })
     })
@@ -90,7 +94,7 @@ export class RingShadows extends (ShadowBaseNode as any) {
     if (!parent || !this.#rings.length) return
     this.#direction.subVectors(light.target.position, light.position).normalize()
     const turned = this.#direction.distanceToSquared(this.#last) > 1e-7
-    this.#frame++
+    if (this.#frame++ % SWEEP === 0) this.sweep(parent)
     this.#rings.forEach((ring, i) => {
       const { caster } = ring
       if (!caster.parent) parent.add(caster, caster.target)
@@ -113,6 +117,18 @@ export class RingShadows extends (ShadowBaseNode as any) {
       own.needsUpdate = true
     })
     this.#last.copy(this.#direction)
+  }
+
+  stages(): { camera: OrthographicCamera; target: RenderTarget; dress: Material }[] {
+    return this.#rings.filter(({ node }) => node.shadowMap).map(({ caster, node }) => ({ camera: caster.shadow.camera, target: node.shadowMap, dress: node.getShadowMaterial() }))
+  }
+
+  sweep(world: Object3D) {
+    world.traverse((object: any) => {
+      if (!object.isMesh) return
+      if (object.castShadow) object.layers.enable(SHADE_ONLY)
+      else object.layers.disable(SHADE_ONLY)
+    })
   }
 
   refresh() {

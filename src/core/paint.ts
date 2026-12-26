@@ -1,13 +1,16 @@
 import { Color, LightingNode, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PhysicalLightingModel, Vector2 } from 'three/webgpu'
-import { attribute, cameraWorldMatrix, diffuseColor, diffuseContribution, dot, float, isolate, materialEnvIntensity, max, mix, normalView, normalWorld, positionViewDirection, pow, reflect, roughness, smoothstep, uniform, vec3 } from 'three/tsl'
+import { attribute, cameraWorldMatrix, diffuseColor, diffuseContribution, dot, float, isolate, materialEnvIntensity, max, mix, normalView, normalWorld, positionViewDirection, pow, reflect, roughness, smoothstep, vec3, uniform } from 'three/tsl'
+import { shared, uSunColor } from './uniforms'
 
-export const uShadeLow = uniform(new Color(0.2, 0.16, 0.5))
-export const uShadeHigh = uniform(new Color(0.3, 0.3, 0.6))
-export const uCrease = uniform(new Color(0.45, 0.32, 0.8))
-export const uRim = uniform(new Color(0.4, 0.4, 0.6))
-export const uVivid = uniform(1.3)
-export const uLift = uniform(0.82)
-export const uEdge = uniform(new Vector2(-0.06, 0.42))
+export const uShadeLow = shared(new Color(0.2, 0.16, 0.5))
+export const uShadeHigh = shared(new Color(0.3, 0.3, 0.6))
+export const uCrease = shared(new Color(0.45, 0.32, 0.8))
+export const uRim = shared(new Color(0.4, 0.4, 0.6))
+export const uVivid = shared(1.3)
+export const uLift = shared(0.82)
+export const uEdge = shared(new Vector2(-0.06, 0.42))
+export const uFill = shared(0.4)
+export const uVeil = shared(0.4)
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 
@@ -52,6 +55,7 @@ export function installPaint() {
     const tone = enliven(diffuseContribution).toVar()
     ;(diffuseContribution as any).assign(tone)
     ;(diffuseColor as any).rgb.assign(tone)
+    this.sunlit = float(0).toVar()
     start.call(this, builder)
   }
 
@@ -59,6 +63,7 @@ export function installPaint() {
     const { lightDirection, lightColor, reflectedLight } = input
     const facing = dot(normalView, lightDirection)
     const lit = smoothstep((uEdge as any).x, (uEdge as any).y, facing)
+    this.sunlit.addAssign(lit.mul(dot(lightColor, vec3(1)).div(dot(uSunColor as any, vec3(1)).max(0.001))))
     const shine = { directDiffuse: vec3(0).toVar(), directSpecular: vec3(0).toVar() }
     direct.call(this, { ...input, reflectedLight: shine }, builder)
     reflectedLight.directDiffuse.addAssign((diffuseContribution as any).mul(lightColor).mul(lit).mul(1 / Math.PI))
@@ -68,12 +73,14 @@ export function installPaint() {
   model.indirectDiffuse = function (builder: any) {
     const { ambientOcclusion, irradiance, reflectedLight } = builder.context
     const up = (normalWorld as any).y.mul(0.5).add(0.5).toVar()
-    const shade = mix(uShadeLow as any, uShadeHigh as any, up.mul(up))
+    const sunlit = this.sunlit.clamp(0, 1).toVar()
+    const shade = mix(uShadeLow as any, uShadeHigh as any, up.mul(up)).mul(mix(float(1), uFill as any, sunlit))
+    const body = mix(diffuseContribution as any, vec3(dot(diffuseContribution as any, LUMA)), (uVeil as any).mul(sunlit.oneMinus()))
     const crease = mix(uCrease as any, vec3(1), ambientOcclusion)
     const edge = dot(normalView, positionViewDirection).clamp(0, 1).oneMinus()
     const rim = smoothstep(0.5, 0.95, edge).mul(smoothstep(0.97, 0.6, (normalWorld as any).y)).mul(up)
-    const light = shade.mul(crease).add((uRim as any).mul(rim).mul(ambientOcclusion)).add(irradiance.mul(ambientOcclusion).mul(1 / Math.PI))
-    reflectedLight.indirectDiffuse.addAssign((diffuseContribution as any).mul(light))
+    const light = (uRim as any).mul(rim).mul(ambientOcclusion).add(irradiance.mul(ambientOcclusion).mul(1 / Math.PI))
+    reflectedLight.indirectDiffuse.addAssign((diffuseContribution as any).mul(light).add(body.mul(shade.mul(crease))))
   }
 
   model.indirectSpecular = function (builder: any) {

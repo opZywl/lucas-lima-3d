@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { cubeTexture, pmremTexture, positionWorldDirection, uniform, vec4 } from 'three/tsl'
+import { cubeTexture, pmremTexture, positionWorldDirection, vec4 } from 'three/tsl'
+import { shared } from '../core/uniforms'
 
 const SIZE = 256
 const LEVELS = 6
@@ -18,14 +19,14 @@ const hollow = () => {
 
 export class Ambient {
   readonly node: any
-  readonly gain = uniform(1)
+  readonly gain = shared(1)
   #renderer: THREE.WebGPURenderer
   #target: THREE.CubeRenderTarget
   #camera: THREE.CubeCamera
   #box: THREE.Mesh
   #cubes = [cubeTexture(hollow() as any), cubeTexture(hollow() as any)] as any[]
-  #weights = [uniform(1), uniform(0)]
-  #level = uniform(0)
+  #weights = [shared(1), shared(0)]
+  #level = shared(0)
   #shown: [THREE.Texture | null, THREE.Texture | null, number, number] = [null, null, -1, -1]
   #turn = LEVELS
 

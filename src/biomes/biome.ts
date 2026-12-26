@@ -1,17 +1,21 @@
 import * as THREE from 'three/webgpu'
 import type { Ctx } from '../core/context'
 import type { Materials } from '../core/materials'
+import type { Rest } from '../core/rest'
 import type { WorldMaps } from '../terrain/maps'
+import type { Batch } from './batch'
+import { Corral, type Slab } from './corral'
 import type { BiomeData } from './data'
-import { instanceChunks, type Part } from './instances'
+import { unload } from './fuse'
+import type { Part } from './instances'
 
 const DETAIL_REACH = 110
+const UP = new THREE.Vector3(0, 1, 0)
 
-interface Cull {
-  mesh: THREE.Object3D
-  center: THREE.Vector3
-  radius: number
-  reach: number
+interface Extras {
+  shadow?: boolean
+  detail?: boolean
+  floor?: boolean
 }
 
 function pathOf(mesh: THREE.Object3D) {
@@ -24,90 +28,101 @@ function pathOf(mesh: THREE.Object3D) {
   return mesh.name.split('/')
 }
 
+function extrasOf(mesh: THREE.Object3D): Extras {
+  let node: THREE.Object3D | null = mesh
+  while (node) {
+    if (node.userData.shadow !== undefined) return node.userData
+    node = node.parent
+  }
+  return {}
+}
+
+function compact(source: THREE.BufferGeometry) {
+  const geometry = new THREE.BufferGeometry()
+  for (const [name, attribute] of Object.entries(source.attributes)) {
+    const mixed = attribute as THREE.InterleavedBufferAttribute
+    if (mixed.isInterleavedBufferAttribute) geometry.setAttribute(name, mixed.clone())
+    else geometry.setAttribute(name, new THREE.BufferAttribute((attribute.array as Int16Array).slice(), attribute.itemSize, attribute.normalized))
+  }
+  if (source.index) geometry.setIndex(new THREE.BufferAttribute((source.index.array as Uint16Array).slice(), 1))
+  geometry.boundingBox = source.boundingBox?.clone() ?? null
+  return geometry
+}
+
 export class Biome {
   readonly id: string
   readonly data: BiomeData
   readonly group = new THREE.Group()
   readonly protos = new Map<string, Part[]>()
-  #culls: Cull[] = []
-  #tick = 0
+  readonly batches: Batch[] = []
 
-  static async create(ctx: Ctx, id: string, materials: Materials, maps: WorldMaps) {
-    const [gltf, data] = await Promise.all([ctx.assets.gltf(`biomes/${id}.glb`), ctx.assets.json<BiomeData>(`biomes/${id}.json`)])
-    const names = new Set<string>()
-    gltf.scene.traverse((child) => {
-      const mesh = child as THREE.Mesh
-      if (mesh.isMesh) names.add(pathOf(mesh)[2])
-    })
-    await Promise.all([materials.load(names), data.light ? maps.addLight({ id, ...data.light }) : null])
-    return new Biome(ctx, id, data, gltf.scene, materials)
+  static async create(ctx: Ctx, id: string, materials: Materials, maps: WorldMaps, rest: Rest) {
+    const { assets } = ctx
+    const model = `biomes/${id}.glb`
+    const [{ scene }, data] = await Promise.all([assets.gltf(model), assets.json<BiomeData>(`biomes/${id}.json`)])
+    if (data.light) await maps.addLight({ id, ...data.light })
+    const biome = new Biome(id, data)
+    await biome.#build(scene, materials, rest)
+    assets.forget(model)
+    return biome
   }
 
-  private constructor(ctx: Ctx, id: string, data: BiomeData, scene: THREE.Object3D, materials: Materials) {
+  private constructor(id: string, data: BiomeData) {
     this.id = id
     this.data = data
     this.group.name = `biome ${id}`
-    const snowy = id === 'natal'
+    this.group.matrixAutoUpdate = false
+  }
+
+  async #build(scene: THREE.Object3D, materials: Materials, rest: Rest) {
+    const { id, data } = this
     const lit = !!data.light
+    const corral = new Corral(materials, id)
+    const cells = new Map<string, Slab[]>()
+    const parts = new Map<string, Part[]>()
     scene.updateMatrixWorld(true)
-    const meshes: THREE.Mesh[] = []
-    scene.traverse((child) => (child as THREE.Mesh).isMesh && meshes.push(child as THREE.Mesh))
-    for (const mesh of meshes) {
-      const extras = this.#extras(mesh)
-      const path = pathOf(mesh)
-      const [kind, , material] = path
+    scene.traverse((child) => {
+      const mesh = child as THREE.Mesh
+      if (!mesh.isMesh) return
+      const { shadow, detail, floor } = extrasOf(mesh)
+      const [kind, key, name] = pathOf(mesh)
       if (kind === 'static') {
-        const still = new THREE.Mesh(mesh.geometry, materials.get(material, { shade: true, light: lit && !extras.floor, snowy, place: id }))
-        still.renderOrder = (still.material as THREE.Material).userData.order ?? 0
-        still.name = path.join('/')
-        still.castShadow = !!extras.shadow
-        still.receiveShadow = true
-        still.matrixAutoUpdate = false
-        still.matrix.copy(mesh.matrixWorld)
-        this.group.add(still)
-        if (extras.detail) this.#track(still, DETAIL_REACH)
+        const cell = `${key}|${shadow ? 1 : 0}|${detail ? 1 : 0}`
+        const slab = { geometry: mesh.geometry, name, matrix: mesh.matrixWorld, baked: lit && !floor }
+        const list = cells.get(cell)
+        if (list) list.push(slab)
+        else cells.set(cell, [slab])
       } else if (kind === 'proto') {
-        const name = path[1]
-        const list = this.protos.get(name) ?? []
-        list.push({ geometry: mesh.geometry, material: materials.get(material, { shade: true, snowy, place: id }), shadow: extras.shadow !== false, local: mesh.matrixWorld.clone() })
-        this.protos.set(name, list)
+        const part = { geometry: mesh.geometry, name, material: null, shadow: shadow !== false, local: mesh.matrixWorld.clone() }
+        const list = parts.get(key)
+        if (list) list.push(part)
+        else parts.set(key, [part])
       }
+    })
+    for (const [cell, slabs] of cells) {
+      const [, shadow, detail] = cell.split('|')
+      corral.seat(cell, corral.cast(cell, slabs), [{ matrix: new THREE.Matrix4(), flat: shadow === '0', reach: detail === '1' ? DETAIL_REACH : 0 }])
     }
-    const still = new Set(data.movers.flatMap((mover) => mover.protos))
-    for (const [name, rows] of Object.entries(data.instances)) {
-      const parts = this.protos.get(name)
-      if (!parts || !rows.length || still.has(name)) continue
-      const reach = data.protos[name]?.reach ?? null
-      const placements = rows.map(([x, y, z, yaw, scale, tint]) => ({ x, y, z, yaw, scale, tint }))
-      for (const mesh of instanceChunks(name, parts, placements, 96, reach)) {
-        this.group.add(mesh)
-        if (reach) this.#track(mesh, reach * (ctx.quality.tier === 'low' ? 0.6 : 1))
+    const moving = new Set(data.movers.flatMap((mover) => mover.protos))
+    const wanted = new Set([...moving, ...Object.keys(data.bodies ?? {})])
+    const spot = new THREE.Vector3()
+    const turn = new THREE.Quaternion()
+    const size = new THREE.Vector3()
+    for (const [name, list] of parts) {
+      const rows = data.instances[name]
+      if (rows?.length && !moving.has(name)) {
+        const reach = data.protos[name]?.reach ?? 0
+        const seats = rows.map(([x, y, z, yaw, scale, tint]) => ({ matrix: new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromAxisAngle(UP, yaw), size.setScalar(scale)), tint, reach, flat: !list[0].shadow }))
+        corral.seat(name, corral.cast(name, list.map(({ geometry, name: material, local }) => ({ geometry, name: material, matrix: local }))), seats)
       }
+      if (wanted.has(name)) this.protos.set(name, list.map((part) => ({ ...part, geometry: compact(part.geometry) })))
     }
+    this.batches.push(...(await corral.close(id, { fine: false, snowy: id === 'natal', rest })))
+    for (const batch of this.batches) this.group.add(batch as unknown as THREE.Object3D)
   }
 
-  #extras(mesh: THREE.Object3D): { shadow?: boolean; detail?: boolean; floor?: boolean } {
-    let node: THREE.Object3D | null = mesh
-    while (node) {
-      if (node.userData.shadow !== undefined) return node.userData
-      node = node.parent
-    }
-    return {}
-  }
-
-  #track(mesh: THREE.Mesh, reach: number) {
-    if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
-      const sphere = (mesh as THREE.InstancedMesh).boundingSphere!
-      this.#culls.push({ mesh, center: sphere.center, radius: sphere.radius, reach })
-      return
-    }
-    mesh.geometry.computeBoundingSphere()
-    const sphere = mesh.geometry.boundingSphere!.clone().applyMatrix4(mesh.matrix)
-    this.#culls.push({ mesh, center: sphere.center, radius: sphere.radius, reach })
-  }
-
-  update(eye: THREE.Vector3) {
-    if (this.#tick++ % 6) return
-    for (const { mesh, center, radius, reach } of this.#culls) mesh.visible = eye.distanceTo(center) < reach + radius
+  release() {
+    this.protos.clear()
+    for (const batch of this.batches) unload(batch.geometry)
   }
 }

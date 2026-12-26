@@ -49,6 +49,10 @@ export class Assets {
     return job
   }
 
+  forget(path: string) {
+    this.#cache.delete(path)
+  }
+
   gltf(path: string): Promise<GLTF> {
     return this.#once(path, () => this.#gltf.loadAsync(assetUrl(path)))
   }

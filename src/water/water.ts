@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, pow, reflect, screenUV, sin, smoothstep, texture, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, pow, reflect, screenUV, sin, smoothstep, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { solid } from '../core/assets'
-import { backdropColor, backdropDepth, flicker, traceScene } from '../core/backdrop'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
 import { linear, WATER } from '../core/palette'
 import { uShadeHigh } from '../core/paint'
-import { uSunColor, uSunDirection, uTime } from '../core/uniforms'
+import { shared, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
 import { BIOMES, type BiomeId } from '../types'
@@ -31,7 +30,7 @@ interface Look {
 
 export class Water {
   readonly group = new THREE.Group()
-  readonly center = uniform(new THREE.Vector2())
+  readonly center = shared(new THREE.Vector2())
   #ctx: Ctx
   #maps: WorldMaps
   #sky: Sky
@@ -138,9 +137,6 @@ export class Water {
   }
 
   #shade(build: () => Look) {
-    const { quality } = this.#ctx
-    const rich = quality.tier !== 'low'
-    const mirrors = quality.reflections
     const sky = this.#sky
     const maps = this.#maps
     return (Fn as any)(() => {
@@ -167,15 +163,6 @@ export class Water {
       bounce.y.assign(max(bounce.y.abs(), 0.02))
       const heading = normalize(bounce).toVar()
       const mirrored = sky.radiance(heading, rough.mul(9).add(0.5) as any).toVar()
-      if (mirrors) {
-        const lean = slope.mul(float(0.3).div(max(length(slope), 0.3))).mul(0.6)
-        const calm = normalize(vec3(lean.x.negate(), 1, lean.y.negate()))
-        const ray = reflect(view.negate(), calm).toVar()
-        ray.y.assign(ray.y.abs().max(0.01))
-        const towards = normalize(cameraViewMatrix.mul(vec4(normalize(ray), 0)).xyz)
-        const scene = (traceScene as any)(positionView, towards, flicker()).toVar()
-        mirrored.assign(mix(mirrored, scene.rgb, scene.a.mul(smoothstep(0.5, 0.1, rough))))
-      }
 
       const half = normalize(view.add(uSunDirection))
       const nh = max(dot(normal, half), 0)
@@ -187,22 +174,6 @@ export class Water {
 
       const deep = look.depth.toVar()
       const thick = deep.div(max(view.y, 0.16)).toVar()
-      const behind = vec3(0).toVar()
-      if (rich) {
-        const bend = slope.mul(clamp(deep.mul(0.35), 0, 1)).mul(0.055).mul(clamp(float(26).div(distance), 0.1, 1))
-        const at = clamp(screenUV.add(vec2(bend.x, bend.y)), 0.001, 0.999).toVar()
-        const mine = positionView.z
-        const bent = backdropDepth(at).toVar()
-        If(bent.greaterThan(mine), () => {
-          at.assign(screenUV)
-          bent.assign(backdropDepth(screenUV))
-        })
-        const ratio = bent.div(mine)
-        const through = distance.mul(ratio.sub(1)).max(0)
-        thick.assign(through.min(160))
-        deep.assign(deep.add(1.5).min(thick.mul(view.y)))
-        behind.assign(backdropColor(at))
-      }
 
       const wide = (texture as any)(this.#noise, positionWorld.xz.div(640).add(uTime.mul(0.0011))).r
       const tint = mix(abyss, body, exp(look.depth.max(0).mul(-0.13))).mul(mix(float(0.88), float(1.12), smoothstep(0.42, 0.58, wide))).toVar()
@@ -211,7 +182,6 @@ export class Water {
       const glowing = milk.add(tint.mul(key).mul(across))
       const clear: any = (exp as any)(murk.mul(thick.negate())).toVar()
       const under = glowing.mul(vec3(1).sub(exp(thick.mul(-0.3)))).toVar()
-      if (rich) under.addAssign(behind.mul(clear))
 
       const cover = look.foam.toVar()
       const touch = smoothstep(0.75, 0, deep).mul(0.72)
@@ -221,22 +191,17 @@ export class Water {
       const surface = mix(under, mirrored, fresnel.mul(0.62)).add(glint.min(3).mul(lace.oneMinus()))
       const colour = mix(surface, white, lace).toVar()
       const film = smoothstep(0, 0.09, deep).toVar()
-      if (rich) {
-        colour.assign(mix(behind.mul(0.86), colour, max(film, lace.mul(0.9))))
-        return vec4(max(colour, 0), 1)
-      }
       const solidity = max(max(clear.g.oneMinus(), fresnel), lace).mul(film)
       return vec4(max(colour, 0), solidity)
     })()
   }
 
   #material(position: any, look: () => Look) {
-    const rich = this.#ctx.quality.tier !== 'low'
-    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false, side: THREE.DoubleSide })
+    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, forceSinglePass: true })
     material.positionNode = position
     const shaded = this.#shade(look)
     material.colorNode = shaded.rgb
-    material.opacityNode = rich ? float(1) : shaded.a
+    material.opacityNode = shaded.a
     return material
   }
 

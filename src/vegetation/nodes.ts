@@ -1,9 +1,10 @@
 import { Vector2, Vector3, Vector4 } from 'three/webgpu'
 import { attribute, cos, cross, dFdx, dFdy, dot, float, floor, fract, inverseSqrt, length, max, normalize, pow, screenCoordinate, sin, smoothstep, uniform, varyingProperty, vec2, vec3 } from 'three/tsl'
+import { shared } from '../core/uniforms'
 
-export const uEye = uniform(new Vector3())
-export const uZoom = uniform(1)
-export const uGrain = uniform(new Vector2())
+export const uEye = shared(new Vector3())
+export const uZoom = shared(1)
+export const uGrain = shared(new Vector2())
 
 const NONE = new Vector4()
 export const band: any = (uniform(new Vector4()) as any).onObjectUpdate(({ object }: any) => object.userData.band ?? NONE)
