@@ -7,6 +7,8 @@ import type { Ground as GroundApi, Surface } from '../types'
 const LAYER_SURFACE: Surface[] = ['grass', 'dirt', 'stone', 'snow', 'sand', 'wetsand', 'dirt', 'stone']
 const DRY = -Infinity
 const SINK = 0.14
+const VERGE = 0.8
+const LAWN = 2
 
 async function inflate(path: string): Promise<Uint8Array> {
   const response = await fetch(assetUrl(path))
@@ -44,16 +46,17 @@ export class Ground implements GroundApi {
   #roads: Uint8Array
 
   static async create(layout: Layout): Promise<Ground> {
-    const [bytes, ...layers] = await Promise.all([
+    const [bytes, floors, ...layers] = await Promise.all([
       inflate('terrain/height.bin'),
+      inflate('terrain/floors.bin'),
       readPixels('terrain/layers_a.webp'),
       readPixels('terrain/layers_b.webp'),
       readPixels('terrain/layers_c.webp')
     ])
-    return new Ground(layout, decodeHeights(bytes, layout.samples, layout.height.min, layout.height.max), layers)
+    return new Ground(layout, decodeHeights(bytes, layout.samples, layout.height.min, layout.height.max), layers, floors)
   }
 
-  constructor(layout: Layout, heights: Float32Array, layers: Pixels[]) {
+  constructor(layout: Layout, heights: Float32Array, layers: Pixels[], floors: Uint8Array | null = null) {
     this.layout = layout
     this.samples = layout.samples
     this.size = layout.size
@@ -62,13 +65,49 @@ export class Ground implements GroundApi {
     this.layers = layers
     this.#water = new Float32Array(this.#cells ** 2).fill(DRY)
     this.#roads = new Uint8Array(this.#cells ** 2)
-    this.#sink()
+    this.#sink(floors)
+    this.#trim()
     this.#freeze()
     this.#flood()
     this.#pave()
   }
 
-  #sink() {
+  #along(road: Layout['roads'][string], reach: number, shift: number, visit: (x: number, z: number, gap: number) => void) {
+    const n = this.samples
+    const half = this.size / 2 - shift
+    const first = (v: number) => Math.max(0, Math.floor(v + half - reach))
+    const last = (v: number) => Math.min(n - 1 - Math.ceil(shift), Math.floor(v + half + reach))
+    for (let k = 1; k < road.points.length; k++) {
+      const [ax, ay, az] = road.points[k - 1]
+      const [bx, , bz] = road.points[k]
+      const ex = bx - ax
+      const ez = bz - az
+      const length = ex * ex + ez * ez || 1
+      for (let z = first(Math.min(az, bz)); z <= last(Math.max(az, bz)); z++) {
+        for (let x = first(Math.min(ax, bx)); x <= last(Math.max(ax, bx)); x++) {
+          if (Math.abs(this.heights[z * n + x] - ay) > 1.2) continue
+          const px = x - half - ax
+          const pz = z - half - az
+          const t = Math.min(1, Math.max(0, (px * ex + pz * ez) / length))
+          const gap = Math.hypot(px - ex * t, pz - ez * t)
+          if (gap < reach) visit(x, z, gap)
+        }
+      }
+    }
+  }
+
+  #trim() {
+    const lawn = this.layers[LAWN]
+    if (lawn?.width !== this.size) return
+    for (const road of Object.values(this.layout.roads)) {
+      if (road.surface !== 'asphalt') continue
+      this.#along(road, road.width / 2 + VERGE, 0.5, (x, z) => {
+        lawn.data[(z * lawn.width + x) * 4 + LAWN] = 0
+      })
+    }
+  }
+
+  #sink(floors: Uint8Array | null) {
     const n = this.samples
     const half = this.size / 2
     const depth = new Float32Array(n * n)
@@ -79,24 +118,7 @@ export class Ground implements GroundApi {
     for (const road of Object.values(this.layout.roads)) {
       if (road.surface !== 'asphalt') continue
       const reach = road.width / 2
-      for (let k = 0; k < road.points.length - 1; k++) {
-        const [ax, ay, az] = road.points[k]
-        const [bx, , bz] = road.points[k + 1]
-        const ex = bx - ax
-        const ez = bz - az
-        const length = ex * ex + ez * ez || 1
-        for (let z = Math.floor(Math.min(az, bz) + half - reach); z <= Math.max(az, bz) + half + reach; z++) {
-          for (let x = Math.floor(Math.min(ax, bx) + half - reach); x <= Math.max(ax, bx) + half + reach; x++) {
-            if (x < 0 || z < 0 || x >= n || z >= n) continue
-            if (Math.abs(this.heights[z * n + x] - ay) > 1.2) continue
-            const px = x - half - ax
-            const pz = z - half - az
-            const t = Math.min(1, Math.max(0, (px * ex + pz * ez) / length))
-            const distance = Math.hypot(px - ex * t, pz - ez * t)
-            if (distance < reach) press(x, z, Math.min(1, (reach - distance) / 0.7) * SINK)
-          }
-        }
-      }
+      this.#along(road, reach, 0, (x, z, gap) => press(x, z, Math.min(1, (reach - gap) / 0.7) * SINK))
     }
     const plaza = this.layout.pads.find((pad) => pad.name === 'lucas')
     if (plaza) {
@@ -108,6 +130,7 @@ export class Ground implements GroundApi {
         }
       }
     }
+    if (floors) for (let i = 0; i < depth.length; i++) if (floors[i >> 3] & (1 << (i & 7))) depth[i] = Math.max(depth[i], SINK)
     for (let i = 0; i < depth.length; i++) this.visual[i] -= depth[i]
   }
 
