@@ -16,7 +16,12 @@ const HALF = [1.12, 0.62, 0.74] as const
 const MASS = 240
 const POSE = 7
 const RAM = 2
-const COOL = 0.85
+const COOL = 1.1
+const ROAM = 6.5
+const WAIT = 0.7
+const POP = 9
+const LEAP = 14
+const AIR = 0.5
 const UP = new Vector3(0, 1, 0)
 const ROOM = { low: 320, medium: 620, high: 900, ultra: 1200 }
 const GRAINS = { low: 26, medium: 44, high: 60, ultra: 72 }
@@ -45,6 +50,8 @@ export default class Fireworks extends Play {
   #give = new Spring(1, 300, 10)
   #cool = 0
   #fast = 0
+  #stray = 0
+  #home = new Vector3()
   #queue: { name: ShellName; wait: number }[] = []
   #mark: Mark | null = null
   #ending = 0
@@ -90,7 +97,8 @@ export default class Fireworks extends Play {
     body.setAngvel(still, true)
     this.#score = new Score()
     this.#queue = []
-    this.#cool = this.#fast = this.#ending = 0
+    this.#cool = this.#fast = this.#ending = this.#stray = 0
+    this.#home.set(x, y, z)
     this.#give.value = 1
     for (const rocket of this.#rockets) rocket.live = false
     this.#fleet.clear()
@@ -104,6 +112,26 @@ export default class Fireworks extends Play {
 
   soon(dt: number) {
     this.#move(dt)
+  }
+
+  #kick(x: number, y: number, z: number) {
+    this.kit.world.physics.kick(this.#index, x * MASS, y * MASS, z * MASS)
+  }
+
+  #comeBack(dt: number) {
+    const x = this.#home.x - this.#spot.x
+    const z = this.#home.z - this.#spot.z
+    const far = Math.hypot(x, z)
+    const { kit } = this
+    const alone = far > ROAM && kit.gap(this.#spot.x, this.#spot.y, this.#spot.z) > 2.6
+    this.#stray = alone ? this.#stray + dt : 0
+    if (this.#stray < WAIT) return
+    this.#stray = 0
+    const pace = Math.min(far, 6) / AIR / far
+    this.#kick(x * pace, LEAP, z * pace)
+    this.#give.speed -= 5
+    kit.bits.toss({ shape: 'ball', count: 5, x: this.#spot.x, y: this.place!.y + 0.2, z: this.#spot.z, colors: [WHITE], out: 3, up: 1.2, size: 0.7, life: 0.5, gravity: -0.6, drag: 3 })
+    kit.voice.say('whoosh', { position: this.#spot, rate: 1.5, near: 16 })
   }
 
   #move(dt: number) {
@@ -198,6 +226,7 @@ export default class Fireworks extends Play {
 
   step(dt: number): Verdict | null {
     this.#move(dt)
+    this.#comeBack(dt)
     const heads = this.#score.step(dt)
     if (heads) for (const name of heads) this.#launch(name)
     const { kit } = this
@@ -205,7 +234,8 @@ export default class Fireworks extends Play {
     if (this.#cool > 0 || this.#fast < RAM || kit.gap(x, y, z) > 1.35) return null
     this.#cool = COOL
     const { flow } = kit
-    kit.world.physics.kick(this.#index, flow.x * 0.35 * MASS, 3.2 * MASS, flow.z * 0.35 * MASS)
+    const back = new Vector3().subVectors(this.#home, this.#spot).setY(0).multiplyScalar(1.4).clampLength(0, 9)
+    this.#kick(flow.x * 0.12 + back.x, POP, flow.z * 0.12 + back.z)
     volley(this.done + 1).forEach((name, i) => this.#queue.push({ name, wait: 0.05 + i * 0.16 }))
     this.#give.speed -= 5
     kit.bits.toss({ shape: 'star*', count: 9, x, y: y + 0.8, z, colors: GOLD, out: 6, up: 6, size: 0.5, life: 0.7, gravity: 9 })

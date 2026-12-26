@@ -1,5 +1,5 @@
 import { AdditiveBlending, ConeGeometry, DoubleSide, Mesh, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu'
-import { smoothstep, uv, varyingProperty, vec4 } from 'three/tsl'
+import { abs, normalView, positionView, positionViewDirection, smoothstep, uv, varyingProperty, vec4 } from 'three/tsl'
 import { Crowd } from '../crowd'
 import { clamp, damp, elastic, smooth } from '../ease'
 import type { Mark } from '../marks'
@@ -17,6 +17,10 @@ const HIT = 2.3
 const HOPS = 26
 const POSE = 7
 const DOWN = new Vector3(0, -1, 0)
+const BAR = 12
+const HUE = 0.72
+const SLOW = 0.9
+const QUICK = 2
 
 export default class Party extends Play {
   #ball!: Mesh
@@ -45,17 +49,20 @@ export default class Party extends Play {
     this.#boxes = kit.cast('speaker', 2)
     const light = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: AdditiveBlending })
     const along: any = (uv() as any).y
-    light.colorNode = vec4((varyingProperty as any)('vec3', 'vInstanceColor').mul(smoothstep(0, 1, along)).mul(0.34), 1)
+    const near = smoothstep(5, 18, (positionView as any).z.negate())
+    const side = smoothstep(0.04, 0.8, abs((normalView as any).dot(positionViewDirection)))
+    light.forceSinglePass = true
+    light.colorNode = vec4((varyingProperty as any)('vec3', 'vInstanceColor').mul(smoothstep(0, 1, along)).mul(near).mul(side).mul(0.46), 1)
     this.#rays = new Crowd('rays', new ConeGeometry(1, 1, 18, 1, true).translate(0, -0.5, 0), light, RAYS, { tinted: true, order: 6 })
     group.add(this.#ball, this.#boxes.mesh, this.#rays.mesh)
-    this.#skies = DISCO.map((mood) => Object.assign(new Spell(kit.world.engine.sky, mood), { rate: 3.4 }))
+    this.#skies = DISCO.map((mood) => Object.assign(new Spell(kit.world.engine.sky, mood), { rate: SLOW }))
     await Promise.all([kit.enter(group), kit.bits.prepare(['note', 'heart*', 'paper', 'star*', 'ball'])])
     group.visible = false
   }
 
   open() {
     const { kit } = this
-    if (!kit.ahead(9, 19, 0.5, 3.4, this.#spot, 24)) return false
+    if (kit.plain(9, 34, 14, this.#spot) < 0.5) return false
     const { x, y, z } = this.#spot
     this.place = { x, y, z }
     this.#tiles = []
@@ -66,7 +73,7 @@ export default class Party extends Play {
       const tz = z + Math.sin(angle) * far
       if (this.#tiles.some((tile) => Math.hypot(tile.x - tx, tile.z - tz) < 4.6)) continue
       const ty = kit.free(tx, tz, 1.7, 9)
-      if (Number.isNaN(ty) || Math.abs(ty - y) > 3) continue
+      if (Number.isNaN(ty) || Math.abs(ty - y) > 3 || !kit.sees(this.#spot, tx, ty, tz)) continue
       this.#tiles.push({ x: tx, y: ty, z: tz })
     }
     if (this.#tiles.length < 6) return false
@@ -89,7 +96,8 @@ export default class Party extends Play {
     this.#lit = -1
     this.#age = this.#gone = this.#hue = 0
     this.#glow.fill(0)
-    this.#skies[0].goal = 0.92
+    for (const sky of this.#skies) sky.rate = SLOW
+    this.#skies[0].goal = HUE
     this.group.visible = true
     return true
   }
@@ -160,10 +168,10 @@ export default class Party extends Play {
     kit.voice.say('thud', { volume: index % 2 ? 0.28 : 0.55, rate: index % 2 ? 1.7 : 1.1 })
     if (index % 2) kit.voice.say('pop', { volume: 0.3, rate: 1.8 })
     if (live) kit.voice.say('note', { volume: 0.5, rate: semitone(melody(index)) })
-    if (index % 4 === 0) {
+    if (index % BAR === 0) {
       this.#skies[this.#hue].goal = 0
       this.#hue = (this.#hue + 1) % this.#skies.length
-      this.#skies[this.#hue].goal = 0.92
+      this.#skies[this.#hue].goal = HUE
     }
     for (const seat of this.#seats) kit.bits.toss({ shape: index % 2 ? 'heart*' : 'note', count: 1, x: seat.x, y: seat.y + 2.9, z: seat.z, colors: PARTY, out: 1.4, up: 3.4, size: 0.95, life: 1.5, gravity: -1.2, drag: 1.1, spin: 1.4 })
     if (index % 2 || !live) return
@@ -201,7 +209,7 @@ export default class Party extends Play {
 
   leave() {
     this.#lit = -1
-    for (const sky of this.#skies) sky.goal = 0
+    for (const sky of this.#skies) Object.assign(sky, { goal: 0, rate: QUICK })
     this.kit.world.physics.removeStatics(this.#walls)
     this.#walls = []
   }

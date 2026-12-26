@@ -124,11 +124,12 @@ export default class Boulder extends Play {
       return null
     }
     const chase = this.#chase
-    const before = chase.at
+    const before = chase.at + chase.sway
     const news = chase.step(dt, near.at, side - this.#off)
+    const now = chase.at + chase.sway
     this.#off = damp(this.#off, clamp(side, -4, 4), 0.7, dt)
     const hop = Math.abs(Math.sin(chase.turned * 0.26)) * Math.min(0.7, chase.speed * 0.05)
-    this.#place(chase.at, hop, dt, chase.at - before)
+    this.#place(now, hop, dt, now - before)
     this.#crush(dt)
     const away = kit.away(this.#ball.position.x, this.#ball.position.z)
     if (away < 26) kit.shake(0.02 * (1 - away / 26))

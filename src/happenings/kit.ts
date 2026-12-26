@@ -12,6 +12,7 @@ import { Voice } from './voice'
 import places from '@shared/happenings.json'
 
 const DOWN = { x: 0, y: -1, z: 0 }
+const SPOKES = 14
 const SIDES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
 
 export class Kit {
@@ -31,6 +32,8 @@ export class Kit {
   #waves: { mark: Mark; age: number; size: number }[] = []
   #aim = new Vector3()
   #push = { x: 0, y: 0, z: 0 }
+  #ray = { x: 0, y: 0, z: 0 }
+  #middle = new Vector3()
 
   constructor(world: World, root: Group) {
     this.world = world
@@ -127,6 +130,48 @@ export class Kit {
       if (!dx && !dz) top = Math.max(base, hit.point.y)
     }
     return top
+  }
+
+  sees(from: Vector3, x: number, y: number, z: number) {
+    const eye = this.#from
+    const ray = this.#ray
+    eye.x = from.x
+    eye.y = from.y + 0.9
+    eye.z = from.z
+    ray.x = x - from.x
+    ray.y = y - from.y
+    ray.z = z - from.z
+    const long = Math.hypot(ray.x, ray.y, ray.z)
+    if (long < 0.1) return true
+    ray.x /= long
+    ray.y /= long
+    ray.z /= long
+    return !this.world.physics.raycast(eye, ray, long, 'solid')
+  }
+
+  #openness(middle: Vector3, reach: number) {
+    let open = 0
+    for (let i = 0; i < SPOKES; i++) {
+      const angle = (i / SPOKES) * Math.PI * 2
+      const far = reach * (i % 2 ? 1 : 0.6)
+      const x = middle.x + Math.cos(angle) * far
+      const z = middle.z + Math.sin(angle) * far
+      const y = this.free(x, z, 1.7, 9)
+      if (!Number.isNaN(y) && Math.abs(y - middle.y) < 2.5 && this.sees(middle, x, y, z)) open++
+    }
+    return open / SPOKES
+  }
+
+  plain(near: number, far: number, reach: number, out: Vector3) {
+    let best = 0
+    for (let i = 0; i < 12 && best < 0.92; i++) {
+      if (!this.ahead(near, far, 0.6 + i * 0.2, 3.4, this.#middle, 6)) continue
+      const share = this.#openness(this.#middle, reach)
+      if (share <= best) continue
+      best = share
+      out.copy(this.#middle)
+    }
+    return best
   }
 
   road(lead: number, length: number, least: number, far: number): Path | null {

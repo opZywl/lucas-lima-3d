@@ -191,7 +191,9 @@ const race = (pace, lead = 22, goal = 229) => {
 test('the boulder can be outrun without turbo, but not by stopping', () => {
   assert.equal(race((t) => Math.min(6.4, t * 5))[0], 'safe')
   assert.equal(race(() => 15)[0], 'safe')
-  assert.equal(race(() => 0)[0], 'caught')
+  const [still, when] = race(() => 0)
+  assert.ok(still === 'caught' && when > 5 && when < 8, `caught after ${when} s`)
+  assert.equal(race((t) => (t < 4 ? 0 : Math.min(9, (t - 4) * 5)))[0], 'safe')
   assert.equal(race((t) => (t < 8 ? 6.4 : 0))[0], 'caught')
   assert.equal(race((t) => (t % 6 < 2.6 ? 0 : 6.4))[0], 'caught')
 })
