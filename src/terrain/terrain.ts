@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, abs, attribute, clamp, dFdx, dFdy, exp2, float, fract, int, length, max, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, pow, property, smoothstep, texture, transformNormalToView, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, abs, attribute, clamp, dFdx, dFdy, exp2, float, floor, fract, hash, int, length, max, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, pow, property, sin, smoothstep, texture, transformNormalToView, vec2, vec3, vec4 } from 'three/tsl'
 import type { Ctx } from '../core/context'
 import { growing } from '../core/grow'
 import { GROUND, SOIL, chalkOf, inkOf } from '../core/palette'
@@ -24,6 +24,22 @@ export const paintOf = (layer: number, place: any, hue: Hue = 'paint'): any => {
 }
 
 type Coat = 'terrain' | 'cliff' | 'turf'
+
+const SHELF = 9.5
+
+const shelves = (place: any, near: any, wide: any, up: any, grain: any): any => {
+  const high = place.y.add(wide.r.mul(44)).toVar()
+  const level = high.add(sin(high.mul(0.17)).mul(4.4)).add(sin(high.mul(0.071).add(1.3)).mul(8)).add(near.b.mul(4)).div(SHELF).toVar()
+  const inside = fract(level).toVar()
+  const soft = grain.div(SHELF).clamp(0.012, 0.4).toVar()
+  const lip = smoothstep(float(0.84).sub(soft), float(0.84).add(soft), inside).mul(smoothstep(1, float(1).sub(soft), inside))
+  const under = smoothstep(float(0.17).add(soft.mul(3)), soft, inside)
+  const own = (hash as any)(floor(level).add(64)).toVar()
+  const press = own.mul(7).fract().mul(0.7).add(0.4)
+  const cut = vec3(own.mul(0.26).add(0.87)).mul(mix(vec3(1), vec3(1.2, 1.16, 1.08), lip.mul(press))).mul(mix(vec3(1), vec3(0.6, 0.54, 0.77), under.mul(press)))
+  const steep = smoothstep(0.9, 0.66, up).mul(smoothstep(2.6, 0.7, grain))
+  return mix(vec3(1), cut, steep)
+}
 
 export class Terrain {
   readonly group = new THREE.Group()
@@ -132,6 +148,7 @@ export class Terrain {
             const strata = smoothstep(0.42, 0.58, (texture as any)(noise, vec2(positionWorld.y.add(wide.r.mul(26)).div(41), positionWorld.x.add(positionWorld.z).div(610))).a)
             const stain = smoothstep(0.4, 0.6, upright.a)
             tone.mulAssign(mix(vec3(0.8, 0.78, 0.92), vec3(1.12, 1.08, 1.02), strata.mul(0.55).add(stain.mul(0.45))))
+            tone.mulAssign(shelves(positionWorld, near, wide, smooth.y, max(length(dx), length(dy)).div(BLUR)))
             const moss = smoothstep(0.62, 0.74, smooth.y.add(near.g.sub(0.45).mul(0.4))).mul(maps.snow(xz).oneMinus()).mul(0.85)
             tone.assign(mix(tone, paintOf(GRASS, place).mul(0.92), moss))
           } else if (layer === GRASS) tone.mulAssign(mix(mix(vec3(0.86, 0.92, 0.94), vec3(1.05, 1.03, 0.94), stroke), vec3(1.1, 1.06, 0.86), broad.mul(0.5)))
