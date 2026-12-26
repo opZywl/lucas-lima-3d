@@ -87,6 +87,7 @@ def timber_pile(b, c, track):
             for sz in (-1.72, 1.72):
                 c.beam((sx, -0.5, sz), (sx, 0.42, sz), 0.16, 0.16, TIMBER, 0.02)
     b.collider('box', (x, y - 0.05, z), half=(1.5, 0.2, 1.85), yaw=yaw, surface='wood')
+    b.clearing(x, z, 7.5)
     base = y + 0.16 + 0.335
     count = 4
     for row in range(3):
