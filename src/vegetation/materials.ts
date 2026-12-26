@@ -73,8 +73,8 @@ export function leafMaterial(map: THREE.Texture, look: { snow: boolean; push: bo
     covered.assign(0)
     if (look.snow) {
       const amount = vTrait.w
-      covered.assign(smoothstep(0.46, 0.58, facing.y.mul(0.86).add(dice.sub(0.5).mul(0.42)).add(amount.sub(0.5).mul(0.5))).mul(smoothstep(0, 0.12, amount)))
-      tone.assign(mix(tone, SNOW.mul(mix(float(0.7), float(1), ao)), covered))
+      covered.assign(smoothstep(0.65, 0.84, facing.y.mul(0.8).add(dice.sub(0.5).mul(0.5)).add(amount.sub(0.5).mul(0.5))).mul(smoothstep(0, 0.12, amount)))
+      tone.assign(mix(tone, SNOW.mul(mix(SHADE, vec3(1), smoothstep(0.2, 0.8, ao))), covered))
     }
     glowColor.assign(tone.mul(mix(float(0.35), float(1), ao)).mul(vPaint.y).mul(covered.mul(-0.8).add(1)))
     duskShare.assign(vPaint.y.mul(0.4))
