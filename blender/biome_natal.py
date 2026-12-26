@@ -35,7 +35,6 @@ def build():
     masts(v)
     street_lamps(v)
     trails(v, paving(v), room)
-    snow_on_roads(v)
     threshold(v)
     edges(v, room)
     slope, tip = jump(v)

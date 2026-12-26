@@ -85,63 +85,6 @@ def street_lamps(v):
         lamp_post(v, x, z, facing(x, z, tx, tz) - math.pi / 2, 85)
 
 
-def streak(v, c, p, half, seed, m=PACKED, lift=0.045, rough=0.34):
-    p = np.asarray(p, float)
-    t = np.gradient(p, axis=0)
-    t /= np.linalg.norm(t, axis=1)[:, None]
-    n = np.stack([-t[:, 1], t[:, 0]], 1)
-    wob = Wobble(seed)
-    k = np.array([-1.0, -0.66, 0.66, 1.0]) if half < 0.6 else np.array([-1.0, -0.76, 0.0, 0.76, 1.0])
-    rise = np.where(np.abs(k) > 0.9, -0.018, 0.034 + 0.016 * (np.abs(k) < 0.1))
-    u = np.linspace(0, 1, len(p))
-    half = half * np.clip(np.sin(u * math.pi), 0, 1) ** 0.45 + 0.03
-    end = np.clip(np.minimum(u, 1 - u) * 9, 0, 1)
-    rows = []
-    for i, q in enumerate(p):
-        lo, hi = (half[i] * (1 + rough * float(wob(i * 0.9, s * 3))) for s in (-1, 1))
-        rows.append(q + n[i] * np.where(k < 0, k * lo, k * hi)[:, None])
-    g = drape(v, np.array(rows), lift)
-    g[..., 1] += np.where(rise > 0, rise * (0.3 + 0.7 * end[:, None]), rise)
-    c.sheet(g, m, (0, 1, 0))
-
-
-def snow_on_roads(v):
-    c = Clay(330)
-    rng = random.Random(12)
-    q = 0
-    for r, half, low, high, gap in ((19.0, 0.42, 14, 40, 4), (23.9, 1.0, 16, 34, 5), (14.9, 0.75, 14, 34, 8), (9.5, 1.2, 20, 44, 6), (16.6, 0.3, 8, 18, 26), (21.6, 0.3, 8, 18, 24)):
-        a = rng.uniform(0, 30)
-        stop = a + 356
-        while a < stop - low:
-            wide = rng.uniform(low, high)
-            k = np.radians(np.linspace(a, min(a + wide, stop), max(4, int(wide * r * 0.0175 / 1.5))))
-            rr = r + rng.uniform(-0.15, 0.15)
-            streak(v, c, np.stack([np.sin(k) * rr, -330 + np.cos(k) * rr], 1), half * rng.uniform(0.75, 1.2), 600 + q, PACKED if q % 3 else SNOW, 0.045 + 0.0006 * (q % 9))
-            a += wide + rng.uniform(1, gap)
-            q += 1
-    ways = plan.lanes()
-    for name, cut in (('entrada', (2, 24)), ('oeste', (2, 40)), ('leste', (2, 40)), ('salao', (0, 99)), ('estacao', (0, 99)), ('patio', (0, 99)), ('torre', (0, 99))):
-        points, wide = ways[name]
-        p = plan.spline(points, 1.5) if len(points) > 2 else np.linspace(points[0], points[1], max(2, int(math.dist(*points) / 1.5)))
-        if name == 'entrada':
-            p = p[(p[:, 1] < -262.5) & (p[:, 1] > -304)]
-        elif name in ('oeste', 'leste'):
-            p = p[np.abs(p[:, 0]) < 66]
-        t = np.gradient(p, axis=0)
-        t /= np.linalg.norm(t, axis=1)[:, None]
-        n = np.stack([-t[:, 1], t[:, 0]], 1)
-        for off, half in ((0.0, 0.42), (-(wide - 0.75), 0.85), (wide - 0.75, 0.85)):
-            i = rng.randint(0, 2)
-            while i < len(p) - 4:
-                long = rng.randint(5, 12)
-                part = p[i:i + long] + n[i:i + long] * (off + rng.uniform(-0.2, 0.2))
-                if len(part) >= 4:
-                    streak(v, c, part, half * rng.uniform(0.7, 1.15), 700 + q, PACKED if q % 3 else SNOW, 0.036 + 0.0006 * (q % 9))
-                    q += 1
-                i += long + rng.randint(0, 2)
-    v.clay(c, 'neve_pisada', floor=True, shadow=False)
-
-
 def threshold(v):
     c = Clay(331)
     rng = random.Random(8)

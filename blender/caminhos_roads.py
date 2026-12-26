@@ -48,7 +48,6 @@ class Pavement:
             self.asphalt(name)
             self.verges(name)
             self.paint(name)
-            self.wear(name)
             self.snow(name)
         for name in ('lighthouse', 'summit'):
             self.dirt(name)
@@ -264,28 +263,11 @@ class Pavement:
             x1, z1 = np.interp(s - 0.2, d, path[:, 0]), np.interp(s - 0.2, d, path[:, 2])
             self.kerbs.append((x, self.net.terrain.height(x, z), z, heading(x2 - x1, z2 - z1)))
 
-    def dash(self, road, s0, s1, u, width, wear=0.16, cell=0.42):
-        n = max(1, int(round((s1 - s0) / cell)))
-        r = self.rng
-        keep = [r.random() > wear for _ in range(n)]
-        i = 0
-        while i < n:
-            if not keep[i]:
-                i += 1
-                continue
-            j = i
-            while j < n and keep[j]:
-                j += 1
-            ss = [s0 + (s1 - s0) * k / n for k in range(i, j + 1)]
-            if len(ss) > 4:
-                ss = ss[:1] + ss[2:-2:3] + ss[-1:]
-            left, right = [], []
-            for k, s in enumerate(ss):
-                rag = 0.05 if k in (0, len(ss) - 1) else 0.0
-                left.append(road.at(s + r.uniform(-rag, rag) * 3, u - width / 2 + r.uniform(-0.012, 0.012), 0.031))
-                right.append(road.at(s + r.uniform(-rag, rag) * 3, u + width / 2 + r.uniform(-0.012, 0.012), 0.031))
-            self.marks.ribbon(left, right, 'paint_white')
-            i = j
+    def dash(self, road, s0, s1, u, width, cell=1.25):
+        ss = np.linspace(s0, s1, max(2, int(round((s1 - s0) / cell)) + 1))
+        left = [road.at(s, u(s) - width / 2, 0.031) for s in ss]
+        right = [road.at(s, u(s) + width / 2, 0.031) for s in ss]
+        self.marks.ribbon(left, right, 'paint_white')
 
     def paint(self, name):
         road = self.net[name]
@@ -293,78 +275,20 @@ class Pavement:
             s = a + 5
             while s < z - 5:
                 if cold(self.net, road, s) < 0.25:
-                    self.dash(road, s, min(z - 2, s + 3.2), 0.0, 0.16)
+                    self.dash(road, s, min(z - 2, s + 3.4), lambda s: 0.0, 0.2)
                 s += 9.0
             for side in (-1, 1):
-                s = a + 1.5
-                while s < z - 2:
-                    size = self.rng.uniform(4, 11)
-                    end = min(z - 1.5, s + size)
-                    mid = (s + end) / 2
-                    if cold(self.net, road, mid) < 0.25 and self.rng.random() > 0.12 and not self.cut(name, s, side) and not self.cut(name, end, side) and not self.cut(name, mid, side):
-                        self.dash(road, s, end, side * (road.half(mid) - 0.42), 0.12, 0.07, 0.8)
-                    s = end + self.rng.choice([0.25, 0.4, 0.9])
-
-    def blot(self, road, s, u, long, wide, m, lift, points=11, rough=0.2):
-        r = self.rng
-        turn = r.uniform(-0.12, 0.12)
-        out = []
-        for i in range(points):
-            a = TAU * i / points
-            square = 1 / max(abs(math.cos(a)), abs(math.sin(a)), 0.72)
-            k = square * r.uniform(1 - rough, 1 + rough * 0.4)
-            dx, dy = math.cos(a) * long / 2 * k, math.sin(a) * wide / 2 * k
-            q = s + dx * math.cos(turn) - dy * math.sin(turn)
-            v = u + dx * math.sin(turn) + dy * math.cos(turn)
-            limit = road.half(s) - 0.16
-            out.append(road.at(q, max(-limit, min(limit, v)), lift))
-        self.marks.patch(out[::-1], m)
-        return out
-
-    def seam(self, ring, width=0.05, m='rubber', lift=0.004):
-        n = len(ring)
-        left, right = [], []
-        c = np.mean(ring, axis=0)
-        for i in range(n + 1):
-            p = np.array(ring[i % n])
-            d = unit(p - c)
-            w = width * self.rng.uniform(0.5, 1.3)
-            left.append(p + d * w * 0.5 + (0, lift, 0))
-            right.append(p - d * w * 0.5 + (0, lift, 0))
-        self.marks.ribbon(left, right, m)
-
-    def crack(self, road, s, u, size):
-        r = self.rng
-        a = r.uniform(0, TAU)
-        q, v = s, u
-        line, limit = [], road.half(s) - 0.3
-        for _ in range(int(size / 0.42)):
-            line.append((q, max(-limit, min(limit, v))))
-            a += r.uniform(-0.75, 0.75)
-            q, v = q + math.cos(a) * 0.42, v + math.sin(a) * 0.42
-        left, right = [], []
-        for i, (q, v) in enumerate(line):
-            w = 0.018 * math.sin(math.pi * (i + 0.6) / (len(line) + 0.2)) + 0.004
-            left.append(road.at(q, v - w, 0.027))
-            right.append(road.at(q, v + w, 0.027))
-        up = np.cross(np.array(right[0]) - left[0], np.array(left[1]) - left[0])[1]
-        self.marks.ribbon(*((left, right) if up > 0 else (right, left)), 'rubber')
-
-    def wear(self, name):
-        road, r = self.net[name], self.rng
-        for a, z in self.pieces(name):
-            s = a + r.uniform(6, 14)
-            while s < z - 6:
-                if cold(self.net, road, s) < 0.3 and not self.indoors(road, s, 2):
-                    h = road.half(s)
-                    pick = r.random()
-                    if pick < 0.36:
-                        ring = self.blot(road, s, r.uniform(-h * 0.6, h * 0.6), r.uniform(1.4, 4.5), r.uniform(0.8, 2.0), 'granite_rough', 0.0245)
-                        self.seam(ring)
-                    elif pick < 0.8:
-                        for _ in range(r.randint(1, 3)):
-                            self.crack(road, s + r.uniform(-2, 2), r.uniform(-h * 0.7, h * 0.7), r.uniform(2, 5.5))
-                s += r.uniform(9, 22)
+                rim = lambda s: side * (road.half(s) - 0.42)
+                start = last = None
+                for s in np.arange(a + 1.5, z - 1.5, 0.5):
+                    if cold(self.net, road, s) < 0.25 and not self.cut(name, s, side):
+                        start, last = (s if start is None else start), s
+                        continue
+                    if start is not None and last - start > 2:
+                        self.dash(road, start, last, rim, 0.17)
+                    start = None
+                if start is not None and last - start > 2:
+                    self.dash(road, start, last, rim, 0.17)
 
     def snow(self, name):
         road = self.net[name]
