@@ -119,6 +119,12 @@ def rounded(values, digits=3):
     return [round(float(v), digits) for v in values]
 
 
+def bulwark(long, wide, high, deep=0.35, stern=0.86):
+    rim = [(0, -long), (wide * 0.72, -long * 0.55), (wide, 0), (wide * stern, long), (-wide * stern, long), (-wide, 0), (-wide * 0.72, -long * 0.55)]
+    points = rounded(v for y, k in ((-deep, 0.7), (high, 1.0)) for x, z in rim for v in (x * k, y, z * k))
+    return [{'shape': 'hull', 'at': (0, 0, 0), 'points': points, 'surface': 'wood'}]
+
+
 class Soup:
     def __init__(self, me, matrix=None):
         me.calc_loop_triangles()

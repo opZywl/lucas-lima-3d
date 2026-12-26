@@ -339,19 +339,6 @@ def buoy(c, m='paint_red'):
     c.slab([(0.0, 2.52), (0.62, 2.74), (0.0, 2.96)], 0.02, m, 0.004)
 
 
-HULLS = {
-    'veleiro': (3.1, 0.98, 0.62),
-    'bote': (2.1, 0.8, 0.5),
-}
-
-
-def bulwark(kind):
-    long, wide, high = HULLS[kind]
-    rim = [(0, -long), (wide * 0.72, -long * 0.55), (wide, 0), (wide * 0.86, long), (-wide * 0.86, long), (-wide, 0), (-wide * 0.72, -long * 0.55)]
-    points = [round(v, 3) for y, k in ((-0.35, 0.7), (high, 1.0)) for x, z in rim for v in (x * k, y, z * k)]
-    return [{'shape': 'hull', 'at': (0, 0, 0), 'points': points, 'surface': 'wood'}]
-
-
 def boats(b):
     b.model('veleiro_a', lambda c: sailboat(c, 'cloth_red'), reach=900, seed=95)
     b.model('veleiro_b', lambda c: sailboat(c, INK, 'planks_blue'), reach=900, seed=96)
@@ -366,11 +353,11 @@ def boats(b):
     for i, (name, pts, speed, phase) in enumerate(loops):
         path = [tuple(round(float(v), 2) for v in p) for p in smooth(pts[:-1], 9, True)]
         path.append(path[0])
-        b.mover(f'veleiro {i}', [name], 'path', points=path, speed=speed, closed=True, follow='water', tilt=0.12, phase=phase, solid=bulwark('veleiro'))
+        b.mover(f'veleiro {i}', [name], 'path', points=path, speed=speed, closed=True, follow='water', tilt=0.12, phase=phase, solid=bulwark(3.1, 0.98, 0.62))
         b.place(name, (path[0][0], 0.0, path[0][2]), 0.0, 1.0)
         b.data['instances'][name].pop()
     for i, (name, x, z, yaw) in enumerate((('bote_a', PIER_X - 6.8, 372.0, 0.2), ('bote_b', PIER_X - 7.6, 379.5, -0.35), ('bote_b', PIER_X + 13.4, 389.0, 0.1), ('bote_a', 128.0, 356.0, 1.1))):
-        b.mover(f'bote {i}', [name], 'bob', at=(x, 0.0, z), yaw=yaw, lift=0.06, roll=0.07, period=3.0 + i * 0.4, phase=i * 0.23, solid=bulwark('bote'))
+        b.mover(f'bote {i}', [name], 'bob', at=(x, 0.0, z), yaw=yaw, lift=0.06, roll=0.07, period=3.0 + i * 0.4, phase=i * 0.23, solid=bulwark(2.1, 0.8, 0.5))
     for i, (x, z) in enumerate(((-30, 378), (5, 382), (40, 378), (104, 368), (122, 372), (-70, 376))):
         b.mover(f'boia {i}', ['boia'], 'bob', at=(x, 0.05, z), yaw=0, lift=0.1, roll=0.16, period=2.5 + i * 0.2, phase=i * 0.17, solid=[{'shape': 'cylinder', 'at': (0, 0.1, 0), 'radius': 0.82, 'height': 1.2, 'surface': 'metal'}])
 
