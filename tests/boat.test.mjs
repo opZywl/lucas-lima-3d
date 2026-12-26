@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRig, upright } from '../dev/fisica.rig.ts'
+import { unpackSolid } from '../src/physics/solids.ts'
 
 const within = (value, low, high, label) => assert.ok(value >= low && value <= high, `${label} ${value.toFixed(3)} fora de ${low}..${high}`)
 const sea = (z) => (z < 30 ? -6 : Math.min(3, -6 + (z - 30) * 0.21))
@@ -135,4 +136,64 @@ test('tomba e a boia endireita', async () => {
   body.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true)
   run(6)
   within(upright(state), 0.95, 1, 'de pe de novo')
+})
+
+const wall = (x, z, wide, long) => ({ shape: 'box', at: [x, 1, z], half: [wide, 5, long], surface: 'stone' })
+
+test('bate de turbo numa pedra do mar e nao entra nela', async () => {
+  const { state, run, vehicle, physics, events } = await launch()
+  let wrecks = 0
+  events.on('wreck', () => wrecks++)
+  const rock = [3, -16, 60, -80, -1280, 160, 0, 160, 160, 80, 180, 0, 160]
+  assert.equal(unpackSolid(rock).points.length, 30, 'cinco cantos embaixo e cinco em cima')
+  physics.addStatics([unpackSolid(rock)])
+  vehicle.respawn({ x: 0, y: 0.4, z: -60, yaw: 0 })
+  let nearest = 999
+  let fastest = 0
+  run(6, () => ({ throttle: 1, boost: true }), () => {
+    nearest = Math.min(nearest, state.position.z + 110)
+    fastest = Math.max(fastest, state.speed)
+  })
+  console.log('chegou a', fastest.toFixed(0), 'm/s, mais perto do centro da face', nearest.toFixed(2))
+  assert.ok(fastest > 20, 'nem pegou velocidade')
+  within(nearest, 0.8, 4, 'distancia ate a pedra')
+  assert.equal(wrecks, 0)
+  within(upright(state), 0.8, 1, 'de pe')
+})
+
+test('encalhado entre pedras, o socorro tira o barco sem mandar para a terra', async () => {
+  const { state, run, vehicle, physics } = await launch()
+  physics.addStatics([wall(-3.4, -84, 2.2, 4), wall(3.4, -84, 2.2, 4), wall(0, -89, 6, 1)])
+  vehicle.respawn({ x: 0, y: 0.4, z: -60, yaw: 0 })
+  run(3, () => ({ throttle: 1, boost: true }))
+  const { x, z } = state.position
+  assert.ok(z < -70, `nem chegou nas pedras, z ${z.toFixed(1)}`)
+  let far = 0
+  run(6, () => ({ throttle: 1 }), () => void (far = Math.max(far, Math.hypot(state.position.x - x, state.position.z - z))))
+  console.log('afastou', far.toFixed(1), 'm')
+  assert.ok(far > 4, `ficou preso em ${x.toFixed(1)}, ${z.toFixed(1)}`)
+  assert.equal(state.afloat, true)
+  assert.ok(state.position.z < 0, 'foi parar na terra')
+})
+
+test('cercado por todos os lados, volta para o ultimo ponto livre no mar e guarda o da terra', async () => {
+  const { state, run, vehicle, physics } = await shore()
+  vehicle.respawn({ x: 0, z: 70, yaw: 0 })
+  run(1.5)
+  run(9, () => ({ throttle: 1 }))
+  assert.equal(state.afloat, true)
+  const { x, z } = state.position
+  physics.addStatics([wall(x - 4.6, z, 1, 6), wall(x + 4.6, z, 1, 6), wall(x, z - 5.6, 6, 1), wall(x, z + 5.6, 6, 1)])
+  let back = 0
+  run(16, () => ({ throttle: 1 }), (time) => {
+    if (Math.hypot(state.position.x - x, state.position.z - z) < 8) return false
+    back = time
+    return true
+  })
+  console.log('voltou em', back.toFixed(1), 's para z', state.position.z.toFixed(1), 'estava em', z.toFixed(1))
+  assert.ok(back > 0, 'ficou preso no cercado')
+  within(state.position.z, z, 25, 'z no mar')
+  assert.ok(vehicle.safe.z > 40, `perdeu o ponto seguro da terra, z ${vehicle.safe.z.toFixed(1)}`)
+  run(1)
+  assert.equal(state.afloat, true)
 })

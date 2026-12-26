@@ -60,6 +60,7 @@ const CALM = 900
 const RIGHT = 9000
 const SLIP = 7
 const LEAP = 4.6
+const STEADY = 0.25
 
 export class Boat {
   afloat = false
@@ -109,9 +110,14 @@ export class Boat {
     return this.#hoops.map(({ handle }) => handle)
   }
 
-  reset() {
-    this.afloat = false
-    this.ring = this.share = this.along = this.#shoal = this.#dry = this.#since = 0
+  get steady() {
+    return this.afloat && this.share > STEADY
+  }
+
+  reset(afloat = false) {
+    this.afloat = afloat
+    this.ring = Number(afloat)
+    this.share = this.along = this.#shoal = this.#dry = this.#since = 0
     this.#hoop()
   }
 

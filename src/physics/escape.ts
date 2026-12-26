@@ -28,6 +28,8 @@ const LIMIT = 2.2
 const FIELD = 11
 const JAMMED = 0.5
 const LEAPS = 2
+const AFLOAT = 2.5
+const TRIES = 3
 const KEPT = 6
 const APART = 14
 const SOON = 14
@@ -36,6 +38,7 @@ const NEARBY = 90
 const ROUND = 8
 const ELBOW = 2.3
 const VIEW = 14
+const KEEL = 1.6
 const RINGS = [5, 8, 12, 17, 24, 32]
 
 export class Escape {
@@ -52,12 +55,17 @@ export class Escape {
   #calm = 0
   #trouble = 0
   #far = 0
+  #tries = 0
+  #quiet = 0
+  #perch = vec(Infinity, 0, 0)
   #begun = vec(Infinity, 0, 0)
   #havens: Haven[] = []
+  #moorings: Haven[] = []
   #since = Infinity
 
-  step(at: Vec, way: number, wheels: number, touching: boolean, up: number, pace: number, dt: number): Rescue {
+  step(at: Vec, way: number, wheels: number, touching: boolean, up: number, pace: number, dt: number, afloat = false): Rescue {
     this.#since += dt
+    this.#quiet += dt
     if (this.#rest > 0) {
       const from = this.#anchor
       this.#far = Math.max(this.#far, Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z))
@@ -67,7 +75,7 @@ export class Escape {
     const flat = wheels > 2 && up > LEVEL
     this.#calm = flat && pace > PACE ? this.#calm + dt : 0
     if (this.#calm > CALM) this.leaps = 0
-    if (this.#late(at, way, this.leaps > 0 || (!flat && (wheels > 0 || touching)), dt)) return 'return'
+    if (this.#late(at, way, this.leaps > 0 || (!flat && (wheels > 0 || touching)), afloat ? dt / AFLOAT : dt)) return 'return'
     if (this.#rest > 0) return 'none'
     if (this.#gone(this.#pocket, at, POCKET)) this.#ahead = this.#back = 0
     if (way && pace < BLOCKED) {
@@ -88,7 +96,7 @@ export class Escape {
     const hanging = this.#hanging > HANGING * haste
     if (!(both || stubborn || hanging || this.#tilted > TILTED * haste)) return 'none'
     this.gentle = hanging && !this.leaps
-    return this.leap(at) ? 'leap' : 'return'
+    return this.leap(at, afloat ? LEAPS * AFLOAT : LEAPS) ? 'leap' : 'return'
   }
 
   #gone(from: Vec, at: Vec, room: number) {
@@ -117,14 +125,30 @@ export class Escape {
     this.#settle(at)
     this.#rest = REST
     this.#far = 0
-    return this.leaps++ < most
+    if (this.#gone(this.#perch, at, this.#quiet > SOON ? 0 : FIELD)) this.#tries = 0
+    this.#quiet = 0
+    return this.leaps++ < most && this.#tries++ < TRIES
   }
 
-  keep(x: number, y: number, z: number, yaw: number) {
-    const last = this.#havens.at(-1)
+  keep(x: number, y: number, z: number, yaw: number, afloat = false) {
+    const list = afloat ? this.#moorings : this.#havens
+    const last = list.at(-1)
     if (last && Math.hypot(last.x - x, last.z - z) < APART) return
-    if (this.#havens.length >= KEPT) this.#havens.splice(1, 1)
-    this.#havens.push({ x, y, z, yaw })
+    if (list.length >= KEPT) list.splice(1, 1)
+    list.push({ x, y, z, yaw })
+  }
+
+  mooring(physics: Physics, at: Vec, ignore: number): Haven | null {
+    const list = this.#moorings
+    const near = (spot: Haven) => Math.hypot(spot.x - at.x, spot.z - at.z)
+    if (this.#since < SOON) list.pop()
+    this.#since = 0
+    for (let i = list.length - 1; i >= 0; i--) {
+      const spot = list[i]
+      const deep = physics.water.still(spot.x, spot.z) - physics.ground.height(spot.x, spot.z) > KEEL
+      if (deep && near(spot) >= APARTED && near(spot) < NEARBY && this.#roomy(physics, spot, ignore)) return this.#facing(physics, spot, ignore)
+    }
+    return null
   }
 
   refuge(physics: Physics, at: Vec, safe: Haven, ignore: number): Haven {
@@ -150,17 +174,21 @@ export class Escape {
   }
 
   forget() {
-    this.#havens.length = 0
+    this.#havens.length = this.#moorings.length = 0
     this.#since = Infinity
   }
 
-  #clear(physics: Physics, { x, y, z }: Haven, ignore: number) {
+  #clear(physics: Physics, spot: Haven, ignore: number) {
     const { ground } = physics
+    const { x, y, z } = spot
     if (y - ground.height(x, z) < 0.6 && Math.max(Math.abs(ground.height(x - 1.5, z) - ground.height(x + 1.5, z)), Math.abs(ground.height(x, z - 1.5) - ground.height(x, z + 1.5))) > 1.2) return false
+    return !!physics.cast(vec(x, y + 2.4, z), vec(0, -1, 0), 3.2, 'solid', ignore) && this.#roomy(physics, spot, ignore)
+  }
+
+  #roomy(physics: Physics, { x, y, z }: Haven, ignore: number) {
     const from = vec(x, y + 2.4, z)
     const way = vec(0, -1, 0)
     if ((physics.cast(from, way, 2.1, 'solid', ignore)?.distance ?? 9) < 2.1) return false
-    if (!physics.cast(from, way, 3.2, 'solid', ignore)) return false
     way.y = 0
     from.y = y + 0.75
     for (let i = 0; i < ROUND; i++) {
@@ -193,7 +221,7 @@ export class Escape {
   reset(at: Vec) {
     this.#settle(at)
     this.#begun.x = Infinity
-    this.#rest = this.#calm = this.#trouble = this.leaps = 0
+    this.#rest = this.#calm = this.#trouble = this.#tries = this.leaps = 0
   }
 
   #settle(at: Vec) {

@@ -44,6 +44,7 @@ export interface Spot {
   y?: number
   yaw?: number
   speed?: number
+  afloat?: boolean
 }
 
 const PULL = 8.2
@@ -98,6 +99,8 @@ const WILD = 0.55
 const NARROW = 0.8
 const JOURNEY = 60
 const DRIVEN = 4
+const ASLANT = 0.72
+const HALTED = 1.2
 const WRECKED = 2.1
 const WRECK_DRIFT = 1.4
 const SLOW_FROM = 3.6
@@ -201,6 +204,7 @@ export class Vehicle implements PhysicsPart {
   #lying = 0
   #home = false
   #polite = false
+  #abroad = false
   #eager = 0
   #sinks = 0
   #turns = 0
@@ -293,8 +297,8 @@ export class Vehicle implements PhysicsPart {
   respawn(spot: Spot) {
     if (spot === this.safe && !this.#home) Object.assign(this.safe, this.#escape.refuge(this.physics, this.#frame.position, this.safe, this.#body.handle))
     this.#home = spot === this.safe
-    const { x, z, y, yaw = 0, speed = 0 } = spot
-    if (!this.#home && !(Math.hypot(x - this.safe.x, z - this.safe.z) < JOURNEY)) this.#escape.forget()
+    const { x, z, y, yaw = 0, speed = 0, afloat = false } = spot
+    if (!this.#home && !afloat && !(Math.hypot(x - this.safe.x, z - this.safe.z) < JOURNEY)) this.#escape.forget()
     const { ground } = this.physics
     const floor = ground.height(x, z)
     const base = Math.max(y ?? floor, floor)
@@ -315,7 +319,7 @@ export class Vehicle implements PhysicsPart {
     this.physics.attend()
     for (const wheel of this.wheels) wheel.reset(pace / RADIUS)
     this.#legs.rest()
-    this.#boat.reset()
+    this.#boat.reset(afloat)
     this.#braced = 0
     this.drivetrain.reset(speed)
     this.#squash.reset()
@@ -329,13 +333,11 @@ export class Vehicle implements PhysicsPart {
     this.#wreck = this.#touching = this.#loose = this.#settling = this.#honk = this.#blowing = this.#hushed = this.#immune = this.stuck = 0
     this.#blow.x = this.#blow.y = this.#blow.z = 0
     this.#reverse = this.#resting = this.#sailing = false
-    this.safe.x = x
-    this.safe.y = base
-    this.safe.z = z
-    this.safe.yaw = yaw
+    this.#abroad = afloat
+    if (!afloat) Object.assign(this.safe, { x, y: base, z, yaw })
     this.#turns = 0
     this.#news.lost = false
-    this.#escape.keep(x, base, z, yaw)
+    this.#escape.keep(x, base, z, yaw, afloat)
     this.#keep()
     this.#escape.reset(own.position)
     body.linvel(this.#expected)
@@ -493,10 +495,8 @@ export class Vehicle implements PhysicsPart {
     if (this.#wreck > 0) this.#stunts.reset()
     else this.#stunts.step(own, swimming ? 4 : grounded, dt)
     this.#mercy = Math.max(0, this.#mercy - real)
-    if (!swimming) {
-      this.#right(own, real)
-      this.#free(own, real, grounded, pace * PACE)
-    }
+    if (!swimming) this.#right(own, real)
+    this.#free(own, real, grounded, pace * PACE, swimming)
     spin.x -= spin.x * 0.1 * dt
     spin.y -= spin.y * 0.1 * dt
     spin.z -= spin.z * 0.1 * dt
@@ -951,7 +951,8 @@ export class Vehicle implements PhysicsPart {
   }
 
   #fetch() {
-    this.respawn(this.safe)
+    const spot = this.#abroad ? this.#escape.mooring(this.physics, this.#frame.position, this.#body.handle) : null
+    this.respawn(spot ? { ...spot, afloat: true } : this.safe)
     this.#news.back = true
   }
 
@@ -1009,15 +1010,18 @@ export class Vehicle implements PhysicsPart {
     this.#squash.press(-2)
   }
 
-  #free(own: BodyState, real: number, grounded: number, pace: number) {
+  #free(own: BodyState, real: number, grounded: number, pace: number, swimming: boolean) {
     const { input, physics } = this
     const { position: p, back, up } = own
-    if (this.#wreck > 0 || up.y < 0 || this.#wet > 0.3) return
+    const boat = this.#boat
+    const sea = boat.ring > 0.5
+    if (this.#wreck > 0 || up.y < 0 || (this.#wet > 0.3 && !sea)) return
     const go = input.throttle - input.brake
-    const way = Math.abs(go) > 0.5 && Number(input.handbrake) < 0.5 && !this.#polite ? Math.sign(go) : 0
-    const answer = this.#escape.step(p, way, grounded, this.#touching > 0, up.y, pace, real)
+    const held = !sea || this.#touching > 0 || (swimming && (up.y < ASLANT || pace < HALTED))
+    const way = held && Math.abs(go) > 0.5 && Number(input.handbrake) < 0.5 && !this.#polite ? Math.sign(go) : 0
+    const answer = this.#escape.step(p, way, sea ? (boat.steady ? 4 : 0) : grounded, this.#touching > 0, up.y, pace, real, sea)
     if (answer === 'none') return
-    if (answer === 'return' || (this.#escape.leaps > 1 && this.#wild(p))) {
+    if (answer === 'return' || (!sea && this.#escape.leaps > 1 && this.#wild(p))) {
       this.#news.lost = true
       return
     }
@@ -1302,14 +1306,16 @@ export class Vehicle implements PhysicsPart {
       this.#body.sleep()
       this.physics.walkers.relax()
     }
-    this.#safeFor = grounded === 4 && up.y > 0.85 && this.#wet < 0.05 && this.#wreck <= 0 ? this.#safeFor + real : 0
+    const moored = this.#boat.steady && this.#touching === 0
+    const firm = grounded === 4 && this.#wet < 0.05
+    this.#safeFor = (firm || moored) && up.y > 0.85 && this.#wreck <= 0 ? this.#safeFor + real : 0
     if (this.#safeFor > 0.7) {
+      const { x, y, z } = position
+      const yaw = Math.atan2(back.x, back.z)
       this.#safeFor = 0
-      this.safe.x = position.x
-      this.safe.y = position.y
-      this.safe.z = position.z
-      this.safe.yaw = Math.atan2(back.x, back.z)
-      if (pace * PACE > DRIVEN) this.#escape.keep(position.x, position.y, position.z, this.safe.yaw)
+      this.#abroad = !firm
+      if (firm) Object.assign(this.safe, { x, y, z, yaw })
+      if (moored || pace * PACE > DRIVEN) this.#escape.keep(x, y, z, yaw, moored)
     }
     const { focus } = this.physics
     focus.x = position.x

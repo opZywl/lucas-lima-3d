@@ -84,7 +84,7 @@ const wander = (x, z, seed) => {
   let left = 0
   let still = 0
   let was = false
-  let mark = { x, z, time: 0 }
+  let mark = { x, z, time: 0, far: 0 }
   for (let time = 0; time < 30; time += 1 / 60) {
     left -= 1 / 60
     if (still > 1.2) {
@@ -96,18 +96,19 @@ const wander = (x, z, seed) => {
       left = 0.7 + random() * 1.8
     }
     drive(hold)
+    if (has('at') && Math.floor(time * 2) !== Math.floor((time + 1 / 60) * 2)) console.log(`  ${time.toFixed(1)} s (${state.position.x.toFixed(1)}, ${state.position.y.toFixed(2)}, ${state.position.z.toFixed(1)}) a ${state.speed.toFixed(1)} barco ${state.afloat} gas ${hold.throttle ?? 0} re ${hold.brake ?? 0} volante ${(hold.steer ?? 0).toFixed(1)}`)
     still = state.speed < 1.2 ? still + 1 / 60 : 0
     if (state.afloat !== was) report.trocas++
     was = state.afloat
     const upright = 1 - 2 * (state.quaternion.x ** 2 + state.quaternion.z ** 2)
     if (upright < 0.3) report.virado += 1 / 60
+    mark.far = Math.max(mark.far, Math.hypot(state.position.x - mark.x, state.position.z - mark.z))
     if (time - mark.time > 8) {
-      const moved = Math.hypot(state.position.x - mark.x, state.position.z - mark.z)
-      if (moved < 4) {
+      if (mark.far < 4) {
         report.preso++
         report.onde = `(${state.position.x.toFixed(0)}, ${state.position.y.toFixed(1)}, ${state.position.z.toFixed(0)}) barco ${state.afloat} de pe ${upright.toFixed(2)}`
       }
-      mark = { x: state.position.x, z: state.position.z, time }
+      mark = { x: state.position.x, z: state.position.z, time, far: 0 }
     }
   }
   report.fim = `(${state.position.x.toFixed(0)}, ${state.position.y.toFixed(1)}, ${state.position.z.toFixed(0)})`
@@ -118,13 +119,14 @@ const wander = (x, z, seed) => {
 if (has('sea')) {
   const edge = JSON.parse((await import('node:fs')).readFileSync(value('edge', '')).toString())
   const seeds = +value('seeds', '1')
+  const shift = +value('shift', '0')
   const total = { trocas: 0, preso: 0, virado: 0, viagens: 0 }
   const step = Math.floor(edge.length / +value('n', '40'))
-  for (let i = 0; i < edge.length; i += step)
+  for (let i = +value('at', '0'); i < (has('at') ? +value('at', '0') + 1 : edge.length); i += step)
     for (let seed = 1; seed <= seeds; seed++) {
       const [x, z] = edge[i]
       const far = Math.hypot(x, z)
-      const report = wander(x * (1 + 9 / far), z * (1 + 9 / far), seed + i)
+      const report = wander(x * (1 + 9 / far), z * (1 + 9 / far), seed + i + shift)
       total.viagens++
       for (const key of ['trocas', 'preso', 'virado']) total[key] += report[key]
       if (report.preso || report.virado > 1 || verbose) console.log(`de (${x}, ${z})`, report)
