@@ -164,6 +164,9 @@ def ramps(b, net, c):
             b.loose('hay', tuple(surface(1.0) * (1, 0, 1) + side_ * sg * (half + 1.3) + f * 0.6 + np.array([0, t.height(*(surface(1.0) + side_ * sg * (half + 1.3) + f * 0.6)[[0, 2]]) + 0.02, 0])), yaw, group=f'rampa{i}')
         m = surface(0.5)
         b.busy.append((m[0], m[2], 5.4))
+        for k in range(-28, 49, 4):
+            p = m + f * k
+            b.busy.append((p[0], p[2], 2.8 + max(0, k) * 0.06))
         for k in (-14, -7, 0, 7, 14, 21):
             p = m + f * k
             b.data['clear'].append(rounded((p[0], p[2], 3.6)))
