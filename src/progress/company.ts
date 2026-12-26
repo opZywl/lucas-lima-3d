@@ -6,7 +6,8 @@ export interface Creature {
   z: number
 }
 
-interface Spot {
+interface Passer {
+  who: number
   x: number
   z: number
 }
@@ -19,10 +20,10 @@ const TICK = 0.4
 export class Company {
   #ledger: Ledger
   #creatures: Creature[]
-  #people: () => readonly Spot[]
+  #people: () => readonly Passer[]
   #clock = 0
 
-  constructor(ledger: Ledger, creatures: Creature[], people: () => readonly Spot[]) {
+  constructor(ledger: Ledger, creatures: Creature[], people: () => readonly Passer[]) {
     this.#ledger = ledger
     this.#creatures = creatures
     this.#people = people
@@ -40,8 +41,6 @@ export class Company {
   }
 
   honk(x: number, z: number) {
-    this.#people().forEach((person, i) => {
-      if (Math.hypot(person.x - x, person.z - z) < HAIL) this.#ledger.mark('greet', String(i))
-    })
+    for (const { who, x: px, z: pz } of this.#people()) if (who >= 0 && Math.hypot(px - x, pz - z) < HAIL) this.#ledger.mark('greet', String(who))
   }
 }
