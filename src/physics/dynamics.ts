@@ -2,7 +2,9 @@ import type { RigidBody, World } from '@dimforge/rapier3d-compat'
 import type { Ground, ImpactKind } from '../types.ts'
 import { BodyState } from './body.ts'
 import { GROUPS } from './groups.ts'
-import { quat, vec, type Vec } from './math.ts'
+import { quat, unit, vec, type Vec } from './math.ts'
+import { PACE } from './pace.ts'
+import { FAR, NEAR } from './scope.ts'
 import { describeShape, extentOf, rotationOf, type DynamicSpec, type Rapier } from './shapes.ts'
 import type { Hull, Water } from './water.ts'
 
@@ -17,10 +19,22 @@ export interface SyncTarget {
 
 const POSE = 7
 const HEAVY_FROM = 120
-const NEAR_WATER = 130
+const NEAR_WATER = 64
+const LOST = 170
+const STIRRED = 0.64
 const PLUNGE = 1.4
 const LOUDEST = 0.3
+const NEAR_BLAST = 1.4
+const LUMP = 900
+const TOY = 60
+const DENSE = 0.42
+const TOSS_FROM = 6
+const TOSS_AGAIN = 0.45
+const HIGHEST = 2.8
+const GRAVITY = 9.81
 const SINK: Record<ImpactKind, number> = { wood: 0.55, plastic: 0.3, ball: 0.2, snow: 0.85, soft: 0.5, metal: 2.4, stone: 2.6, sand: 2.4, glass: 2.4 }
+
+const toy = (mass: number) => (mass <= TOY ? mass : TOY + (mass - TOY) * DENSE)
 
 const grow = <T extends Float32Array | Uint32Array | Uint8Array | Int32Array>(old: T, size: number): T => {
   const next = new (old.constructor as any)(size) as T
@@ -45,21 +59,26 @@ export class Dynamics {
   #stamp = new Uint32Array(0)
   #live = new Uint8Array(0)
   #drowsy = new Uint8Array(0)
+  #tossed = new Float32Array(0)
   #wet = new Uint8Array(0)
+  #hidden = new Uint8Array(0)
+  #away = new Uint8Array(0)
   #list = new Int32Array(0)
   awake = 0
+  stray = false
   #listed = 0
   #sleepy: boolean[] = []
   #hulls: Hull[] = []
   #index = new Map<string, number>()
   #byBody = new Map<number, number>()
   #frame = 1
-  #nap = 0
+  #napping: number[] = []
   #cursor = 0
   #state = new BodyState()
   #v = vec()
   #q = quat()
   #still = vec()
+  #spin = vec()
 
   constructor(R: Rapier, world: World, ground: Ground, focus: Vec) {
     this.#R = R
@@ -75,13 +94,14 @@ export class Dynamics {
       const index = this.count++
       const turn = rotationOf(spec, this.#q)
       const asleep = spec.sleeping !== false
+      const mass = toy(spec.mass)
       const body = this.#world.createRigidBody(
         R.RigidBodyDesc.dynamic()
           .setTranslation(spec.at[0], spec.at[1], spec.at[2])
           .setRotation(turn)
           .setSleeping(asleep)
-          .setAngularDamping(spec.damping ?? (spec.shape === 'ball' ? 0.35 : 0.12))
-          .setLinearDamping(spec.shape === 'ball' ? 0.06 : 0.02)
+          .setAngularDamping(spec.damping ?? (spec.shape === 'ball' ? 0.35 : 0.1))
+          .setLinearDamping(0.08)
           .setCcdEnabled(true)
       )
       const parts = spec.parts ?? [spec as DynamicSpec & { shape: 'box' }]
@@ -89,13 +109,13 @@ export class Dynamics {
       for (const part of parts) {
         const placed = part !== (spec as unknown)
         const desc = describeShape(R, part, true)
-          .setMass(spec.mass / parts.length)
-          .setFriction(spec.friction ?? 0.6)
-          .setRestitution(spec.restitution ?? 0.1)
+          .setMass(mass / parts.length)
+          .setFriction(spec.friction ?? 0.7)
+          .setRestitution(spec.restitution ?? 0.18)
           .setRestitutionCombineRule(R.CoefficientCombineRule.Max)
           .setCollisionGroups(spec.mass >= HEAVY_FROM ? GROUPS.heavy : GROUPS.light)
           .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
-          .setContactForceEventThreshold(spec.mass * 90 + 20)
+          .setContactForceEventThreshold(mass * 40 + 8)
         const at = placed ? part.at : undefined
         if (at) desc.setTranslation(at[0], at[1], at[2])
         if (placed) desc.setRotation(rotationOf(part, quat()))
@@ -106,13 +126,20 @@ export class Dynamics {
       const seat = index * POSE
       this.#home.set([spec.at[0], spec.at[1], spec.at[2], turn.x, turn.y, turn.z, turn.w], seat)
       this.#place(index, this.#home)
-      this.masses[index] = spec.mass
+      this.masses[index] = mass
       this.kinds.push(spec.impact)
       this.ids.push(spec.id)
       this.bodies.push(body)
+      this.stray = true
+      body.setEnabled = (on) => {
+        this.#hidden[index] = on ? 0 : 1
+        this.#away[index] = 0
+        this.stray = true
+        this.#turn(index, on)
+      }
       this.#sleepy.push(asleep)
       if (asleep) this.#doze(index)
-      this.#hulls.push(this.#hull(extent, spec))
+      this.#hulls.push(this.#hull(extent, spec, mass))
       this.#index.set(spec.id, index)
       this.#byBody.set(body.handle, index)
       return index
@@ -124,14 +151,50 @@ export class Dynamics {
   }
 
   lull() {
-    if (!this.#nap) return false
-    this.#nap--
-    for (let index = 0; index < this.count; index++) {
+    if (!this.#napping.length) return
+    let kept = 0
+    for (const index of this.#napping) {
       if (!this.#drowsy[index]) continue
-      this.#drowsy[index]--
-      this.bodies[index].sleep()
+      const body = this.bodies[index]
+      const { x, y, z } = body.linvel(this.#v)
+      if (x * x + y * y + z * z > STIRRED) {
+        this.#drowsy[index] = 0
+        continue
+      }
+      body.sleep()
+      if (--this.#drowsy[index]) this.#napping[kept++] = index
     }
-    return true
+    this.#napping.length = kept
+  }
+
+  dozing(index: number) {
+    return this.#drowsy[index] > 0
+  }
+
+  off(index: number) {
+    return this.#hidden[index] > 0
+  }
+
+  follow(x: number, z: number) {
+    this.stray = false
+    for (let index = 0; index < this.count; index++) {
+      if (this.#hidden[index]) continue
+      const s = index * POSE
+      const dx = this.#after[s] - x
+      const dz = this.#after[s + 2] - z
+      const gap = dx * dx + dz * dz
+      if (this.#away[index]) {
+        if (gap < NEAR * NEAR) this.#fetch(index)
+        continue
+      }
+      if (gap < FAR * FAR) continue
+      if (!this.bodies[index].isSleeping() && !(this.#live[index] && gap > LOST * LOST)) {
+        this.stray = true
+        continue
+      }
+      this.#away[index] = 1
+      this.#turn(index, false)
+    }
   }
 
   scan() {
@@ -159,7 +222,7 @@ export class Dynamics {
       this.#state.apply(body, dt)
       if (this.#wet[index]) continue
       this.#wet[index] = 1
-      const fall = -this.#state.velocity.y
+      const fall = -this.#state.velocity.y * PACE
       if (fall < PLUNGE) continue
       v.y = level
       splash(Math.min(LOUDEST, fall * Math.cbrt(hull.mass) * 0.013), v)
@@ -188,7 +251,7 @@ export class Dynamics {
     for (let i = 0; i < this.#listed; i++) {
       const index = this.#list[i]
       const s = index * POSE
-      const rests = this.bodies[index].isSleeping()
+      const rests = this.#hidden[index] > 0 || this.#away[index] > 0 || this.bodies[index].isSleeping()
       const t = rests ? 1 : alpha
       for (let k = 0; k < 3; k++) pose[s + k] = before[s + k] + (after[s + k] - before[s + k]) * t
       const dot = before[s + 3] * after[s + 3] + before[s + 4] * after[s + 4] + before[s + 5] * after[s + 5] + before[s + 6] * after[s + 6]
@@ -214,6 +277,7 @@ export class Dynamics {
   patrol(water: Water, checks = 10) {
     for (let n = Math.min(checks, this.count); n > 0; n--) {
       const index = (this.#cursor = (this.#cursor + 1) % this.count)
+      if (this.#hidden[index] || this.#away[index]) continue
       const s = index * POSE
       const x = this.#after[s]
       const y = this.#after[s + 1]
@@ -280,22 +344,64 @@ export class Dynamics {
   kick(index: number, impulse: Vec) {
     const body = this.bodies[index]
     if (!body) return
+    if (this.#away[index]) this.#fetch(index)
     this.#drowsy[index] = 0
     body.applyImpulse(impulse, true)
   }
 
   blast(at: Vec, radius: number, power: number) {
+    const near = Math.min(NEAR_BLAST, radius * 0.3)
+    const v = this.#v
+    const spin = this.#spin
     for (let index = 0; index < this.bodies.length; index++) {
       const s = index * POSE
-      const x = this.#after[s] - at.x
-      const y = this.#after[s + 1] - at.y
-      const z = this.#after[s + 2] - at.z
-      const away = Math.sqrt(x * x + z * z)
-      if (away > radius || Math.abs(y) > radius) continue
-      const force = power * (1 - away / radius) * this.masses[index]
-      const flat = Math.max(away, 0.3)
-      this.kick(index, { x: (x / flat) * force * 0.7, y: force, z: (z / flat) * force * 0.7 })
+      const dx = this.#after[s] - at.x
+      const dz = this.#after[s + 2] - at.z
+      const away = Math.sqrt(dx * dx + dz * dz)
+      if (away >= radius || Math.abs(this.#after[s + 1] - at.y) > radius) continue
+      const mass = this.masses[index]
+      const body = this.bodies[index]
+      const kick = power * unit((radius - away) / (radius - near)) * (mass > LUMP ? Math.max(0.45, (LUMP / mass) ** 0.35) : 1)
+      if (kick < 0.2 || this.#hidden[index]) continue
+      if (this.#away[index]) this.#fetch(index)
+      const flat = Math.max(away, 0.05)
+      const x = away < 0.05 ? 0 : dx / flat
+      const z = away < 0.05 ? 0 : dz / flat
+      const twist = ((index * 7919) % 13) / 6.5 - 1
+      const tumble = Math.min(7, (kick * 0.9) / Math.max(0.4, this.#hulls[index].reach * 2))
+      this.#drowsy[index] = 0
+      body.linvel(v)
+      v.x += x * kick * 0.447
+      v.y = Math.max(0, v.y) + kick * 0.894
+      v.z += z * kick * 0.447
+      body.angvel(spin)
+      spin.x += (z + twist * 0.4) * tumble
+      spin.y += twist * tumble * 0.7
+      spin.z += (twist * 0.4 - x) * tumble
+      body.setLinvel(v, true)
+      body.setAngvel(spin, true)
     }
+  }
+
+  toss(index: number, time: number) {
+    if (time < this.#tossed[index]) return
+    const body = this.bodies[index]
+    const v = body.linvel(this.#v)
+    const flat = Math.sqrt(v.x * v.x + v.z * v.z)
+    const over = flat * PACE - TOSS_FROM
+    if (over <= 0) return
+    this.#tossed[index] = time + TOSS_AGAIN
+    const light = Math.min(1, 34 / this.masses[index]) ** 0.6
+    const dice = ((index * 7919 + Math.floor(time * 60)) % 17) / 17
+    const lift = Math.sqrt(2 * GRAVITY * Math.min(HIGHEST, over * 0.06) * (0.4 + dice) * light)
+    if (v.y < lift) v.y = lift
+    const spin = body.angvel(this.#spin)
+    const tumble = Math.min(5, over * 0.2) * light * (0.6 + dice * 0.8)
+    spin.x += (v.z / flat) * tumble
+    spin.y += (dice - 0.5) * tumble * 1.6
+    spin.z -= (v.x / flat) * tumble
+    body.setLinvel(v, true)
+    body.setAngvel(spin, true)
   }
 
   strayed(index: number) {
@@ -346,8 +452,19 @@ export class Dynamics {
 
   #doze(index: number) {
     this.bodies[index].sleep()
+    if (!this.#drowsy[index]) this.#napping.push(index)
     this.#drowsy[index] = 2
-    this.#nap = 2
+  }
+
+  #turn(index: number, on: boolean) {
+    const body = this.bodies[index]
+    Object.getPrototypeOf(body).setEnabled.call(body, on)
+  }
+
+  #fetch(index: number) {
+    this.#away[index] = 0
+    this.#turn(index, true)
+    if (this.bodies[index].isSleeping()) this.#doze(index)
   }
 
   #place(index: number, from: Float32Array) {
@@ -377,12 +494,12 @@ export class Dynamics {
     out[s + 6] = q.w
   }
 
-  #hull(extent: number[], spec: DynamicSpec): Hull {
+  #hull(extent: number[], spec: DynamicSpec, mass: number): Hull {
     const [hx, hy, hz] = extent
     const points = new Float32Array(24)
     for (let i = 0; i < 8; i++) points.set([(i & 1 ? 0.55 : -0.55) * hx, (i & 2 ? 0.5 : -0.5) * hy, (i & 4 ? 0.55 : -0.55) * hz], i * 3)
     const ratio = spec.sinkRatio ?? SINK[spec.impact]
-    return { points, reach: Math.max(0.05, Math.cbrt(hx * hy * hz) * 0.5), volume: spec.mass / (1000 * ratio), mass: spec.mass, drag: 1.5 }
+    return { points, reach: Math.max(0.05, Math.cbrt(hx * hy * hz) * 0.5), volume: mass / (1000 * ratio), mass, drag: 1.5 }
   }
 
   #reserve(size: number) {
@@ -396,7 +513,10 @@ export class Dynamics {
     this.#stamp = grow(this.#stamp, room)
     this.#live = grow(this.#live, room)
     this.#drowsy = grow(this.#drowsy, room)
+    this.#tossed = grow(this.#tossed, room)
     this.#wet = grow(this.#wet, room)
+    this.#hidden = grow(this.#hidden, room)
+    this.#away = grow(this.#away, room)
     this.#list = grow(this.#list, room)
   }
 }

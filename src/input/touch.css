@@ -59,16 +59,19 @@
 .touch-pedal { border-radius: 16px; }
 .touch-brake { width: 72px; height: 88px; }
 .touch-gas { width: 80px; height: 116px; }
-.touch-button { width: 48px; height: 48px; padding: 0; border-radius: 50%; }
+.touch-button { width: 46px; height: 46px; padding: 0; border-radius: 50%; }
+.touch-big { width: 60px; height: 60px; }
 .touch-pedal.is-held, .touch-button.is-held { background: var(--solid); border-color: var(--solid); box-shadow: none; color: var(--on-solid); }
 
 @media (max-height: 480px) {
-  .touch-brake { height: 76px; }
-  .touch-gas { height: 98px; }
+  .touch-brake { height: 72px; }
+  .touch-gas { height: 90px; }
+  .touch-right { gap: 8px; }
   .touch-steer { height: 58%; }
 }
 @media (max-width: 379px) {
   .touch-base { width: 152px; }
   .touch-brake { width: 62px; }
   .touch-gas { width: 70px; }
+  .touch-big { width: 54px; height: 54px; }
 }

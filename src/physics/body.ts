@@ -1,4 +1,5 @@
 import type { RigidBody } from '@dimforge/rapier3d-compat'
+import { MASS, SWING } from './car.ts'
 import { quat, vec, type Vec } from './math.ts'
 
 export class BodyState {
@@ -48,6 +49,15 @@ export class BodyState {
     out.y = this.velocity.y + this.spin.z * x - this.spin.x * z
     out.z = this.velocity.z + this.spin.x * y - this.spin.y * x
     return out
+  }
+
+  hit(x: number, y: number, z: number, rx: number, ry: number, rz: number) {
+    this.velocity.x += x / MASS
+    this.velocity.y += y / MASS
+    this.velocity.z += z / MASS
+    this.spin.x += (ry * z - rz * y) / SWING
+    this.spin.y += (rz * x - rx * z) / SWING
+    this.spin.z += (rx * y - ry * x) / SWING
   }
 
   push(x: number, y: number, z: number) {

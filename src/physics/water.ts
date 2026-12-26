@@ -1,6 +1,7 @@
 import type { Ground } from '../types.ts'
 import type { BodyState } from './body.ts'
 import { clamp, vec } from './math.ts'
+import { PACE } from './pace.ts'
 
 export type Waves = (x: number, z: number, time: number) => number
 export type Flow = (x: number, z: number, out: { x: number; z: number }) => void
@@ -59,8 +60,8 @@ export class Water {
       if (this.flow) {
         this.#stream.x = this.#stream.z = 0
         this.flow(point.x, point.z, this.#stream)
-        velocity.x -= this.#stream.x
-        velocity.z -= this.#stream.z
+        velocity.x -= this.#stream.x / PACE
+        velocity.z -= this.#stream.z / PACE
       }
       const pace = Math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
       const damp = Math.min(share * depth * drag * (0.7 + pace * 0.55), share * 40)

@@ -2,11 +2,12 @@ import type { Collider, EventQueue, TempContactForceEvent, TempContactManifold, 
 import type { Events } from '../core/events.ts'
 import type { GameEvents, ImpactKind } from '../types.ts'
 import { quat, turnBy, unit, vec } from './math.ts'
+import { PACE } from './pace.ts'
 
 const SLOTS = 6
 const REST = 0.14
 const CAR = -1
-const FULL_BLOW = 11
+const FULL_BLOW = 18
 const TOUCHING = 0.05
 
 export interface ImpactSource {
@@ -15,6 +16,8 @@ export interface ImpactSource {
   kindOf(collider: number, x: number, z: number): ImpactKind
   massOf(index: number): number
   nameOf(index: number): ImpactKind
+  dozing(index: number): boolean
+  struck(index: number, time: number): void
 }
 
 interface Slot {
@@ -91,13 +94,15 @@ export class Impacts {
     const first = source.dynamicOf(one)
     const second = source.dynamicOf(two)
     const car = source.isCar(one) || source.isCar(two)
+    if ((first !== undefined && source.dozing(first)) || (second !== undefined && source.dozing(second))) return
     const owner = first ?? second ?? CAR
+    if (car && owner !== CAR) source.struck(owner, this.#time)
     if (this.#time - (this.#last.get(owner) ?? -9) < REST) return
     const a = first === undefined ? Infinity : source.massOf(first)
     const b = second === undefined ? Infinity : source.massOf(second)
     const mass = Math.min(a, b, car ? this.carMass : Infinity)
     if (!Number.isFinite(mass)) return
-    const jolt = (event.totalForceMagnitude() * this.#world.timestep) / mass
+    const jolt = (event.totalForceMagnitude() * this.#world.timestep * PACE) / mass
     const heft = Math.min(1, 0.55 + Math.sqrt(mass / 160) * 0.45)
     const force = unit((jolt / FULL_BLOW) * heft)
     if (force < 0.03) return

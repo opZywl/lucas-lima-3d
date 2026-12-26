@@ -2,19 +2,20 @@ import type { RigidBody, World } from '@dimforge/rapier3d-compat'
 import type { BodyState } from './body.ts'
 import { GROUPS } from './groups.ts'
 import { unit, vec, type Vec } from './math.ts'
+import { PACE } from './pace.ts'
 import type { Rapier } from './shapes.ts'
 
 const RADIUS = 0.27
 const HALF = 0.6
 const FOOT = RADIUS + HALF
 const NEAR = 45
-const PACE = 6
+const SPRINT = 9 / PACE
 const REACH = 8
 const SPARE = 0.3
 const CAR_HALF_X = 0.9
 const CAR_HALF_Z = 2.08
-const LATE_BRAKE = 4.5
-const HARD_BRAKE = 9.6
+const LATE_BRAKE = 12
+const HARD_BRAKE = 70
 
 export class Walkers {
   count = 0
@@ -84,7 +85,7 @@ export class Walkers {
       const dx = x - this.#here[s]
       const dy = y - this.#here[s + 1]
       const dz = z - this.#here[s + 2]
-      const jump = dx * dx + dy * dy + dz * dz > (PACE * span) ** 2 + 0.25
+      const jump = dx * dx + dy * dy + dz * dz > (SPRINT * span) ** 2 + 0.25
       if (!this.#active[i] || jump) {
         if (!this.#active[i]) body.setEnabled(true)
         this.#active[i] = 1
@@ -121,17 +122,17 @@ export class Walkers {
       const gap = Math.abs(along) - CAR_HALF_Z
       if (gap < -0.7) continue
       const way = along < 0 ? 1 : -1
-      const closing = speed * way
+      const closing = speed * PACE * way
       const gentle = 1 - unit((Math.abs(closing) - 6.2) / 2.4)
       if (gentle <= 0) continue
       const room = gap - RADIUS - SPARE
       const need = closing > 0.03 ? (closing * closing) / (2 * Math.max(room, 0.06)) : 0
-      const brake = Math.max(need > LATE_BRAKE ? need * 1.15 : 0, room < 0.3 ? closing * 9 : 0)
+      const brake = Math.max(need > LATE_BRAKE ? need * 1.15 : 0, room < 0.3 ? closing * 22 : 0)
       const near = gentle * Math.max(1 - unit(room / 0.4), brake > 0 ? 0.9 : 0)
       if (near > Math.abs(block)) block = near * way
       this.pressed[i] = near
       if (brake <= 0) continue
-      const force = Math.min(brake, HARD_BRAKE) * mass * gentle * way
+      const force = (Math.min(brake, HARD_BRAKE) / (PACE * PACE)) * mass * gentle * way
       car.push(back.x * force, 0, back.z * force)
     }
     return block

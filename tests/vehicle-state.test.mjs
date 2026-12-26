@@ -163,7 +163,7 @@ test('falling out of the world or a broken frame time brings it back, never a fr
   vehicle.body.setTranslation({ x: 500, y: 0, z: 0 }, true)
   let lowest = 0
   run(12, () => ({}), () => void (lowest = Math.min(lowest, state.position.y)))
-  assert.ok(lowest < -150)
+  assert.ok(lowest > -30, `fell to ${lowest.toFixed(0)}`)
   within(Math.hypot(state.position.x - 3, state.position.y, state.position.z - 4), 0, 0.05, 'metres from the safe spot')
   vehicle.body.setLinvel({ x: NaN, y: 0, z: 0 }, true)
   physics.update(NaN)

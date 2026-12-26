@@ -1,6 +1,6 @@
 import type { Events } from '../core/events'
 import type { Lang } from '../types'
-import { Repeater, awake, clamp, createDrive, curve, deadzone, fromKeys, fromPad, keyActions, keyDrive, merge, padDriving, padMenus, pinchZoom, release, smooth, wheelZoom, type Action, type Device, type Drive } from './mapping'
+import { Hands, Repeater, awake, clamp, createDrive, curve, deadzone, fromKeys, fromPad, keyActions, keyDrive, keyLift, merge, padDriving, padMenus, pinchZoom, release, smooth, wheelZoom, type Action, type Device, type Drive } from './mapping'
 import { TouchControls } from './touch'
 
 export type { Action, Device, Drive } from './mapping'
@@ -20,6 +20,7 @@ const KEYS: Record<Exclude<Mode, 'drive'>, Action[]> = {
   panel: ['map', 'menu']
 }
 const LOOK = Math.PI / 720
+const stay = (event: BeforeUnloadEvent) => event.preventDefault()
 const WRITING = 'input, select, textarea, [contenteditable="true"]'
 
 export class Input implements Drive {
@@ -28,6 +29,8 @@ export class Input implements Drive {
   steer = 0
   handbrake = 0
   boost = false
+  hop = 0
+  lift = [0, 0, 0, 0]
   lookX = 0
   lookY = 0
   zoom = 1
@@ -40,6 +43,8 @@ export class Input implements Drive {
   #command = createDrive()
   #pad = createDrive()
   #held = new Set<string>()
+  #hands = new Hands()
+  #guarded = false
   #handlers = new Map<Action, Set<() => void>>()
   #devices = new Set<(device: Device) => void>()
   #pointers = new Map<number, { x: number; y: number }>()
@@ -101,7 +106,7 @@ export class Input implements Drive {
   }
 
   update(dt: number) {
-    const command = fromKeys(this.#held, this.#command)
+    const command = fromKeys(this.#held, this.#command, this.#hands.step(this.#held, dt))
     merge(command, this.touch.drive)
     this.lookX = this.#look.x
     this.lookY = this.#look.y
@@ -116,6 +121,7 @@ export class Input implements Drive {
 
   dispose() {
     this.#stop.abort()
+    this.#guard(false)
     this.touch.element.remove()
     this.#handlers.clear()
     this.#devices.clear()
@@ -134,6 +140,7 @@ export class Input implements Drive {
 
   #drop() {
     this.#held.clear()
+    this.#guard(false)
     this.#pointers.clear()
     this.#pinch = 0
     this.touch.release()
@@ -177,7 +184,8 @@ export class Input implements Drive {
   #listen() {
     const signal = this.#stop.signal
     addEventListener('keydown', (event) => this.#keyDown(event), { signal })
-    addEventListener('keyup', (event) => this.#held.delete(event.code), { signal })
+    addEventListener('keyup', (event) => this.#keyUp(event), { signal })
+    document.addEventListener('fullscreenchange', () => this.#lockKeys(), { signal })
     addEventListener('blur', () => this.#drop(), { signal })
     document.addEventListener('visibilitychange', () => document.hidden && this.#drop(), { signal })
     addEventListener('gamepadconnected', () => (this.#connected = true), { signal })
@@ -206,19 +214,40 @@ export class Input implements Drive {
   }
 
   #keyDown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    if (event.defaultPrevented || event.metaKey || event.altKey || event.isComposing) return
     const origin = event.target instanceof Element ? event.target : null
     if (origin?.closest(WRITING) && event.code !== 'Escape') return
-    const pedal = keyDrive[event.code]
+    const pedal = keyDrive[event.code] || keyLift[event.code]
     const action = keyActions[event.code]
     if (!pedal && !action) return
+    if (event.ctrlKey && (this.#mode !== 'drive' || !(pedal || action === 'horn'))) return
     this.#use('keyboard')
     if (this.#mode !== 'drive' && (!action || !KEYS[this.#mode].includes(action))) return
     const pressing = event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter'
     if (pressing && origin?.closest('a, button, summary')) return
     event.preventDefault()
-    if (pedal) this.#held.add(event.code)
-    else if (action && !event.repeat) this.fire(action)
+    if (pedal) {
+      this.#held.add(event.code)
+      if (event.ctrlKey) this.#guard(this.#held.size > 1)
+    } else if (action && !event.repeat) this.fire(action)
+  }
+
+  #keyUp(event: KeyboardEvent) {
+    this.#held.delete(event.code)
+    if (event.code === 'ControlLeft' || event.code === 'ControlRight') this.#guard(false)
+  }
+
+  #guard(on: boolean) {
+    if (on === this.#guarded) return
+    this.#guarded = on
+    if (on) addEventListener('beforeunload', stay)
+    else removeEventListener('beforeunload', stay)
+  }
+
+  #lockKeys() {
+    const { keyboard } = navigator as Navigator & { keyboard?: { lock?(codes: string[]): Promise<void>; unlock?(): void } }
+    if (document.fullscreenElement) keyboard?.lock?.(Object.keys(keyDrive)).catch(() => {})
+    else keyboard?.unlock?.()
   }
 
   #pointerDown(event: PointerEvent) {

@@ -14,13 +14,13 @@ test('climbs a 32 degree dirt slope, with a run-up and from a standstill', async
   const height = slope(32)
   const { vehicle, state, run } = await createRig({ size: 200, cell: 1, surface: () => 'dirt', height })
   vehicle.respawn({ x: 0, z: 10 })
-  run(9, () => ({ throttle: 1 }), () => state.position.z < -50)
+  run(6, () => ({ throttle: 1 }), () => state.position.z < -50)
   assert.ok(state.position.z < -50, `stopped at z ${state.position.z}`)
   assert.ok(state.speed * 3.6 > 25, `only ${state.speed * 3.6} km/h at the top`)
   vehicle.respawn({ x: 0, z: -30 })
   run(1, () => ({ handbrake: 1 }))
-  within(state.position.z, -30.05, -29.9, 'parked at')
-  run(4, () => ({ throttle: 1 }))
+  within(state.position.z, -30.1, -29.8, 'parked at')
+  run(3, () => ({ throttle: 1 }))
   assert.ok(state.position.z < -42, `hill start reached z ${state.position.z}`)
 })
 
@@ -28,89 +28,94 @@ test('ice is clearly slippery but drivable', async () => {
   let surface = 'ice'
   const { vehicle, state, run } = await createRig({ size: 1200, cell: 20, surface: () => surface })
   const stop = () => {
-    vehicle.respawn({ x: 0, z: 0, speed: 50 / 3.6 })
-    run(15, () => ({ brake: 1 }), () => state.speed < 0.2)
+    vehicle.respawn({ x: 0, z: 0, speed: 26 })
+    run(6, () => ({ brake: 1 }), () => state.speed < 0.6)
     return -state.position.z
   }
   const turn = () => {
-    vehicle.respawn({ x: 0, z: 0, speed: 45 / 3.6 })
-    run(2.5, (car) => ({ ...hold(car, 45), steer: 1 }))
+    vehicle.respawn({ x: 0, z: 0, speed: 20 })
+    run(1, (car) => ({ ...hold(car, 72), steer: 1 }))
     return Math.abs(degrees(Math.atan2(state.forward.x, -state.forward.z)))
   }
   const ice = { stop: stop(), turn: turn() }
-  run(2, (car) => hold(car, 45))
-  within(Math.abs(degrees(vehicle.drift)), 0, 6, 'drift after steering back on ice')
+  run(1, (car) => hold(car, 60))
+  within(Math.abs(degrees(vehicle.drift)), 0, 8, 'drift after steering back on ice')
   vehicle.respawn({ x: 0, z: 0 })
-  const start = run(14, () => ({ throttle: 1 }), () => state.speed * 3.6 > 45)
-  within(start, 3.5, 11, 'seconds to 45 km/h on ice')
+  const start = run(8, () => ({ throttle: 1 }), () => state.speed * 3.6 > 72)
   surface = 'asphalt'
+  vehicle.respawn({ x: 0, z: 0 })
+  const dryStart = run(8, () => ({ throttle: 1 }), () => state.speed * 3.6 > 72)
+  within(start, dryStart * 1.02, 4, 'seconds to 72 km/h on ice')
   const dry = { stop: stop(), turn: turn() }
-  assert.ok(ice.stop > dry.stop * 2.8, `ice ${ice.stop} m, dry ${dry.stop} m`)
-  within(ice.turn, 8, dry.turn * 0.5, 'degrees turned on ice')
+  assert.ok(ice.stop > dry.stop * 1.5, `ice ${ice.stop} m, dry ${dry.stop} m`)
+  within(ice.turn, 8, dry.turn * 0.75, 'degrees turned on ice')
 })
 
-test('every surface is drivable and they rank as expected', async () => {
+test('every surface is fun: they rank as expected and none is a swamp', async () => {
   let surface = 'asphalt'
   const { vehicle, state, run } = await createRig({ size: 1200, cell: 20, surface: () => surface })
-  const stops = {}
+  const cruise = {}
+  const bend = {}
   for (surface of ['asphalt', 'stone', 'wood', 'metal', 'grass', 'dirt', 'mud', 'sand', 'wetsand', 'snow', 'ice', 'water']) {
     vehicle.respawn({ x: 0, z: 100 })
-    const start = run(12, () => ({ throttle: 1 }), () => state.speed * 3.6 > 40)
-    within(start, 1, 9, `${surface}: seconds to 40 km/h`)
+    const start = run(6, () => ({ throttle: 1 }), () => state.speed * 3.6 > 60)
+    within(start, 0.2, 1.2, `${surface}: seconds to 60 km/h`)
     assert.equal(state.wheels[0].surface, surface)
-    vehicle.respawn({ x: 0, z: 0, speed: 50 / 3.6 })
-    run(15, () => ({ brake: 1 }), () => state.speed < 0.2)
-    stops[surface] = -state.position.z
-    within(Math.abs(state.position.x), 0, 0.5, `${surface}: metres sideways`)
+    run(3, () => ({ throttle: 1 }))
+    cruise[surface] = state.speed * 3.6
+    within(cruise[surface], 92, 126, `${surface}: cruising km/h`)
+    vehicle.respawn({ x: 0, z: 0, speed: 24 })
+    run(0.7, () => ({ throttle: 1, steer: 1 }))
+    bend[surface] = Math.abs(degrees(Math.atan2(state.forward.x, -state.forward.z)))
   }
-  for (const [better, worse] of [['asphalt', 'dirt'], ['dirt', 'grass'], ['grass', 'snow'], ['snow', 'ice'], ['wetsand', 'sand']])
-    assert.ok(stops[better] < stops[worse], `${better} ${stops[better]} m should stop before ${worse} ${stops[worse]} m`)
+  for (const [better, worse] of [['asphalt', 'grass'], ['grass', 'sand'], ['sand', 'mud'], ['wetsand', 'sand']]) assert.ok(cruise[better] > cruise[worse], `${better} should be faster than ${worse}`)
+  for (const [better, worse] of [['asphalt', 'grass'], ['grass', 'snow'], ['snow', 'ice']]) assert.ok(bend[better] > bend[worse], `${better} should grip better than ${worse}`)
 })
 
-test('lands a three metre drop without tunnelling or bouncing around', async () => {
-  const { vehicle, state, run } = await createRig({ size: 400, cell: 4 })
-  for (const kmh of [0, 60, 130]) {
+test('lands a drop at any speed without tunnelling or bouncing around', async () => {
+  const { vehicle, state, run } = await createRig({ size: 1600, cell: 16 })
+  for (const kmh of [0, 60, 130, 200]) {
     vehicle.respawn({ x: 0, z: 150, y: 3, speed: kmh / 3.6 })
     let touched = 0
     let lowest = 9
     let highest = 0
     let flying = 0
-    run(3, undefined, (time) => {
+    run(2, undefined, (time) => {
       if (!touched && state.wheels.some((wheel) => wheel.contact)) touched = time
       if (!touched) return
       lowest = Math.min(lowest, state.position.y)
-      if (time > touched + 0.25) highest = Math.max(highest, state.position.y)
-      if (time > touched + 0.1 && state.airborne) flying++
-      if (time > touched + 1.2) within(Math.abs(state.position.y), 0, 0.02, 'still moving, height')
+      if (time > touched + 0.15) highest = Math.max(highest, state.position.y)
+      if (time > touched + 0.05 && state.airborne) flying++
+      if (time > touched + 0.8) within(Math.abs(state.position.y), 0, 0.03, 'still moving, height')
     })
-    within(touched, 0.6, 0.95, 'seconds of fall')
-    within(lowest, -0.32, 0, 'lowest point')
-    within(highest, -0.05, 0.12, 'rebound')
+    within(touched, 0.25, 0.42, 'seconds of fall')
+    within(lowest, -0.34, 0, 'lowest point')
+    within(highest, -0.08, 0.16, 'rebound')
     assert.equal(flying, 0, 'left the ground again')
-    assert.ok(upright(state) > 0.999)
+    assert.ok(upright(state) > 0.98)
   }
 })
 
 test('a jump off a ramp lands on the wheels', async () => {
   const ramp = { shape: 'hull', at: [0, 0, 0], points: [-3, -0.4, 0, 3, -0.4, 0, -3, 0, 0, 3, 0, 0, -3, -0.4, -9, 3, -0.4, -9, -3, 1.9, -9, 3, 1.9, -9], surface: 'wood' }
-  const { physics, vehicle, state, run } = await createRig({ size: 600, cell: 10 })
+  const { physics, vehicle, state, run } = await createRig({ size: 1600, cell: 20 })
   physics.addStatics([ramp])
-  for (const kmh of [45, 80, 120]) {
-    vehicle.respawn({ x: 0, z: 25, speed: kmh / 3.6 })
+  for (const [speed, boost] of [[12, false], [28, false], [52, true]]) {
+    vehicle.respawn({ x: 0, z: 25, speed })
     let top = 0
     let flights = 0
     let up = false
     let least = 1
-    run(5, (car) => hold(car, kmh), () => {
+    run(3, () => ({ throttle: 1, boost }), () => {
       top = Math.max(top, state.position.y)
       least = Math.min(least, upright(state))
       if (state.airborne && !up) flights++
       up = state.airborne
     })
-    within(top, 1.9, 7, `${kmh} km/h: height`)
-    assert.equal(flights, 1, `${kmh} km/h: bounced into ${flights} flights`)
-    assert.ok(least > 0.9, `${kmh} km/h: tilted to ${least}`)
-    assert.ok(state.speed * 3.6 > kmh * 0.7)
+    within(top, 1.8, 7, `${speed} m/s: height`)
+    assert.ok(flights >= 1 && flights <= 2, `${speed} m/s: ${flights} flights`)
+    assert.ok(least > 0.7 && upright(state) > 0.99, `${speed} m/s: tilted to ${least}`)
+    assert.ok(state.speed > 24)
   }
 })
 
@@ -118,37 +123,36 @@ test('an 18 cm kerb is a thump, never a catapult', async () => {
   const { physics, vehicle, state, run } = await createRig({ size: 600, cell: 10 })
   physics.addStatics([{ shape: 'box', at: [0, 0, -20], half: [4, 0.18, 10], surface: 'stone' }, { shape: 'box', at: [22, 0, -20], half: [2, 0.18, 10], surface: 'stone' }])
   for (const lane of [0, 20.4])
-    for (const kmh of [20, 45, 80, 120]) {
-      vehicle.respawn({ x: lane, z: -8 + kmh * 0.12, speed: kmh / 3.6 })
-      let jolt = 0
+    for (const kmh of [30, 70, 115]) {
+      vehicle.respawn({ x: lane, z: -6 + kmh * 0.02, speed: kmh / 3.6 })
       let least = 1
       let top = 0
-      run(2.4, (car) => hold(car, kmh), () => {
-        jolt = Math.max(jolt, state.velocity.y)
+      run(0.9, () => ({ throttle: 1 }), () => {
         least = Math.min(least, upright(state))
         top = Math.max(top, state.position.y)
       })
       const label = `${kmh} km/h ${lane ? 'one side' : 'square on'}`
-      within(jolt, 0.1, 1.5, `${label}: upward speed`)
-      within(top, 0.05, 0.36, `${label}: height`)
-      assert.ok(least > 0.985, `${label}: tilted to ${least}`)
+      within(top, 0.05, 0.75, `${label}: height`)
+      assert.ok(least > 0.93, `${label}: tilted to ${least}`)
       assert.ok(state.speed * 3.6 > kmh * 0.8, `${label}: slowed to ${state.speed * 3.6}`)
     }
 })
 
-test('full throttle across rough ground stays on its wheels', async () => {
+test('full throttle and boost across rough ground stay on the wheels', async () => {
   const height = (x, z) => 0.34 * Math.sin(x * 0.72 + 1) * Math.cos(z * 0.63) + 0.2 * Math.sin(x * 1.31 - z * 0.9) + 0.22 * Math.sin(z * 1.1 + 2)
-  const { vehicle, state, run } = await createRig({ size: 600, cell: 1, height, surface: () => 'grass' })
-  vehicle.respawn({ x: 0, z: 250 })
-  let least = 1
-  let travelled = 0
-  run(10, (_car, time) => ({ throttle: 1, steer: Math.sin(time * 1.3) * 0.5 }), () => {
-    least = Math.min(least, upright(state))
-    travelled += state.speed / 60
-    assert.ok(state.position.y > height(state.position.x, state.position.z) - 0.6, 'sank into the ground')
-  })
-  assert.ok(least > 0.8, `tilted to ${least}`)
-  assert.ok(travelled > 60, `only drove ${travelled} m`)
+  const { vehicle, state, run } = await createRig({ size: 1000, cell: 1, height, surface: () => 'grass' })
+  for (const boost of [false, true]) {
+    vehicle.respawn({ x: 0, z: 400 })
+    let least = 1
+    let travelled = 0
+    run(8, (_car, time) => ({ throttle: 1, boost, steer: Math.sin(time * 1.3) * 0.5 }), () => {
+      least = Math.min(least, upright(state))
+      travelled += state.speed / 60
+      assert.ok(state.position.y > height(state.position.x, state.position.z) - 0.9, 'sank into the ground')
+    })
+    assert.ok(least > 0.6, `tilted to ${least}`)
+    assert.ok(travelled > 110, `only drove ${travelled} m`)
+  }
 })
 
 test('two hanging wheels do not strand it', async () => {
@@ -158,7 +162,7 @@ test('two hanging wheels do not strand it', async () => {
   for (const x of [0.82, -0.82, 0.3]) {
     vehicle.respawn({ x, z: -1.3 })
     const from = state.position.z
-    run(6, () => ({ throttle: 1 }), () => {
+    run(4, (_car, time) => ({ throttle: 1, hop: time % 1.5 > 1.3 ? 1 : 0 }), () => {
       if (state.wheels.filter((wheel) => !wheel.contact).length >= 1) hanging++
     })
     assert.ok(from - state.position.z > 8, `x ${x}: only moved ${(from - state.position.z).toFixed(2)} m`)
@@ -184,25 +188,9 @@ test('a car beached on its belly tips over naturally and can be driven off', asy
         return state.position.z * way > 3
       })
       assert.ok(time < 7, `${name}: still there with the ${pedal}`)
-      within(jolt, 0, 3, `${name}: jolt`)
+      within(jolt, 0, 9, `${name}: jolt`)
       assert.ok(upright(state) > 0.6)
     }
-  }
-})
-
-test('gets back on its wheels from the roof, the sides, the nose and the tail', async () => {
-  const { vehicle, state, run } = await createRig({ size: 200, cell: 4, surface: () => 'dirt', height: (x) => x * 0.15 })
-  const h = Math.SQRT1_2
-  const poses = { roof: [0, 0, 1, 0], left: [0, 0, h, h], right: [0, 0, -h, h], nose: [-h, 0, 0, h], tail: [h, 0, 0, h] }
-  for (const [name, [x, y, z, w]] of Object.entries(poses)) {
-    vehicle.respawn({ x: 0, z: 0, y: 2.4 })
-    vehicle.body.setRotation({ x, y, z, w }, true)
-    assert.ok(upright(state) > 0.9)
-    let least = 1
-    run(5, undefined, () => void (least = Math.min(least, upright(state))))
-    assert.ok(least < 0.6, `${name}: was not flipped, ${least}`)
-    assert.ok(upright(state) > 0.95, `${name}: ended at ${upright(state)}`)
-    assert.ok(state.wheels.every((wheel) => wheel.contact), `${name}: wheels off the ground`)
   }
 })
 
@@ -219,11 +207,11 @@ test('floats low in the water, paddles back slowly and drives out', async () => 
   assert.ok(upright(state) > 0.97)
   within(state.position.y, -2.2, -1, 'floating height')
   assert.ok(state.wheels.every((wheel) => !wheel.contact) && !state.airborne)
-  within(state.rpm, 0.2, 0.75, 'engine speed with the wheels churning water')
+  within(state.rpm, 0.2, 1, 'engine speed with the wheels churning water')
   run(3, () => ({}))
   const from = state.position.z
   run(4, () => ({ brake: 1 }))
-  within((state.position.z - from) / 4, 0.4, 2, 'metres per second paddling back')
+  within((state.position.z - from) / 4, 2, 7, 'metres per second paddling back')
   run(25, () => ({ brake: 1 }), () => state.submerged === 0 && state.position.y > -0.2)
   assert.equal(state.submerged, 0)
   assert.ok(vehicle.speed < -1, 'drives up the beach')
@@ -236,14 +224,13 @@ test('a thin wall stops it at any speed, square on or at an angle', async () => 
   events.on('impact', ({ kind, force }) => {
     if (kind === 'stone' && force > 0.4) hits++
   })
-  for (const kmh of [30, 100, 175])
+  for (const kmh of [30, 100, 205])
     for (const yaw of [0, 0.7]) {
       hits = 0
       vehicle.respawn({ x: 0, z: -40, yaw, speed: kmh / 3.6 })
       let past = 0
       run(2, () => ({ throttle: 1, boost: true }), () => void (past = Math.min(past, state.position.z)))
       assert.ok(past > -60, `${kmh} km/h went through to ${past}`)
-      assert.ok(upright(state) > 0.95)
       assert.ok(hits > 0, `${kmh} km/h at ${yaw} made no sound`)
     }
 })

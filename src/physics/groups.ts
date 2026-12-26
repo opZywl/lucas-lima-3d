@@ -22,12 +22,13 @@ export const GROUPS = {
   belly: groups(BELLY, TERRAIN),
   wheel: groups(WHEEL, STATIC | SLENDER | LIGHT | HEAVY),
   skirt: groups(SKIRT, LIGHT),
-  walker: groups(WALKER, LIGHT | PROBE)
+  walker: groups(WALKER, LIGHT | PROBE),
+  ghost: groups(CAR, STATIC | SLENDER)
 }
 
 export const RAYS = {
   terrain: groups(PROBE, TERRAIN),
-  camera: groups(PROBE, TERRAIN | STATIC),
+  camera: groups(PROBE, TERRAIN | STATIC | HEAVY),
   solid: groups(PROBE, TERRAIN | STATIC | SLENDER),
   wheel: groups(PROBE, TERRAIN | STATIC | SLENDER | HEAVY),
   dynamic: groups(PROBE, LIGHT | HEAVY),

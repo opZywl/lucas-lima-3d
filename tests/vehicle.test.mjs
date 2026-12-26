@@ -8,43 +8,77 @@ const heading = (state) => Math.atan2(-state.forward.x, -state.forward.z)
 const road = (options) => createRig({ size: 3600, cell: 40, ...options })
 const hold = (car, kmh) => ({ throttle: Math.min(1, Math.max(0, (kmh - car.speed * 3.6) * 0.15)) })
 
-test('0 to 100 km/h takes about seven seconds, a lot less with boost', async () => {
+test('it jumps off the line like the old toy car', async () => {
   const { vehicle, state, run } = await road()
-  const sprint = (boost) => {
+  const after = (seconds, boost) => {
     vehicle.respawn({ x: 0, z: 1600 })
-    return run(15, () => ({ throttle: 1, boost }), () => state.speed * 3.6 >= 100)
+    run(seconds, () => ({ throttle: 1, boost }))
+    return state.speed
   }
-  within(sprint(false), 6.4, 7.6, 'seconds')
-  within(sprint(true), 3.9, 5, 'boosted seconds')
+  within(after(0.25, false), 10, 12.2, 'm/s after a quarter of a second')
+  within(after(0.5, false), 17, 20.7, 'm/s after half a second')
+  within(after(1, false), 21.2, 25.9, 'm/s after one second')
+  within(after(0.25, true), 16.7, 20.4, 'boosted m/s after a quarter of a second')
+  within(after(0.5, true), 32.6, 39.8, 'boosted m/s after half a second')
 })
 
-test('top speed is about 145 km/h, 175 with boost', async () => {
+test('cruises at about 115 km/h and boosts to about 205', async () => {
   const { vehicle, state, run } = await road()
-  const after = (kmh, boost) => {
+  const settle = (kmh, boost) => {
     vehicle.respawn({ x: 0, z: 1700, speed: kmh / 3.6 })
-    run(9, () => ({ throttle: 1, boost }))
+    run(7, () => ({ throttle: 1, boost }))
     return state.speed * 3.6
   }
-  within(after(140, false), 141, 148, 'still gaining at 140, now')
-  within(after(152, false), 143, 151, 'already losing at 152, now')
-  within(after(169, true), 170.5, 178, 'boost still gaining at 169, now')
-  within(after(183, true), 174, 182, 'boost already losing at 183, now')
+  within(settle(0, false), 110, 126, 'cruising km/h')
+  within(settle(160, false), 110, 128, 'km/h after letting go of the boost')
+  within(settle(60, true), 195, 220, 'boosted km/h')
 })
 
-test('100 to 0 km/h takes about 42 metres in a straight line', async () => {
+test('stops within a few car lengths, on a straight line, with the tail up', async () => {
   const { vehicle, state, run } = await road()
-  vehicle.respawn({ x: 0, z: 0, speed: 100 / 3.6 })
-  run(0.5, (car) => hold(car, 100))
-  const from = state.position.z
-  let grip = 0
-  run(6, () => ({ brake: 1 }), () => {
-    for (const wheel of state.wheels) grip = Math.max(grip, wheel.slip)
-    return state.speed < 0.1
-  })
-  within(from - state.position.z, 38.5, 45.5, 'metres')
-  within(Math.abs(state.position.x), 0, 0.3, 'sideways metres')
-  within(Math.abs(degrees(heading(state))), 0, 1, 'degrees turned')
-  assert.ok(grip < 0.95, `wheels locked up, slip ${grip}`)
+  const stop = (kmh, input) => {
+    vehicle.respawn({ x: 0, z: 0, speed: kmh / 3.6 })
+    run(0.2, (car) => hold(car, kmh))
+    const from = state.position.z
+    let tail = 0
+    const time = run(6, () => input, () => {
+      tail = Math.max(tail, degrees(Math.asin(-state.forward.y)))
+      return state.speed < 0.4
+    })
+    within(Math.abs(state.position.x), 0, 0.3, 'sideways metres')
+    within(Math.abs(degrees(heading(state))), 0, 1, 'degrees turned')
+    return { metres: from - state.position.z, time, tail }
+  }
+  const hard = stop(100, { handbrake: 1 })
+  within(hard.metres, 3, 5, 'metres with the hard brake')
+  within(hard.time, 0.25, 0.8, 'seconds with the hard brake')
+  within(hard.tail, 34, 62, 'degrees of tail lift')
+  const soft = stop(100, { brake: 1 })
+  within(soft.metres, 4, 9, 'metres with the pedal')
+  within(soft.tail, 0, 14, 'the pedal keeps it flat, degrees')
+})
+
+test('the handbrake is the one of the old world: short, on its nose, and back on its wheels by itself', async () => {
+  const { vehicle, state, run } = await road()
+  for (const [speed, metres, dive] of [[14, 1.53, 13], [20, 2.1, 24], [26, 3.51, 48], [32, 5.29, 67]])
+    for (const throttle of [0, 1]) {
+      vehicle.respawn({ x: 0, z: 0, speed })
+      run(0.1, (car) => hold(car, speed * 3.6))
+      const from = state.position.z
+      let deepest = 0
+      run(2, () => ({ handbrake: 1, throttle }), () => {
+        deepest = Math.max(deepest, degrees(Math.asin(-state.forward.y)))
+        return state.speed < 0.4
+      })
+      const name = `from ${speed} m/s${throttle ? ' with the throttle still down' : ''}`
+      const way = from - state.position.z
+      within(way, metres - 0.4 - metres * 0.18, metres + 0.4 + metres * 0.18, `metres ${name}`)
+      within(deepest, dive - 16, dive + 14, `degrees on its nose ${name}`)
+      run(1, () => ({ handbrake: 1, throttle }))
+      assert.equal(vehicle.wheels.filter((wheel) => wheel.contact).length, 4, `all wheels down again ${name}`)
+      within(upright(state), 0.99, 1, `upright again ${name}`)
+      within(state.speed, 0, 0.5, `standing still ${name}`)
+    }
 })
 
 test('gears go up one by one and come back down', async () => {
@@ -52,24 +86,24 @@ test('gears go up one by one and come back down', async () => {
   vehicle.respawn({ x: 0, z: 1600 })
   const climbed = [state.gear]
   let highest = 0
-  run(30, () => ({ throttle: 1 }), () => {
+  run(8, (_car, time) => ({ throttle: 1, boost: time > 3 }), () => {
     if (state.gear !== climbed.at(-1)) climbed.push(state.gear)
     highest = Math.max(highest, state.rpm)
-    return state.gear === 6
   })
-  assert.deepEqual(climbed, [1, 2, 3, 4, 5, 6])
-  within(highest, 0.8, 1, 'highest rpm')
-  run(12, () => ({ brake: 0.6 }), () => state.speed < 1)
-  assert.equal(state.gear, 1)
+  assert.deepEqual(climbed, climbed.map((_, index) => index + 1))
+  assert.ok(climbed.length >= 4, `only reached gear ${climbed.length}`)
+  within(highest, 0.7, 1, 'highest rpm')
+  run(3, () => ({ brake: 0.6 }), () => state.speed < 1)
   run(2, () => ({}))
+  assert.equal(state.gear, 1)
   within(state.rpm, 0.08, 0.16, 'idle rpm')
 })
 
-test('letting go of the throttle slows the car down gently', async () => {
+test('letting go stops it soon, it never glides away', async () => {
   const { vehicle, state, run } = await road()
-  vehicle.respawn({ x: 0, z: 0, speed: 100 / 3.6 })
-  run(5)
-  within(state.speed * 3.6, 55, 88, 'km/h after five seconds')
+  vehicle.respawn({ x: 0, z: 0, speed: 104 / 3.6 })
+  within(run(5, () => ({}), () => state.speed < 0.4), 1, 1.6, 'seconds')
+  within(-state.position.z, 14, 22, 'metres')
 })
 
 test('holding the brake stops and then reverses, the throttle takes over again', async () => {
@@ -77,56 +111,54 @@ test('holding the brake stops and then reverses, the throttle takes over again',
   vehicle.respawn({ x: 0, z: 0, speed: 50 / 3.6 })
   let turned = 0
   let stopped = 0
-  run(8, () => ({ brake: 1 }), (time) => {
-    if (!stopped && state.speed < 0.3) stopped = time
-    if (!turned && state.reverse) turned = time
+  run(2, () => ({ brake: 1 }), (time) => {
+    if (!stopped && state.speed < 1.5) stopped = time
+    if (!turned && state.reverse && vehicle.speed < -1) turned = time
   })
-  within(stopped, 0.8, 2, 'seconds to stop')
-  within(turned - stopped, 0, 0.6, 'seconds before reversing')
-  assert.ok(state.reverse && vehicle.speed < -5)
-  within(state.speed * 3.6, 34, 48, 'reverse km/h')
-  run(4, () => ({ throttle: 1 }))
-  assert.ok(!state.reverse && vehicle.speed > 5)
+  within(stopped, 0.1, 0.5, 'seconds to stop')
+  within(turned - stopped, 0, 0.2, 'seconds before reversing')
+  assert.ok(state.reverse && vehicle.speed < -15)
+  run(1, () => ({ throttle: 1 }))
+  assert.ok(!state.reverse && vehicle.speed > 10)
 })
 
 test('positive steer turns right, negative turns left, in both directions', async () => {
   const { vehicle, state, run } = await road()
   for (const steer of [1, -1]) {
     vehicle.respawn({ x: 0, z: 0, speed: 10 })
-    run(1.5, (car) => ({ ...hold(car, 36), steer }))
-    assert.ok(state.position.x * steer > 2, `steer ${steer} went to x ${state.position.x}`)
+    run(0.5, (car) => ({ ...hold(car, 50), steer }))
+    assert.ok(state.position.x * steer > 1, `steer ${steer} went to x ${state.position.x}`)
     assert.ok(heading(state) * steer < -0.4)
     assert.ok(state.steer * steer < 0 && state.wheels[0].steer * steer < 0 && state.wheels[2].steer === 0)
     vehicle.respawn({ x: 0, z: 0 })
-    run(3, () => ({ brake: 1, steer }))
-    assert.ok(state.position.x * steer > 1 && state.position.z > 2, 'backs towards the side it steers to')
+    run(0.6, () => ({ brake: 1, steer }))
+    assert.ok(state.position.x * steer > 0.5 && state.position.z > 1, 'backs towards the side it steers to')
   }
 })
 
-test('steering bites harder at low speed and never snaps', async () => {
+test('turns as tight as the old one at walking pace, cruising and boosting', async () => {
   const { vehicle, state, run } = await road()
-  const lock = (kmh) => {
-    vehicle.respawn({ x: 0, z: 0, speed: kmh / 3.6 })
-    let last = 0
-    let jump = 0
-    let yaw = 0
-    run(1.6, (car) => ({ ...hold(car, kmh), steer: 1 }), (time) => {
-      jump = Math.max(jump, Math.abs(state.steer - last))
-      last = state.steer
-      if (time > 1.2) yaw = Math.max(yaw, Math.abs(vehicle.yawRate))
+  const turn = (throttle, boost, speed) => {
+    vehicle.respawn({ x: 0, z: 0, speed })
+    let last = null
+    let swept = 0
+    let way = 0
+    run(2.5, () => ({ throttle, boost, steer: 1 }), (time) => {
+      const now = heading(state)
+      if (last !== null && time > 1) {
+        swept += Math.atan2(Math.sin(now - last), Math.cos(now - last))
+        way += state.speed / 60
+      }
+      last = now
     })
-    return { angle: Math.abs(degrees(state.steer)), jump: degrees(jump), yaw }
+    return way / Math.abs(swept)
   }
-  const [slow, mid, fast] = [20, 70, 140].map(lock)
-  within(slow.angle, 30, 36, 'lock at 20 km/h')
-  within(mid.angle, 5, 14, 'lock at 70 km/h')
-  within(fast.angle, 2, 7, 'lock at 140 km/h')
-  for (const { jump } of [slow, mid, fast]) within(jump, 0, 4.5, 'degrees per frame')
-  within(slow.yaw, 0.7, 1.6, 'yaw rate at 20 km/h')
-  within(fast.yaw, 0.12, 0.45, 'yaw rate at 140 km/h')
+  within(turn(0.35, false, 8), 7.2, 9, 'metres of radius, slow')
+  within(turn(1, false, 26), 9.8, 12.6, 'metres of radius, cruising')
+  within(turn(1, true, 45), 30, 66, 'metres of radius, boosting')
 })
 
-test('no steering, brake, throttle or handbrake habit flips it on flat ground', async () => {
+test('no steering, brake or throttle habit flips it on flat ground', async () => {
   let surface = 'asphalt'
   const { vehicle, state, run } = await createRig({ size: 1600, cell: 40, surface: () => surface })
   const habits = {
@@ -134,53 +166,64 @@ test('no steering, brake, throttle or handbrake habit flips it on flat ground', 
     slalom: (time) => ({ throttle: 1, steer: Math.sin(time * 5) }),
     whip: (time) => ({ throttle: 1, steer: Math.sign(Math.sin(time * 9)) }),
     brakeTurn: (time) => ({ throttle: time < 1 ? 1 : 0, brake: time < 1 ? 0 : 1, steer: -1 }),
-    handbrakeWhip: (time) => ({ throttle: 0.6, steer: Math.sign(Math.sin(time * 3)), handbrake: Math.sin(time * 6) > 0 }),
-    boosted: (time) => ({ throttle: 1, boost: true, steer: Math.sign(Math.sin(time * 2)) })
+    driftWhip: (time) => ({ throttle: 1, steer: Math.sign(Math.sin(time * 3)), handbrake: Math.sin(time * 6) > 0 }),
+    boosted: (time) => ({ throttle: 1, boost: true, steer: Math.sign(Math.sin(time * 2)) }),
+    stamping: (time) => ({ throttle: 1, handbrake: Math.sin(time * 7) > 0.4 })
   }
-  for (surface of ['asphalt', 'grass']) {
-    for (const [name, habit] of Object.entries(habits)) {
-      for (const kmh of surface === 'asphalt' ? [60, 150] : [100]) {
+  for (surface of ['asphalt', 'snow'])
+    for (const [name, habit] of Object.entries(habits))
+      for (const kmh of [60, 110]) {
         vehicle.respawn({ x: 0, z: 0, speed: kmh / 3.6 })
         let lowest = 1
-        let lifted = 0
-        run(3, (_car, time) => habit(time), () => {
-          lowest = Math.min(lowest, upright(state))
-          lifted += state.airborne ? 1 : 0
-        })
-        assert.ok(lowest > 0.97, `${name} at ${kmh} km/h on ${surface} leaned to ${lowest.toFixed(3)}`)
-        assert.equal(lifted, 0, `${name} at ${kmh} km/h left the ground`)
+        run(3, (_car, time) => habit(time), () => void (lowest = Math.min(lowest, upright(state))))
+        assert.ok(lowest > (name === 'stamping' ? 0.45 : 0.85), `${name} at ${kmh} km/h on ${surface} leaned to ${lowest.toFixed(3)}`)
       }
-    }
-  }
 })
 
-test('the handbrake starts a drift that is easy to hold and to catch', async () => {
+test('brake and steer spins it round, with the throttle it holds a long drift', async () => {
   const { vehicle, state, run } = await road()
-  vehicle.respawn({ x: 0, z: 0, speed: 90 / 3.6 })
+  vehicle.respawn({ x: 0, z: 0, speed: 26 })
+  let turned = 0
+  let last = 0
+  const time = run(3, () => ({ steer: 1, handbrake: 1 }), () => {
+    const now = heading(state)
+    turned += Math.atan2(Math.sin(now - last), Math.cos(now - last))
+    last = now
+    return state.speed < 0.6
+  })
+  within(time, 0.3, 0.7, 'seconds to spin to a stop')
+  within(Math.abs(degrees(turned)), 75, 125, 'degrees of the spin')
+  within(Math.hypot(state.position.x, state.position.z), 4.4, 7.2, 'metres of the spin')
+
+  vehicle.respawn({ x: 0, z: 0, speed: 28 })
   let widest = 0
-  let calm = 0
   let smoke = 0
-  run(4, (_car, time) => (time < 0.75 ? { steer: 1, handbrake: 1, throttle: 0.4 } : { throttle: 0.5 }), (time) => {
+  let calmest = 99
+  run(2, () => ({ throttle: 1, steer: 1, handbrake: 1 }), (now) => {
     const angle = Math.abs(degrees(vehicle.drift))
     widest = Math.max(widest, angle)
+    if (now > 0.5) calmest = Math.min(calmest, angle)
     smoke = Math.max(smoke, state.wheels[2].slip, state.wheels[3].slip)
-    if (angle > 4 || Math.abs(vehicle.yawRate) > 0.15) calm = time
   })
-  within(widest, 22, 50, 'drift degrees')
-  within(Math.abs(degrees(heading(state))), 25, 95, 'degrees turned')
-  within(calm, 0.75, 2.2, 'seconds until straight again')
-  within(state.speed * 3.6, 50, 95, 'km/h left')
+  within(widest, 38, 66, 'widest drift degrees')
+  within(calmest, 30, 62, 'the drift holds at degrees')
+  within(state.speed * 3.6, 45, 100, 'km/h after two seconds of drift')
   assert.ok(smoke > 0.5, `rear wheels should slide, slip ${smoke}`)
+  run(0.6, () => ({ throttle: 1 }))
+  within(Math.abs(degrees(vehicle.drift)), 0, 5, 'drift after letting go')
+  assert.ok(vehicle.speed > 14, 'and shoots out forwards')
 })
 
-test('a long handbrake slide spins no further than the player can save', async () => {
-  const { vehicle, state, run } = await road()
-  vehicle.respawn({ x: 0, z: 0, speed: 90 / 3.6 })
-  let widest = 0
-  run(1.6, () => ({ steer: -1, handbrake: 1, throttle: 0.5 }), () => void (widest = Math.max(widest, Math.abs(degrees(vehicle.drift)))))
-  within(widest, 45, 100, 'drift degrees')
-  run(2.5, () => ({ throttle: 0.6 }))
-  within(Math.abs(degrees(vehicle.drift)), 0, 6, 'drift after recovering')
-  assert.ok(vehicle.speed > 8, 'it still points forward')
-  assert.ok(upright(state) > 0.99)
+test('drives the same at 30, 60 and 144 frames per second', async () => {
+  const ends = []
+  for (const rate of [30, 60, 144]) {
+    const { vehicle, state, run } = await road()
+    vehicle.respawn({ x: 0, z: 0 })
+    run(3, (_car, time) => ({ throttle: 1, steer: time > 1 && time < 1.5 ? 1 : 0, boost: time > 2 }), undefined, 1 / rate)
+    ends.push([state.position.x, state.position.z, state.speed])
+  }
+  for (const end of ends) {
+    assert.ok(Math.hypot(end[0] - ends[1][0], end[1] - ends[1][1]) < 3.2, `ended ${JSON.stringify(ends)}`)
+    assert.ok(Math.abs(end[2] - ends[1][2]) < 1.2)
+  }
 })

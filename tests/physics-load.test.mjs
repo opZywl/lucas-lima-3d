@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRig, upright } from '../dev/fisica.rig.ts'
+import { PACE } from '../src/physics/pace.ts'
 
 const within = (value, low, high, label) => assert.ok(value >= low && value <= high, `${label} ${value.toFixed(4)} is outside ${low}..${high}`)
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -92,7 +93,7 @@ test('the car ploughs through a pile and crates fly at a believable speed', asyn
   let before = 0
   run(4, () => ({ throttle: 0.4 }), () => {
     if (state.position.z > -26) before = state.speed
-    for (const body of physics.dynamics.bodies) fastest = Math.max(fastest, speedOf(body))
+    for (const body of physics.dynamics.bodies) fastest = Math.max(fastest, speedOf(body) * PACE)
     least = Math.min(least, upright(state))
   })
   assert.ok(state.position.z < -45, `the car stopped at ${state.position.z}`)

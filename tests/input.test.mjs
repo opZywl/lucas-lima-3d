@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { source } from '../tools/snapshot.mjs'
 
 const map = await source('input/mapping.ts')
-const { PAD, Repeater, approach, awake, createDrive, curve, deadzone, fromKeys, fromPad, fromTouch, merge, pinchZoom, smooth, wheelZoom } = map
+const { Hands, PAD, Repeater, approach, awake, createDrive, curve, deadzone, fromKeys, fromPad, fromTouch, merge, pinchZoom, smooth, wheelZoom } = map
+
+const drive = (change = {}) => ({ ...createDrive(), ...change })
 
 const pad = (axes = [0, 0, 0, 0], buttons = {}) => ({
   axes,
@@ -12,15 +14,52 @@ const pad = (axes = [0, 0, 0, 0], buttons = {}) => ({
 const near = (value, expected, margin = 1e-6) => assert.ok(Math.abs(value - expected) <= margin, `${value} is not ${expected}`)
 
 test('keys: WASD and arrows drive, opposite keys cancel', () => {
-  assert.deepEqual(fromKeys(new Set(['KeyW', 'KeyD', 'ShiftLeft']), createDrive()), { throttle: 1, brake: 0, steer: 1, handbrake: 0, boost: true })
-  assert.deepEqual(fromKeys(new Set(['ArrowDown', 'ArrowLeft', 'Space']), createDrive()), { throttle: 0, brake: 1, steer: -1, handbrake: 1, boost: false })
+  assert.deepEqual(fromKeys(new Set(['KeyW', 'KeyD', 'ShiftLeft']), createDrive()), drive({ throttle: 1, steer: 1, boost: true }))
+  assert.deepEqual(fromKeys(new Set(['ArrowDown', 'ArrowLeft', 'KeyB']), createDrive()), drive({ brake: 1, steer: -1, handbrake: 1 }))
   assert.equal(fromKeys(new Set(['KeyA', 'ArrowRight']), createDrive()).steer, 0)
-  assert.deepEqual(fromKeys(new Set(['KeyQ']), { throttle: 1, brake: 1, steer: 1, handbrake: 1, boost: true }), createDrive())
+  assert.deepEqual(fromKeys(new Set(['KeyQ']), drive({ throttle: 1, brake: 1, steer: 1, handbrake: 1, boost: true, hop: 1, lift: [1, 1, 1, 1] })), createDrive())
+})
+
+test('Space hops, Ctrl and B pull the handbrake, Shift boosts', () => {
+  assert.deepEqual(fromKeys(new Set(['Space']), createDrive()), drive({ hop: 1 }))
+  for (const code of ['ControlLeft', 'ControlRight', 'KeyB']) assert.deepEqual(fromKeys(new Set([code]), createDrive()), drive({ handbrake: 1 }), code)
+  for (const code of ['ShiftLeft', 'ShiftRight']) assert.deepEqual(fromKeys(new Set([code]), createDrive()), drive({ boost: true }), code)
+})
+
+test('the number pad and the digits lift the corners of the car', () => {
+  const lift = (...codes) => fromKeys(new Set(codes), createDrive()).lift
+  assert.deepEqual(lift('Numpad8'), [1, 1, 0, 0])
+  assert.deepEqual(lift('Numpad2'), [0, 0, 1, 1])
+  assert.deepEqual(lift('Numpad4'), [1, 0, 1, 0])
+  assert.deepEqual(lift('Numpad6'), [0, 1, 0, 1])
+  assert.deepEqual(lift('Numpad7'), [1, 0, 0, 0])
+  assert.deepEqual(lift('Numpad3'), [0, 0, 0, 1])
+  assert.deepEqual(lift('Digit1', 'Digit3'), [0, 1, 1, 0])
+  assert.equal(fromKeys(new Set(['Numpad8', 'KeyW']), createDrive()).throttle, 1)
+})
+
+test('arrows drive on their own and lift the car while the letters drive', () => {
+  const hands = new Hands()
+  const arrows = new Set(['ArrowUp'])
+  assert.equal(hands.step(arrows, 0.1), true)
+  assert.equal(fromKeys(arrows, createDrive(), hands.arrowsDrive).throttle, 1)
+  const both = new Set(['KeyW', 'ArrowUp', 'ArrowLeft'])
+  assert.equal(hands.step(both, 0.1), false)
+  const out = fromKeys(both, createDrive(), hands.arrowsDrive)
+  assert.deepEqual([out.throttle, out.steer, out.lift], [1, 0, [1, 1, 1, 0]])
+  assert.equal(hands.step(arrows, 1), false)
+  for (let i = 0; i < 30; i++) assert.equal(hands.step(arrows, 1), false)
+  assert.equal(hands.step(new Set(), 0.1), true)
+  assert.equal(hands.step(arrows, 0.1), true)
 })
 
 test('every key has one job', () => {
-  const drive = Object.keys(map.keyDrive)
-  assert.ok(Object.keys(map.keyActions).every((code) => !drive.includes(code)))
+  const taken = [...Object.keys(map.keyDrive), ...Object.keys(map.keyLift)]
+  assert.equal(new Set(taken).size, taken.length)
+  assert.ok(Object.keys(map.keyActions).every((code) => !taken.includes(code)))
+  const buttons = map.padDriving.map(([button]) => button)
+  assert.equal(new Set(buttons).size, buttons.length)
+  for (const button of [PAD.rt, PAD.lt, PAD.x, PAD.b, PAD.y, PAD.lb, PAD.rb, PAD.left, PAD.right]) assert.ok(!buttons.includes(button), `button ${button}`)
   for (const action of ['interact', 'horn', 'respawn', 'camera', 'map', 'photo', 'menu']) {
     assert.ok(Object.values(map.keyActions).includes(action), action)
     assert.ok(map.padDriving.some(([, value]) => value === action), action)
@@ -39,27 +78,34 @@ test('stick: dead zone, full lock before the edge, softer in the middle', () => 
 })
 
 test('gamepad: analogue triggers, stick, directional pad and buttons', () => {
-  const drive = fromPad(pad([0.5, 0], { [PAD.rt]: 0.5, [PAD.lt]: 0.02, [PAD.rb]: 1, [PAD.b]: 1 }), createDrive())
-  near(drive.throttle, 0.5, 0.01)
-  assert.equal(drive.brake, 0)
-  assert.ok(drive.steer > 0.2 && drive.steer < 0.5)
-  assert.equal(drive.handbrake, 1)
-  assert.equal(drive.boost, true)
+  const out = fromPad(pad([0.5, 0], { [PAD.rt]: 0.5, [PAD.lt]: 0.02, [PAD.x]: 1, [PAD.b]: 1 }), createDrive())
+  near(out.throttle, 0.5, 0.01)
+  assert.equal(out.brake, 0)
+  assert.ok(out.steer > 0.2 && out.steer < 0.5)
+  assert.equal(out.handbrake, 1)
+  assert.equal(out.boost, true)
+  assert.equal(fromPad(pad([0, 0], { [PAD.y]: 1 }), createDrive()).hop, 1)
+  assert.deepEqual(fromPad(pad([0, 0], { [PAD.lb]: 1 }), createDrive()).lift, [1, 0, 1, 0])
+  assert.deepEqual(fromPad(pad([0, 0], { [PAD.rb]: 1 }), createDrive()).lift, [0, 1, 0, 1])
   assert.equal(fromPad(pad([0.4, 0], { [PAD.left]: 1 }), createDrive()).steer, -1)
   assert.deepEqual(fromPad({ axes: [], buttons: [] }, createDrive()), createDrive())
 })
 
-test('touch: both pedals pull the handbrake, boost also accelerates', () => {
-  assert.deepEqual(fromTouch(0.03, true, false, false, createDrive()), { throttle: 1, brake: 0, steer: 0, handbrake: 0, boost: false })
-  assert.deepEqual(fromTouch(1, true, true, false, createDrive()), { throttle: 1, brake: 0, steer: 1, handbrake: 1, boost: false })
-  assert.deepEqual(fromTouch(-1, false, false, true, createDrive()), { throttle: 1, brake: 0, steer: -1, handbrake: 0, boost: true })
+test('touch: drift and hop have their own buttons, both pedals also drift, boost also accelerates', () => {
+  assert.deepEqual(fromTouch(0.03, true, false, false, createDrive()), drive({ throttle: 1 }))
+  assert.deepEqual(fromTouch(1, true, true, false, createDrive()), drive({ throttle: 1, steer: 1, handbrake: 1 }))
+  assert.deepEqual(fromTouch(-1, false, false, true, createDrive()), drive({ throttle: 1, steer: -1, boost: true }))
+  assert.deepEqual(fromTouch(0, true, false, false, createDrive(), true), drive({ throttle: 1, handbrake: 1 }))
+  assert.deepEqual(fromTouch(0, true, false, false, createDrive(), false, true), drive({ throttle: 1, hop: 1 }))
   assert.equal(fromTouch(0, false, true, false, createDrive()).brake, 1)
 })
 
 test('devices add up: the strongest command wins', () => {
   const keys = fromKeys(new Set(['KeyW', 'KeyA']), createDrive())
   const stick = fromPad(pad([0.6, 0], { [PAD.lt]: 1 }), createDrive())
-  assert.deepEqual(merge({ ...keys }, stick), { throttle: 1, brake: 1, steer: -1, handbrake: 0, boost: false })
+  assert.deepEqual(merge(structuredClone(keys), stick), drive({ throttle: 1, brake: 1, steer: -1 }))
+  const hop = fromPad(pad([0, 0], { [PAD.y]: 1, [PAD.lb]: 1 }), createDrive())
+  assert.deepEqual(merge(fromKeys(new Set(['Numpad6']), createDrive()), hop), drive({ hop: 1, lift: [1, 1, 1, 1] }))
   assert.equal(awake(createDrive()), false)
   assert.equal(awake(keys), true)
 })
@@ -77,7 +123,7 @@ test('smoothing: ramps up, returns faster, never overshoots', () => {
     smooth(out, target, 'keyboard', 1 / 60)
     frames++
   }
-  assert.ok(frames > 15 && frames < 30, `${frames} frames to full lock`)
+  assert.ok(frames > 3 && frames < 10, `${frames} frames to full lock`)
   for (let i = 0; i < 40; i++) smooth(out, createDrive(), 'keyboard', 1 / 60)
   assert.deepEqual(out, createDrive())
 })

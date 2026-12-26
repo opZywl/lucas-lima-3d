@@ -91,6 +91,21 @@ export const isSlender = ({ shape, half, radius = 0.5 }: ShapeSpec) => {
   return Math.max(Math.min(half[0], half[1]), Math.min(Math.max(half[0], half[1]), half[2])) < 0.22
 }
 
+export const boundsOf = (spec: ShapeSpec): [x: number, y: number, z: number, reach: number] => {
+  const { shape, half, radius = 0.5, height = 1, points } = spec
+  if (shape === 'box' && half) return [0, 0, 0, Math.hypot(half[0], half[1], half[2])]
+  if (shape === 'ball') return [0, 0, 0, radius]
+  if (shape === 'cylinder' || !points) return [0, 0, 0, Math.hypot(radius, height / 2)]
+  const low = [Infinity, Infinity, Infinity]
+  const high = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < points.length; i++) {
+    low[i % 3] = Math.min(low[i % 3], points[i])
+    high[i % 3] = Math.max(high[i % 3], points[i])
+  }
+  const at = low.map((value, axis) => (value + high[axis]) / 2)
+  return [at[0], at[1], at[2], Math.hypot(high[0] - at[0], high[1] - at[1], high[2] - at[2])]
+}
+
 export const extentOf = (spec: ShapeSpec): [number, number, number] => {
   const { shape, half, radius = 0.5, height = 1, points } = spec
   if (shape === 'box' && half) return [half[0], half[1], half[2]]

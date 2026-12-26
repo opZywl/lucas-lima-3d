@@ -3,10 +3,12 @@ import type { Events } from '../core/events.ts'
 import type { GameEvents, Ground, ImpactKind, Surface } from '../types.ts'
 import { Dynamics, type SyncTarget } from './dynamics.ts'
 import { loadRapier, stepWorld } from './engine.ts'
-import { GROUPS, RAYS, TERRAIN, type RayFilter } from './groups.ts'
+import { GROUPS, RAYS, SLENDER, STATIC, TERRAIN, type RayFilter } from './groups.ts'
 import { Impacts } from './impacts.ts'
-import { quat, unit, vec, type Vec } from './math.ts'
-import { describeShape, isSlender, rotationOf, type DynamicSpec, type Rapier, type StaticSpec } from './shapes.ts'
+import { quat, turnBy, unit, vec, type Vec } from './math.ts'
+import { PACE } from './pace.ts'
+import { Scope } from './scope.ts'
+import { boundsOf, describeShape, isSlender, rotationOf, type DynamicSpec, type Rapier, type StaticSpec } from './shapes.ts'
 import { SURFACES } from './surfaces.ts'
 import { Walkers } from './walkers.ts'
 import { Water, type Flow, type Waves } from './water.ts'
@@ -18,11 +20,15 @@ export type { Flow, Waves } from './water.ts'
 
 export const STEP = 1 / 120
 const LONGEST = STEP * 8
-const CROWD = 40
+const CROWD = 28
 const THIN = 20
+const REPAY = 5
+const LAZY = 1 / 45
+const BRISK = 1 / 54
 const NUDGE = 0.004
 const GLANCE = 1e-6
 const ORIGIN = [0, 0, 0]
+const FIXED = STATIC | SLENDER
 
 export interface PhysicsOptions {
   ground: Ground
@@ -63,12 +69,15 @@ export class Physics {
   readonly dynamics: Dynamics
   readonly impacts: Impacts
   readonly focus = vec()
+  readonly scope: Scope
   time = 0
   step = STEP
   steps = 0
   #queue: EventQueue
   #bank = 0
   #coarse = false
+  #debt = 0
+  #lag = 1 / 60
   #stale = false
   #terrain: Collider | null = null
   #surfaces = new Map<number, Surface>()
@@ -77,6 +86,7 @@ export class Physics {
   #parts: PhysicsPart[] = []
   #ray: { origin: Vec; dir: Vec; pointAt(t: number): Vec }
   #found: RayColliderIntersection
+  #spare: RayColliderIntersection
   #hit: RayHit = { distance: 0, point: vec(), normal: vec(0, 1, 0), surface: 'asphalt', dynamic: -1, collider: -1 }
   #splash: GameEvents['splash']
   #way = vec()
@@ -94,6 +104,7 @@ export class Physics {
     this.water = new Water(ground)
     this.walkers = new Walkers(R, this.world, this.focus)
     this.dynamics = new Dynamics(R, this.world, ground, this.focus)
+    this.scope = new Scope(this.dynamics)
     const blank = () => ground.normal(0, 0).clone().set(0, 0, 0)
     this.#splash = { force: 0, position: blank() }
     this.impacts = new Impacts(
@@ -104,45 +115,58 @@ export class Physics {
         isCar: (collider) => this.#carParts.has(collider),
         kindOf: (collider, x, z) => this.#impactOf(collider, x, z),
         massOf: (index) => this.dynamics.masses[index],
-        nameOf: (index) => this.dynamics.kinds[index]
+        nameOf: (index) => this.dynamics.kinds[index],
+        dozing: (index) => this.dynamics.dozing(index),
+        struck: (index, time) => this.dynamics.toss(index, time)
       },
       blank()
     )
     this.#queue = new R.EventQueue(true)
     this.#ray = new R.Ray(vec(), vec(0, -1, 0))
     this.#found = new R.RayColliderIntersection(null as never, 0, vec())
+    this.#spare = new R.RayColliderIntersection(null as never, 0, vec())
     this.#setPace(false)
   }
 
   update(dt: number) {
-    if (this.dynamics.awake > (this.#coarse ? THIN : CROWD) !== this.#coarse) this.#setPace(!this.#coarse)
+    if (dt > 0) this.#lag += (Math.min(dt, 0.1) - this.#lag) * 0.08
+    const heavy = this.dynamics.awake > (this.#coarse ? THIN : CROWD) || this.#lag > (this.#coarse ? BRISK : LAZY)
+    if (heavy !== this.#coarse) this.#setPace(heavy)
+    this.attend(dt)
     const step = this.step
-    this.#bank = Math.min(this.#bank + (dt > 0 ? dt : 0), LONGEST)
-    const steps = Math.floor(this.#bank / step + 1e-6)
+    const sim = step * PACE
+    const paid = this.#debt * Math.min(1, dt > 0 ? dt * REPAY : 0)
+    this.#debt -= paid
+    this.#bank = Math.min(this.#bank + (dt > 0 ? dt : 0) - paid, LONGEST)
+    const steps = Math.max(0, Math.floor(this.#bank / step + 1e-6))
     this.#bank = Math.max(0, this.#bank - steps * step)
     this.steps = steps
-    this.walkers.drive(steps * step)
+    this.walkers.drive(steps * sim)
     for (let i = 0; i < steps; i++) {
       this.water.time = this.time
-      for (const part of this.#parts) part.before?.(step)
+      for (const part of this.#parts) part.before?.(sim)
       this.dynamics.scan()
       if (i === steps - 1) this.dynamics.prepare(i > 0)
-      this.dynamics.float(this.water, step, this.splash)
+      this.dynamics.float(this.water, sim, this.splash)
       stepWorld(this.world, this.#queue)
       this.#stale = false
       this.time += step
-      if (this.dynamics.lull()) this.#queue.clear()
-      else this.impacts.collect(this.#queue, this.time)
-      for (const part of this.#parts) part.after?.(step)
+      this.impacts.collect(this.#queue, this.time)
+      this.dynamics.lull()
+      for (const part of this.#parts) part.after?.(sim)
     }
     if (steps) {
       this.dynamics.finish()
       this.dynamics.patrol(this.water)
     }
-    const alpha = this.#bank / step
+    const alpha = Math.max(0, this.#bank / step)
     this.dynamics.interpolate(alpha)
     for (const part of this.#parts) part.frame?.(alpha, dt)
     this.impacts.flush()
+  }
+
+  attend(dt = 0) {
+    if (this.scope.follow(this.focus, dt)) this.#stale = true
   }
 
   attach(part: PhysicsPart) {
@@ -181,9 +205,12 @@ export class Physics {
         .setRestitution(spec.restitution ?? 0)
         .setCollisionGroups((spec.slender ?? isSlender(spec)) ? GROUPS.slender : GROUPS.static)
       if (spec.surface === 'ice') desc.setFrictionCombineRule(R.CoefficientCombineRule.Min)
-      const { handle } = world.createCollider(desc)
-      this.#surfaces.set(handle, spec.surface)
-      return handle
+      const collider = world.createCollider(desc)
+      const [bx, by, bz, reach] = boundsOf(spec)
+      const middle = turnBy(vec(bx, by, bz), turn, vec())
+      this.scope.add(collider, at[0] + middle.x, at[2] + middle.z, reach)
+      this.#surfaces.set(collider.handle, spec.surface)
+      return collider.handle
     })
   }
 
@@ -192,6 +219,7 @@ export class Physics {
     for (const handle of handles) {
       const collider = this.world.getCollider(handle)
       if (collider) this.world.removeCollider(collider, true)
+      this.scope.remove(handle)
       this.#surfaces.delete(handle)
     }
   }
@@ -216,7 +244,7 @@ export class Physics {
   }
 
   kick(id: string | number, x: number, y: number, z: number) {
-    this.dynamics.kick(this.dynamics.find(id), { x, y, z })
+    this.dynamics.kick(this.dynamics.find(id), { x: x / PACE, y: y / PACE, z: z / PACE })
   }
 
   blast(at: Vec, radius: number, power: number) {
@@ -345,7 +373,7 @@ export class Physics {
     this.#stale = false
     this.world.timestep = GLANCE
     stepWorld(this.world, this.#queue)
-    this.world.timestep = this.step
+    this.world.timestep = this.step * PACE
     this.#queue.clear()
     this.dynamics.lull()
   }
@@ -355,20 +383,10 @@ export class Physics {
     const ray = this.#ray
     ray.origin = origin
     ray.dir = direction
-    return world.broadPhase.castRayAndGetNormal(
-      world.narrowPhase,
-      world.bodies,
-      world.colliders,
-      ray,
-      max,
-      filter !== 'wheel',
-      undefined,
-      RAYS[filter],
-      undefined,
-      ignore,
-      undefined,
-      this.#found
-    )
+    const solid = filter !== 'wheel'
+    const found = world.broadPhase.castRayAndGetNormal(world.narrowPhase, world.bodies, world.colliders, ray, max, solid, undefined, RAYS[filter], undefined, ignore, undefined, this.#found)
+    if (!(RAYS[filter] & FIXED) || !this.scope.leaves(origin, direction, max)) return found
+    return this.scope.cast(ray, max, solid, RAYS[filter] & 0xffff, found, this.#spare)
   }
 
   #slipped(origin: Vec, direction: Vec, max: number, filter: RayFilter) {
@@ -379,9 +397,12 @@ export class Physics {
   }
 
   #setPace(coarse: boolean) {
+    const step = coarse ? STEP * 2 : STEP
     this.#coarse = coarse
-    this.step = coarse ? STEP * 2 : STEP
-    this.world.timestep = this.step
+    this.#bank += step - this.step
+    this.#debt += step - this.step
+    this.step = step
+    this.world.timestep = this.step * PACE
     this.world.numSolverIterations = coarse ? 4 : 3
   }
 
