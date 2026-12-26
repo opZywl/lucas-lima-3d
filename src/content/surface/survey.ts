@@ -7,6 +7,7 @@ import { BRIGHT, Field, MATTERS, type Ask, type Matter, type Seat } from './fiel
 
 const MATTER: Record<string, Matter> = { wood: 'wood', stone: 'stone', asphalt: 'stone', metal: 'metal' }
 const HEAVY = 24000
+const BITE = 9000
 const PALE = new Set(['planks_white', 'paint_white', 'matte_white', 'plaster_white', 'plaster_warm', 'cloth_white', 'canvas', 'planks_yellow', 'paint_yellow', 'snow_fresh', 'snow_packed'])
 
 const box = new THREE.Box3()
@@ -117,13 +118,24 @@ export async function survey(biome: Biome, names: string[], asks: Ask[], rest: R
     for (let i = 0; i < seats.length; i++) {
       const { start, count } = shapes[seats[i].shape]
       const touched = near(batch.sphereAt(i, sphere), fields)
-      if (!touched.length || (seats[i].reach && count > HEAVY * 3)) continue
-      scan({ geometry, matrix: pose.fromArray(matrices, i * 16), start, count, matter }, touched)
+      const last = touched.length && !(seats[i].reach && count > HEAVY * 3) ? start + count : start
+      for (let from = start; from < last; from += BITE) {
+        scan({ geometry, matrix: pose.fromArray(matrices, i * 16), start: from, count: Math.min(BITE, last - from), matter }, touched)
+        const pause = rest()
+        if (pause) await pause
+      }
+      if (i % 64) continue
       const pause = rest()
       if (pause) await pause
     }
   }
-  return fields.map((field) => field.settle())
+  const seated: Seat[] = []
+  for (const field of fields) {
+    seated.push(field.settle())
+    const pause = rest()
+    if (pause) await pause
+  }
+  return seated
 }
 
 export function surveyPieces(pieces: { geometry: THREE.BufferGeometry; name: string }[], asks: Ask[]): Seat[] {

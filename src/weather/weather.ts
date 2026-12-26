@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { solid } from '../core/assets'
 import type { Biome } from '../biomes/biome'
 import type { PointData } from '../biomes/data'
+import { rest } from '../core/rest'
 import type { Ctx } from '../core/context'
 import type { Engine } from '../core/engine'
 import type { Frame } from '../types'
@@ -67,26 +68,34 @@ const hashOf = (at: [number, number, number]) => {
   return s - Math.floor(s)
 }
 
+const crew = (air: Air, { emblem, noise, shore, shapes }: Textures, layout: Engine['layout']) => ({
+  snow: () => new Snow(air, shapes),
+  motes: () => new Motes(air, shapes),
+  leaves: () => new Leaves(air, shapes),
+  fireflies: () => new Fireflies(air, layout),
+  fire: () => new Fire(air, noise),
+  glow: () => new Glow(air),
+  smoke: () => new Smoke(air),
+  fountains: () => new Fountains(air),
+  flags: () => new Flags(air, emblem),
+  falls: () => new Falls(air, layout.river as RiverPoint[]),
+  spray: () => new SeaSpray(air, shore),
+  burst: () => new Burst(air, shapes),
+  ripples: () => new Ripples(air),
+  crowns: () => new Crowns(),
+  gusts: () => new Gusts(),
+  tracks: () => new Tracks(air),
+  aurora: () => new Aurora(air),
+  meteor: () => new Meteor(air)
+})
+
+type Plans = ReturnType<typeof crew>
+type Crew = { readonly [K in keyof Plans]: ReturnType<Plans[K]> }
+
+export interface Weather extends Crew {}
+
 export class Weather {
   readonly group = new THREE.Group()
-  readonly snow: Snow
-  readonly motes: Motes
-  readonly leaves: Leaves
-  readonly fireflies: Fireflies
-  readonly fire: Fire
-  readonly glow: Glow
-  readonly smoke: Smoke
-  readonly fountains: Fountains
-  readonly flags: Flags
-  readonly falls: Falls
-  readonly spray: SeaSpray
-  readonly burst: Burst
-  readonly ripples: Ripples
-  readonly crowns: Crowns
-  readonly gusts: Gusts
-  readonly tracks: Tracks
-  readonly aurora: Aurora
-  readonly meteor: Meteor
   #ctx: Ctx
   #engine: Engine
   #carAir: CarAir
@@ -101,38 +110,24 @@ export class Weather {
   #shot = blankShot()
 
   static async create(ctx: Ctx, engine: Engine): Promise<Weather> {
-    const weather = new Weather(ctx, engine, await gather(ctx))
+    const air = new Air(ctx, engine.maps, engine.sky)
+    const made: Record<string, unknown> = {}
+    for (const [name, make] of Object.entries(crew(air, await gather(ctx), engine.layout))) {
+      await rest()
+      made[name] = make()
+    }
+    const weather = new Weather(ctx, engine, made as Crew)
     await engine.enter(weather.group)
     return weather
   }
 
-  private constructor(ctx: Ctx, engine: Engine, textures: Textures) {
+  private constructor(ctx: Ctx, engine: Engine, made: Crew) {
+    Object.assign(this, made)
     this.#ctx = ctx
     this.#engine = engine
     this.#motion = matchMedia('(prefers-reduced-motion: reduce)')
     this.#calm = this.#motion.matches ? 0.25 : 1
-    const { maps, sky, layout } = engine
-    const { quality } = ctx
-    const air = new Air(ctx, maps, sky)
-    const share = { low: 0.35, medium: 0.65, high: 1, ultra: 1.3 }[quality.tier]
-    this.snow = new Snow(air, textures.shapes)
-    this.motes = new Motes(air, textures.shapes)
-    this.leaves = new Leaves(air, textures.shapes)
-    this.fireflies = new Fireflies(air, layout)
-    this.fire = new Fire(air, textures.noise)
-    this.glow = new Glow(air)
-    this.smoke = new Smoke(air)
-    this.fountains = new Fountains(air)
-    this.flags = new Flags(air, textures.emblem)
-    this.falls = new Falls(air, layout.river as RiverPoint[])
-    this.spray = new SeaSpray(air, textures.shore)
-    this.burst = new Burst(air, textures.shapes)
-    this.ripples = new Ripples(air)
-    this.crowns = new Crowns()
-    this.gusts = new Gusts()
-    this.tracks = new Tracks(air)
-    this.aurora = new Aurora(air)
-    this.meteor = new Meteor(air)
+    const share = { low: 0.35, medium: 0.65, high: 1, ultra: 1.3 }[ctx.quality.tier]
     this.#carAir = new CarAir(this.burst, this.ripples, this.crowns, ctx.ground, ctx.events, share)
     this.#party = new Celebration(this.burst, share)
     this.group.name = 'weather'

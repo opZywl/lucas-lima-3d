@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { rawOf } from '../biomes/fuse'
 import type { Part } from '../biomes/instances'
 
 export interface Piece {
@@ -24,7 +25,8 @@ function moved(source: THREE.BufferGeometry, local: THREE.Matrix4) {
     }
     const size = three ? 3 : 4
     const values = new Float32Array(attribute.count * size)
-    for (let i = 0; i < attribute.count; i++) for (let k = 0; k < size; k++) values[i * size + k] = attribute.getComponent(i, k)
+    const { array, stride, offset, unit } = rawOf(attribute as THREE.BufferAttribute)
+    for (let i = 0, from = offset; i < values.length; i += size, from += stride) for (let k = 0; k < size; k++) values[i + k] = array[from + k] * unit
     const copy = new THREE.BufferAttribute(values, size)
     if (name === 'position') copy.applyMatrix4(local)
     else copy.transformDirection(local)

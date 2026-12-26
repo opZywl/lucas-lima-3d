@@ -11,7 +11,7 @@ import { Herd, type Extra } from './herd'
 import { Kinematics } from './motion/kinematics'
 import { Gales } from './motion/gale'
 import { hullOf } from './motion/hull'
-import { plan, wets, type Planned, type Size } from './motion/plan'
+import { planning, wets, type Planned, type Size } from './motion/plan'
 import { Still, seconds, type Stage, type Unit } from './motion/units'
 import { extentOf, settlePart, type Piece } from './parts'
 import { clamp } from './random'
@@ -96,7 +96,7 @@ export class Movers {
     this.#stage.calm = value
   }
 
-  async add(biome: Biome, rest?: Rest) {
+  async add(biome: Biome, pause: Rest = () => null) {
     const { data, protos } = biome
     if (!data.movers.length) return
     const names = new Set(data.movers.flatMap((mover) => (Array.isArray(mover.protos) ? mover.protos : [])))
@@ -117,8 +117,13 @@ export class Movers {
         sizes.set(name, { ...extent, rim })
         if (lid) lids.set(name, this.#lid(lid))
       } else sizes.set(name, extent)
+      await pause()
     }
-    const planned = plan(data, sizes)
+    const planned: Planned[] = []
+    for (const some of planning(data, sizes)) {
+      planned.push(...some)
+      await pause()
+    }
     if (!planned.length) return
     const camps = new Map<string, Map<string, Planned[]>>()
     for (const item of planned) {
@@ -160,6 +165,7 @@ export class Movers {
         await this.#letter(herd, rows[0], pieces.get(proto)!, proto)
         for (const mesh of herd.meshes) group.add(mesh)
         herds.push(herd)
+        await pause()
       }
       const [{ sphere }] = herds
       const whole = sphere.clone()
@@ -169,8 +175,11 @@ export class Movers {
     this.#set(0)
     for (const { unit } of planned) unit.step(1 / 60, 0, this.#stage)
     for (const { herds } of bands) for (const herd of herds) herd.commit()
-    for (const item of planned) this.#harden(item, sizes)
-    for (const batch of await corral.close(`movers ${biome.id}`, { fine: true, snowy: biome.id === 'natal', rest })) group.add(batch as unknown as THREE.Object3D)
+    for (const item of planned) {
+      this.#harden(item, sizes)
+      await pause()
+    }
+    for (const batch of await corral.close(`movers ${biome.id}`, { fine: true, snowy: biome.id === 'natal', rest: pause })) group.add(batch as unknown as THREE.Object3D)
     await this.#engine.warm(group)
     this.#ctx.scene.add(group)
     this.#groups.push(group)

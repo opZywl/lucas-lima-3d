@@ -58,7 +58,7 @@ export class Loose {
     this.#physics = physics
   }
 
-  async add(biome: Biome, rest?: Rest) {
+  async add(biome: Biome, pause: Rest = () => null) {
     const { data, protos } = biome
     const crowds: Crowd[] = []
     for (const [name, body] of Object.entries(data.bodies ?? {})) {
@@ -66,11 +66,12 @@ export class Loose {
       const rows = (data.loose ?? []).filter((row) => row.proto === name)
       if (!parts?.length || !rows.length) continue
       crowds.push({ name: `${biome.id}/${name}`, pieces: parts.map(settlePart), body, rows, reach: data.protos[name]?.reach })
+      await pause()
     }
-    await this.place(biome.id, crowds, new Corral(this.#engine.materials, biome.id), rest)
+    await this.place(biome.id, crowds, new Corral(this.#engine.materials, biome.id), pause)
   }
 
-  async place(id: string, crowds: Crowd[], corral: Corral, rest?: Rest) {
+  async place(id: string, crowds: Crowd[], corral: Corral, pause: Rest = () => null) {
     const group = new THREE.Group()
     group.name = `loose ${id}`
     group.matrixAutoUpdate = false
@@ -114,9 +115,10 @@ export class Loose {
         for (const mesh of herd.meshes) group.add(mesh)
         this.#flocks.push(flock)
         this.count += list.length
+        await pause()
       }
     }
-    for (const batch of await corral.close(`loose ${id}`, { fine: true, snowy: id.endsWith('natal'), rest })) group.add(batch as unknown as THREE.Object3D)
+    for (const batch of await corral.close(`loose ${id}`, { fine: true, snowy: id.endsWith('natal'), rest: pause })) group.add(batch as unknown as THREE.Object3D)
     if (!group.children.length) return
     await this.#engine.warm(group)
     this.#ctx.scene.add(group)

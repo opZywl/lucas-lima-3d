@@ -111,22 +111,21 @@ function unitOf(mover: MoverData, home: Home, size: Size): Unit {
 
 export const wets = (mover: MoverData) => mover.kind === 'bob' || mover.follow === 'water'
 
-export function plan(data: Pick<BiomeData, 'movers' | 'instances'>, sizes: Map<string, Size>): Planned[] {
-  const planned: Planned[] = []
+export function* planning(data: Pick<BiomeData, 'movers' | 'instances'>, sizes: Map<string, Size>): Generator<Planned[]> {
   const placed = new Set<string>()
   const claimed = new Set<string>()
   const moving = new Set<string>()
-  data.movers.forEach((source, order) => {
+  for (const [order, source] of data.movers.entries()) {
     const protos = (Array.isArray(source.protos) ? source.protos : []).filter((name) => sizes.has(name))
     for (const name of protos) moving.add(name)
-    if (!protos.length) return
+    if (!protos.length) continue
     const mover: MoverData = { ...source, protos }
     const seed = mashText(`${mover.name}|${order}`)
     const scale = num(mover.scale, 1) || 1
     const special = Array.isArray(mover.texts) && mover.texts.length ? `@${mover.name}` : ''
     if (mover.kind === 'path') {
-      planned.push(...convoy(mover, sizes, scale, seed))
-      return
+      yield convoy(mover, sizes, scale, seed)
+      continue
     }
     const at = mover.at as number[] | undefined
     if (isPoint(at)) {
@@ -138,22 +137,23 @@ export function plan(data: Pick<BiomeData, 'movers' | 'instances'>, sizes: Map<s
         radius: Math.max(...roomy.map((s) => s.radius)),
         rim: roomy[0].rim
       }
-      planned.push({ unit: unitOf(mover, home, size), protos, mover, group: cellOf(home.x, home.z) + special, tint: 1 })
-      return
+      yield [{ unit: unitOf(mover, home, size), protos, mover, group: cellOf(home.x, home.z) + special, tint: 1 }]
+      continue
     }
     for (const proto of new Set(protos)) {
       if (claimed.has(proto)) continue
       claimed.add(proto)
-      ;(data.instances[proto] ?? []).forEach(([x, y, z, yaw, size, tint], i) => {
+      yield (data.instances[proto] ?? []).map(([x, y, z, yaw, size, tint], i) => {
         const home = homeOf([x, y, z], yaw, size * scale, seedOf(x, z, i))
         placed.add(proto)
-        planned.push({ unit: unitOf(mover, home, sizes.get(proto)!), protos: [proto], mover, group: cellOf(x, z) + special, tint })
+        return { unit: unitOf(mover, home, sizes.get(proto)!), protos: [proto], mover, group: cellOf(x, z) + special, tint }
       })
     }
-  })
+  }
   for (const proto of moving) {
     if (placed.has(proto)) continue
-    for (const [x, y, z, yaw, size, tint] of data.instances[proto] ?? []) planned.push({ unit: new Still(homeOf([x, y, z], yaw, size, 0)), protos: [proto], mover: null, group: cellOf(x, z), tint })
+    yield (data.instances[proto] ?? []).map(([x, y, z, yaw, size, tint]) => ({ unit: new Still(homeOf([x, y, z], yaw, size, 0)), protos: [proto], mover: null, group: cellOf(x, z), tint }))
   }
-  return planned
 }
+
+export const plan = (...asked: Parameters<typeof planning>): Planned[] => [...planning(...asked)].flat()
