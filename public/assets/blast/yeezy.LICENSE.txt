@@ -1,0 +1,8 @@
+yeezy.glb
+
+"Adidas Yeezy Boost 350 V2" by Nyilonelycompany
+https://sketchfab.com/3d-models/adidas-yeezy-boost-350-v2-7e6310f009a64b229616af6b867fe900
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: mesh simplified, resized and recentred; normal and roughness maps removed.

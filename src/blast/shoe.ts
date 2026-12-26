@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { painted } from '../core/paint'
 import type { DynamicPart, Physics } from '../physics/world'
 import type { Frame } from '../types'
 import type { Model } from './models'
@@ -20,7 +19,7 @@ export interface Lying {
 }
 
 export const LYING: Lying[] = [
-  { x: -8.4, z: 41.6, yaw: -1.2, pitch: 0.05, roll: 0.17 },
+  { x: -2.6, z: 47.6, yaw: 2.2, pitch: 0, roll: 0 },
   { x: -456, z: -108, yaw: 0.7, pitch: -0.1, roll: -0.35, left: true }
 ]
 
@@ -87,8 +86,8 @@ export class Shoes {
     this.#hooks = hooks
     this.#reach = SIGHT[tier]
     this.group.name = 'shoes'
-    this.#material = painted({ tinted: true, shaded: true, rough: 0.78 })
-    const { geometry, extras } = models.get('shoe')!
+    const { geometry, extras, map } = models.get('yeezy')!
+    this.#material = new THREE.MeshStandardNodeMaterial({ map, metalness: 0, roughness: 0.85 })
     const height = (x: number, z: number) => physics.ground.height(x, z)
     LYING.forEach(({ x, z, yaw, pitch, roll, left }, i) => {
       const hulls = (extras.hulls as number[][]).map((hull) => (left ? hull.map((v, k) => (k % 3 ? v : -v)) : hull))
@@ -113,7 +112,7 @@ export class Shoes {
       mesh.castShadow = mesh.receiveShadow = true
       mesh.matrixAutoUpdate = false
       this.group.add(mesh)
-      const shoe: Shoe = { mesh, handle, home, found: false, at: home.clone(), spin: turn, pace: new THREE.Vector3(), squash: 0, push: 0, rest: extras.rest as number }
+      const shoe: Shoe = { mesh, handle, home, found: false, at: home.clone(), spin: turn, pace: new THREE.Vector3(), squash: 0, push: 0, rest: extras.size[1] / 2 }
       this.#shoes.push(shoe)
       this.#draw(shoe)
     })

@@ -62,9 +62,9 @@ const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', 
 const STRETCH = { near: 0.82, normal: 1, far: 1.32 }
 const RESUME = 'lucas-lima-3d:resume'
 const TITLE = {
-  start: { x: 4.4, z: 45, yaw: 0.2 } as Spot,
-  wide: { eye: [-2, 16.6, 57], look: [0.2, 17.2, 22.5], fov: 42 },
-  tall: { eye: [-3, 18.5, 75], look: [0, 17.6, 22.5], fov: 48 }
+  start: { x: 3.4, z: 48.2, yaw: 0.24 } as Spot,
+  wide: { eye: [0.1, 20.8, 62.4], look: [-0.3, 15.9, 38], fov: 42 },
+  tall: { eye: [0, 27, 80], look: [-0.2, 15.4, 38], fov: 50 }
 }
 
 export class World {

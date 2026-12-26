@@ -5,6 +5,7 @@ export interface Model {
   name: string
   geometry: THREE.BufferGeometry
   extras: Record<string, any>
+  map: THREE.Texture | null
 }
 
 const point = new THREE.Vector3()
@@ -24,7 +25,10 @@ const settled = (mesh: THREE.Mesh) => {
     point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(points, i * 3)
     point.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize().toArray(normals, i * 3)
     for (let k = 0; k < 4; k++) tones[i * 4 + k] = Math.round((color ? color.getComponent(i, k) : 1) * 255)
-    if (uv) wick[i * 2] = uv.getX(i)
+    if (uv) {
+      wick[i * 2] = uv.getX(i)
+      wick[i * 2 + 1] = uv.getY(i)
+    }
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setIndex(index)
@@ -44,7 +48,7 @@ export async function loadModels(assets: Assets, path: string): Promise<Map<stri
     const mesh = child as THREE.Mesh
     if (!mesh.isMesh) return
     const holder = Object.keys(mesh.userData).length ? mesh : (mesh.parent ?? mesh)
-    out.set(mesh.name, { name: mesh.name, geometry: settled(mesh), extras: { ...holder.userData, ...mesh.userData } })
+    out.set(mesh.name, { name: mesh.name, geometry: settled(mesh), extras: { ...holder.userData, ...mesh.userData }, map: (mesh.material as THREE.MeshStandardMaterial).map ?? null })
   })
   return out
 }

@@ -2,32 +2,64 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blast_clay import *
 
-TALL = 3.2
-DEEP = 1.0
-ROUND = 0.13
-FRONT, SIDE, EDGE = '#fffaf2', '#a98cf5', '#fff3e6'
-SHAPES = {
-    'L': [((-0.33, 0.5), (0.17, 0.5)), ((0.1, 0.1), (0.4, 0.1))],
-    'U': [((-0.36, 0.56), (0.14, 0.44)), ((0.36, 0.56), (0.14, 0.44)), ((0.0, 0.12), (0.4, 0.12))],
-    'C': [((-0.35, 0.5), (0.15, 0.4)), ((0.06, 0.89), (0.38, 0.11)), ((0.06, 0.11), (0.38, 0.11))],
-    'A': [((-0.31, 0.27), (0.17, 0.27)), ((0.31, 0.27), (0.17, 0.27)), ((0.0, 0.76), (0.22, 0.24)), ((0.0, 0.3), (0.3, 0.09))],
-    'S': [((0.0, 0.89), (0.42, 0.11)), ((0.0, 0.5), (0.38, 0.12)), ((0.0, 0.11), (0.44, 0.11)), ((-0.32, 0.7), (0.16, 0.15)), ((0.32, 0.3), (0.16, 0.15))],
-    'I': [((0.0, 0.5), (0.5, 0.5))],
-    'M': [((-0.37, 0.5), (0.13, 0.5)), ((0.37, 0.5), (0.13, 0.5)), ((-0.13, 0.62), (0.14, 0.26)), ((0.13, 0.62), (0.14, 0.26))]
-}
+WORLD = 1.444
+SIZE, DEEP, THICK, RIM = 1.44 * WORLD, 0.46 * WORLD, 0.03 * WORLD, 0.02 * WORLD
+BEND = 6
+TONE = '#fff7fb'
+GLYPHS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'letters.json')))
 
 
-def outline(char, size, depth, bevel, fat):
-    cu = bpy.data.curves.new('glyph', 'FONT')
-    cu.body = char
-    cu.font = bpy.data.fonts.load(os.path.join(kit.FONTS, 'SpaceGrotesk-Bold.ttf'), check_existing=True)
-    cu.size = size
-    cu.extrude = depth / 2 - bevel
-    cu.bevel_depth = bevel
+def contours(char):
+    marks = GLYPHS[char].split()
+    scale = SIZE / GLYPHS['resolution']
+    out, i = [], 0
+
+    def point(k):
+        return np.array([float(marks[k]), float(marks[k + 1])]) * scale
+
+    while i < len(marks):
+        kind = marks[i]
+        if kind == 'm':
+            out.append([point(i + 1)])
+            i += 3
+        elif kind == 'l':
+            out[-1].append(point(i + 1))
+            i += 3
+        elif kind == 'q':
+            a, end, bend = out[-1][-1], point(i + 1), point(i + 3)
+            for k in range(1, BEND + 1):
+                t = k / BEND
+                out[-1].append(a * (1 - t) ** 2 + bend * 2 * t * (1 - t) + end * t * t)
+            i += 5
+        elif kind == 'b':
+            a, end, b, c = out[-1][-1], point(i + 1), point(i + 3), point(i + 5)
+            for k in range(1, BEND + 1):
+                t = k / BEND
+                out[-1].append(a * (1 - t) ** 3 + b * 3 * t * (1 - t) ** 2 + c * 3 * t * t * (1 - t) + end * t ** 3)
+            i += 7
+        else:
+            i += 1
+    loops = []
+    for loop in out:
+        kept = [p for k, p in enumerate(loop) if np.linalg.norm(p - loop[k - 1]) > 1e-4]
+        loops.append(np.array(kept))
+    return loops
+
+
+def solid(loops):
+    cu = bpy.data.curves.new('glyph', 'CURVE')
+    cu.dimensions = '2D'
+    cu.fill_mode = 'BOTH'
+    cu.extrude = DEEP / 2
+    cu.bevel_depth = THICK
     cu.bevel_resolution = 1
-    cu.offset = fat - bevel
-    cu.resolution_u = 5
-    cu.align_x = 'CENTER'
+    cu.offset = RIM - THICK
+    for loop in loops:
+        line = cu.splines.new('POLY')
+        line.points.add(len(loop) - 1)
+        for spot, (x, y) in zip(line.points, loop):
+            spot.co = (x, y, 0, 1)
+        line.use_cyclic_u = True
     o = bpy.data.objects.new('glyph', cu)
     bpy.context.scene.collection.objects.link(o)
     bpy.context.view_layer.update()
@@ -36,52 +68,80 @@ def outline(char, size, depth, bevel, fat):
     return me
 
 
-def span(me):
+def inside(loops, x, y):
+    hit = np.zeros(x.shape, bool)
+    for loop in loops:
+        for (ax, ay), (bx, by) in zip(loop, np.roll(loop, -1, 0)):
+            if ay == by:
+                continue
+            crossed = ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
+            hit ^= crossed
+    return hit
+
+
+def boxes(loops, low, high, columns=18, rows=22, most=6):
+    xs = low[0] + (np.arange(columns) + 0.5) / columns * (high[0] - low[0])
+    ys = low[1] + (np.arange(rows) + 0.5) / rows * (high[1] - low[1])
+    full = inside(loops, *np.meshgrid(xs, ys))
+    left = full.copy()
+    out = []
+
+    def area(grid):
+        return np.pad(grid.astype(int).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+
+    solid_sum = area(full)
+    while len(out) < most and left.sum() > full.sum() * 0.04:
+        fresh = area(left)
+        best, pick = 0, None
+        for j0 in range(rows):
+            for j1 in range(j0 + 2, rows + 1):
+                for i0 in range(columns):
+                    i1 = np.arange(i0 + 2, columns + 1)
+                    if not len(i1):
+                        continue
+                    count = lambda s: s[j1, i1] - s[j0, i1] - s[j1, i0] + s[j0, i0]
+                    worth = count(fresh) - 2.2 * ((i1 - i0) * (j1 - j0) - count(solid_sum))
+                    k = int(worth.argmax())
+                    if worth[k] > best:
+                        best, pick = worth[k], (j0, j1, i0, int(i1[k]))
+        if pick is None or best < 3:
+            break
+        j0, j1, i0, i1 = pick
+        left[j0:j1, i0:i1] = False
+        out.append((i0 / columns, i1 / columns, j0 / rows, j1 / rows))
+    return out
+
+
+def letter(char):
+    loops = contours(char)
+    me = solid(loops)
     co = np.array([v.co[:] for v in me.vertices])
-    return co.min(0), co.max(0)
-
-
-def letter(char, size):
-    me = outline(char, size, DEEP, ROUND, 0.035)
-    low, high = span(me)
-    wide, tall = high[0] - low[0], high[1] - low[1]
-    me.transform(Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, 0)))
+    low, high = co.min(0), co.max(0)
+    size = high - low
+    me.transform(Matrix.Translation(-Vector((low + high) / 2)))
     bm = bmesh.new()
     bm.from_mesh(me)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.002)
-    bm.normal_update()
-    for f in bm.faces:
-        lean = abs(f.normal.z)
-        f.material_index = 0 if lean > 0.9 else 1 if lean < 0.2 else 2
-    parts = [{'at': [round(float(v), 4) for v in (x * wide, (y - 0.5) * tall, 0)], 'half': [round(float(v), 4) for v in (min(hx, 0.5) * wide, hy * tall, DEEP / 2)]} for (x, y), (hx, hy) in SHAPES[char]]
-    c = Clay(f'letter_{char}', wide=round(float(wide), 4), tall=round(float(tall), 4), parts=parts)
-    c.add(bm, [FRONT, SIDE, EDGE], angle=44)
-    return c.bake(reach=1.5, rays=28, power=0.6)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.001)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    parts = []
+    for a, b, c, d in boxes(loops, low, high):
+        at = ((a + b) / 2 - 0.5) * size[0], ((c + d) / 2 - 0.5) * size[1], 0
+        half = (b - a) / 2 * size[0], (d - c) / 2 * size[1], size[2] / 2
+        parts.append({'at': [round(float(v), 4) for v in at], 'half': [round(float(v), 4) for v in half]})
+    clay = Clay(f'letter_{char}', wide=round(float(size[0]), 4), tall=round(float(size[1]), 4), deep=round(float(size[2]), 4), parts=parts)
+    clay.add(bm, TONE, angle=44)
+    return clay.bake(reach=0.9, rays=28, power=0.5)
 
 
 def build():
     kit.reset()
-    low, high = span(outline('L', 1, 0.1, 0.01, 0))
-    size = TALL / (high[1] - low[1])
-    made = [letter(char, size * (TALL - 0.07) / TALL) for char in 'LUCASIM']
+    made = [letter(char) for char in 'LUCASIM']
+    for clay in made:
+        print('[letra]', clay.name, clay.extras['wide'], clay.extras['tall'], clay.extras['deep'], len(clay.extras['parts']))
     write(os.path.join(OUT, 'letters.glb'), made)
     return made
 
 
 if __name__ == '__main__':
-    made = build()
-    if 'shot' in kit.args():
-        by = {c.name[-1]: c for c in made}
-        row, spots, x = [], [], 0
-        for ch in 'LUCAS LIMA':
-            if ch == ' ':
-                x += 2.2
-                continue
-            c = by[ch]
-            w = c.extras['wide']
-            row.append(c)
-            spots.append((x + w / 2, c.extras['tall'] / 2, 0))
-            x += w + 0.5
-        spots = [(a - x / 2, b, z) for a, b, z in spots]
-        show(row, 'notes/bombas/m_letters.jpg', spots, (-6, 6.5, 31), (0, 1.4, 0), lens=34, size=(1700, 520))
+    build()

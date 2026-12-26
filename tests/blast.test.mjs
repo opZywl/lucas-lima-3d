@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import { APART, Fuses, FUSE, GONE, IDLE, LIT, relay, shiver, SHY, swell } from '../src/blast/fuses.ts'
-import { seatsOf } from '../src/blast/name.ts'
+import { CENTRE, seatsOf } from '../src/blast/name.ts'
 import { boing, hopAt, landsAt, LETTER_LAST, LETTER_STEP, mayReturn, mayRise, POP } from '../src/blast/regrow.ts'
 import { GIRTH, KINDS, problemsOf } from '../src/blast/rules.ts'
 import { LASTS, latenessOf, sheet } from '../src/blast/sound.ts'
@@ -146,14 +146,17 @@ test('the repaired car springs back and settles at exactly one', () => {
 })
 
 test('the name has nine letters, centred, without touching each other', () => {
-  const wide = { L: 2.09, U: 2.52, C: 2.54, A: 2.76, S: 2.48, I: 0.66, M: 3.42 }
+  const wide = { L: 1.52, U: 1.75, C: 2.08, A: 2.09, S: 1.78, I: 0.49, M: 2.18 }
   const letters = seatsOf((char) => wide[char])
   assert.equal(letters.map((letter) => letter.char).join(''), 'LUCASLIMA')
-  assert.ok(Math.abs(letters[0].x - letters[0].wide / 2 + (letters.at(-1).x + letters.at(-1).wide / 2)) < 0.2)
-  for (let i = 1; i < letters.length; i++) {
-    const room = Math.hypot(letters[i].x - letters[i - 1].x, letters[i].z - letters[i - 1].z) - (letters[i].wide + letters[i - 1].wide) / 2
-    assert.ok(room > 0.35, `${letters[i - 1].char}${letters[i].char} ${room}`)
-  }
+  const gaps = letters.slice(1).map((letter, i) => Math.hypot(letter.x - letters[i].x, letter.z - letters[i].z) - (letter.wide + letters[i].wide) / 2)
+  gaps.forEach((gap, i) => assert.ok(gap > 0.15, `${letters[i].char}${letters[i + 1].char} ${gap}`))
+  assert.equal(gaps.indexOf(Math.max(...gaps)), 4)
+  const [first, last] = [letters[0], letters.at(-1)]
+  const long = Math.hypot(last.x - first.x, last.z - first.z) + (first.wide + last.wide) / 2
+  assert.ok(long > 17 && long < 18.5, String(long))
+  const slack = (first.wide - last.wide) / 4
+  assert.ok(Math.hypot((first.x + last.x) / 2 - CENTRE.x, (first.z + last.z) / 2 - CENTRE.z) < Math.abs(slack) + 0.01)
 })
 
 test('about a hundred bombs of every kind in every biome', () => {

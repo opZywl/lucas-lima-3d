@@ -1,9 +1,9 @@
 export const NAME = 'LUCAS LIMA'
 export const FLOOR = 14
-export const FRONT = 22.5
-export const BOW = 70
-export const GAP = 0.44
-export const SPACE = 1.75
+export const CENTRE = { x: -0.5, z: 36.6 }
+export const TURN = 0.2
+export const GAP = 0.2
+export const SPACE = 0.9
 
 export interface Glyph {
   char: string
@@ -17,16 +17,16 @@ export const seatsOf = (wideOf: (char: string) => number): Glyph[] => {
   const chars = [...NAME]
   const total = chars.reduce((sum, char) => sum + (char === ' ' ? SPACE - GAP : wideOf(char) + GAP), -GAP)
   const out: Glyph[] = []
-  let x = -total / 2
+  let gone = -total / 2
   for (const char of chars) {
     if (char === ' ') {
-      x += SPACE - GAP
+      gone += SPACE - GAP
       continue
     }
     const wide = wideOf(char)
-    const angle = (x + wide / 2) / BOW
-    out.push({ char, wide, x: Math.sin(angle) * BOW, z: FRONT + BOW - Math.cos(angle) * BOW, yaw: -angle })
-    x += wide + GAP
+    const along = gone + wide / 2
+    out.push({ char, wide, x: CENTRE.x + Math.cos(TURN) * along, z: CENTRE.z + Math.sin(TURN) * along, yaw: -TURN })
+    gone += wide + GAP
   }
   return out
 }

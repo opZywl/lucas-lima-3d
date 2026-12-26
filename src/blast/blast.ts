@@ -9,7 +9,7 @@ import { toneOf } from './fx/ink'
 import { Show } from './fx/show'
 import { Letters, LETTERS } from './letters'
 import { Mishap } from './mishap'
-import { FLOOR, FRONT } from './name'
+import { CENTRE, FLOOR } from './name'
 import { loadModels } from './models'
 import { Noise } from './noise'
 import { KINDS, type Kind } from './rules'
@@ -48,7 +48,7 @@ export class Blast {
 
   static async create(world: World) {
     const { assets } = world.engine.ctx
-    const [bombs, glyphs, shoe, pieces] = await Promise.all(['bombs', 'letters', 'shoe', 'car'].map((name) => loadModels(assets, `blast/${name}.glb`)))
+    const [bombs, glyphs, shoe, pieces] = await Promise.all(['bombs', 'letters', 'yeezy', 'car'].map((name) => loadModels(assets, `blast/${name}.glb`)))
     return new Blast(world, bombs, glyphs, shoe, pieces)
   }
 
@@ -122,7 +122,7 @@ export class Blast {
     const { world } = this
     world.engine.ctx.events.emit('topple', { set: 'name', down, total })
     if (down < total) return
-    this.#spot.set(0, FLOOR + 3.4, FRONT)
+    this.#spot.set(CENTRE.x, FLOOR + 2.8, CENTRE.z)
     world.progress?.confetti(this.#spot, 1)
   }
 
@@ -144,8 +144,7 @@ export class Blast {
   }
 
   #landed(at: Vector3) {
-    const floor = at.y - 1.6
-    this.show.crown(at.x, floor, at.z, 7, 4.2, 0.42, this.show.earth())
+    this.show.crown(at.x, FLOOR, at.z, 6, 3.6, 0.36, this.show.earth())
     this.noise.knock(at, 'stone', 0.5, 0.8)
   }
 

@@ -6,14 +6,14 @@ import { painted } from '../core/paint'
 import type { DynamicPart, Physics } from '../physics/world'
 import type { Frame } from '../types'
 import type { Model } from './models'
-import { FLOOR, FRONT, seatsOf } from './name'
+import { CENTRE, FLOOR, seatsOf } from './name'
 import { dropAt, DROP_LAST, DROP_STEP, hopAt, landsAt, LETTER_LAST, LETTER_STEP, mayRise, thudsAt } from './regrow'
 
 export const LETTERS = true
 
-const MASS = 210
+const MASS = 95
 const DOWN = 0.76
-const SHOVED = 1.6
+const SHOVED = 1.1
 const LEAP = 0.5
 const KNOCK = 0.7
 const AHEAD = new THREE.Vector3(0, 0, 1)
@@ -50,7 +50,7 @@ export class Letters {
   readonly #hooks: LettersHooks
   readonly #reach: number
   readonly #size = new THREE.Vector3(1, 1, 1)
-  readonly #centre = new THREE.Vector3(0, FLOOR + 1.6, FRONT)
+  readonly #centre = new THREE.Vector3(CENTRE.x, FLOOR + 1.1, CENTRE.z)
   readonly #up = new THREE.Vector3()
   readonly #v = { x: 0, y: 0, z: 0 }
   #down = 0
