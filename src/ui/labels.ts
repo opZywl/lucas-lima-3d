@@ -164,7 +164,10 @@ export const L = {
   hintLowrider: { en: 'raise a wheel', pt: 'levantar uma roda' },
   hintFlips: { en: 'flip in the air', pt: 'girar no ar' },
   hintHorn: { en: 'horn', pt: 'buzina' },
-  hintCamera: { en: 'camera', pt: 'câmera' }
+  hintCamera: { en: 'camera', pt: 'câmera' },
+  hintSail: { en: 'sail', pt: 'navegar' },
+  hintSwing: { en: 'swing the stern', pt: 'jogar a popa' },
+  hintShore: { en: 'flags mark the ramps back to land', pt: 'bandeira marca rampa de volta pra terra' }
 } satisfies Record<string, Text>
 
 export const tiers: Record<'auto' | Tier, Text> = {

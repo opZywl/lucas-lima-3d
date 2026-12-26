@@ -5,7 +5,6 @@ import type { Board } from './board.ts'
 const PINS = 10
 const TARGET_LAP = 100
 const CHAIN_GAP = 1.6
-const HARD = 0.35
 const LETTERS = /letter|letra|name|nome/i
 const SNEAKER = /sneaker|tenis|shoe/i
 const OWN_CAR = /car|wreck/i
@@ -43,7 +42,6 @@ export function feed(events: Events, board: Board, now: () => number = () => per
     }),
     events.on('jump', ({ meters }) => ledger.reach('leap', Math.floor(meters))),
     events.on('strike', ({ pins }) => pins >= PINS && ledger.add('strike')),
-    events.on('splash', ({ force }) => force > HARD && ledger.reach('splash', 1)),
     events.on('horn', () => ledger.add('horn')),
     events.on('hop', () => ledger.add('hop')),
     events.on('lowrider', () => ledger.add('lowrider')),

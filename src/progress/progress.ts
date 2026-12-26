@@ -9,6 +9,7 @@ import { Confetti } from './confetti'
 import { Driving, type Span } from './driving'
 import { Hats } from './hats'
 import type { Reward } from './rewards'
+import { Voyage } from './voyage'
 
 const CARRY = 0.8
 const CLOSE = 6
@@ -25,6 +26,7 @@ export class Progress {
   readonly hats: Hats | null
   #driving: Driving
   #company: Company
+  #voyage: Voyage
   #carried = new Vector3()
   #look = new Vector3()
   #parties = 0
@@ -50,6 +52,7 @@ export class Progress {
     this.group.add(this.confettis.mesh, this.beacon.group)
     if (hats) this.group.add(hats.seat)
     this.#driving = new Driving(ledger, spans('bridges', layout.bridges), spans('tunnels', layout.tunnels))
+    this.#voyage = new Voyage(ledger, layout.river)
     const creatures = world.regions.points('animal').map((point) => ({ kind: String((point as { kind?: string }).kind ?? 'animal'), x: point.at[0], z: point.at[2] }))
     this.#company = new Company(ledger, creatures, () => world.people?.bodies() ?? [])
     const { sparks } = world.game
@@ -121,6 +124,7 @@ export class Progress {
     if (!world.started || world.paused) return
     this.#age += dt
     this.#driving.update(dt, ctx.car, true)
+    this.#voyage.update(dt, ctx.car)
     this.#company.update(dt, position.x, position.z, velocity.length())
     ctx.camera.getWorldDirection(this.#look)
     const flat = Math.hypot(this.#look.x, this.#look.z) || 1

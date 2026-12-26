@@ -80,6 +80,22 @@ export const tricks: Record<Device, Hint[]> = {
   touch: [{ keys: said('hop button', 'botão de pular'), label: { en: 'pulled to a side raises the car', pt: 'puxado para um lado levanta o carro' } }]
 }
 
+export const sailing: Record<Device, Hint[]> = {
+  keyboard: [
+    { keys: keys('W', 'A', 'S', 'D'), label: L.hintSail },
+    { keys: said('space', 'espaço'), label: L.hintHop },
+    { keys: keys('CTRL', 'B'), label: L.hintSwing },
+    { keys: drawn('flag'), label: L.hintShore }
+  ],
+  gamepad: [
+    { keys: keys('RT', 'LT'), label: L.hintSail },
+    { keys: keys('Y'), label: L.hintHop },
+    { keys: keys('X'), label: L.hintSwing },
+    { keys: drawn('flag'), label: L.hintShore }
+  ],
+  touch: [{ keys: drawn('flag'), label: L.hintShore }]
+}
+
 export const stuckHint: Record<Device, Hint> = {
   keyboard: { keys: keys('R'), label: L.hintRespawn },
   gamepad: { keys: keys('VIEW'), label: L.hintRespawn },

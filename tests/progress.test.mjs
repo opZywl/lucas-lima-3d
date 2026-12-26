@@ -4,6 +4,7 @@ import test from 'node:test'
 import { Board } from '../src/progress/board.ts'
 import { goals, groups } from '../src/progress/catalogue.ts'
 import { Driving } from '../src/progress/driving.ts'
+import { Voyage } from '../src/progress/voyage.ts'
 import { feed } from '../src/progress/feed.ts'
 import { Ledger } from '../src/progress/ledger.ts'
 import { PlaceBook, heading } from '../src/progress/places.ts'
@@ -35,7 +36,7 @@ class Bus {
 }
 
 test('the catalogue is complete, bilingual and dry', () => {
-  assert.ok(goals.length >= 60 && goals.length <= 80, String(goals.length))
+  assert.ok(goals.length >= 60 && goals.length <= 100, String(goals.length))
   assert.equal(new Set(goals.map((goal) => goal.id)).size, goals.length)
   const ids = new Set(groups.map((group) => group.id))
   for (const goal of goals) {
@@ -201,4 +202,29 @@ test('rewards follow the groups, can be worn and go away with a reset', () => {
   wardrobe.review()
   assert.equal(wardrobe.worn.paint, 'factory')
   for (const reward of rewards) if (reward.group && reward.group !== 'total') assert.ok(reward.need <= goals.filter((goal) => goal.group === reward.group).length, reward.id)
+})
+
+test('sailing counts metres, the waterfall, the whole river and a lap around the island', () => {
+  const { ledger } = make({})
+  const voyage = new Voyage(ledger, layout.river)
+  const sail = (x, z, afloat = true) => {
+    for (let i = 0; i < 16; i++) voyage.update(1 / 60, { position: { x, y: 0, z }, afloat })
+  }
+  for (let i = 40; i < layout.river.length; i += 3) sail(layout.river[i][0], layout.river[i][2])
+  assert.equal(ledger.value('splash'), 1)
+  assert.equal(ledger.value('barrel'), 1)
+  assert.equal(ledger.value('descent'), 0)
+  assert.ok(ledger.value('sail') > 0.6 && ledger.value('sail') < 0.9, String(ledger.value('sail')))
+  for (let i = 0; i < 30; i++) sail(0, 0, false)
+  for (let i = 4; i < layout.river.length; i += 3) sail(layout.river[i][0], layout.river[i][2], i % 12 > 2)
+  assert.equal(ledger.value('descent'), 1)
+  const ring = (from, to) => {
+    for (let a = from; a < to; a += 0.05) sail(Math.cos(a) * 470, Math.sin(a) * 470)
+  }
+  ring(0, 5)
+  for (let i = 0; i < 40; i++) sail(20, 330, false)
+  ring(5, 7)
+  assert.equal(ledger.value('around'), 0)
+  ring(7, 13.4)
+  assert.equal(ledger.value('around'), 1)
 })

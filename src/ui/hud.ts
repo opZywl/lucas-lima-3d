@@ -1,5 +1,5 @@
 import './styles/hud.css'
-import { controls, hints, stuckHint, tricks, type Hint } from '../input/guide'
+import { controls, hints, sailing, stuckHint, tricks, type Hint } from '../input/guide'
 import type { Device } from '../input/mapping'
 import type { BiomeId, CarState, Prompt, Text } from '../types'
 import { amount } from './amounts'
@@ -62,7 +62,8 @@ export class Hud {
   #hintTime = HINT_SECONDS
   #hintMoved = 0
   #tricksIn = TRICKS_AFTER
-  #tricking = false
+  #lesson = hints
+  #sailed = false
   #stuck = 0
   #stuckShown = 0
   #lap = h('div', { class: 'lap frame', hidden: true })
@@ -216,7 +217,7 @@ export class Hud {
 
   showHints() {
     this.#hintTime = HINT_SECONDS
-    this.#tricking = false
+    this.#lesson = hints
     this.#writeHints()
   }
 
@@ -243,11 +244,12 @@ export class Hud {
     } else if (this.#tricksIn > 0 && kmh > 20) {
       this.#tricksIn -= dt
       if (this.#tricksIn <= 0) {
-        this.#tricking = true
-        this.#hintTime = TRICK_SECONDS
-        this.#hintMoved = 0
-        this.#writeHints()
+        this.#teach(tricks)
       }
+    }
+    if (car.afloat && !this.#sailed) {
+      this.#sailed = true
+      this.#teach(sailing)
     }
     this.#watch(dt, kmh, car)
     if (this.#lapHold > 0) {
@@ -256,8 +258,15 @@ export class Hud {
     }
   }
 
+  #teach(lesson: typeof hints) {
+    this.#lesson = lesson
+    this.#hintTime = TRICK_SECONDS
+    this.#hintMoved = 0
+    this.#writeHints()
+  }
+
   #watch(dt: number, kmh: number, car: CarState) {
-    this.#stuck = kmh < 4 && car.throttle + car.brake > 0.5 ? this.#stuck + dt : 0
+    this.#stuck = kmh < 4 && car.throttle > 0.5 ? this.#stuck + dt : 0
     if (this.#stuck > STUCK_SECONDS && this.#stuckShown <= 0) {
       this.#stuckShown = STUCK_SHOWS
       this.#writeHints()
@@ -285,10 +294,10 @@ export class Hud {
   #writeHints() {
     const { t } = this.#locale
     const stuck = this.#stuckShown > 0
-    const show = !this.#shown && (stuck || (this.#hintTime > 0 && this.#device !== 'touch'))
+    const show = !this.#shown && (stuck || (this.#hintTime > 0 && (this.#device !== 'touch' || this.#lesson === sailing)))
     this.#hints.hidden = !show
     if (!show) return
-    const list: Hint[] = stuck ? [stuckHint[this.#device]] : (this.#tricking ? tricks : hints)[this.#device]
+    const list: Hint[] = stuck ? [stuckHint[this.#device]] : this.#lesson[this.#device]
     this.#hints.replaceChildren(...list.map(({ keys, label }) => h('li', null, h('span', { class: 'keys' }, ...keys.map((glyph) => drawGlyph(glyph, t))), h('span', { text: t(label) }))))
   }
 

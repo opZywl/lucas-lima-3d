@@ -108,8 +108,10 @@ export const goals: Goal[] = [
   goal('winter', 'coldshot', 'coldshot', 1, ['COLD SHOT.', 'Score a goal on the frozen lake.'], ['GOL GELADO.', 'Faça um gol no lago congelado.'], { icon: 'ball' }),
   goal('winter', 'winterAll', 'places:natal', 8, ['KNOWS EVERY CHIMNEY.', 'Find every place in the snow.'], ['CONHECE CADA CHAMINÉ.', 'Ache todos os lugares da neve.'], { icon: 'pin' }),
 
-  goal('beach', 'splash', 'splash', 1, ['NOT A BOAT.', 'Take the car into the water.'], ['NÃO É BARCO.', 'Entre na água com o carro.'], { icon: 'wave' }),
+  goal('beach', 'splash', 'splash', 1, ['NOW IT IS A BOAT.', 'Drive into deep water.'], ['AGORA É BARCO.', 'Entre com o carro na água funda.'], { icon: 'wave' }),
   goal('beach', 'swim', 'swim', 30, ['FREESTYLE.', 'Spend 30 seconds in the water.'], ['NADO LIVRE.', 'Some 30 segundos dentro da água.'], { unit: 's', icon: 'wave' }),
+  goal('beach', 'sail', 'sail', 3, ['CAPTAIN.', 'Sail 3 km.'], ['CAPITÃO.', 'Navegue 3 km.'], { unit: 'km', icon: 'wave' }),
+  goal('beach', 'around', 'around', 1, ['AROUND THE WORLD.', 'Sail all the way around the island.'], ['VOLTA AO MUNDO.', 'Dê a volta na ilha inteira pela água.'], { icon: 'globe' }),
   goal('beach', 'sand', 'sand', 1, ['SAND IN EVERYTHING.', 'Drive 1 km on the sand.'], ['AREIA ATÉ NO BOLSO.', 'Dirija 1 km na areia.'], { unit: 'km' }),
   goal('beach', 'pier', 'at:pier', 1, ['END OF THE ROAD.', 'Drive to the tip of the pier.'], ['FIM DA LINHA.', 'Vá até a ponta do píer.'], { icon: 'pin' }),
   goal('beach', 'lighthouse', 'at:lighthouse', 1, ['SOMEONE LEFT IT ON.', 'Reach the lighthouse.'], ['ESQUECERAM ACESO.', 'Chegue ao farol.'], { icon: 'pin' }),
@@ -119,6 +121,8 @@ export const goals: Goal[] = [
   goal('peaks', 'freefly', 'freefly', 1, ['STEP ASIDE.', 'Jump off the ramp at the summit.'], ['DÁ LICENÇA.', 'Salte da rampa do topo.'], { icon: 'boost' }),
   goal('peaks', 'waterfall', 'at:waterfall', 1, ['COLD SHOWER.', 'Get close to the waterfall.'], ['BANHO FRIO.', 'Chegue perto da cachoeira.'], { icon: 'wave' }),
   goal('peaks', 'ford', 'ford', 1, ['WET SHORTCUT.', 'Put the wheels in the highland river.'], ['ATALHO MOLHADO.', 'Ponha as rodas no rio da serra.'], { icon: 'wave' }),
+  goal('peaks', 'barrel', 'barrel', 1, ['NO BARREL NEEDED.', 'Go over the waterfall as a boat.'], ['NEM PRECISOU DE BARRIL.', 'Desça a cachoeira de barco.'], { icon: 'wave' }),
+  goal('peaks', 'descent', 'descent', 1, ['DOWNSTREAM.', 'Ride the river from the snow to the sea.'], ['RIO ABAIXO.', 'Desça o rio da neve até o mar.'], { icon: 'wave' }),
   goal('peaks', 'mud', 'mud', 100, ['I WILL WASH IT LATER.', 'Drive 100 metres in the mud.'], ['DEPOIS EU LAVO.', 'Ande 100 metros na lama.'], { unit: 'm' }),
   goal('peaks', 'peaksAll', 'places:serra', 8, ['BOOTS WORN OUT.', 'Find every place in the highlands.'], ['SOLA GASTA.', 'Ache todos os lugares da serra.'], { icon: 'pin' }),
 
