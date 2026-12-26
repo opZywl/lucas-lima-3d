@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraViewMatrix, cos, cross, faceDirection, float, length, mix, normalize, positionLocal, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
-import { LeafMaterial, glowColor } from '../vegetation/light'
+import { LeafMaterial, duskShare, glowColor } from '../vegetation/light'
 import { moving, now, past, staged, uBreeze, uCalm, uFlap, uFlapBefore, type Air } from './air'
 import { draft, shoved } from './shove'
 
@@ -159,6 +159,7 @@ export class Flags {
     material.alphaTest = 0.5
     material.normalNode = (Fn as any)(() => {
       glowColor.assign(dyed.mul(dyed.add(0.25)).mul(1.15).mul(surface.y.mul(-0.6).add(1)))
+      duskShare.assign(0)
       const face = normalize(lean).toVar()
       return normalize((cameraViewMatrix as any).mul(vec4(face, 0)).xyz).mul(faceDirection)
     })()

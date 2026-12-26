@@ -1,272 +1,359 @@
 import math
 import numpy as np
-from vegetation_mesh import LAYOUT, UP, Plant, bezier, normal, polar, rotate
-from vegetation_trees import GOLDEN, along, atlas_rect
+from vegetation_mesh import GOLDEN, UP, Plant, across, bezier, normal, polar, rotate, step
 
 
-def inner_rect(name, x0, y0, x1, y1):
-    r = LAYOUT[name]['rect']
-    return (r[0] + (r[2] - r[0]) * x0, r[1] + (r[3] - r[1]) * y0, r[0] + (r[2] - r[0]) * x1, r[1] + (r[3] - r[1]) * y1, False)
+class Crown:
+    def __init__(self, puffs, center, radii):
+        self.puffs = [(np.asarray(c, float), np.asarray(r, float), dice) for c, r, dice in puffs]
+        self.center, self.radii = np.asarray(center, float), np.asarray(radii, float)
+
+    def lit(self, j, soft=0.34):
+        center, radii, _ = self.puffs[j]
+
+        def light(P):
+            own = normal((P - center) / radii)
+            whole = normal((P - self.center) / self.radii)
+            N = normal(own * (1 - soft) + whole * soft + UP * 0.1)
+            gap = np.full(len(P), 9.0)
+            for k, (c, r, _) in enumerate(self.puffs):
+                if k != j:
+                    gap = np.minimum(gap, np.linalg.norm((P - c) / r, axis=1))
+            ao = (0.34 + 0.66 * step(0.72, 1.3, gap)) * (0.62 + 0.38 * step(-0.95, 0.35, own[:, 1]))
+            return N, ao
+
+        return light
+
+    def buried(self, p, j, deep=0.74):
+        return any(np.linalg.norm((p - c) / r) < deep for k, (c, r, _) in enumerate(self.puffs) if k != j)
+
+    def dress(self, plant, lod, cells, cards, size, hue='leaf', core=0.74, extra=None, floor=0.0, flat=1.0):
+        rng = plant.rng
+        for j, (center, radii, dice) in enumerate(self.puffs):
+            lit = self.lit(j)
+            wide = float(radii.mean())
+            deep = lambda P: (lit(P)[0], lit(P)[1] * 0.72)
+            plant.ball(center, radii * core, 1 if lod == 0 else 0, deep, 'deep', dice, 0.1, 0.05)
+            scales = (round(cards * 0.42), max(6, round(cards * 0.19)), 6)[lod]
+            fins = (round(cards * 0.3), max(3, round(cards * 0.08)), 0)[lod]
+            grow = (1.0, 1.56, 2.05)[lod]
+            for i in range(scales + fins):
+                fin = i >= scales
+                k, count = (i - scales, fins) if fin else (i, scales)
+                y = 1 - 2 * (k + 0.5) / count
+                r = math.sqrt(1 - y * y)
+                a = k * GOLDEN + dice * 6 + (1.3 if fin else 0)
+                u = normal(np.array([math.cos(a) * r, y * flat, math.sin(a) * r]) + rng.normal(0, 0.16 if fin else 0.07, 3))
+                p = center + u * radii * (rng.uniform(0.88, 1.0) if lod == 0 else 0.88)
+                if self.buried(p, j) or p[1] < floor:
+                    continue
+                spin = rng.uniform(0, 6.28)
+                side = across(u)
+                around = side * math.cos(spin) + np.cross(u, side) * math.sin(spin)
+                if fin:
+                    direction, face = u * 0.9 + around * rng.uniform(0, 0.45), np.cross(u, around)
+                    p = p + u * wide * 0.06
+                else:
+                    face = normal(u + around * rng.uniform(0.05, 0.34))
+                    direction = np.cross(face, across(face)) * math.cos(spin) + across(face) * math.sin(spin)
+                chosen = cells[int(rng.random() * len(cells))]
+                plant.card(chosen, p, direction, face, size * wide * grow * rng.uniform(0.92, 1.16), lit, hue, dice, (0.45, 1.0))
+            if extra:
+                cell, some, big, tone = extra
+                some = max(3, round(some * (1 if lod == 0 else 0.45)))
+                for i in range(some):
+                    y = 0.96 - 1.1 * (i + 0.5) / some
+                    r = math.sqrt(max(0, 1 - y * y))
+                    a = i * GOLDEN + dice * 9 + 1.1
+                    u = np.array([math.cos(a) * r, y, math.sin(a) * r])
+                    p = center + u * radii * 1.04
+                    if self.buried(p, j, 0.9):
+                        continue
+                    face = normal(u + rng.normal(0, 0.22, 3))
+                    plant.card(cell, p, across(face), face, big * wide * (1 if lod == 0 else 1.5) * rng.uniform(0.85, 1.15), lit, tone, dice, (0.6, 1.0))
+
+
+def trunk_path(rng, height, lean, bend, steps, start=-0.4):
+    y = np.linspace(start, height, steps)
+    t = np.clip(y / height, 0, 1)
+    a, b = rng.uniform(0, 6.28, 2)
+    return np.stack([lean[0] * t ** 1.5 + bend * np.sin(t * 4.2 + a) * t, y, lean[1] * t ** 1.5 + bend * np.sin(t * 3.7 + b) * t], 1)
+
+
+def along(path, y):
+    return np.array([np.interp(y, path[:, 1], path[:, 0]), y, np.interp(y, path[:, 1], path[:, 2])])
+
+
+class Leafy:
+    def __init__(self, seed, height, reach, fork, puffs, cells, size=0.96, cards=54, thick=0.36, flat=0.8, swell=0.5, bark=('bark', 'bark'), extra=None, lean=0.5, droop=0.0):
+        self.seed, self.height, self.reach, self.fork, self.cells, self.size, self.cards, self.thick, self.bark, self.extra = seed, height, reach, fork, cells, size, cards, thick, bark, extra
+        rng = np.random.default_rng(seed)
+        self.path = trunk_path(rng, fork, rng.uniform(-lean, lean, 2), 0.12, 6)
+        top = self.path[-1]
+        half = (height - fork) * 0.5
+        center = np.array([top[0], fork + half * 1.02, top[2]])
+        radii = np.array([reach, half, reach])
+        made = []
+        ring = puffs - 1
+        for i in range(ring):
+            a = 2 * math.pi * i / ring + rng.normal(0, 0.12) + 0.5
+            level = (-0.34 if i % 2 else 0.06) - droop + rng.normal(0, 0.06)
+            r = reach * swell * rng.uniform(0.88, 1.08)
+            away = reach - r * 0.98
+            made.append((center + np.array([math.cos(a) * away, level * half, math.sin(a) * away]), np.array([r, r * flat, r]), rng.random()))
+        r = reach * swell * 1.22
+        made.append((center + np.array([0, half - r * flat * 1.0, 0]), np.array([r, r * flat, r]), rng.random()))
+        self.crown = Crown(made, center - UP * half * 0.3, radii * np.array([1, 1.15, 1]))
+
+    def build(self, lod):
+        plant = Plant(self.seed + 1)
+        sides = (8, 5, 3)[lod]
+        cell, hue = self.bark
+        path = self.path if lod == 0 else self.path[[0, 2, 5]] if lod == 1 else self.path[[0, 5]]
+        t = np.linspace(0, 1, len(path))
+        plant.tube(path, self.thick * (1 - 0.34 * t), sides, cell, hue, ao=(1, 0.72), flare=0.55 if lod == 0 else 0.3)
+        top = self.path[-1]
+        if lod < 2:
+            for center, radii, dice in self.crown.puffs:
+                gap = np.linalg.norm(center - top)
+                line = bezier(top - UP * 0.5, top + UP * gap * 0.3, center - UP * gap * 0.3, center, np.linspace(0, 1, 5 if lod == 0 else 3))
+                plant.tube(line, np.linspace(self.thick * 0.5, self.thick * 0.2, len(line)), 5 if lod == 0 else 3, cell, hue, dice, 0.05, (0.7, 0.4))
+        self.crown.dress(plant, lod, self.cells, self.cards, self.size, extra=self.extra, floor=self.fork * 0.55)
+        return plant
+
+
+class Fir:
+    def __init__(self, seed, height, reach, tiers, base=1.1, boughs=11, thick=0.2, lean=0.25, slim=0.92):
+        self.seed, self.height, self.reach, self.tiers, self.base, self.boughs, self.thick, self.slim = seed, height, reach, tiers, base, boughs, thick, slim
+        rng = np.random.default_rng(seed)
+        self.path = trunk_path(rng, height * 0.94, rng.uniform(-lean, lean, 2), 0.04, 9)
+
+    def build(self, lod):
+        plant = Plant(self.seed + 1)
+        rng = plant.rng
+        H, path = self.height, self.path
+        show = path[[0, 1, 3]] if lod == 0 else path[[0, 2]]
+        plant.tube(show, self.thick * (1.15 - 0.5 * np.linspace(0, 1, len(show))), (7, 4, 3)[lod], 'bark', 'bark', ao=(1, 0.4), flare=0.5)
+        tiers = self.tiers if lod < 2 else max(3, round(self.tiers * 0.7))
+        span = (H - self.base) / (tiers * 0.86)
+        for i in range(tiers):
+            t = i / tiers
+            low = self.base + (H - self.base) * t * 0.93
+            reach = self.reach * (1 - t) ** self.slim * (0.94 + 0.12 * rng.random()) + 0.12
+            top = min(H, low + span * 1.5)
+            center = along(path, low)
+            phase = rng.random()
+            turn = rng.uniform(0, 6.28)
+            if lod == 2:
+                plant.skirt(center, top, low - reach * 0.12, reach, 7, 'leaf', phase, 0.26, (0.72, 0.92), turn, 0.3)
+                continue
+            last = i == tiers - 1
+            crest = along(path, min(H * 0.985, low + span * (0.62 if last else 1.02)))
+            plant.skirt(center, crest[1] - span * 0.06, low + span * 0.2, reach * 0.58, 5 if lod else 7, 'deep', phase, 0.1, (0.24, 0.36), turn, 0.15)
+            count = max(5, round(self.boughs * (0.6 + 0.4 * (1 - t)) * (1 if lod == 0 else 0.6)))
+            for k in range(count):
+                a = turn + 2 * math.pi * k / count + rng.normal(0, 0.05)
+                far = reach * rng.uniform(0.92, 1.1)
+                fall = crest[1] - low + reach * 0.1
+                slope = math.atan2(fall, far)
+                length = math.hypot(fall, far) * 1.06
+                wide = 2 * math.pi * reach / count * (1.9 if lod == 0 else 1.8)
+                bend = 0.62 if lod == 0 else 0.5
+                plant.strip('bough_a' if (k + i) % 2 else 'bough_b', crest - UP * (0.05 * (k % 2)) * span, polar(a, bend * 0.5 - slope), UP, length, min(wide, length * 0.8), 3 if lod == 0 else 2, 0.3, bend, 0.0, 'leaf', phase, (0.05, 0.9), (0.42, 1.0), 3 if lod == 0 else 2, None, 0.4, 0.35)
+        tip = along(path, H * 0.94)
+        if lod < 2:
+            plant.skirt(tip, H + 0.35 * self.thick * 5, H * 0.94 - 0.25, 0.3 * self.reach ** 0.5, 5, 'leaf', 0.5, 0.35, (1, 0.8), 0.4, 0.5)
+        return plant
+
+
+class Araucaria:
+    def __init__(self, seed, height, reach, whorls, thick=0.4, pom=1.3):
+        self.seed, self.height, self.reach, self.thick = seed, height, reach, thick
+        rng = np.random.default_rng(seed)
+        self.path = trunk_path(rng, height * 0.94, rng.uniform(-0.4, 0.4, 2), 0.08, 9)
+        self.arms, poms = [], []
+        for level, count, share in whorls:
+            turn = rng.uniform(0, 6.28)
+            for i in range(count):
+                a = turn + 2 * math.pi * i / count + rng.normal(0, 0.1)
+                length = reach * share * rng.uniform(0.9, 1.06)
+                y = height * level + rng.normal(0, 0.12)
+                root = along(self.path, y)
+                out = polar(a)
+                tip = root + out * length + UP * length * rng.uniform(0.3, 0.44)
+                self.arms.append((root, root + out * length * 0.45 - UP * length * 0.06, root + out * length * 0.95 + UP * length * 0.02, tip))
+                size = pom * (0.72 + 0.4 * share) * rng.uniform(0.92, 1.1)
+                poms.append((tip + UP * size * 0.16, np.array([size, size * 0.5, size]), rng.random()))
+        top = along(self.path, height * 0.94)
+        poms.append((top + UP * pom * 0.1, np.array([pom * 1.2, pom * 0.66, pom * 1.2]), rng.random()))
+        self.crown = Crown(poms, np.array([top[0], height * 0.72, top[2]]), np.array([reach, height * 0.32, reach]))
+
+    def build(self, lod):
+        plant = Plant(self.seed + 1)
+        path = self.path if lod == 0 else self.path[[0, 3, 6, 8]] if lod == 1 else self.path[[0, 8]]
+        t = np.linspace(0, 1, len(path))
+        plant.tube(path, self.thick * (1 - 0.45 * t), (8, 5, 3)[lod], 'bark', 'pine', ao=(1, 0.8), flare=0.45)
+        if lod < 2:
+            for i, arm in enumerate(self.arms):
+                line = bezier(*arm, np.linspace(0, 1, 6 if lod == 0 else 4))
+                plant.tube(line, np.linspace(self.thick * 0.36, self.thick * 0.17, len(line)), 5 if lod == 0 else 3, 'bark', 'pine', self.crown.puffs[i][2], 0.05, (0.75, 0.5))
+        self.crown.dress(plant, lod, ('needles',), 32, 1.24, core=0.62)
+        return plant
+
+
+class Birch(Leafy):
+    def __init__(self, seed, height, reach):
+        self.seed, self.height, self.reach = seed, height, reach
+        rng = np.random.default_rng(seed)
+        self.path = trunk_path(rng, height * 0.93, rng.uniform(-0.5, 0.5, 2), 0.16, 9)
+        self.arms, puffs = [], []
+        for i in range(7):
+            y = height * (0.36 + 0.083 * i)
+            a = i * GOLDEN + 0.4
+            length = reach * (1.05 - 0.08 * i) * rng.uniform(0.9, 1.08)
+            root, out = along(self.path, y), polar(a)
+            tip = root + out * length * 0.82 + UP * length * 0.78
+            self.arms.append((root, root + out * length * 0.45 + UP * length * 0.1, root + out * length * 0.78 + UP * length * 0.4, tip))
+            size = (1.02 - 0.05 * i) * rng.uniform(0.9, 1.12)
+            puffs.append((tip, np.array([size, size * 0.82, size]), rng.random()))
+        top = self.path[-1]
+        puffs.append((top + UP * 0.1, np.array([0.95, 0.95, 0.95]), rng.random()))
+        self.crown = Crown(puffs, np.array([0, height * 0.66, 0]), np.array([reach, height * 0.34, reach]))
+
+    def build(self, lod):
+        plant = Plant(self.seed + 1)
+        path = self.path if lod == 0 else self.path[[0, 3, 6, 8]] if lod == 1 else self.path[[0, 8]]
+        plant.tube(path, 0.24 * (1 - 0.72 * np.linspace(0, 1, len(path))), (8, 5, 3)[lod], 'birch', 'pale', ao=(1, 0.9), flare=0.4)
+        if lod < 2:
+            for i, arm in enumerate(self.arms):
+                line = bezier(*arm, np.linspace(0, 1, 5 if lod == 0 else 3))
+                plant.tube(line, np.linspace(0.095, 0.04, len(line)), 5 if lod == 0 else 3, 'birch', 'pale', self.crown.puffs[i][2], 0.05, (0.95, 0.7))
+        self.crown.dress(plant, lod, ('clump_b', 'clump_c'), 44, 1.04)
+        return plant
 
 
 class Palm:
-    def __init__(self, seed, H, lean, fronds=25, L=4.5, coconuts=8, thick=0.135, bend=0.4):
-        self.seed, self.H, self.L, self.thick, self.coconuts = seed, H, L, thick, coconuts
+    def __init__(self, seed, height, lean, fronds=13, length=4.6, bend=0.4, thick=0.24):
+        self.seed, self.height, self.length, self.thick = seed, height, length, thick
         rng = np.random.default_rng(seed)
         yaw = rng.uniform(0, 6.28)
-        out = polar(yaw)
-        side = polar(yaw + math.pi / 2)
-        a = np.array([0, -0.35, 0]) - out * 0.12
-        self.path = bezier(a, out * lean * bend + UP * H * 0.3, out * lean * 0.92 + side * lean * 0.12 + UP * H * 0.66, out * lean + side * lean * 0.18 + UP * H, np.linspace(0, 1, 17))
+        out, side = polar(yaw), polar(yaw + math.pi / 2)
+        self.path = bezier(-UP * 0.4 - out * 0.1, out * lean * bend + UP * height * 0.3, out * lean * 0.92 + side * lean * 0.12 + UP * height * 0.66, out * lean + side * lean * 0.18 + UP * height, np.linspace(0, 1, 11))
         self.top = self.path[-1]
-        self.tilt = normal(self.path[-1] - self.path[-3])
-        self.fronds = []
-        for i in range(fronds):
-            age = (i + 0.5) / fronds
-            self.fronds.append((i * GOLDEN + rng.normal(0, 0.16), age, L * (0.66 + 0.42 * math.sin(math.pi * min(1, 0.18 + age * 0.72))) * rng.uniform(0.92, 1.07), rng.random()))
-
-    def frond(self, plant, yaw, age, L, dice, lod):
-        rng = plant.rng
-        out = polar(yaw)
-        pitch = 1.36 - 1.72 * age ** 0.92 + rng.normal(0, 0.06)
-        droop = 0.62 + 0.62 * math.sin(math.pi * min(1, 0.25 + age * 0.75)) + rng.normal(0, 0.08)
-        stations = 9 if lod == 0 else 5
-        across = np.cross(out, UP)
-        sway = rng.normal(0, 0.1)
-        pts, tans = [self.top + self.tilt * 0.05 + out * 0.1], []
-        angle = pitch
-        for i in range(stations):
-            s = i / (stations - 1)
-            angle = pitch - droop * s ** 1.35
-            d = out * math.cos(angle) + UP * math.sin(angle) + across * sway * s
-            tans.append(normal(d))
-            if i < stations - 1:
-                pts.append(pts[-1] + tans[-1] * L / (stations - 1))
-        pts, tans = np.array(pts), np.array(tans)
-        name = 'palm_a' if age < 0.8 or dice > 0.6 else 'palm_b'
-        rib = inner_rect('banana_a', 0.492, 0.35, 0.512, 0.9)
-        r = np.linspace(0.034, 0.005, stations)
-        if lod == 0:
-            plant.tube(pts, r, 3, None, part=plant.leaf, rect=rib, phase=dice)
-        else:
-            plant.tube(pts[[0, 2, 4]], r[[0, 2, 4]] * 1.2, 3, None, part=plant.leaf, rect=rib, phase=dice)
-        at = lambda s: (np.array([np.interp(s, np.linspace(0, 1, stations), pts[:, k]) for k in range(3)]), normal(np.array([np.interp(s, np.linspace(0, 1, stations), tans[:, k]) for k in range(3)])))
-        groups = 13 if lod == 0 else 6
-        x0, y0, x1, y1 = LAYOUT[name]['rect']
-        rise = 0.42 - 1.15 * age
-        for flank in (-1, 1):
-            for g in range(groups):
-                sa, sb = 0.17 + 0.83 * g / groups, 0.17 + 0.83 * (g + 1.12) / groups
-                sb = min(sb, 1.0)
-                mid = (sa + sb) / 2
-                pa, ta = at(sa)
-                pb, tb = at(sb)
-                length = 0.92 * (0.42 + 0.58 * math.sin(math.pi * min(1, 0.2 + mid * 0.72))) * (1 - 0.35 * max(0, mid - 0.7) / 0.3) * rng.uniform(0.9, 1.08)
-                sweep = 0.5 + 0.62 * mid ** 2
-                window = min(0.94, (sb - sa) * L / LAYOUT[name]['size'][0])
-                off = rng.uniform(0, max(0.0, 1 - window))
-                ua, ub = x0 + (x1 - x0) * off, x0 + (x1 - x0) * (off + window)
-                lift = rise + rng.normal(0, 0.14) + 0.25 * (1 - mid)
-                sag = 0.55 + 0.75 * age + rng.normal(0, 0.14)
-                base = plant.leaf.count
-                P, N, UV, C = [], [], [], []
-                rows = 3 if lod == 0 else 2
-                for p, t, u in ((pa, ta, ua), (pb, tb, ub)):
-                    side = normal(np.cross(t, UP)) * flank
-                    up = np.cross(side, t) * flank
-                    up = up if up[1] > 0 else -up
-                    q = p
-                    for k in range(rows):
-                        v = k / (rows - 1)
-                        if k:
-                            e = lift - sag * (k - 0.35) / (rows - 1)
-                            d = normal(side * math.cos(sweep) * math.cos(e) + t * math.sin(sweep) + up * math.sin(e))
-                            q = q + d * length / (rows - 1)
-                        P.append(q)
-                        N.append(normal(up + side * 0.35 * v))
-                        UV.append((u, y1 - (y1 - y0) * (0.006 + 0.99 * v)))
-                        C.append((dice, 0.15 + 0.35 * mid + 0.5 * v, 0))
-                I = []
-                for k in range(rows - 1):
-                    a, b, c, d_ = k, k + 1, rows + k, rows + k + 1
-                    I += [(a, c, b), (b, c, d_)]
-                plant.leaf.add(P, N, UV, C, I)
+        self.fronds = [(i * GOLDEN + rng.normal(0, 0.12), (i + 0.5) / fronds, rng.random()) for i in range(fronds)]
 
     def build(self, lod):
         plant = Plant(self.seed + 1)
         rng = plant.rng
-        n = len(self.path)
-        t = np.linspace(0, 1, n)
-        radii = self.thick * (1 - 0.34 * t)
-        flare = 0.95 * np.exp(-np.clip(self.path[:, 1] + 0.05, 0, None) / 0.3)
-        if lod == 0:
-            plant.tube(self.path, radii, 9, 'palm', tile=0.85, flare=flare, roots=9)
-            top = self.path[-1]
-            plant.tube([top - self.tilt * 0.45, top - self.tilt * 0.05, top + self.tilt * 0.4], [self.thick * 0.72, self.thick * 1.12, 0.05], 7, None, part=plant.leaf, rect=inner_rect('fibre', 0.02, 0.02, 0.98, 0.98))
-        else:
-            sub = [0, 5, 10, 16]
-            plant.tube(self.path[sub], radii[sub] * 1.1, 4, None, part=plant.leaf, rect=atlas_rect('strip_palm', True), lit=0.66)
-        for yaw, age, L, dice in self.fronds:
-            if lod == 1 and dice < 0.12:
+        path = self.path if lod == 0 else self.path[[0, 3, 6, 10]] if lod == 1 else self.path[[0, 5, 10]]
+        t = np.linspace(0, 1, len(path))
+        plant.tube(path, self.thick * (1 - 0.36 * t), (8, 5, 3)[lod], 'rings', 'palm', ao=(1, 0.8), flare=0.7, roots=7)
+        crest = self.top + normal(self.path[-1] - self.path[-2]) * 0.12
+        for i, (yaw, age, dice) in enumerate(self.fronds):
+            if lod == 1 and i % 4 == 3 or lod == 2 and i % 3 == 2:
                 continue
-            self.frond(plant, yaw, age, L, dice, lod)
-        for i in range(self.coconuts if lod == 0 else 3):
-            a = i * 2.2 + rng.normal(0, 0.3)
-            c = self.top + polar(a) * rng.uniform(0.2, 0.32) - UP * rng.uniform(0.08, 0.34)
-            self.coconut(plant, c, 0.125 * rng.uniform(0.85, 1.1) * (1 if lod == 0 else 1.5), 6 if lod == 0 else 4, 4 if lod == 0 else 2)
-        return plant
-
-    def coconut(self, plant, center, radius, seg, rings):
-        x0, y0, x1, y1, _ = inner_rect('coconut', 0.04, 0.04, 0.96, 0.96)
-        P, N, UV, C, I = [], [], [], [], []
-        for i in range(rings + 1):
-            v = i / rings
-            for k in range(seg + 1):
-                a = 2 * math.pi * k / seg
-                d = np.array([math.sin(math.pi * v) * math.cos(a), math.cos(math.pi * v) * 1.22, math.sin(math.pi * v) * math.sin(a)])
-                P.append(center + d * radius)
-                N.append(normal(d))
-                UV.append((x0 + (x1 - x0) * k / seg, y0 + (y1 - y0) * v))
-                C.append((0.5, 0.05, 0))
-        for i in range(rings):
-            for k in range(seg):
-                a, b = i * (seg + 1) + k, (i + 1) * (seg + 1) + k
-                if i:
-                    I.append((a, a + 1, b))
-                if i < rings - 1:
-                    I.append((b, a + 1, b + 1))
-        plant.leaf.add(P, N, UV, C, I)
-
-    def normals(self, P, N, bent):
-        out = normal(P - (self.top - UP * 1.6))
-        return normal(N * 0.75 + out * 0.35 + bent * 0.4 + UP * 0.15)
-
-
-class Banana:
-    def __init__(self, seed, H=3.4):
-        self.seed, self.H = seed, H
-        rng = np.random.default_rng(seed)
-        self.leaves = [(i * GOLDEN + rng.normal(0, 0.25), (i + 0.5) / 10, rng.random()) for i in range(10)]
-        self.top = np.array([rng.normal(0, 0.06), 1.75, rng.normal(0, 0.06)])
-
-    def build(self, lod):
-        plant = Plant(self.seed + 1)
-        rng = plant.rng
-        rib = inner_rect('banana_a', 0.485, 0.55, 0.52, 0.98)
-        path = np.array([[0, -0.2, 0], [0.0, 0.5, 0.0], self.top * np.array([0.7, 0.68, 0.7]), self.top])
-        plant.tube(path, [0.14, 0.12, 0.095, 0.06], 7 if lod == 0 else 4, None, part=plant.leaf, rect=rib)
-        for yaw, age, dice in self.leaves:
+            pitch = 1.12 - 1.24 * age ** 0.9 + rng.normal(0, 0.05)
+            length = self.length * (0.74 + 0.32 * math.sin(math.pi * min(1, 0.24 + age * 0.62))) * rng.uniform(0.95, 1.05)
             out = polar(yaw)
-            pitch = 1.38 - 1.05 * age
-            root = self.top - UP * 0.35 * age + out * 0.03
-            L = (1.55 + 0.75 * math.sin(math.pi * min(1, 0.3 + 0.6 * age))) * rng.uniform(0.9, 1.1)
-            plant.strip('banana_a' if dice < 0.55 else 'banana_b', root, polar(yaw, pitch), normal(UP - out * 0.2), L * 1.12, width=1.0, segs=6 if lod == 0 else 3, cols=3, fold=-0.36 + 0.5 * age, droop=1.25 + 0.75 * age, twist=rng.normal(0, 0.35), phase=dice, mirror=rng.random() < 0.5, flutter=(0.05, 0.9))
+            plant.strip('frond', crest + out * 0.08, polar(yaw, pitch), UP, length, length * (0.42 if lod == 0 else 0.46), (6, 3, 2)[lod], 0.5, 1.12 + 0.5 * age, 0, 'leaf', dice, (0.05, 1.0), (0.5, 1.0), 3 if lod < 2 else 2, None, 0.45, 0.5)
+        if lod < 2:
+            for i in range(5 if lod == 0 else 3):
+                a = i * 2.51 + 0.3
+                plant.ball(self.top + polar(a) * 0.3 - UP * (0.16 + 0.1 * (i % 2)), (0.21, 0.24, 0.21), 1 if lod == 0 else 0, None, 'coconut', 0.5, 0.05, ao=0.8)
+            plant.ball(self.top + UP * 0.02, (self.thick * 1.1, 0.34, self.thick * 1.1), 0, None, 'rib', 0.5, 0.05, ao=0.6)
         return plant
-
-    def normals(self, P, N, bent):
-        return normal(N * 0.9 + normal(P - self.top + UP) * 0.35 + UP * 0.2)
-
-
-class Agave:
-    def __init__(self, seed, size=0.95, leaves=30):
-        self.seed, self.H, self.leaves = seed, size, leaves
-
-    def build(self, lod):
-        plant = Plant(self.seed + 1)
-        rng = plant.rng
-        count = self.leaves if lod == 0 else 15
-        for i in range(count):
-            t = (i + 0.5) / count
-            yaw = i * GOLDEN
-            pitch = 1.42 - 1.24 * t ** 0.8 + rng.normal(0, 0.05)
-            L = self.H * (0.62 + 0.42 * math.sin(math.pi * (0.25 + 0.6 * t))) * rng.uniform(0.92, 1.06)
-            out = polar(yaw)
-            plant.strip('agave', out * 0.05 + UP * 0.03, polar(yaw, pitch), normal(UP - out * 0.3), L, width=0.92 if lod == 0 else 1.2, segs=4 if lod == 0 else 2, cols=3, fold=-0.62, droop=-0.18 + 0.3 * t, lift=0.12, phase=0.5, flutter=(0, 0.06))
-        return plant
-
-    def normals(self, P, N, bent):
-        return normal(N * 0.9 + bent * 0.4)
-
-
-class Fern:
-    def __init__(self, seed, L=0.95, fronds=26):
-        self.seed, self.H, self.L, self.fronds = seed, L * 0.75, L, fronds
-
-    def build(self, lod):
-        plant = Plant(self.seed + 1)
-        rng = plant.rng
-        for i in range(self.fronds):
-            t = (i + 0.5) / self.fronds
-            yaw, pitch = i * GOLDEN + rng.normal(0, 0.15), 1.32 - 0.92 * t + rng.normal(0, 0.06)
-            name = 'fern_a' if rng.random() < 0.5 else 'fern_b'
-            length, twist, phase, mirror = self.L * rng.uniform(0.74, 1.08), rng.normal(0, 0.3), rng.random(), rng.random() < 0.5
-            if lod and i % 4 == 3:
-                continue
-            out = polar(yaw)
-            plant.strip(name, out * 0.03, polar(yaw, pitch), normal(UP - out * 0.3), length, width=1.3 if lod == 0 else 1.65, segs=4 if lod == 0 else 3, cols=3, fold=0.42, droop=1.2 + 0.4 * t, twist=twist, phase=phase, mirror=mirror, flutter=(0.05, 0.9))
-        return plant
-
-    def normals(self, P, N, bent):
-        return normal(N * 0.6 + UP * 0.6 + normal(P + UP * 0.1) * 0.3)
-
-
-class Clump:
-    def __init__(self, seed, names, size, cards=7, spread=0.2, open_=0.28, droop=0.5, segs=3, width=1.0, thin=3):
-        self.seed, self.names, self.H, self.cards, self.spread, self.open, self.droop, self.segs, self.width, self.thin = seed, names, size, cards, spread, open_, droop, segs, width, thin
-
-    def build(self, lod):
-        plant = Plant(self.seed + 1)
-        rng = plant.rng
-        count = self.cards if lod == 0 else max(2, math.ceil(self.cards / 2.2))
-        for i in range(count):
-            yaw = i * GOLDEN + rng.normal(0, 0.2)
-            out = polar(yaw)
-            q = math.sqrt((i + 0.4) / count)
-            root = out * self.spread * q - UP * 0.03
-            lean = self.open * (0.35 + q) * rng.uniform(0.7, 1.25)
-            d = normal(UP * math.cos(lean) + out * math.sin(lean))
-            face = normal(np.cross(np.cross(d, out + rng.normal(0, 0.35, 3)), d))
-            plant.strip(self.names[i % len(self.names)], root, d, face, self.H * rng.uniform(0.86, 1.12), width=self.width * (1 if lod == 0 else 1.25), segs=self.segs if lod == 0 else 1, cols=2, droop=self.droop * rng.uniform(0.6, 1.3) if lod == 0 else 0, phase=rng.random(), mirror=rng.random() < 0.5, flutter=(0, 1.0))
-        return plant
-
-    def normals(self, P, N, bent):
-        return normal(UP * 0.95 + normal(P * np.array([1, 0.2, 1]) + UP * 0.02) * 0.35 + N * 0.12)
 
 
 class Bush:
-    def __init__(self, seed, names, H, R, cards=44, inner=20, width=1.0, arch=0.55, ragged=0.16):
-        self.seed, self.names, self.H, self.R, self.width, self.arch = seed, names, H, R, width, arch
+    def __init__(self, seed, puffs, cells, cards=30, size=1.05, extra=None):
+        self.seed, self.cells, self.cards, self.size, self.extra = seed, cells, cards, size, extra
         rng = np.random.default_rng(seed)
-        self.center = np.array([0, H * 0.3, 0])
-        self.radii = np.array([R, H * 0.72, R])
-        lobe = rng.uniform(0, 6.28, 3)
-        self.cards = []
-        for i in range(cards + inner):
-            deep = i >= cards
-            q = ((i % cards) + 0.5) / cards
-            y = -0.06 + 1.04 * q ** 1.25
-            r = math.sqrt(max(0.0, 1 - min(1, y * y)))
-            a = i * GOLDEN + rng.normal(0, 0.22)
-            uneven = 1 + ragged * (math.sin(a * 2 + lobe[0]) + 0.7 * math.sin(a * 3 + lobe[1] + y * 3))
-            surface = np.array([math.cos(a) * r * R * uneven, y * H * (0.9 + 0.1 * uneven), math.sin(a) * r * R * uneven]) * rng.uniform(0.86, 1.06) * (0.62 if deep else 1)
-            if deep:
-                surface = np.array([surface[0] * 0.78, H * rng.uniform(0.18, 0.62), surface[2] * 0.78])
-            root = np.array([surface[0], 0, surface[2]]) * rng.uniform(-0.25, 0.2) + UP * max(-0.03, surface[1] * rng.uniform(0.0, 0.3) * (0 if deep else 1))
-            self.cards.append((root, surface, rng.random(), rng.uniform(-0.75, 0.75), rng.uniform(0.9, 1.15)))
+        made = [(np.array([x, y, z]), np.array([r, r * 0.86, r]), rng.random()) for x, y, z, r in puffs]
+        self.height = max(c[1] + r[1] for c, r, _ in made)
+        reach = max(math.hypot(c[0], c[2]) + r[0] for c, r, _ in made)
+        self.crown = Crown(made, np.array([0, self.height * 0.25, 0]), np.array([reach, self.height * 0.8, reach]))
 
     def build(self, lod):
         plant = Plant(self.seed + 1)
-        for i, (root, surface, dice, roll, wide) in enumerate(self.cards):
-            if lod == 1 and i % 3:
-                continue
-            away = surface - root
-            length = np.linalg.norm(away)
-            d = normal(away + UP * length * self.arch * 0.35)
-            side = normal(np.cross(d, UP)) if abs(d[1]) < 0.96 else np.array([math.cos(i), 0, math.sin(i)])
-            face = rotate(np.cross(side, d), d, roll)
-            plant.strip(self.names[int(dice * len(self.names))], root, d, face, length * 1.06, width=self.width * wide * (1 if lod == 0 else 1.55), segs=2 if lod == 0 else 1, cols=3 if lod == 0 else 2, fold=0.34, droop=self.arch if lod == 0 else 0, phase=dice, mirror=dice * 53 % 1 > 0.5, flutter=(0.2, 1.0))
+        self.crown.dress(plant, lod, self.cells, self.cards, self.size, extra=self.extra, floor=0.02)
         return plant
 
-    def normals(self, P, N, bent):
-        out = normal((P - self.center * np.array([1, 0.4, 1])) / self.radii)
-        return normal(out * 0.85 + bent * 0.35 + UP * 0.3 + N * np.sign((N * out).sum(1, keepdims=True) + 1e-6) * 0.34)
+
+class Fountain:
+    def __init__(self, seed, cell, count, length, width, pitch=(1.4, 0.35), droop=0.9, fold=0.2, segs=(3, 2), few=0.5, core=None, hue='leaf', shape=None, puffed=0.35, spread=0.05, ao=(0.45, 1.0), cols=(3, 2)):
+        self.seed, self.cell, self.count, self.length, self.width, self.pitch, self.droop, self.fold = seed, cell, count, length, width, pitch, droop, fold
+        self.segs, self.few, self.core, self.hue, self.shape, self.puffed, self.spread, self.ao, self.cols = segs, few, core, hue, shape, puffed, spread, ao, cols
+
+    def build(self, lod):
+        plant = Plant(self.seed)
+        rng = plant.rng
+        count = self.count if lod == 0 else max(3, math.ceil(self.count * self.few))
+        if self.core:
+            plant.ball((0, self.core[1] * 0.5, 0), self.core, 1 if lod == 0 else 0, None, 'deep', 0.5, 0.05, 0.08, 0.45)
+        for i in range(count):
+            t = (i + 0.5) / count
+            yaw = i * GOLDEN + rng.normal(0, 0.12)
+            out = polar(yaw)
+            pitch = self.pitch[0] + (self.pitch[1] - self.pitch[0]) * t ** 0.85 + rng.normal(0, 0.05)
+            length = self.length * (0.78 + 0.3 * math.sin(math.pi * (0.2 + 0.6 * t))) * rng.uniform(0.9, 1.1)
+            wide = self.width * (1 if lod == 0 else 1.3)
+            plant.strip(self.cell, out * self.spread * (0.4 + t) - UP * 0.04, polar(yaw, pitch), normal(UP - out * 0.3), length, wide, self.segs[min(lod, 1)], self.fold, self.droop * (0.6 + 0.6 * t), 0, self.hue, rng.random(), (0.05, 1.0), self.ao, self.cols[min(lod, 1)], self.shape, self.puffed, 0.35)
+        return plant
+
+
+class Banana(Fountain):
+    def build(self, lod):
+        plant = Plant(self.seed)
+        rng = plant.rng
+        top = np.array([0.05, 1.5, 0.03])
+        plant.tube([[0, -0.2, 0], [0.02, 0.7, 0], top], [0.2, 0.17, 0.12], 7 if lod == 0 else 4, 'solid', 'rib', ao=(0.6, 0.9))
+        count = 9 if lod == 0 else 6
+        for i in range(count):
+            t = (i + 0.5) / count
+            yaw = i * GOLDEN
+            out = polar(yaw)
+            length = (1.7 + 0.6 * math.sin(math.pi * (0.2 + 0.6 * t))) * rng.uniform(0.94, 1.06)
+            plant.strip('banana', top - UP * 0.25 * t + out * 0.03, polar(yaw, 1.3 - 0.95 * t), normal(UP - out * 0.2), length, length * 0.4, 5 if lod == 0 else 2, 0.28, 1.2 + 0.4 * t, 0, 'leaf', rng.random(), (0.05, 0.9), (0.6, 1.0), 3, None, 0.35, 0.4)
+        return plant
+
+
+class Reed(Fountain):
+    def build(self, lod):
+        plant = super().build(lod)
+        for i in range(4 if lod == 0 else 2):
+            a = i * 1.9 + 0.4
+            root = polar(a) * 0.16
+            top = root + polar(a) * 0.2 + UP * (1.75 + 0.16 * (i % 3))
+            plant.tube([root - UP * 0.05, top], [0.022, 0.016], 3, 'solid', 'stem', 0.2 * i, 0.4)
+            plant.ball(top - UP * 0.08, (0.062, 0.2, 0.062), 1 if lod == 0 else 0, None, 'cattail', 0.2 * i, 0.5, ao=0.9)
+        return plant
+
+
+class Flowers:
+    def __init__(self, seed, hue, count=5, height=0.34, size=0.21):
+        self.seed, self.hue, self.count, self.height, self.size = seed, hue, count, height, size
+
+    def build(self, lod):
+        plant = Plant(self.seed)
+        rng = plant.rng
+        for i in range(self.count if lod == 0 else 3):
+            a = i * GOLDEN + rng.normal(0, 0.2)
+            out = polar(a)
+            root = out * 0.2 * math.sqrt((i + 0.3) / self.count)
+            tall = self.height * rng.uniform(0.72, 1.12)
+            head = root + out * 0.07 + UP * tall
+            face = normal(UP + out * rng.uniform(0.35, 0.8))
+            size = self.size * rng.uniform(0.86, 1.14) * (1 if lod == 0 else 1.25)
+            phase = rng.random()
+            bright = lambda P: (np.repeat(normal(face + UP)[None], len(P), 0), np.ones(len(P)))
+            plant.card('daisy', head, across(face), face, size, bright, self.hue, phase, (0.7, 1.0))
+            if lod == 0:
+                plant.strip('solid', root - UP * 0.03, normal(head - root), out, tall + 0.03, 0.022, 1, 0, 0, 0, 'stem', phase, (0, 0.8), (0.6, 0.9), 2)
+                plant.ball(head + face * 0.012, np.array([1, 1, 1]) * size * 0.15, 0, None, 'heart', phase, 0.85, ao=1.0)
+                for flank in (-1, 1):
+                    plant.strip('solid', root, polar(a + flank * 1.4, 0.75), UP, tall * 0.55, 0.055, 2, 0.2, 0.7, 0, 'stem', phase, (0, 0.5), (0.6, 1.0), 2, lambda t: math.sin(math.pi * (0.12 + 0.86 * t)))
+        return plant
+
+
+blade = lambda t: (1 - t) ** 0.7 * 0.94 + 0.03
+sword = lambda t: math.sin(math.pi * (0.24 + 0.755 * t)) ** 0.85

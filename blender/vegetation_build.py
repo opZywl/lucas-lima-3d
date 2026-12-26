@@ -1,79 +1,72 @@
-import json, math, os, subprocess, sys
+import json, os, subprocess, sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vegetation_mesh import Shade, finish, write_glb
-from vegetation_plants import Agave, Banana, Bush, Clump, Fern, Palm
-from vegetation_sprites import ROOT, SRC
-from vegetation_trees import Araucaria, Birch, Broadleaf, Fir
+from vegetation_mesh import write_glb
+from vegetation_plants import Araucaria, Banana, Birch, Bush, Fir, Flowers, Fountain, Leafy, Palm, Reed, blade, sword
+from vegetation_shapes import ROOT, draw
 
-RAW = os.path.join(SRC, 'glb')
+TABLE = os.path.join(ROOT, 'shared', 'vegetation.json')
+RAW = os.path.join(ROOT, 'blender', 'out', 'vegetation.glb')
+ROUND = ('clump_a', 'clump_b', 'clump_c')
 SPECIES = {
-    'fir_a': ('conifer', 'tree', lambda: Fir(11, 14.2, 3.15, base=0.9, whorls=30)),
-    'fir_b': ('conifer', 'tree', lambda: Fir(27, 15.2, 2.75, base=1.7, whorls=32, ragged=0.24, sag=1.25, shape=0.78, lean=0.35)),
-    'fir_c': ('conifer', 'tree', lambda: Fir(43, 10.0, 2.65, base=0.5, whorls=23, ragged=0.12, sag=0.8, shape=0.92)),
-    'fir_small': ('conifer', 'tree', lambda: Fir(58, 4.5, 1.5, base=0.18, whorls=14, thick=0.013, ragged=0.1, sag=0.5, shape=0.95, lean=0.08)),
-    'araucaria_a': ('conifer', 'tree', lambda: Araucaria(61, 16.6, 5.7, crown=0.735, whorls=4, arms=7, mature=True)),
-    'araucaria_b': ('conifer', 'tree', lambda: Araucaria(77, 14.2, 4.3, crown=0.54, whorls=5, arms=5, flat=0.75)),
-    'leafy_a': ('broadleaf', 'tree', lambda: Broadleaf(81, 9.6, 3.9, 2.3, ('leafy_a1', 'leafy_a2', 'leafy_a3'), 'leafy', lumps=10, size=1.2, cards=78)),
-    'leafy_b': ('broadleaf', 'tree', lambda: Broadleaf(97, 11.6, 5.0, 4.0, ('leafy_b1', 'leafy_b2', 'leafy_b3'), 'leafy', lumps=11, size=1.26, cards=86, lump=0.4, flat=0.66, thick=0.23, low=-0.12, limb=0.7)),
-    'ipe_white': ('broadleaf', 'tree', lambda: Broadleaf(113, 6.7, 2.95, 1.75, ('ipe_1', 'ipe_2', 'ipe_3'), 'ipe', lumps=15, size=0.8, cards=36, lump=0.3, thick=0.155, limb=0.7, twigs=7, lean=0.35)),
-    'birch_bare': ('broadleaf', 'tree', lambda: Birch(131, 11.4, 2.7)),
-    'palm_a': ('tropical', 'tree', lambda: Palm(141, 8.6, 2.1)),
-    'palm_b': ('tropical', 'tree', lambda: Palm(157, 10.6, 1.2, fronds=27, L=4.7, bend=0.2)),
-    'palm_c': ('tropical', 'tree', lambda: Palm(173, 6.9, 3.2, fronds=23, L=4.2, bend=0.62, coconuts=6)),
-    'bush_a': ('broadleaf', 'bush', lambda: Bush(181, ('bush_a1', 'bush_a2'), 1.3, 1.0, cards=44)),
-    'bush_b': ('broadleaf', 'bush', lambda: Bush(193, ('bush_b',), 1.9, 1.15, cards=46, arch=0.8, width=0.95)),
-    'bush_flower': ('broadleaf', 'bush', lambda: Bush(211, ('bush_flower1', 'bush_flower2'), 1.05, 0.9, cards=42, width=1.05)),
-    'banana_plant': ('tropical', 'bush', lambda: Banana(223)),
-    'agave': ('tropical', 'bush', lambda: Agave(227)),
-    'fern': ('tropical', 'plant', lambda: Fern(229)),
-    'reed': ('tropical', 'plant', lambda: Clump(233, ('reed',), 2.15, cards=7, spread=0.3, open_=0.2, droop=0.35)),
-    'beach_grass': ('tropical', 'plant', lambda: Clump(239, ('beach_a', 'beach_b'), 0.8, cards=7, spread=0.14, open_=0.42, droop=0.55, segs=2)),
-    'grass_tuft': ('tropical', 'plant', lambda: Clump(241, ('tuft_a', 'tuft_b'), 0.36, cards=5, spread=0.16, open_=0.35, droop=0.4, segs=2)),
-    'flower_white': ('tropical', 'plant', lambda: Clump(251, ('flower_white',), 0.38, cards=5, spread=0.14, open_=0.3, droop=0.2, segs=2)),
-    'flower_yellow': ('tropical', 'plant', lambda: Clump(257, ('flower_yellow',), 0.34, cards=5, spread=0.14, open_=0.3, droop=0.2, segs=2)),
-    'flower_pink': ('tropical', 'plant', lambda: Clump(263, ('flower_pink',), 0.36, cards=5, spread=0.14, open_=0.3, droop=0.2, segs=2))
+    'fir_a': (('Tall fir', 'Pinheiro alto'), 'tree', Fir(11, 14.6, 3.3, 7, 1.2, 12, 0.26)),
+    'fir_b': (('Slender fir', 'Pinheiro esguio'), 'tree', Fir(27, 15.6, 2.8, 8, 1.7, 11, 0.24, 0.4, 0.84)),
+    'fir_c': (('Young fir', 'Pinheiro jovem'), 'tree', Fir(43, 10.4, 2.8, 6, 0.8, 11, 0.2)),
+    'fir_small': (('Fir sapling', 'Muda de pinheiro'), 'tree', Fir(58, 4.9, 1.65, 4, 0.34, 9, 0.11, 0.1)),
+    'araucaria_a': (('Araucaria', 'Araucária'), 'tree', Araucaria(61, 17.4, 5.2, ((0.8, 7, 1.0), (0.885, 6, 0.66)), 0.46, 1.42)),
+    'araucaria_b': (('Young araucaria', 'Araucária jovem'), 'tree', Araucaria(77, 16.0, 4.2, ((0.56, 6, 1.0), (0.7, 5, 0.84), (0.83, 5, 0.6)), 0.38, 1.12)),
+    'leafy_a': (('Highland laurel', 'Canela da serra'), 'tree', Leafy(81, 9.9, 3.9, 3.0, 6, ROUND, thick=0.4)),
+    'leafy_b': (('Highland jacaranda', 'Jacarandá da serra'), 'tree', Leafy(97, 11.0, 5.1, 4.8, 8, ROUND, thick=0.44, flat=0.7, swell=0.42, size=1.0, droop=0.02)),
+    'ipe_white': (('White ipe', 'Ipê-branco'), 'tree', Leafy(113, 6.9, 3.1, 2.3, 6, ('clump_a', 'clump_b', 'bloom'), thick=0.28, extra=('bloom', 9, 0.95, 'bloom'))),
+    'birch_bare': (('Winter birch', 'Bétula no inverno'), 'tree', Birch(131, 11.8, 2.5)),
+    'palm_a': (('Coconut palm', 'Coqueiro'), 'tree', Palm(141, 8.6, 2.1, 15, 4.7)),
+    'palm_b': (('Tall coconut palm', 'Coqueiro alto'), 'tree', Palm(157, 10.6, 1.2, 16, 4.8, 0.2)),
+    'palm_c': (('Leaning palm', 'Coqueiro inclinado'), 'tree', Palm(173, 6.9, 3.2, 14, 4.4, 0.62)),
+    'bush_a': (('Shrub', 'Arbusto'), 'bush', Bush(181, ((0, 0.5, 0, 0.72), (0.62, 0.3, 0.22, 0.52), (-0.5, 0.34, 0.36, 0.55), (-0.1, 0.28, -0.56, 0.48)), ROUND)),
+    'bush_b': (('Willow shrub', 'Arbusto de folha fina'), 'bush', Fountain(193, 'long', 15, 1.5, 1.6, (1.42, 0.36), 0.55, 0.12, core=(0.42, 0.5, 0.42))),
+    'bush_flower': (('Flowering shrub', 'Arbusto florido'), 'bush', Bush(211, ((0, 0.42, 0, 0.62), (0.5, 0.28, -0.26, 0.46), (-0.44, 0.3, 0.3, 0.5)), ('clump_a', 'clump_c'), 26, 1.05, ('bloom', 7, 0.92, 'bloom'))),
+    'banana_plant': (('Banana plant', 'Bananeira'), 'bush', Banana(223, 'banana', 9, 2, 1)),
+    'agave': (('Agave', 'Agave'), 'bush', Fountain(227, 'solid', 17, 1.12, 0.27, (1.42, 0.3), 0.3, 0.6, (4, 2), 0.65, None, 'leaf', sword, 0.5, 0.1, (0.5, 1.0), (3, 3))),
+    'fern': (('Fern', 'Samambaia'), 'plant', Fountain(229, 'fern', 11, 1.0, 0.42, (1.3, 0.62), 1.2, 0.3, (4, 2), 0.6)),
+    'reed': (('Reed', 'Junco'), 'plant', Reed(233, 'solid', 11, 1.75, 0.085, (1.5, 1.18), 0.5, 0.3, (3, 1), 0.5, shape=blade, spread=0.24, cols=(2, 2))),
+    'beach_grass': (('Beach grass', 'Capim de praia'), 'plant', Fountain(239, 'solid', 13, 0.78, 0.07, (1.45, 0.7), 1.0, 0.3, (3, 1), 0.5, shape=blade, spread=0.16, cols=(2, 2))),
+    'grass_tuft': (('Grass tuft', 'Touceira de capim'), 'plant', Fountain(241, 'solid', 10, 0.38, 0.055, (1.45, 0.75), 0.8, 0.3, (2, 1), 0.5, shape=blade, spread=0.16, cols=(2, 2))),
+    'flower_white': (('White daisies', 'Margaridas'), 'plant', Flowers(251, 'white')),
+    'flower_yellow': (('Yellow flowers', 'Flores amarelas'), 'plant', Flowers(257, 'yellow', 6, 0.3, 0.19)),
+    'flower_pink': (('Pink flowers', 'Flores rosadas'), 'plant', Flowers(263, 'pink', 5, 0.36, 0.22))
 }
+LOD = {'tree': (30, 88), 'bush': (24, 120), 'plant': (14, 70)}
 
 
-def crown_of(P, H):
-    high = P[P[:, 1] > H * 0.3]
-    return float(np.percentile(np.hypot(high[:, 0], high[:, 2]), 97)) if len(high) else 0.3
-
-
-def build(name):
-    group, kind, make = SPECIES[name]
-    model = make()
-    meshes, info = {}, {'group': group, 'kind': kind}
-    shade = None
-    tris = []
-    for lod in (0, 1):
-        plant = model.build(lod)
-        if shade is None and kind != 'plant':
-            shade = Shade(plant.leaf, cell=0.28 if kind == 'tree' else 0.12, cover=0.5 if name != 'birch_bare' else 0.08)
-        top = max(float(np.concatenate(plant.leaf.P)[:, 1].max()), 0.1)
-        parts = finish(plant, shade, top, model.normals) if kind == 'tree' else finish(plant, shade, top, model.normals, ao_floor=0.3, sway_power=1.3)
-        if kind == 'plant':
-            for P, N, UV, C, I in parts.values():
-                C[:, 0] = np.clip(90 + 165 * np.clip(P[:, 1] / (top * 0.55), 0, 1), 0, 255).astype(np.uint8)
-        for key, mesh in parts.items():
-            meshes[f'{name}_{lod}_{key}'] = mesh
-        tris.append(sum(len(m[4]) for m in parts.values()))
-        if lod == 0:
-            everything = np.concatenate([m[0] for m in parts.values()])
-            info['height'] = round(top, 2)
-            info['crown'] = round(crown_of(everything, top), 2)
-            low = everything[(everything[:, 1] > 0.35) & (everything[:, 1] < 1.3)]
-            center = low[:, [0, 2]].mean(0) if len(low) else np.zeros(2)
-            info['trunk'] = round(float(getattr(model, 'r0', getattr(model, 'thick', 0.0))) * (1.12 if kind == 'tree' else 1), 3)
-            info['box'] = [[round(float(v), 3) for v in everything.min(0)], [round(float(v), 3) for v in everything.max(0)]]
-    info['triangles'] = tris
-    write_glb(os.path.join(RAW, name + '.glb'), meshes)
-    json.dump(info, open(os.path.join(RAW, name + '.json'), 'w'))
-    print(name, info['height'], 'm copa', info['crown'], 'triangulos', tris, flush=True)
+def build():
+    meshes, table = {}, {}
+    for name, (words, kind, model) in SPECIES.items():
+        levels = [model.build(lod) for lod in range(3 if kind == 'tree' else 2)]
+        everything = np.concatenate(levels[0].P)
+        height = round(float(everything[:, 1].max()), 2)
+        parts = [one.finish(height, 1.8 if kind == 'tree' else 1.3) for one in levels]
+        for lod, part in enumerate(parts):
+            meshes[f'{name}_{lod}'] = part
+        high = everything[everything[:, 1] > height * 0.3]
+        near, far = LOD[kind]
+        factor = max(0.4, min(1.5, height / 11)) if kind == 'tree' else max(0.6, min(1.6, height / 1.3))
+        table[name] = {
+            'name': dict(zip(('en', 'pt'), words)),
+            'kind': kind,
+            'height': height,
+            'crownRadius': round(float(np.percentile(np.hypot(high[:, 0], high[:, 2]), 97)), 2),
+            'trunkRadius': round(getattr(model, 'thick', 0) or (0.2 if name.startswith('birch') else 0), 3),
+            'box': [[round(float(v), 3) for v in everything.min(0)], [round(float(v), 3) for v in everything.max(0)]],
+            'lod': {'near': round(near * factor, 1), 'far': round(far * factor, 1), 'triangles': [one.triangles for one in levels]}
+        }
+        print(f"{name:14} {height:5} m copa {table[name]['crownRadius']:4} triangulos {table[name]['lod']['triangles']}", flush=True)
+    write_glb(RAW, meshes)
+    subprocess.run(['node', 'tools/pack.mjs', RAW, 'public/assets/vegetation/plants.glb'], cwd=ROOT, check=True)
+    json.dump({'species': table}, open(TABLE, 'w', encoding='utf8', newline='\n'), ensure_ascii=False, separators=(',', ':'))
 
 
 if __name__ == '__main__':
-    for name in sys.argv[1:] or SPECIES:
-        build(name)
+    if 'folhas' in sys.argv:
+        draw()
+    build()

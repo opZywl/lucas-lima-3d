@@ -39,6 +39,7 @@ export async function world(query: URLSearchParams) {
     occupied: (x, z) => ['grass', 'sand', 'dirt', 'snow'].includes(ground.surface(x, z))
   })
   const off = (query.get('off') ?? '').split(',')
+  ctx.scene.add(vegetation.group, grass.group)
   vegetation.group.visible = !off.includes('plants')
   grass.group.visible = !off.includes('grass')
   const heading = new THREE.Vector3(ax - ex, 0, az - ez).normalize()

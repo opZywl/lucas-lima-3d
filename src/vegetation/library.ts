@@ -1,12 +1,6 @@
 import * as THREE from 'three/webgpu'
 import type { Ctx } from '../core/context'
-import type { Group, Species } from './species'
-
-export const GROUPS: Group[] = ['conifer', 'broadleaf', 'tropical']
-
-export interface Atlas {
-  color: THREE.Texture
-}
+import type { Species } from './species'
 
 const floats = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number) => {
   const out = new Float32Array(attribute.count * size)
@@ -27,14 +21,12 @@ const halves = (attribute: THREE.BufferAttribute) => {
 }
 
 export class PlantLibrary {
-  readonly atlases: Record<Group, Atlas>
-  readonly bark: Atlas
+  readonly sheet: THREE.Texture
   readonly #parts: Map<string, THREE.BufferGeometry>
 
-  static async create(ctx: Ctx, groups: Group[] = GROUPS, bark = true) {
+  static async create(ctx: Ctx) {
     const anisotropy = ctx.quality.tier === 'low' ? 1 : 4
-    const sheet = async (name: string): Promise<Atlas> => ({ color: await ctx.assets.texture(`vegetation/${name}_color.ktx2`, { srgb: true, repeat: name === 'bark', anisotropy }) })
-    const [gltf, trunk, ...leaves] = await Promise.all([ctx.assets.gltf('vegetation/plants.glb'), bark ? sheet('bark') : Promise.resolve(null), ...groups.map(sheet)])
+    const [gltf, sheet] = await Promise.all([ctx.assets.gltf('vegetation/plants.glb'), ctx.assets.texture('vegetation/shapes.webp', { repeat: false, anisotropy })])
     const parts = new Map<string, THREE.BufferGeometry>()
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse((node) => {
@@ -52,17 +44,16 @@ export class PlantLibrary {
       geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity)
       parts.set(mesh.name, geometry)
     })
-    return new PlantLibrary(Object.fromEntries(groups.map((group, i) => [group, leaves[i]])) as Record<Group, Atlas>, trunk as Atlas, parts)
+    return new PlantLibrary(sheet, parts)
   }
 
-  private constructor(atlases: Record<Group, Atlas>, bark: Atlas, parts: Map<string, THREE.BufferGeometry>) {
-    this.atlases = atlases
-    this.bark = bark
+  private constructor(sheet: THREE.Texture, parts: Map<string, THREE.BufferGeometry>) {
+    this.sheet = sheet
     this.#parts = parts
   }
 
-  part(species: Species, lod: number, kind: 'leaf' | 'bark') {
-    return this.#parts.get(`${species}_${lod}_${kind}`) ?? null
+  part(species: Species, lod: number) {
+    return this.#parts.get(`${species}_${lod}`) ?? null
   }
 
   dispose() {

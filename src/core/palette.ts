@@ -190,8 +190,8 @@ export const LEAVES: Record<BiomeId, Leaves> = {
     ['', ['#8fc0dc', '#6fb0b8']]
   ],
   praia: [
-    ['palm', ['#56b548', '#72c244', '#44a858']],
-    ['banana', ['#6cc444', '#92cf4c']],
+    ['palm', ['#86bd52', '#a2c95a', '#6cb062']],
+    ['banana', ['#94c856', '#b0d264']],
     ['leafy', ['#58b44e', '#86c44a', '#ffb648', '#ff7f9a']],
     ['ipe', ['#ffd23e', '#ff9ac0']],
     ['agave', ['#4ec4a0', '#6ad0b0']],
@@ -214,6 +214,25 @@ export const LEAVES: Record<BiomeId, Leaves> = {
     ['', ['#c8c84a', '#e0b84a']]
   ]
 }
+
+export const PLANT: [hex: string, share: number][] = [
+  ['#ffffff', 1],
+  ['#3c2478', 0.56],
+  ['#fff2fa', 0.4],
+  ['#8a565e', 0],
+  ['#f4e9f0', 0],
+  ['#c9a07a', 0],
+  ['#74b04a', 0],
+  ['#7d4a3a', 0],
+  ['#fff8ff', 0],
+  ['#ffd23c', 0],
+  ['#ff8fc4', 0],
+  ['#ffb52e', 0],
+  ['#8a4a30', 0],
+  ['#a5604e', 0],
+  ['#b8d45c', 0],
+  ['#e0b060', 0]
+]
 
 export const WATER: Record<BiomeId, { body: string; deep: string }> = {
   lucas: { body: '#6a6cf0', deep: '#3a2fa8' },

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Discard, Fn, If, abs, atan, attribute, clamp, cos, cross, dot, float, floor, hash, int, ivec2, length, max, mix, mod, normalize, positionPrevious, sin, smoothstep, texture, textureLoad, transformNormalToView, uint, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { uCar, uCarVelocity, uTime, uWet, uWind } from '../core/uniforms'
-import { LeafMaterial, glowColor } from './light'
+import { LeafMaterial, duskShare, glowColor } from './light'
 import { uEye, uZoom } from './nodes'
 import type { Trample } from './trample'
 import { gust } from './wind'
@@ -198,6 +198,7 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
       const heart = (vTone.w.greaterThan(5.5) as any).select(vec3(0.74, 0.42, 0.03), vec3(0.5, 0.2, 0.01))
       const tone = (mix as any)(heart, vTone.rgb.mul(mix(float(0.62), float(1.08), smoothstep(0.2, 0.9, r))), smoothstep(0.24, 0.32, r)).toVar()
       glowColor.assign(tone.mul(0.55))
+      duskShare.assign(0.09)
       return vec4(tone, 1)
     })()
     material.normalNode = (transformNormalToView as any)(vNormal.normalize())
@@ -206,6 +207,7 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
   }
   material.colorNode = (Fn as any)(() => {
     glowColor.assign(vTone.rgb.mul(vInfo.x.mul(0.7).add(0.1)).mul(vInfo.y.oneMinus()))
+    duskShare.assign(0.09)
     return vTone
   })()
   material.normalNode = (transformNormalToView as any)(vNormal.normalize())

@@ -1,21 +1,28 @@
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, If, dot, float, int, mix, normalGeometry, positionGeometry, positionPrevious, positionWorld, property, texture, transformNormalToView, uv, vec3, vec4 } from 'three/tsl'
-import { uWet, uWind } from '../core/uniforms'
-import type { Atlas } from './library'
-import { LeafMaterial, glowColor } from './light'
-import { facet, grain, motion, paint, place, reachOf, showing, spin, trait, uEye, unpackTone, vNormal, vPaint, vShow, vTrait } from './nodes'
-import type { Group } from './species'
-import { barkSurface, leafSurface } from './surface'
+import { Discard, Fn, If, cos, float, mix, normalGeometry, positionGeometry, positionPrevious, positionWorld, property, sin, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { PLANT } from '../core/palette'
+import { sharedArray, uSunDirection, uWet } from '../core/uniforms'
+import { LeafMaterial, duskShare, glowColor } from './light'
+import { grain, motion, paint, place, reachOf, showing, spin, trait, unpackTone, vNormal, vPaint, vShow, vTrait } from './nodes'
 import { brush, gust, swing } from './wind'
 
-const ROUGH: Record<Group, number> = { conifer: 0.72, broadleaf: 0.56, tropical: 0.46 }
+const SNOW: any = vec3(0.86, 0.93, 1)
+const SHADE: any = vec3(0.6, 0.5, 0.86)
+const SLOTS = 16
+const REACH = 1.15
+
+const own: any = sharedArray(
+  PLANT.map(([hex, share]) => {
+    const { r, g, b } = new THREE.Color(hex)
+    return new THREE.Vector4(r, g, b, share)
+  }) as any,
+  'vec4'
+)
 
 const scratch = (type: string, name: string): any => property(type as any, name)
-
-export interface PlantLook {
-  detail: boolean
-  snow: boolean
-}
+const packed = (): any => uv().x.mul(SLOTS)
+const spot = (): any => vec2(packed().fract(), uv().y.oneMinus())
+const leaf = (map: THREE.Texture): any => (texture as any)(map).sample(spot())
 
 export const standing = (push: boolean, shaded: boolean) =>
   (Fn as any)((builder: any) => {
@@ -26,9 +33,10 @@ export const standing = (push: boolean, shaded: boolean) =>
     const world = root.add(turned).add(swing(turned, root, paint, motion, blow).mul(scale)).toVar()
     if (push) world.addAssign(brush(turned, root, paint.y))
     if (shaded) {
+      const hue = own.element(packed().floor().toInt()).toVar()
       vNormal.assign(spin(normalGeometry, trait.x))
-      vTrait.assign(vec4(unpackTone(trait.y), trait.z))
-      vPaint.assign(paint)
+      vTrait.assign(vec4(mix(hue.rgb, unpackTone(trait.y), hue.a), trait.z))
+      vPaint.assign(vec4(paint.x, hue.a, paint.zw))
       vShow.assign(showing(reachOf(root, scale)))
       const gone = vShow.x.lessThan(0.004).or(vShow.y.greaterThan(0.996))
       world.assign((gone as any).select(root, world))
@@ -37,67 +45,49 @@ export const standing = (push: boolean, shaded: boolean) =>
     return world
   })()
 
-const cutout = () => {
-  const speck = grain().toVar()
-  If(speck.greaterThanEqual(vShow.x).or(speck.lessThan(vShow.y)), () => {
-    Discard()
-  })
-}
-
-export function leafMaterial(group: Group, atlas: Atlas, look: PlantLook, push: boolean) {
+export function leafMaterial(map: THREE.Texture, look: { snow: boolean; push: boolean }) {
   const material = new LeafMaterial({ side: THREE.DoubleSide })
-  material.name = `${group} leaf${push ? ' bending' : ''}`
+  material.name = `leaf${look.push ? ' bending' : ''}`
   material.alphaTest = 0.5
   material.alphaToCoverage = true
   material.metalness = 0
-  const covered: any = scratch('float', 'plantSnow')
-  material.positionNode = standing(push, true)
+  const facing: any = scratch('vec3', 'leafFacing')
+  const covered: any = scratch('float', 'leafSnow')
+  material.positionNode = standing(look.push, true)
+  ;(material as any).receivedShadowPositionNode = (positionWorld as any).add((uSunDirection as any).mul(REACH))
   material.colorNode = (Fn as any)(() => {
-    cutout()
-    const side = facet(positionWorld).toVar()
-    const turned = group === 'broadleaf' ? dot(side, uEye.sub(positionWorld).normalize()).abs() : null
-    const { tone, alpha, cover } = leafSurface({ map: atlas.color, side, bent: vNormal, paint: vPaint, tint: vTrait.rgb, snow: look.snow ? vTrait.w : null, turned, hold: motion.w })
-    covered.assign(cover)
-    const glow = tone.mul(mix(float(0.4), float(1), vPaint.x))
-    glowColor.assign(look.snow ? glow.mul(cover.mul(-0.9).add(1)) : glow)
-    return vec4(tone, alpha)
+    const speck = grain().toVar()
+    If(speck.greaterThanEqual(vShow.x).or(speck.lessThan(vShow.y)), () => {
+      Discard()
+    })
+    const cut = leaf(map).toVar()
+    const dice = cut.r
+    const spun = dice.mul(37)
+    facing.assign(vNormal.normalize().add(vec3(cos(spun), dice.sub(0.5), sin(spun)).mul(vPaint.y.mul(0.24).add(0.06))).normalize())
+    const ao = vPaint.x
+    const tone = vTrait.rgb.mul(mix(float(0.84), float(1.14), dice)).mul(mix(float(0.92), float(1.06), cut.b)).mul(mix(SHADE, vec3(1), smoothstep(0.12, 0.86, ao))).toVar()
+    covered.assign(0)
+    if (look.snow) {
+      const amount = vTrait.w
+      covered.assign(smoothstep(0.46, 0.58, facing.y.mul(0.86).add(dice.sub(0.5).mul(0.42)).add(amount.sub(0.5).mul(0.5))).mul(smoothstep(0, 0.12, amount)))
+      tone.assign(mix(tone, SNOW.mul(mix(float(0.7), float(1), ao)), covered))
+    }
+    glowColor.assign(tone.mul(mix(float(0.35), float(1), ao)).mul(vPaint.y).mul(covered.mul(-0.8).add(1)))
+    duskShare.assign(vPaint.y.mul(0.4))
+    return vec4(tone, cut.g)
   })()
-  material.normalNode = (Fn as any)(() => {
-    const base = vNormal
-    return (transformNormalToView as any)(base.normalize())
-  })()
-  const matte = mix(float(ROUGH[group]), float(0.3), (uWet as any).mul(0.6))
-  material.roughnessNode = look.snow ? mix(matte, float(0.8), covered) : matte
-  material.aoNode = mix(float(0.3), float(1), vPaint.x)
+  material.normalNode = (transformNormalToView as any)(facing)
+  material.roughnessNode = mix(float(0.74), float(0.36), (uWet as any).mul(0.6))
+  material.aoNode = mix(float(0.42), float(1), vPaint.x)
   return material
 }
 
-export function barkMaterial(atlas: Atlas, look: PlantLook) {
-  const material = new THREE.MeshStandardNodeMaterial()
-  material.name = 'bark'
-  material.metalness = 0
-  material.positionNode = standing(false, true)
-  const layer = int(vPaint.w.mul(8).add(0.5))
-  const bump: any = scratch('vec3', 'plantFacing')
-  material.colorNode = (Fn as any)(() => {
-    cutout()
-    bump.assign(vNormal.normalize())
-    const lee = dot(bump.xz, (uWind as any).xz.normalize()).negate()
-    const { tone } = barkSurface({ map: atlas.color, layer, bump, paint: vPaint, snow: look.snow ? vTrait.w : null, lee })
-    return vec4(tone, 1)
-  })()
-  material.normalNode = (transformNormalToView as any)(bump)
-  material.roughnessNode = float(0.9)
-  material.aoNode = mix(float(0.3), float(1), vPaint.x)
-  return material
-}
-
-export function shadowMaterial(atlas: Atlas, push: boolean) {
+export function shadowMaterial(map: THREE.Texture, push: boolean) {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
   material.name = 'plant shadow'
   material.alphaTest = 0.5
   material.positionNode = standing(push, false)
-  material.colorNode = vec4(1, 1, 1, (texture as any)(atlas.color).sample(uv()).a)
+  material.colorNode = vec4(1, 1, 1, leaf(map).g)
   return material
 }
 

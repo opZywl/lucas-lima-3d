@@ -185,11 +185,12 @@ export async function studio(view: string, query: URLSearchParams) {
   if (query.get('shadow') === '0') stage.sun.castShadow = false
   uSunDirection.value.copy(stage.sun.position).normalize()
   const vegetation = await Vegetation.create(stage, garden.placements, { snow: () => snow })
+  stage.scene.add(vegetation.group)
   let grass: Grass | null = null
   if (scene.grass) {
     const field = land(900, snow > 0.5 ? 255 : 0)
     stage.scene.add(field.mesh)
-    if (query.get('off') !== 'grass') grass = await Grass.create(stage, field)
+    if (query.get('off') !== 'grass') stage.scene.add((grass = await Grass.create(stage, field)).group)
   }
   const driving = query.get('drive') === '1'
   const box = driving ? new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 4.1), new THREE.MeshStandardNodeMaterial({ color: 0x2b2b2e, roughness: 0.4 })) : null

@@ -12,6 +12,5 @@ for (const [key, label] of Object.entries(views)) {
 if (navigator.webdriver) document.documentElement.classList.add('shot')
 
 if (view === 'world') (await import('./vegetacao.world.ts')).world(query)
-else if (view === 'bake') (await import('./vegetacao.bake.ts')).bake(query)
 else (await import('./vegetacao.studio.ts')).studio(view, query)
 export {}
