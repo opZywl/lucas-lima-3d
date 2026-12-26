@@ -1,21 +1,22 @@
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cross, dot, exp, float, length, max, mix, mod, mrt, normalize, positionPrevious, positionView, screenUV, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from './tsl'
-import { backdropDepth } from '../core/backdrop'
+import { Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cross, dot, exp, float, length, max, mix, mod, mrt, normalize, positionPrevious, positionView, screenUV, smoothstep, step, texture, vec2, vec3, vec4 } from './tsl'
 import type { Ctx } from '../core/context'
-import { uCar, uCarVelocity, uDelta, uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
+import { shared, uCar, uCarVelocity, uDelta, uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import { PAINT, type WorldMaps } from '../terrain/maps'
 import type { Pool } from './pool'
 
-export const uDrift = uniform(new THREE.Vector3())
-export const uDriftBefore = uniform(new THREE.Vector3())
-export const uBreeze = uniform(new THREE.Vector3())
-export const uReproject = uniform(new THREE.Matrix4())
-export const uLens = uniform(new THREE.Vector2(1, 1))
-export const uCalm = uniform(1)
-export const uEyeVelocity = uniform(new THREE.Vector3())
-export const uSteady = uniform(1)
-export const uGold = uniform(1)
+export const uDrift = shared(new THREE.Vector3())
+export const uDriftBefore = shared(new THREE.Vector3())
+export const uBreeze = shared(new THREE.Vector3())
+export const uFlap = shared(0)
+export const uFlapBefore = shared(0)
+export const uReproject = shared(new THREE.Matrix4())
+export const uLens = shared(new THREE.Vector2(1, 1))
+export const uCalm = shared(1)
+export const uEyeVelocity = shared(new THREE.Vector3())
+export const uSteady = shared(1)
+export const uGold = shared(1)
 
 const SHUTTER = 1 / 95
 
@@ -26,17 +27,6 @@ export const seeded = (seed: number) => () => {
   return seed / 4294967296
 }
 
-const carried = (Fn as any)(() => {
-  const depth = backdropDepth(screenUV).toVar()
-  const spot = vec2(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1)).toVar()
-  const seen = vec3((spot as any).mul(uLens).mul(depth.negate()), depth)
-  const world = (cameraWorldMatrix as any).mul(vec4(seen, 1)).xyz.toVar()
-  const riding = step(length(world.sub(uCar).sub(vec3(0, 0.6, 0))), 2.6)
-  world.subAssign((uCarVelocity as any).mul(uDelta).mul(riding))
-  const before = (uReproject as any).mul(vec4(world, 1)).toVar()
-  return spot.sub(before.xy.div(before.w))
-})
-
 export type Blend = 'over' | 'scale'
 
 export function veil(ctx: Ctx, soft = true, blend: Blend = 'over') {
@@ -46,13 +36,13 @@ export function veil(ctx: Ctx, soft = true, blend: Blend = 'over') {
   material.transparent = true
   material.depthWrite = false
   material.side = THREE.DoubleSide
+  material.forceSinglePass = true
   material.blending = THREE.CustomBlending
   material.blendEquation = THREE.AddEquation
   material.blendSrc = blend === 'over' ? THREE.OneFactor : THREE.DstColorFactor
   material.blendDst = blend === 'over' ? THREE.OneMinusSrcAlphaFactor : THREE.ZeroFactor
   material.blendSrcAlpha = THREE.ZeroFactor
   material.blendDstAlpha = THREE.OneFactor
-  if (soft && ctx.quality.taa) material.mrtNode = (mrt as any)({ velocity: carried() })
   return material
 }
 
@@ -63,7 +53,7 @@ export const moving = (now: () => any, before: () => any) =>
     return place
   })()
 
-export const spaced = (width: any) => smoothstep(0, width, positionView.z.sub(backdropDepth(screenUV)))
+export const spaced = (width: any) => smoothstep(0.2, 1.4, positionView.z.negate()).mul(float(width).mul(0).add(1))
 
 export function cards(count: number, extras: Record<string, THREE.InstancedBufferAttribute> = {}, seed = 7) {
   const random = seeded(seed * 7919 + 13)

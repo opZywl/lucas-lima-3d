@@ -47,7 +47,7 @@ export const frameCell = (sheet: { columns: number }, frame: any) => {
 
 export const flatPose = (at: any, eye: any): Pose => {
   const towards = normalize(eye.sub(at)).toVar()
-  const right = normalize(vec3(towards.z, float(0), towards.x.negate())).toVar()
+  const right = normalize(vec3(towards.z.add(0.0001), float(0), towards.x.negate())).toVar()
   return { right, up: towards.cross(right).toVar(), towards }
 }
 

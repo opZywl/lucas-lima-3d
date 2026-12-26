@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { Loop, cameraViewMatrix, float, getDistanceAttenuation, max, positionWorld, smoothstep, uniformArray, vec3, vec4 } from './tsl'
+import { Loop, cameraViewMatrix, float, getDistanceAttenuation, max, positionWorld, smoothstep, vec3, vec4 } from './tsl'
 import type { Quality } from '../types'
+import { sharedArray } from '../core/uniforms'
 
 export interface Beacon {
   at: THREE.Vector3
@@ -83,8 +84,8 @@ export class Pool {
     this.#places = Array.from({ length: size }, () => new THREE.Vector4(0, -500, 0, 1))
     this.#shades = Array.from({ length: size }, () => new THREE.Vector4())
     this.#slots = Array.from({ length: size }, () => ({ beacon: null, level: 0 }))
-    this.places = (uniformArray as any)(this.#places, 'vec4')
-    this.shades = (uniformArray as any)(this.#shades, 'vec4')
+    this.places = (sharedArray as any)(this.#places, 'vec4')
+    this.shades = (sharedArray as any)(this.#shades, 'vec4')
     this.light = this.count ? new PoolLight(this) : null
   }
 

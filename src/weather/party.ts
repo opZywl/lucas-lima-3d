@@ -1,21 +1,20 @@
 import type * as THREE from 'three/webgpu'
 import { seeded } from './air'
 import { blankShot, type Burst } from './burst'
+import { CONFETTI, STARS, tone } from './kits'
+import { SHAPE } from './shapes'
 
-export type Party = 'spark' | 'goal' | 'lap'
+export type Party = 'spark' | 'goal' | 'lap' | 'pop'
 
-const TONES = [
-  [1, 1, 1],
-  [1, 0.82, 0.42],
-  [0.42, 0.86, 1],
-  [1, 0.42, 0.56],
-  [0.52, 1, 0.62]
-]
+const PAPERS = [SHAPE.paper, SHAPE.paper, SHAPE.strip, SHAPE.dot, SHAPE.star, SHAPE.heart, SHAPE.paper, SHAPE.strip]
+const CLOUDS = [tone('#ffffff'), tone('#fff0c2'), tone('#ffd9ec')]
+const TAU = Math.PI * 2
 
-const PLANS: Record<Party, { count: number; plain: number; up: number; out: number; life: number; size: number; puffs: number }> = {
-  spark: { count: 54, plain: 0.72, up: 4.6, out: 3.4, life: 1.1, size: 0.026, puffs: 3 },
-  goal: { count: 150, plain: 0.36, up: 8.6, out: 5.2, life: 1.9, size: 0.036, puffs: 6 },
-  lap: { count: 130, plain: 0.55, up: 6.6, out: 6.4, life: 1.6, size: 0.032, puffs: 5 }
+const PLANS: Record<Party, { papers: number; stars: number; balls: number; up: number; out: number; life: number; waves: number }> = {
+  pop: { papers: 0, stars: 3, balls: 6, up: 5, out: 3, life: 0.8, waves: 1 },
+  spark: { papers: 16, stars: 7, balls: 5, up: 6, out: 3.4, life: 1.5, waves: 1 },
+  goal: { papers: 90, stars: 10, balls: 8, up: 11, out: 6.5, life: 3, waves: 3 },
+  lap: { papers: 80, stars: 12, balls: 8, up: 10, out: 7.5, life: 2.8, waves: 2 }
 }
 
 export class Celebration {
@@ -29,53 +28,61 @@ export class Celebration {
     this.#share = share
   }
 
+  #aim(at: THREE.Vector3, turn: number, out: number, up: number, colour: [number, number, number]) {
+    const shot = this.#shot
+    shot.x = at.x + Math.cos(turn) * 0.15
+    shot.y = at.y + 0.2
+    shot.z = at.z + Math.sin(turn) * 0.15
+    shot.vx = Math.cos(turn) * out
+    shot.vy = up
+    shot.vz = Math.sin(turn) * out
+    shot.r = colour[0]
+    shot.g = colour[1]
+    shot.b = colour[2]
+    shot.wait = 0
+    shot.glow = 0
+    return shot
+  }
+
   fire(at: THREE.Vector3, kind: Party, time: number, calm: number) {
     const plan = PLANS[kind]
     const random = this.#random
-    const shot = this.#shot
-    const count = Math.round(plan.count * this.#share * (0.45 + 0.55 * calm))
-    shot.glow = true
-    shot.alpha = 0.98
-    for (let i = 0; i < count; i++) {
-      const turn = kind === 'lap' ? (i / count) * Math.PI * 2 : random() * Math.PI * 2
-      const lean = kind === 'lap' ? 0.8 + random() * 0.25 : Math.sqrt(random())
-      const tone = random() < plan.plain ? TONES[0] : TONES[1 + Math.floor(random() * 4)]
-      const heat = 5 + random() * 6
-      const strong = 0.55 + random() * 0.6
-      shot.x = at.x
-      shot.y = at.y + 0.1
-      shot.z = at.z
-      shot.vx = Math.cos(turn) * lean * plan.out * strong
-      shot.vy = plan.up * strong * (kind === 'lap' ? 0.7 + random() * 0.5 : 1.15 - lean * 0.55)
-      shot.vz = Math.sin(turn) * lean * plan.out * strong
-      shot.life = plan.life * (0.55 + random() * 0.6)
-      shot.from = plan.size * (0.6 + random() * 0.9)
-      shot.to = shot.from * 0.4
-      shot.drag = 1.5
-      shot.fall = 5.6
-      shot.r = tone[0] * heat
-      shot.g = tone[1] * heat
-      shot.b = tone[2] * heat
-      shot.cell = random() < 0.22 ? 15 : 14
-      if (shot.cell === 15) shot.from *= 3.2
+    const amount = (count: number) => count && Math.max(2, Math.round(count * Math.min(1.1, 0.35 + this.#share * 0.65) * (0.35 + 0.65 * calm)))
+    const papers = amount(plan.papers)
+    for (let i = 0; i < papers; i++) {
+      const lean = Math.sqrt(random())
+      const strong = 0.7 + random() * 0.7
+      const shot = this.#aim(at, random() * TAU, lean * plan.out * strong, plan.up * strong * (1.2 - lean * 0.5), CONFETTI[i % CONFETTI.length])
+      shot.wait = (i % plan.waves) * 0.22 + random() * 0.05
+      shot.life = plan.life * (0.65 + random() * 0.5)
+      shot.cell = PAPERS[i % PAPERS.length]
+      shot.from = shot.to = shot.cell === SHAPE.paper || shot.cell === SHAPE.dot ? 0.07 + random() * 0.04 : 0.1 + random() * 0.05
+      shot.drag = 2.1 + random() * 0.9
+      shot.fall = 4.6
       this.#burst.bit(shot, time)
     }
-    for (let i = 0; i < plan.puffs; i++) {
-      const turn = random() * Math.PI * 2
-      shot.x = at.x
-      shot.y = at.y + 0.2
-      shot.z = at.z
-      shot.vx = Math.cos(turn) * plan.out * 0.35
-      shot.vy = plan.up * 0.24
-      shot.vz = Math.sin(turn) * plan.out * 0.35
-      shot.life = 0.7 + random() * 0.4
-      shot.from = 0.25
-      shot.to = plan.size * 42
-      shot.drag = 2.6
-      shot.fall = -0.4
-      shot.r = shot.g = shot.b = 0.75
-      shot.b = 0.85
-      shot.alpha = 0.3 * (0.4 + 0.6 * calm)
+    const stars = amount(plan.stars)
+    for (let i = 0; i < stars; i++) {
+      const strong = 0.8 + random() * 0.4
+      const shot = this.#aim(at, (i / stars) * TAU + random() * 0.3, plan.out * 0.8 * strong, plan.up * 0.62 * strong, STARS[i % STARS.length])
+      shot.life = 0.8 + random() * 0.4
+      shot.cell = SHAPE.star
+      shot.from = 0.2 + random() * 0.1
+      shot.to = shot.from * 1.15
+      shot.drag = 1.8
+      shot.fall = 5
+      shot.glow = 0.5
+      this.#burst.bit(shot, time)
+    }
+    const balls = amount(plan.balls)
+    for (let i = 0; i < balls; i++) {
+      const shot = this.#aim(at, (i / balls) * TAU, plan.out * 0.55, 0.9 + random(), CLOUDS[i % CLOUDS.length])
+      shot.life = 0.6 + random() * 0.2
+      shot.from = 0.14
+      shot.to = 0.34 + random() * 0.2 + plan.waves * 0.06
+      shot.drag = 2.8
+      shot.fall = -0.8
+      shot.glow = 0.2
       this.#burst.puff(shot, time)
     }
   }

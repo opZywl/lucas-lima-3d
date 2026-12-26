@@ -1,49 +1,63 @@
-import type * as THREE from 'three/webgpu'
-import { Discard, Fn, abs, cameraPosition, clamp, cos, cross, dot, float, floor, fract, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
-import { uCar, uCarVelocity, uDelta, uSunDirection, uWeights } from '../core/uniforms'
-import { cards, moving, now, past, seedOf, staged, uDrift, uDriftBefore, veil, wake, type Air } from './air'
+import * as THREE from 'three/webgpu'
+import { Discard, Fn, abs, cameraPosition, clamp, cos, cross, faceDirection, float, floor, fract, length, mix, mod, normalize, positionLocal, sin, smoothstep, step, texture, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
+import { uCar, uCarVelocity, uDelta, uWeights } from '../core/uniforms'
+import { cards, moving, now, past, seedOf, staged, uDrift, uDriftBefore, wake, type Air } from './air'
+import { tone } from './kits'
+import { GRID, SHAPE } from './shapes'
+import { shoved } from './shove'
 
-const COUNT = { low: 26, medium: 64, high: 120, ultra: 170 }
+const COUNT = { low: 24, medium: 60, high: 96, ultra: 130 }
+const RED = [tone('#ff6a2b'), tone('#ffb32b'), tone('#f0453a'), tone('#ffdc58')]
+const GREEN = [tone('#5fd64a'), tone('#a8e84f'), tone('#ffd758'), tone('#ff9ccb')]
+const PINK = [tone('#ff9ccd'), tone('#ffd0e8'), tone('#ff77b4'), tone('#ffe6f3')]
+
+const pick = (list: [number, number, number][], at: any) => {
+  const [a, b, c, d] = list.map((entry) => vec3(...entry))
+  return mix(mix(mix(a, b, step(0.28, at)), c, step(0.56, at)), d, step(0.8, at))
+}
 
 export class Leaves {
   readonly mesh: THREE.Mesh
 
-  constructor(air: Air, atlas: THREE.Texture) {
+  constructor(air: Air, shapes: THREE.Texture) {
     const seed = seedOf()
     const mixed = (k: number) => (fract as any)(seed.x.mul(k).add(seed.y.mul(k * 0.7)).add(seed.z.mul(k * 1.3)))
     const weights = uWeights as any
     const side = varyingProperty('vec3', 'leafSide') as any
-    const light = varyingProperty('vec3', 'leafLight') as any
-    const glow = varyingProperty('vec3', 'leafThrough') as any
-    const look = varyingProperty('vec4', 'leafLook') as any
+    const dye = varyingProperty('vec3', 'leafDye') as any
+    const cell = varyingProperty('vec2', 'leafCell') as any
     const span = float(46)
-    const life = mixed(12.7).mul(7).add(9)
+    const life = mixed(12.7).mul(5).add(7)
+    const luck = mixed(77.7)
+    const high = weights.w
+    const coast = weights.z.mul(0.5)
+    const hub = weights.x.mul(0.75)
 
     const flow = (time: any, drift: any) => {
-      const beat = mixed(23.1).mul(0.8).add(0.7)
-      return vec2((drift as any).x.mul(mixed(8.1).mul(0.5).add(0.8)).add(sin(time.mul(beat).add(seed.x.mul(43))).mul(0.9)), (drift as any).z.mul(mixed(8.1).mul(0.5).add(0.8)).add(cos(time.mul(beat.mul(0.8)).add(seed.y.mul(47))).mul(0.9)))
+      const beat = mixed(23.1).mul(0.9).add(0.9)
+      return vec2((drift as any).x.mul(mixed(8.1).mul(0.5).add(1)).add(sin(time.mul(beat).add(seed.x.mul(43))).mul(1.1)), (drift as any).z.mul(mixed(8.1).mul(0.5).add(1)).add(cos(time.mul(beat.mul(0.8)).add(seed.y.mul(47))).mul(1.1)))
     }
     const phase = (time: any) => fract(time.div(life).add(seed.y))
     const climb = (turn: any, time: any) => {
-      const fall = smoothstep(0, 0.78, turn).oneMinus()
-      const top = mixed(5.9).mul(6).add(2.2)
-      return fall.mul(top).add(abs(sin(time.mul(1.9).add(seed.z.mul(20)))).mul(0.35).mul(smoothstep(0, 0.16, fall))).add(0.035)
+      const fall = smoothstep(0, 0.8, turn).oneMinus()
+      const top = mixed(5.9).mul(6).add(2.6)
+      return fall.mul(top).add(abs(sin(time.mul(2.3).add(seed.z.mul(20)))).mul(0.55).mul(smoothstep(0, 0.16, fall))).add(0.05)
     }
-    const placed = (when: 'now' | 'past') => {
+    const placed = (time: any) => {
+      const recent = time === now
       const first = flow(now, uDrift).toVar()
       const eye = (cameraPosition as any).xz
       const flat = (mod as any)(seed.xz.mul(span).add(first).sub(eye).add(span.mul(0.5)), span).sub(span.mul(0.5)).add(eye).toVar()
-      if (when === 'past') flat.addAssign(flow(past, uDriftBefore).sub(first))
-      const time = when === 'now' ? now : past
+      if (!recent) flat.addAssign(flow(past, uDriftBefore).sub(first))
       const at = vec3(flat.x, air.heightAt(flat).add(climb(phase(time), time)), flat.y).toVar()
-      const car = when === 'now' ? uCar : (uCar as any).sub((uCarVelocity as any).mul(uDelta))
-      return at.add((wake as any)(at, car, uCarVelocity).mul(1.5)).toVar()
+      const car = recent ? uCar : (uCar as any).sub((uCarVelocity as any).mul(uDelta))
+      return at.add((wake as any)(at, car, uCarVelocity).mul(1.8)).add(shoved(at, time).mul(2.6)).toVar()
     }
     const frameOf = (time: any) => {
-      const flying = smoothstep(0.82, 0.66, phase(time)).toVar()
-      const spin = time.mul(mixed(3.7).mul(2.4).add(1.1)).add(seed.x.mul(60)).toVar()
-      const tilt = sin(time.mul(mixed(6.1).mul(2).add(1.6)).add(seed.z.mul(40))).mul(1.1).mul(flying).add(mixed(2.3).sub(0.5).mul(0.24)).toVar()
-      const roll = cos(time.mul(mixed(7.3).mul(1.7).add(1.3)).add(seed.y.mul(50))).mul(0.95).mul(flying).toVar()
+      const flying = smoothstep(0.84, 0.7, phase(time)).toVar()
+      const spin = time.mul(mixed(3.7).mul(2.2).add(1.4)).add(seed.x.mul(60)).toVar()
+      const tilt = sin(time.mul(mixed(6.1).mul(2).add(2.2)).add(seed.z.mul(40))).mul(1.2).mul(flying).add(mixed(2.3).sub(0.5).mul(0.24)).toVar()
+      const roll = cos(time.mul(mixed(7.3).mul(1.7).add(1.8)).add(seed.y.mul(50))).mul(1.1).mul(flying).toVar()
       const heading = mix(seed.x.mul(17), spin, flying).toVar()
       const ahead = normalize(vec3(cos(heading).mul(cos(tilt)), sin(tilt), sin(heading).mul(cos(tilt)))).toVar()
       const flatSide = normalize(vec3(sin(heading).negate(), 0, cos(heading))).toVar()
@@ -51,48 +65,38 @@ export class Leaves {
       const across = normalize(flatSide.mul(cos(roll)).add(up.mul(sin(roll)))).toVar()
       return { ahead, across, normal: normalize(cross(across, ahead)) }
     }
-    const spread = (at: any, time: any) => {
+    const spread = (at: any, time: any, keep: boolean) => {
       const { ahead, across, normal } = frameOf(time)
-      const size = mixed(9.1).mul(0.045).add(0.055).mul(step(seed.w, weights.w.add(weights.z.mul(0.4)).add(weights.y.mul(0.05))))
-      const cup = positionLocal.x.mul(positionLocal.x).add(positionLocal.y.mul(positionLocal.y)).mul(size).mul(0.16)
-      side.assign(normal)
+      const turn = phase(time).toVar()
+      const flat = length(at.xz.sub((cameraPosition as any).xz))
+      const kept = smoothstep(23, 17, flat).mul(smoothstep(1.1, 2.6, length(at.sub(cameraPosition)))).mul(smoothstep(0, 0.06, turn)).mul(smoothstep(1, 0.93, turn)).mul((air.maps.tunnel as any)(at).oneMinus())
+      const size = mixed(9.1).mul(0.055).add(0.095).mul(step(seed.w, clamp(high.add(coast).add(hub), 0, 1))).mul(kept)
+      const cup = positionLocal.x.mul(positionLocal.x).add(positionLocal.y.mul(positionLocal.y)).mul(size).mul(0.2)
+      if (keep) {
+        const total = high.add(coast).add(hub).max(0.001)
+        const isHub = step(luck, hub.div(total)).toVar()
+        const isCoast = step(luck, hub.add(coast).div(total)).sub(isHub).toVar()
+        const shade = mixed(29.3).toVar()
+        dye.assign(mix(mix(pick(RED, shade), pick(GREEN, shade), isCoast), pick(PINK, shade), isHub))
+        const kind = mix(mix(float(SHAPE.leaf), mix(float(SHAPE.leaf), float(SHAPE.petal), step(0.8, shade)), isCoast), float(SHAPE.petal), isHub).toVar()
+        cell.assign(vec2((mod as any)(kind, GRID), floor(kind.div(GRID))))
+        side.assign(normal)
+      }
       return at.add(across.mul(positionLocal.x.mul(size))).add(ahead.mul(positionLocal.y.mul(size))).add(normal.mul(cup))
     }
 
-    const material = veil(air.ctx, false)
-    material.positionNode = moving(
-      () => {
-        const at = placed('now')
-        const flat = at.xz.sub((cameraPosition as any).xz)
-        const kept = smoothstep(23, 17, length(flat)).mul(smoothstep(1.1, 2.4, length(at.sub(cameraPosition))))
-        const turn = phase(now).toVar()
-        const kinds = step(mixed(77.7), weights.z.div(max(weights.z.add(weights.w), 0.001))).toVar()
-        const pick = mixed(29.3)
-        const highland = floor(pick.mul(4.999))
-        const coast = step(0.84, pick).add(step(0.55, pick)).toVar()
-        look.assign(vec4(mix(highland, mix(mix(float(7), float(6), step(0.5, coast)), float(5), step(1.5, coast)), kinds), kept.mul(smoothstep(0, 0.05, turn)).mul(smoothstep(1, 0.93, turn)), mixed(53.1), 0))
-        light.assign(air.key(at).div(Math.PI))
-        glow.assign(air.ambient().mul(0.95).add(air.lamps(at).mul(0.25)))
-        return spread(at, now)
-      },
-      () => spread(placed('past'), past)
-    )
+    const material: any = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide })
+    material.positionNode = moving(() => spread(placed(now), now, true), () => spread(placed(past), past, false))
     material.colorNode = (Fn as any)(() => {
-      const kind = look.x.add(0.5).floor().toVar()
-      const cell = vec2(mod(kind, 4), floor(kind.div(4)))
-      const leaf = (texture as any)(atlas, cell.add(uv().mul(0.97).add(0.015)).div(vec2(4, 2))).toVar()
-      const alpha = leaf.a.mul(look.y).toVar()
-      Discard(alpha.lessThan(0.35))
-      const normal = normalize(side).toVar()
-      const facing = dot(normal, uSunDirection).toVar()
-      const front = abs(facing)
-      const tint = mix(vec3(0.82, 0.86, 0.6), vec3(1.12, 0.98, 0.9), look.z)
-      const albedo = leaf.rgb.mul(tint).toVar()
-      const through = albedo.mul(albedo).mul(1.7).mul(clamp(front.mul(0.8).add(0.15), 0, 1))
-      const shaded = light.mul(albedo.mul(front.mul(0.75).add(0.1)).add(through)).add(glow.mul(albedo).mul(normal.y.abs().mul(0.3).add(0.7)))
-      return vec4(shaded, 1)
+      const field = (texture as any)(shapes, cell.floor().add(clamp(uv(), 0.02, 0.98)).div(GRID)).r.toVar()
+      Discard(field.lessThan(0.5))
+      const vein = smoothstep(0.05, 0.03, abs(uv().x.sub(0.5))).mul(0.16)
+      return vec4(dye.mul(smoothstep(0.55, 0.66, field).mul(0.2).add(0.8)).mul(vein.oneMinus()), 1)
     })()
-    this.mesh = staged(cards(COUNT[air.ctx.quality.tier], {}, 31), material, 'leaves', 3)
+    material.normalNode = transformNormalToView(side).normalize().mul(faceDirection)
+    material.emissiveNode = dye.mul(0.14)
+    this.mesh = staged(cards(COUNT[air.ctx.quality.tier], {}, 31), material, 'leaves', 0)
+    this.mesh.receiveShadow = true
   }
 
   update(weight: number) {

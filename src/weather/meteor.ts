@@ -1,6 +1,6 @@
 import type * as THREE from 'three/webgpu'
 import { Vector3 } from 'three/webgpu'
-import { Fn, cameraPosition, cross, exp, normalize, positionLocal, smoothstep, uniform, uv, vec3, vec4 } from './tsl'
+import { Fn, cameraPosition, cross, exp, normalize, positionLocal, smoothstep, uv, vec3, vec4, uniform } from './tsl'
 import { cards, seeded, staged, veil, type Air } from './air'
 
 const AWAY = 1500

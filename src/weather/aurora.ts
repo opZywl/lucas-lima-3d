@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, float, mix, normalize, positionLocal, pow, sin, smoothstep, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
+import { Fn, attribute, cameraPosition, float, mix, normalize, positionLocal, pow, sin, smoothstep, texture, uv, varyingProperty, vec2, vec3, vec4, uniform } from './tsl'
 import { uTime } from '../core/uniforms'
 import { staged, uCalm, veil, type Air } from './air'
 

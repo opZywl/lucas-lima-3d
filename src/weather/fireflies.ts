@@ -1,15 +1,15 @@
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, attribute, cameraPosition, cos, float, length, max, mix, positionLocal, pow, sin, smoothstep, texture, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
+import { Discard, Fn, attribute, cameraPosition, cos, float, length, max, mix, positionLocal, pow, sin, smoothstep, uv, varyingProperty, vec3, vec4 } from './tsl'
 import type { Layout } from '../core/layout'
 import { uDelta, uNight } from '../core/uniforms'
-import { cards, moving, now, past, seeded, seedOf, smeared, staged, uCalm, veil, type Air } from './air'
+import { cards, moving, now, past, seeded, seedOf, smeared, staged, uCalm, uSteady, veil, type Air } from './air'
 
-const COUNT = { low: 90, medium: 190, high: 300, ultra: 420 }
+const COUNT = { low: 70, medium: 130, high: 190, ultra: 260 }
 
 export class Fireflies {
   readonly mesh: THREE.Mesh
 
-  constructor(air: Air, layout: Layout, bits: THREE.Texture) {
+  constructor(air: Air, layout: Layout) {
     const count = COUNT[air.ctx.quality.tier]
     const { ground, climate } = air.ctx
     const random = seeded(977)
@@ -42,7 +42,7 @@ export class Fireflies {
     }
     const spread = (at: any, velocity: any) => {
       const away = length(at.sub(cameraPosition)).toVar()
-      const size = max(float(0.05), away.mul(0.0035)).mul(smoothstep(120, 80, away))
+      const size = max(float(0.075), away.mul(0.0042)).mul(smoothstep(130, 90, away))
       return smeared(at, positionLocal, size.mul(3.4), float(0), velocity)
     }
     const material = veil(air.ctx, false)
@@ -53,7 +53,7 @@ export class Fireflies {
         const beat = sin(now.mul(seed.y.mul(0.9).add(0.8)).add(home.w.mul(7))).mul(0.5).add(0.5)
         const pulse = mix(float(0.6), pow(beat, 2.2).mul(1.05).add(0.04), uCalm)
         const away = length(at.sub(cameraPosition))
-        tone.assign(vec4(mix(vec3(0.72, 1, 0.22), vec3(1, 0.78, 0.2), seed.w).mul(9), pulse.mul(smoothstep(0.5, 0.85, uNight)).mul(smoothstep(0.8, 2, away))))
+        tone.assign(vec4(mix(vec3(0.72, 1, 0.22), vec3(1, 0.78, 0.2), seed.w).mul(8).mul(uSteady), pulse.mul(smoothstep(0.5, 0.85, uNight)).mul(smoothstep(0.8, 2, away))))
         return spread(at, velocity)
       },
       () => {
@@ -62,10 +62,11 @@ export class Fireflies {
       }
     )
     material.colorNode = (Fn as any)(() => {
-      const look = (texture as any)(bits, vec2(2, 3).add(uv()).div(4)).toVar()
-      const shine = look.g.mul(1.4).add(pow(look.r, 3).mul(0.05)).mul(tone.a).toVar()
-      Discard(shine.lessThan(0.0015))
-      return vec4(tone.rgb.mul(shine), 0)
+      const r = length(uv().mul(2).sub(1)).toVar()
+      Discard(r.greaterThan(1))
+      const core = smoothstep(0.3, 0.26, r)
+      const halo = r.oneMinus().pow(2.6).mul(0.16)
+      return vec4(tone.rgb.mul(core.mul(0.55).add(halo)).mul(tone.a), 0)
     })()
     this.mesh = staged(cards(made, { home: new THREE.InstancedBufferAttribute(homes.subarray(0, made * 4), 4) }, 47), material, 'fireflies', 5)
   }

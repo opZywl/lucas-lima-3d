@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraViewMatrix, cos, cross, faceDirection, float, mix, normalize, positionLocal, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
+import { Fn, attribute, cameraViewMatrix, cos, cross, faceDirection, float, length, mix, normalize, positionLocal, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
 import { LeafMaterial, glowColor } from '../vegetation/light'
-import { moving, now, past, staged, uBreeze, uCalm, type Air } from './air'
+import { moving, now, past, staged, uBreeze, uCalm, uFlap, uFlapBefore, type Air } from './air'
+import { draft, shoved } from './shove'
 
 const ROOM = 260
 
@@ -66,12 +67,12 @@ export class Flags {
     const paint = varyingProperty('vec4', 'flagPaint') as any
     const cut = varyingProperty('vec4', 'flagCut') as any
 
-    const cloth = (Fn as any)(([u, v, time]: [any, any, any]) => {
+    const cloth = (Fn as any)(([u, v, time, flap, push3]: [any, any, any, any, any]) => {
       const banner = step(form.z, 0.5).toVar()
       const pennant = step(0.5, form.z).mul(step(form.z, 1.5)).toVar()
       const phase = form.w.mul(61).toVar()
       const gust = sin(time.mul(0.83).add(phase)).mul(0.16).add(sin(time.mul(1.9).add(phase.mul(2.3))).mul(0.1)).add(0.95).toVar()
-      const wind = (uBreeze as any).mul(gust).toVar()
+      const wind = (uBreeze as any).mul(gust).add(push3).toVar()
       const force = wind.length().max(0.02).toVar()
 
       const heading = vec3(cos(place.w), 0, sin(place.w).negate())
@@ -79,7 +80,7 @@ export class Flags {
       const swing = sin(time.mul(0.61).add(phase.mul(1.7))).mul(0.22)
       const blown = normalize(towards.add(heading.mul(0.12)).add(vec3(towards.z.negate(), 0, towards.x).mul(swing))).toVar()
       const stiff = smoothstep(0.1, 1.15, force).toVar()
-      const beat = time.mul(force.mul(1.6).add(2.6)).toVar()
+      const beat = flap.mul(sin(phase.mul(3.1)).mul(0.14).add(1)).add(length(push3).mul(1.4)).toVar()
       const run = u.mul(form.x).toVar()
       const taper = mix(float(1), float(0.93).mul(u).oneMinus(), pennant)
       const row = v.sub(0.5).mul(taper).add(0.5).toVar()
@@ -105,14 +106,16 @@ export class Flags {
     })
 
     const material: any = new LeafMaterial({ side: THREE.DoubleSide, roughness: 0.86, metalness: 0 })
+    const pushed = (time: any) => draft(place.xyz).mul(3.4).add(shoved(place.xyz, time).mul(5.5))
     const u = () => positionLocal.x
     const v = () => positionLocal.y
     material.positionNode = moving(
       () => {
-        const at = cloth(u(), v(), now).toVar()
+        const blow = pushed(now).toVar()
+        const at = cloth(u(), v(), now, uFlap, blow).toVar()
         const step1 = float(0.035)
-        const du = cloth(u().add(step1), v(), now).sub(at)
-        const dv = cloth(u(), v().add(step1), now).sub(at)
+        const du = cloth(u().add(step1), v(), now, uFlap, blow).sub(at)
+        const dv = cloth(u(), v().add(step1), now, uFlap, blow).sub(at)
         const tangent = normalize(du).toVar()
         across.assign(tangent)
         lean.assign(normalize(cross(dv, du)))
@@ -120,7 +123,7 @@ export class Flags {
         cut.assign(vec4(form.z, form.x, form.y, form.w))
         return at
       },
-      () => cloth(u(), v(), past)
+      () => cloth(u(), v(), past, uFlapBefore, pushed(past))
     )
     const flat = uv() as any
     const surface = (Fn as any)(() => {
