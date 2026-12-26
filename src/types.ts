@@ -75,6 +75,7 @@ export interface CarState {
   airborne: boolean
   boost: boolean
   submerged: number
+  afloat?: boolean
   lights: boolean
   wheels: WheelState[]
 }

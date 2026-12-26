@@ -3,7 +3,7 @@ import test from 'node:test'
 import { hullOf } from '../src/content/motion/hull.ts'
 import { plan, wets } from '../src/content/motion/plan.ts'
 import { Gales, galeAt, PACE } from '../src/content/motion/gale.ts'
-import { Surf, draw } from '../src/content/motion/surf.ts'
+import { Surf, draw } from '../src/water/surf.ts'
 import { Bobber, Runner, Still } from '../src/content/motion/units.ts'
 
 const size = { low: { x: -0.7, y: -0.3, z: -2 }, high: { x: 0.7, y: 0.6, z: 2 }, radius: 2.2, rim: 0.45 }

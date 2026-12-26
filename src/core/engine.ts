@@ -238,7 +238,7 @@ export class Engine {
     sun.position.copy(focus).addScaledVector(sky.sunDirection, 120)
     this.shadows.focus.copy(focus)
     this.terrain.update(eye.x, eye.z)
-    this.water.update(eye)
+    this.water.update(eye, ctx.car, frame.time, frame.dt)
     this.clouds.update(eye, frame.time)
     Batch.eye.copy(eye)
     uEye.value.copy(eye)

@@ -3,6 +3,7 @@ import type { Layout } from '../core/layout'
 import { readPlanes, type Pixels } from '../core/pixels'
 import { assetUrl } from '../core/assets'
 import type { Ground as GroundApi, Surface } from '../types'
+import { riverLevel } from '../water/flow'
 
 const LAYER_SURFACE: Surface[] = ['grass', 'dirt', 'stone', 'snow', 'sand', 'wetsand', 'dirt', 'stone']
 const DRY = -Infinity
@@ -44,6 +45,7 @@ export class Ground implements GroundApi {
   #water: Float32Array
   #cells = 512
   #roads: Uint8Array
+  #river: (x: number, z: number) => number
 
   static async create(layout: Layout): Promise<Ground> {
     const [bytes, floors, ...layers] = await Promise.all([
@@ -65,6 +67,7 @@ export class Ground implements GroundApi {
     this.layers = layers
     this.#water = new Float32Array(this.#cells ** 2).fill(DRY)
     this.#roads = new Uint8Array(this.#cells ** 2)
+    this.#river = riverLevel(layout)
     this.#sink(floors)
     this.#trim()
     this.#freeze()
@@ -212,7 +215,7 @@ export class Ground implements GroundApi {
   water(x: number, z: number) {
     const at = this.#cell(x, z)
     if (at < 0) return this.layout.sea
-    if (this.#water[at] > DRY) return this.#water[at]
+    if (this.#water[at] > DRY) return this.#river(x, z)
     return this.height(x, z) < this.layout.sea + 0.35 ? this.layout.sea : DRY
   }
 

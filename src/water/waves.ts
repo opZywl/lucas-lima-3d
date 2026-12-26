@@ -20,6 +20,8 @@ export const SWELLS: Swell[] = [
 export const GRAVITY = 9.81
 export const SURF_LENGTH = 25
 export const SURF_PERIOD = 7.4
+export const SURF_RISE = 0.82
+export const SWASH = 0.085
 
 export function waveHeight(x: number, z: number, time: number, calm: number) {
   let sum = 0

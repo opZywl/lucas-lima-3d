@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { Vector3 } from 'three'
 import { Events } from '../src/core/events.ts'
 import { Vehicle } from '../src/physics/vehicle.ts'
+import { riverLevel } from '../src/water/flow.ts'
 import { solidsFor } from '../src/physics/solids.ts'
 import { Physics, type DynamicSpec, type StaticSpec } from '../src/physics/world.ts'
 import type { Ground, Surface } from '../src/types.ts'
@@ -18,7 +19,7 @@ interface Layout {
   samples: number
   height: { min: number; max: number }
   lake: { x: number; z: number; rx: number; rz: number; level: number }
-  river: number[][]
+  river: [number, number, number, number][]
   roads: Record<string, { points: number[][]; width: number; surface: string }>
 }
 
@@ -98,13 +99,14 @@ export const createIsland = async ({ regions = REGIONS, loose = false, solids = 
     return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i
   }
   const height = heightOf(heights)
+  const river = riverLevel(layout)
   const ground: Ground = {
     height,
     normal: (x, z, out = new Vector3() as never) => out.set(height(x - 0.6, z) - height(x + 0.6, z), 1.2, height(x, z - 0.6) - height(x, z + 0.6)).normalize(),
     water(x, z) {
       const at = cellOf(x, z)
       if (at < 0) return 0
-      return water[at] > DRY ? water[at] : height(x, z) < 0.35 ? 0 : DRY
+      return water[at] > DRY ? river(x, z) : height(x, z) < 0.35 ? 0 : DRY
     },
     surface(x, z) {
       const { lake } = layout

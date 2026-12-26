@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, pow, reflect, screenUV, sin, smoothstep, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, pow, reflect, screenUV, sin, smoothstep, step, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { PATCHES, solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
@@ -8,10 +8,13 @@ import { uShadeHigh } from '../core/paint'
 import { shared, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
-import { BIOMES, type BiomeId } from '../types'
-import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SWELLS, calmness, waveHeight } from './waves'
+import { BIOMES, type BiomeId, type CarState } from '../types'
+import { Surf, pixelsOf } from './surf'
+import { swellAt } from './swell'
+import { Wake } from './wake'
+import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SURF_RISE, SWASH, SWELLS, calmness, waveHeight } from './waves'
 
-const MURK = { lucas: [0.5, 0.2, 0.1], natal: [0.5, 0.15, 0.09], praia: [0.42, 0.07, 0.05], serra: [0.55, 0.15, 0.13] } as const
+const MURK = { lucas: [0.5, 0.2, 0.1], natal: [0.5, 0.15, 0.09], praia: [0.42, 0.07, 0.05], serra: [0.9, 0.34, 0.3] } as const
 const BODY = Object.fromEntries(BIOMES.map((id) => [id, linear(WATER[id].body)])) as unknown as Record<BiomeId, number[]>
 const ABYSS = Object.fromEntries(BIOMES.map((id) => [id, linear(WATER[id].deep)])) as unknown as Record<BiomeId, number[]>
 
@@ -31,12 +34,14 @@ interface Look {
 export class Water {
   readonly group = new THREE.Group()
   readonly center = shared(new THREE.Vector2())
+  readonly wake: Wake
   #ctx: Ctx
   #maps: WorldMaps
   #sky: Sky
   #surface: THREE.Texture
   #noise: THREE.Texture
   #shore: THREE.Texture
+  #breakers: Surf
 
   static async create(ctx: Ctx, layout: Layout, maps: WorldMaps, sky: Sky) {
     const [surface, noise, shore] = await Promise.all([
@@ -58,14 +63,23 @@ export class Water {
     this.#surface = surface
     this.#noise = noise
     this.#shore = shore
+    this.#breakers = new Surf({ ...pixelsOf(shore), flipped: false }, pixelsOf(noise), layout.size)
     this.group.name = 'water'
-    this.group.add(this.#ocean(), this.#river(layout))
+    this.wake = new Wake(ctx.ground, {
+      lace: (xz, cover) => this.#lace(xz, cover, uTime),
+      white: () => (uSunColor as any).mul((maps.sunlight as any)()).mul(0.82).add((uShadeHigh as any).mul(Math.PI)).mul(0.94 / Math.PI),
+      rise: (xz, level) => {
+        const coast = this.#coast(xz).toVar()
+        return swellAt(xz, level, maps.heightAt(xz).negate()).add(this.#surf(xz, coast).x.mul(SURF_RISE).add(this.#swash(xz, coast)).mul(step(level, 0.05)))
+      }
+    })
+    this.group.add(this.#ocean(), this.#river(layout), this.wake.mesh)
   }
 
   height(x: number, z: number, time: number) {
     const level = this.#ctx.ground.water(x, z)
     if (level > 0.05 || level < -1e5) return level
-    return level + waveHeight(x, z, time, calmness(level - this.#ctx.ground.height(x, z)))
+    return level + waveHeight(x, z, time, calmness(level - this.#ctx.ground.height(x, z))) + this.#breakers.height(x, z, time)
   }
 
   #coast(xz: any) {
@@ -87,6 +101,10 @@ export class Water {
     const crest = front.mul(back).mul(swell).mul(size)
     const froth = smoothstep(0.4, 0.5, turn).mul((pow as any)(smoothstep(1.16, 0.46, turn), 1.5)).mul(smoothstep(36, 20, coast.x)).mul(coast.y).mul(size)
     return vec2(crest as any, froth as any)
+  }
+
+  #swash(xz: any, coast: any): any {
+    return sin(uTime.mul((Math.PI * 2) / SURF_PERIOD).add(coast.x.div(SURF_LENGTH).mul(Math.PI * 2)).add(xz.x.mul(0.021))).mul(SWASH).mul(smoothstep(24, 0, coast.x)).mul(coast.y)
   }
 
   #waves(xz: any, foot: any, calm: any) {
@@ -219,8 +237,7 @@ export class Water {
       const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08)
       const waves = this.#waves(xz, reach, calm)
       const surf = this.#surf(xz, coast).toVar()
-      const swash = sin(uTime.mul((Math.PI * 2) / SURF_PERIOD).add(coast.x.div(SURF_LENGTH).mul(Math.PI * 2)).add(xz.x.mul(0.021))).mul(0.085).mul(smoothstep(24, 0, coast.x)).mul(coast.y)
-      const rise = waves.push.y.add(surf.x.mul(0.82)).add(swash).toVar()
+      const rise = waves.push.y.add(surf.x.mul(SURF_RISE)).add(this.#swash(xz, coast)).toVar()
       lift.assign(rise)
       return vec3(xz.x.add(waves.push.x), rise, xz.y.add(waves.push.z))
     })()
@@ -235,10 +252,10 @@ export class Water {
       const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08).toVar()
       const waves = this.#waves(xz, foot, calm)
       const surf = this.#surf(xz, coast).toVar()
-      const step = 1.4
-      const sx = this.#surf(xz.add(vec2(step, 0)), this.#coast(xz.add(vec2(step, 0)))).x
-      const sz = this.#surf(xz.add(vec2(0, step)), this.#coast(xz.add(vec2(0, step)))).x
-      const surfSlope = vec2(sx.sub(surf.x), sz.sub(surf.x)).mul(0.82 / step)
+      const near = 1.4
+      const sx = this.#surf(xz.add(vec2(near, 0)), this.#coast(xz.add(vec2(near, 0)))).x
+      const sz = this.#surf(xz.add(vec2(0, near)), this.#coast(xz.add(vec2(0, near)))).x
+      const surfSlope = vec2(sx.sub(surf.x), sz.sub(surf.x)).mul(SURF_RISE / near)
       const gust = (texture as any)(this.#noise, xz.div(430).add(uTime.mul(0.004))).r.toVar()
       const choppy = mix(float(0.09), float(0.2), gust).mul(mix(float(0.55), float(1), calm)).toVar()
       const slope = waves.slope.add(surfSlope).add(this.#ripples(xz, uTime, choppy)).toVar()
@@ -290,8 +307,9 @@ export class Water {
     return mesh
   }
 
-  update(eye: THREE.Vector3) {
+  update(eye: THREE.Vector3, car: CarState, time: number, dt: number) {
     this.center.value.set(eye.x, eye.z)
+    this.wake.update(car, time, dt)
   }
 
   dispose() {

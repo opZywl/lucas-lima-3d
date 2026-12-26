@@ -10,7 +10,6 @@ import type { BiomeId, Frame, Lang, Portfolio, Text } from '../types'
 import { L, biomes, count, sections, titles } from '../ui/labels'
 import { Shelter } from '../weather/shelter'
 import { Loose } from './loose'
-import { Surf, type Pixels } from './motion/surf'
 import { Movers } from './movers'
 import { FAR, NEAR, Screens } from './screens/screens'
 import { Studio } from './screens/studio'
@@ -37,15 +36,6 @@ const TOTALS = { projects: 'projects', certificates: 'certificates', downloads: 
 
 const absolute = (path: string) => new URL(dataUrl(path), document.baseURI).href
 
-function pixelsOf(texture: THREE.Texture): Pixels {
-  const image = texture.image as HTMLImageElement & { data?: ArrayLike<number> }
-  const { width, height, data } = image
-  if (data) return { width, height, data, flipped: texture.flipY }
-  const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
-  pen.drawImage(image, 0, 0)
-  return { width, height, data: pen.getImageData(0, 0, width, height).data, flipped: texture.flipY }
-}
-
 export class Content {
   readonly texts: Texts
   readonly screens: Screens
@@ -66,24 +56,19 @@ export class Content {
     const roads = Object.values(layout.roads).map(({ width, surface, points }) => ({ width, dirt: surface !== 'asphalt', points: points.flatMap((point) => [point[0], point[2]]) }))
     const { tier } = ctx.quality
     const setup = { font: absolute('fonts/space-grotesk.woff2'), near: NEAR[tier], far: FAR[tier], map: { image: absolute('terrain/map.webp'), size: layout.size, roads } }
-    const [noise, shore, glyphs, studio] = await Promise.all([
+    const [noise, glyphs, studio] = await Promise.all([
       ctx.assets.planes(...PATCHES),
-      ctx.assets.texture('terrain/shore.webp', { repeat: false, anisotropy: 1 }),
       Glyphs.create(),
       Studio.create(setup, options.threaded !== false)
     ])
-    return new Content(options, noise, glyphs, studio, new Surf({ ...pixelsOf(shore), flipped: false }, pixelsOf(noise), layout.size))
+    return new Content(options, noise, glyphs, studio)
   }
 
-  private constructor({ ctx, engine, physics, portfolio, lang }: ContentOptions, noise: THREE.Texture, glyphs: Glyphs, studio: Studio, surf: Surf) {
+  private constructor({ ctx, engine, physics, portfolio, lang }: ContentOptions, noise: THREE.Texture, glyphs: Glyphs, studio: Studio) {
     this.#engine = engine
     this.#portfolio = portfolio
     this.#studio = studio
-    this.sea = (x, z, time) => {
-      const level = ctx.ground.water(x, z)
-      const height = engine.water.height(x, z, time)
-      return level > 0.05 || level < -1e5 ? height : height + surf.height(x, z, time)
-    }
+    this.sea = (x, z, time) => engine.water.height(x, z, time)
     this.texts = new Texts(ctx, glyphs, noise, lang, (key, wanted) => this.#read(key, wanted))
     this.screens = new Screens(ctx, studio, noise, wordingOf(engine.layout), portfolio, lang)
     this.loose = new Loose(ctx, engine, physics)

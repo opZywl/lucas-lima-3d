@@ -1,5 +1,6 @@
-import { SURF_LENGTH, SURF_PERIOD } from '../../water/waves.ts'
-import { ramp } from '../random.ts'
+import type { Texture } from 'three/webgpu'
+import { ramp } from '../content/random.ts'
+import { SURF_LENGTH, SURF_PERIOD, SURF_RISE, SWASH } from './waves.ts'
 
 export interface Pixels {
   width: number
@@ -8,8 +9,15 @@ export interface Pixels {
   flipped: boolean
 }
 
-const RISE = 0.82
-const SWASH = 0.085
+export function pixelsOf(texture: Texture): Pixels {
+  const image = texture.image as HTMLImageElement & { data?: ArrayLike<number> }
+  const { width, height, data } = image
+  if (data) return { width, height, data, flipped: texture.flipY }
+  const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+  pen.drawImage(image, 0, 0)
+  return { width, height, data: pen.getImageData(0, 0, width, height).data, flipped: texture.flipY }
+}
+
 const WIDE = 70
 
 export function draw(seed: number) {
@@ -95,6 +103,6 @@ export class Surf {
     const swell = this.#open * ramp(70, 34, away) * ramp(1, 13, away)
     const crest = ramp(0.3, 0.5, turn) * ramp(0.98, 0.5, turn) * swell * (draw(whole + 4096) * 0.5 + 0.6)
     const swash = Math.sin((time / SURF_PERIOD + away / SURF_LENGTH) * Math.PI * 2 + x * 0.021) * SWASH * ramp(24, 0, away) * this.#open
-    return crest * RISE + swash
+    return crest * SURF_RISE + swash
   }
 }
