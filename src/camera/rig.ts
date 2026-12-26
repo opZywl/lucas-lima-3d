@@ -1,7 +1,11 @@
-import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import { MathUtils, Vector3, type Matrix4, type PerspectiveCamera } from 'three/webgpu'
+import { rest } from '../core/rest.ts'
+import { felt } from '../physics/felt.ts'
+import { approach } from '../physics/math.ts'
 import type { CarState, Frame, Ground } from '../types'
 import { Diorama } from './diorama.ts'
 import { Spring } from './spring.ts'
+import { Veils, loadVeils } from './veil.ts'
 
 export type View = 'chase' | 'close' | 'diorama' | 'hood' | 'photo' | 'free'
 
@@ -12,11 +16,40 @@ const VIEWS = {
 }
 const CYCLE: View[] = ['chase', 'close', 'diorama', 'hood']
 const FAST = 52
+const WIDEN = 0.26
+const RUSH = 5
+const TRAIL = 0.02
+const SURGE = 1.1
 const TELEPORT = 16
 const MARGIN = 0.4
+const NEAREST = 3.4
+const ROOMY = 6.5
+const STEEP = 1.05
+const TIGHT = 4.2
+const RAISE = 4
+const HURRY = 10
+const LOWER = 0.9
+const NOTCHES = 5
+const NOTCH = 1 / NOTCHES
+const LOOK = 0.1
+const GAIN = 0.2
+const PATIENCE = 0.4
+const SWIVEL = 4.2
+const AWAY = 1.45
+const CASCADE = 2.5
+const FLOAT = 0.55
+const SKIM = 0.2
+const GLANCES = [0.05, 0.1]
+const FARTHEST = 4
+const SLENDER = 0.7
 const HARD = 0.3
+const AWE = 0.3
 const MOURN = 2.6
 const LAUNCH = 6
+const SEAT = new Vector3(-0.3, 1.66, -0.05)
+const GAZE = new Vector3(0.6, -2.7, -20)
+const NOD = 0.5
+const NECK = 9
 
 const { clamp, damp, lerp, euclideanModulo, smootherstep } = MathUtils
 const turnOf = (angle: number) => euclideanModulo(angle + Math.PI, Math.PI * 2) - Math.PI
@@ -25,12 +58,17 @@ export class CameraRig {
   view: View = 'chase'
   still = false
   stretch = 1
+  cabin: Matrix4 | null = null
   readonly eye = new Vector3()
   readonly target = new Vector3()
+  readonly veils = new Veils()
   #camera: PerspectiveCamera
   #ground: Ground
   #blocked: (from: Vector3, to: Vector3) => number = () => 1
-  #diorama = new Diorama((from, to) => this.#blocked(from, to))
+  #diorama = new Diorama(
+    (from, to) => this.#blocked(from, to),
+    (x, z) => this.#ground.height(x, z)
+  )
   #yaw = 0
   #orbit = 0
   #tilt = 0
@@ -38,9 +76,11 @@ export class CameraRig {
   #touched = -10
   #look = new Vector3()
   #wish = new Vector3()
-  #beside = new Vector3()
+  #origin = new Vector3()
+  #probe = new Vector3()
   #seen = new Vector3()
   #up = new Vector3(0, 1, 0)
+  #lean = new Vector3(0, 1, 0)
   #height = 0
   #rise = 0
   #pace = 0
@@ -49,8 +89,19 @@ export class CameraRig {
   #open = 0
   #fov = 50
   #reach = 1
+  #raised = 0
+  #lift = 0
+  #settled = 0
+  #wanted = 0
+  #wait = 0
+  #free = 0
+  #back = 1
+  #perch = 0
+  #inside = false
   #gap = 0
+  #swivel = 0
   #shake = 0
+  #awe = 0
   #roll = new Spring(400, 9)
   #dip = new Spring(150, 15)
   #fall = 0
@@ -58,6 +109,7 @@ export class CameraRig {
   #watching = 0
   #wrecked = false
   #spot = new Vector3()
+  #trail = new Vector3()
   #grave = new Vector3()
   #shown: View = 'chase'
   #side = 1
@@ -66,10 +118,11 @@ export class CameraRig {
   constructor(camera: PerspectiveCamera, ground: Ground) {
     this.#camera = camera
     this.#ground = ground
+    if (typeof document === 'object') void loadVeils(this.veils, rest)
   }
 
   set obstacle(test: (from: Vector3, to: Vector3) => number) {
-    this.#blocked = test
+    this.#blocked = (from, to) => Math.min(test(from, to), this.veils.clearance(from, to))
   }
 
   cycle() {
@@ -91,8 +144,11 @@ export class CameraRig {
   }
 
   kick(force: number) {
-    this.#shake = Math.min(1, this.#shake + force)
-    if (force > HARD) this.lean((force - HARD) * 2)
+    force *= felt.share
+    this.#shake = Math.min(1, Math.hypot(this.#shake, force))
+    if (force <= HARD) return
+    this.lean((force - HARD) * 2)
+    this.#awe = Math.max(this.#awe, clamp((force - HARD) / 0.35, 0, 1))
   }
 
   lean(force: number) {
@@ -117,7 +173,7 @@ export class CameraRig {
 
   snap(car: CarState) {
     this.#yaw = Math.atan2(-car.forward.x, -car.forward.z)
-    this.#orbit = this.#tilt = this.#pace = this.#slow = this.#gap = this.#rise = this.#fall = this.#incline = this.#open = this.#shake = this.#watching = 0
+    this.#orbit = this.#tilt = this.#pace = this.#slow = this.#gap = this.#rise = this.#fall = this.#incline = this.#open = this.#shake = this.#awe = this.#watching = 0
     this.#height = car.position.y
     this.#spot.copy(car.position)
     this.#flying = false
@@ -125,10 +181,14 @@ export class CameraRig {
     this.#dip.reset()
     this.#from.seconds = 0
     this.#reach = 1
+    this.#raised = this.#lift = this.#settled = this.#wanted = this.#wait = 0
+    this.#back = 1
+    this.#swivel = 0
     this.#up.set(0, 1, 0)
     this.#seen.copy(car.position)
     this.#diorama.snap(car)
     this.#place(car, 0)
+    if (this.#diorama.sheltered) this.#place(car, 0)
     this.#apply(0, 0)
   }
 
@@ -208,7 +268,11 @@ export class CameraRig {
       aim = facing + (flat > 6 && !car.reverse && Math.abs(drift) < 1.9 ? drift * 0.42 : 0)
     } else if (flat > 6 && !car.wrecked && Math.abs(turnOf(heading - this.#yaw)) < 1.4) aim = heading
     this.#gap = turnOf(aim - this.#yaw)
-    if (this.view !== 'photo') this.#yaw = turnOf(this.#yaw + this.#gap * (1 - Math.exp(-dt * (lost ? 1.6 : 2.6 + Math.min(speed, 26) * 0.11))))
+    this.#awe = this.still ? 0 : damp(this.#awe, 0, 1.4, dt)
+    this.#back = damp(this.#back, gone ? AWAY : 1 + this.#awe * AWE, gone ? 22 : 9, dt)
+    const pull = lost ? 1.6 : 2.6 + Math.min(speed, 26) * 0.11
+    this.#swivel = damp(this.#swivel, clamp(this.#gap * pull, -SWIVEL, SWIVEL), 14, dt)
+    if (this.view !== 'photo') this.#yaw = turnOf(this.#yaw + this.#swivel * dt)
   }
 
   #place(car: CarState, dt: number) {
@@ -217,9 +281,12 @@ export class CameraRig {
     const upside = car.wrecked === true || this.#watching > 0
     const view = this.view === 'hood' && upside ? 'chase' : this.view
     this.#shown = view
+    const { sheltered, early } = this.#diorama
+    if (view === 'diorama' && sheltered !== this.#inside && dt > 0) this.glide(sheltered && !early ? 0.25 : 0.55)
+    this.#inside = sheltered
     if (view === 'hood') this.#hood(car, dt)
-    else if (view === 'diorama' && !this.#diorama.sheltered) {
-      this.#diorama.place(car, this.#height, this.#pace / FAST, (this.stretch / Math.max(wide, 0.62)) * (upside ? 0.8 : 1), dt)
+    else if (view === 'diorama' && !sheltered) {
+      this.#diorama.place(car, this.#height, this.#pace / FAST, (this.stretch / Math.max(wide, 0.62)) * (1.45 - this.#back * 0.45), dt)
       this.eye.copy(this.#diorama.eye)
       this.target.copy(this.#diorama.target)
       this.#fov = this.#diorama.fov
@@ -237,9 +304,10 @@ export class CameraRig {
     const calm = photo || this.still ? 0 : 1
     const pace = Math.min(this.#pace, FAST)
     const angle = this.#yaw + this.#orbit
-    const zoom = this.#zoom * (photo ? 1 : this.stretch) * (this.#watching > 0 ? 1.45 : 1)
-    const surge = clamp((this.#pace - this.#slow) * 0.13, -1.1, 2) * calm
-    const distance = (shape.distance + (photo ? 0 : pace * 0.045) + surge) * zoom
+    const slim = photo ? 0 : 1 - clamp(this.#camera.aspect, 0.45, 1)
+    const zoom = this.#zoom * (photo ? 1 : this.stretch) * this.#back * (1 + slim * SLENDER)
+    const surge = clamp((this.#pace - this.#slow) * 0.1, -0.8, SURGE) * calm
+    const distance = (shape.distance + (photo ? 0 : pace * TRAIL) + surge) * zoom
     const flat = Math.cos(this.#tilt) * distance
     const slope = photo ? 0 : this.#incline
     const y = photo ? car.position.y : this.#height
@@ -255,37 +323,114 @@ export class CameraRig {
       y + shape.height * (0.55 + zoom * 0.45) + Math.sin(this.#tilt) * distance - slope * distance * 0.45,
       spot.z + Math.cos(angle) * flat
     )
-    const length = wish.distanceTo(look)
-    const clear = this.#blocked(look, wish)
-    const reach = clear < 1 ? Math.max(0.16, clear - MARGIN / length) : 1
-    this.#reach = reach < this.#reach || dt === 0 ? reach : damp(this.#reach, reach, 3.4, dt)
-    if (this.#reach < 1) wish.lerpVectors(look, wish, this.#reach)
-    this.#keepUp(wish)
+    this.#shelter(wish, photo, dt)
     this.eye.copy(wish)
     this.target.copy(look)
     if (calm) {
       this.eye.y += this.#dip.value * 0.8
       this.target.y += this.#dip.value * 0.45
-      this.#keepUp(this.eye)
     }
-    this.#fov = shape.fov + calm * (pace * 0.4 + this.#open * 7)
+    this.#keepUp(this.eye, dt)
+    this.#fov = shape.fov + calm * (pace * WIDEN + this.#open * RUSH)
+  }
+
+  #shelter(wish: Vector3, photo: boolean, dt: number) {
+    const from = this.#origin.copy(this.#spot)
+    from.y += 1.3
+    if (photo) this.#raised = this.#lift = 0
+    else if (dt === 0) this.#lift = this.#raised = this.#wanted = this.#choose(wish)
+    else {
+      this.#wait -= dt
+      if (!this.#roomy(wish, this.#raised)) {
+        const tight = this.#free < TIGHT
+        if (this.#wait <= 0) {
+          this.#wanted = this.#choose(wish)
+          this.#wait = LOOK
+        }
+        this.#raised = approach(this.#raised, this.#wanted, dt * (tight ? HURRY : RAISE))
+        this.#settled = 0
+      } else if (this.#raised > 0) {
+        this.#settled = this.#roomy(wish, Math.max(0, this.#raised - NOTCH)) ? this.#settled + dt : 0
+        if (this.#settled > PATIENCE) this.#raised = Math.max(0, this.#raised - dt * LOWER)
+      }
+      this.#lift = damp(this.#lift, this.#raised, 9, dt)
+    }
+    const far = this.#swing(wish, this.#lift)
+    const room = this.#blocked(from, this.#probe) * far
+    const reach = room < far ? Math.min(1, Math.max(NEAREST, room - MARGIN) / far) : 1
+    this.#reach = dt === 0 ? reach : damp(this.#reach, reach, reach < this.#reach ? 10 : 3.4, dt)
+    wish.lerpVectors(from, this.#probe, this.#reach)
+  }
+
+  #roomy(wish: Vector3, lift: number) {
+    const far = this.#swing(wish, lift)
+    this.#free = this.#blocked(this.#origin, this.#probe) * far
+    return this.#free >= Math.min(far, ROOMY)
+  }
+
+  #choose(wish: Vector3) {
+    let best = 0
+    let most = -GAIN
+    for (let k = 0; k <= NOTCHES; k++) {
+      if (this.#roomy(wish, k / NOTCHES)) return k / NOTCHES
+      if (this.#free <= most + GAIN) continue
+      most = this.#free
+      best = k / NOTCHES
+    }
+    return best
+  }
+
+  #swing(wish: Vector3, lift: number) {
+    const from = this.#origin
+    const x = wish.x - from.x
+    const y = wish.y - from.y
+    const z = wish.z - from.z
+    const flat = Math.max(0.01, Math.hypot(x, z))
+    const low = Math.atan2(y, flat)
+    const tilt = low + lift * Math.max(0, STEEP - low)
+    const far = Math.hypot(flat, y) * (1 - lift * 0.2)
+    const share = (Math.cos(tilt) * far) / flat
+    this.#probe.set(from.x + x * share, from.y + Math.sin(tilt) * far, from.z + z * share)
+    return far
   }
 
   #hood(car: CarState, dt: number) {
-    const { x, y, z, w } = car.quaternion
-    const wish = this.#wish.set(2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w))
-    this.#beside.crossVectors(car.forward, wish)
-    this.eye.copy(car.position).addScaledVector(wish, 1.64).addScaledVector(car.forward, -0.02).addScaledVector(this.#beside, -0.3)
-    if (this.still) wish.set(0, 1, 0)
-    this.#up.lerp(wish, dt === 0 ? 1 : 1 - Math.exp(-dt * 16)).normalize()
-    this.target.copy(this.eye).addScaledVector(car.forward, 20)
-    this.target.addScaledVector(this.#up, -2.8).addScaledVector(this.#beside, 0.6)
-    this.#fov = 64 + (this.still ? 0 : Math.min(this.#pace, FAST) * 0.3 + this.#open * 6)
+    const { cabin, eye, target } = this
+    const up = this.#wish.set(0, 1, 0)
+    eye.copy(SEAT)
+    target.copy(GAZE)
+    if (cabin) {
+      eye.applyMatrix4(cabin)
+      this.#lean.lerp(this.#probe.copy(up).transformDirection(cabin), dt === 0 ? 1 : 1 - Math.exp(-dt * NECK))
+      if (!this.still) up.set(this.#lean.x * NOD, 1, this.#lean.z * NOD)
+      target.y -= up.z * target.z
+    }
+    eye.applyQuaternion(car.quaternion).add(car.position)
+    target.applyQuaternion(car.quaternion).add(eye)
+    if (!this.still) up.applyQuaternion(car.quaternion)
+    this.#up.lerp(up, dt === 0 ? 1 : 1 - Math.exp(-dt * 16)).normalize()
+    this.#fov = (cabin ? 52 : 64) + (this.still ? 0 : Math.min(this.#pace, FAST) * 0.3 + this.#open * 6)
   }
 
-  #keepUp(eye: Vector3) {
-    const floor = Math.max(this.#ground.height(eye.x, eye.z), this.#ground.water(eye.x, eye.z)) + 0.55
-    if (eye.y < floor) eye.y = floor
+  #keepUp(eye: Vector3, dt: number) {
+    const trail = this.#trail
+    const floor = this.#floor(eye.x, eye.y, eye.z)
+    let need = floor + FLOAT - eye.y
+    if (dt > 0)
+      for (const ahead of GLANCES) {
+        const k = Math.min(ahead / dt, FARTHEST / (eye.distanceTo(trail) + 1e-6))
+        const y = eye.y + (eye.y - trail.y) * k
+        need = Math.max(need, this.#floor(eye.x + (eye.x - trail.x) * k, y, eye.z + (eye.z - trail.z) * k) + FLOAT - y)
+      }
+    trail.copy(eye)
+    need = Math.max(0, need)
+    this.#perch = dt === 0 ? need : damp(this.#perch, need, need > this.#perch ? 16 : 6, dt)
+    eye.y = Math.max(eye.y + this.#perch, floor + SKIM)
+  }
+
+  #floor(x: number, y: number, z: number) {
+    const water = this.#ground.water(x, z)
+    return Math.max(this.#ground.height(x, z), water < y + CASCADE ? water : -Infinity)
   }
 
   #apply(time: number, dt: number) {

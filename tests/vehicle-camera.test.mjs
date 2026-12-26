@@ -1,8 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Vector3 } from 'three/webgpu'
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
 import { createRig } from '../dev/fisica.rig.ts'
 import { CameraRig } from '../src/camera/rig.ts'
+import { CELL, LOW, SIDE, Veils, packVeil, readVeil } from '../src/camera/veil.ts'
+import { Beat } from '../src/car/beat.ts'
+import { Chassis } from '../src/car/chassis.ts'
+import { HOME, fitTo } from '../src/car/fit.ts'
+import { Rig } from '../src/car/rig.ts'
 
 const within = (value, low, high, label) => assert.ok(value >= low && value <= high, `${label} ${value.toFixed(4)} is outside ${low}..${high}`)
 const degrees = (radians) => (radians * 180) / Math.PI
@@ -90,8 +95,8 @@ test('speed and boost open the field of view', async () => {
   stage.shoot(3, () => ({ throttle: 1 }))
   const cruise = stage.camera.fov
   stage.shoot(2, () => ({ throttle: 1, boost: true }))
-  within(cruise - rest, 8, 18, 'degrees wider when cruising')
-  within(stage.camera.fov - cruise, 8, 24, 'more degrees with boost')
+  within(cruise - rest, 6, 12, 'degrees wider when cruising')
+  within(stage.camera.fov - cruise, 6, 16, 'more degrees with boost')
 })
 
 test('the eye never goes under the ground or into a wall', async () => {
@@ -119,6 +124,107 @@ test('the eye never goes under the ground or into a wall', async () => {
   }
 })
 
+const strides = (stage, seconds, driver, rate = 60) => {
+  const rel = new Vector3()
+  const past = new Vector3()
+  let seen = 0
+  const head = new Vector3()
+  const worst = { step: 0, near: 100, low: 100, hidden: 0 }
+  let fetched = false
+  const off = stage.events.on('respawn', () => (fetched = true))
+  stage.shoot(seconds, driver, (_, dt) => {
+    const { x, y, z } = stage.camera.position
+    worst.low = Math.min(worst.low, y - stage.ground.height(x, z))
+    head.copy(stage.state.position).y += 1.3
+    if (stage.physics.clearance(head, stage.camera.position, 'camera') < 0.97) worst.hidden += dt
+    rel.copy(stage.camera.position).sub(stage.state.position)
+    if (seen++ && !fetched) worst.step = Math.max(worst.step, rel.distanceTo(past) / dt)
+    worst.near = Math.min(worst.near, rel.length())
+    past.copy(rel)
+    fetched = false
+  }, rate)
+  off()
+  return worst
+}
+
+test('with a wall at its back the eye climbs over the car instead of going into it', async () => {
+  for (const view of ['chase', 'close']) {
+    const stage = await film()
+    stage.physics.addStatics([{ shape: 'box', half: [30, 12, 1], at: [0, 12, 5], surface: 'stone' }])
+    stage.rig.view = view
+    stage.shoot(0.2)
+    stage.rig.snap(stage.state)
+    const { position } = stage.camera
+    within(position.distanceTo(stage.state.position), 3.2, 9, `${view}: metres to the car`)
+    within(position.y - stage.state.position.y, 2.8, 9, `${view}: metres above the car`)
+    const { near, step } = strides(stage, 4, () => ({ throttle: 1 }))
+    within(near, 3.2, 9, `${view}: nearest`)
+    within(step, 0, 45, `${view}: metres per second around the car`)
+    within(position.y - stage.state.position.y, 1, 5, `${view}: comes down again`)
+  }
+})
+
+test('cliffs, ridges and turns on the spot never make the picture jump', async () => {
+  const height = (x, z) => (x > 6 ? Math.min(26, (x - 6) * 4) : 0) + 5 * Math.max(0, Math.sin(z * 0.09))
+  for (const rate of [30, 60, 144]) {
+    const stage = await film({ height, cell: 2, size: 800 }, { x: 0, z: 200 })
+    const { near, step, low } = strides(stage, 9, (car, spent) => ({ throttle: 1, steer: Math.sin(spent * 1.9) * 0.7, handbrake: spent % 3 > 2.4 ? 1 : 0, boost: spent > 4 }), rate)
+    within(near, 3.2, 20, `${rate} fps: nearest`)
+    within(step, 0, 75, `${rate} fps: metres per second around the car`)
+    within(low, 0.15, 100, `${rate} fps: metres above the ground`)
+  }
+})
+
+test('a drive off a cliff never shows the inside of the mountain', async () => {
+  for (const rate of [30, 60, 144])
+    for (const speed of [9, 30]) {
+      const height = (x, z) => (z > 100 ? 24 : z > 94 ? (z - 94) * 4 : 0)
+      const stage = await film({ height, cell: 2, size: 800 }, { x: 0, z: 130 })
+      stage.vehicle.respawn({ x: 0, z: 118, speed })
+      const { low, step } = strides(stage, 4, () => ({ throttle: 0.4 }), rate)
+      within(low, 0.15, 100, `${rate} fps, ${speed} m/s: metres above the ground`)
+      within(step, 0, 75, `${rate} fps, ${speed} m/s: metres per second around the car`)
+    }
+})
+
+test('under a low deck the eye stays below it', async () => {
+  for (const view of ['chase', 'close']) {
+    const stage = await film()
+    stage.physics.addStatics([
+      { shape: 'box', half: [14, 0.3, 40], at: [0, 3.7, -30], surface: 'wood' },
+      { shape: 'box', half: [14, 1.7, 0.5], at: [0, 1.7, 5], surface: 'stone' }
+    ])
+    stage.rig.view = view
+    stage.shoot(0.2)
+    stage.rig.snap(stage.state)
+    let high = 0
+    const { hidden } = strides(stage, 3, (car, spent) => {
+      high = Math.max(high, stage.camera.position.y)
+      return { throttle: spent > 1 ? 0.6 : 0 }
+    })
+    within(high, 1, 3.4, `${view}: height of the eye`)
+    within(hidden, 0, 0.05, `${view}: seconds without the car`)
+  }
+})
+
+test('a wreck pulls the picture back without a cut', async () => {
+  const stage = await film({}, { x: 0, z: 0, speed: 8 })
+  stage.shoot(0.6, () => ({ throttle: 0.4 }))
+  const place = new Vector3(NaN)
+  stage.events.on('wreck', ({ position }) => void place.copy(position))
+  const near = stage.camera.position.distanceTo(stage.state.position)
+  const { x, y, z } = stage.state.position
+  for (let i = 0; i < 2; i++) stage.physics.blast({ x: x + 0.4, y: y + 0.4, z: z - 0.6 }, 7, 22)
+  const past = stage.camera.position.clone()
+  let fastest = 0
+  stage.shoot(1.2, () => ({}), (_, dt) => {
+    fastest = Math.max(fastest, stage.camera.position.distanceTo(past) / dt)
+    past.copy(stage.camera.position)
+  })
+  within(fastest, 5, 100, 'metres per second of the eye')
+  within(past.distanceTo(place) / near, 1.15, 1.8, 'share of the distance before')
+})
+
 test('landings dip, explosions roll the picture, both stay quiet with reduced motion', async () => {
   const heights = []
   for (const still of [true, false]) {
@@ -143,6 +249,54 @@ test('landings dip, explosions roll the picture, both stay quiet with reduced mo
   const dip = heights[0].map((height, i) => height - heights[1][i])
   within(Math.max(...dip), 0.06, 0.6, 'metres of dip after a landing')
   within(Math.abs(dip.at(-1)), 0, 0.02, 'metres of dip left at the end')
+})
+
+test('the driver sits in the visible cabin: it never swings away or into the eye', async () => {
+  const ride = async (seated, still = false) => {
+    const stage = await film()
+    const { rig, state, camera } = stage
+    const beat = new Beat(state, fitTo(HOME))
+    const chassis = new Chassis()
+    const bones = new Rig()
+    const calm = new Vector3()
+    const look = rig.update
+    rig.update = (frame, car) => {
+      beat.begin(frame.dt, frame.time, calm)
+      chassis.step(bones, beat)
+      look.call(rig, frame, car)
+    }
+    rig.view = 'hood'
+    rig.still = still
+    if (seated) rig.cabin = beat.body
+    const eye = new Vector3()
+    const gaze = new Vector3()
+    const back = new Quaternion()
+    const inside = new Matrix4()
+    const rest = new Vector3()
+    let astray = 0
+    let turned = 0
+    stage.shoot(1)
+    const measure = () => {
+      back.copy(state.quaternion).invert()
+      inside.copy(beat.body).invert()
+      eye.copy(camera.position).sub(state.position).applyQuaternion(back).applyMatrix4(inside)
+      camera.getWorldDirection(gaze).applyQuaternion(back).transformDirection(inside)
+    }
+    measure()
+    rest.copy(eye)
+    const ahead = gaze.clone()
+    stage.shoot(8, (_, t) => (t < 2 ? { throttle: 1, boost: true } : t < 3 ? { brake: 1 } : t < 6 ? { throttle: 1, steer: Math.sin(t * 4) } : t < 6.1 ? { throttle: 1, hop: 1 } : { throttle: 1 }), () => {
+      measure()
+      astray = Math.max(astray, eye.distanceTo(rest))
+      turned = Math.max(turned, degrees(gaze.angleTo(ahead)))
+    })
+    return { astray, turned }
+  }
+  const [loose, seated, level] = [await ride(false), await ride(true), await ride(true, true)]
+  within(loose.astray, 0.1, 1, 'metres the cabin swings around an eye that rides the physics body')
+  within(seated.astray, 0, 0.002, 'metres the cabin swings around the driver')
+  within(seated.turned, 0.5, 12, 'degrees the cabin leans in the picture')
+  within(level.astray, 0, 0.002, 'metres the cabin swings with less motion asked for')
 })
 
 test('a teleport cuts, a wreck is watched from outside, even from the bonnet', async () => {
@@ -202,4 +356,140 @@ test('the diorama looks from a fixed direction, high and far, and comes down aga
   within(first[1], 30, 40, 'degrees above the horizon')
   within(first[2], 28, 45, 'metres away')
   within(stage.camera.fov, 18, 34, 'degrees of view')
+})
+
+test('the diorama comes down before a tunnel and rises after it', async () => {
+  for (const speed of [12, 26]) {
+    const stage = await film({}, { x: 0, z: 300 })
+    stage.physics.addStatics([
+      { shape: 'box', half: [6, 0.5, 40], at: [0, 6.5, 200], surface: 'stone' },
+      ...[-5.5, 5.5].map((x) => ({ shape: 'box', half: [0.5, 3, 40], at: [x, 3, 200], surface: 'stone' }))
+    ])
+    stage.rig.view = 'diorama'
+    stage.vehicle.respawn({ x: 0, z: 240 + speed * 1.6, speed })
+    stage.rig.snap(stage.state)
+    const { near, hidden } = strides(stage, 1.6 + 85 / speed, () => ({ throttle: speed > 20 ? 0.8 : 0.3 }))
+    within(near, 3.2, 12, `${speed} m/s: metres to the car in the tunnel`)
+    within(hidden, 0, 0.12, `${speed} m/s: seconds without the car`)
+    stage.shoot(2.5, () => ({ throttle: 0.5 }))
+    within(stage.camera.position.distanceTo(stage.state.position), 24, 60, `${speed} m/s: metres to the car behind it`)
+  }
+})
+
+test('the diorama stays up over a narrow bridge', async () => {
+  const stage = await film({}, { x: 0, z: 300 })
+  stage.physics.addStatics([{ shape: 'box', half: [30, 0.5, 2.5], at: [0, 7, 240], surface: 'stone' }])
+  stage.rig.view = 'diorama'
+  stage.vehicle.respawn({ x: 0, z: 275, speed: 25 })
+  stage.rig.snap(stage.state)
+  const { near } = strides(stage, 3, () => ({ throttle: 0.7 }))
+  within(near, 24, 60, 'nearest')
+})
+
+test('a cut to the foot of a cliff never starts the diorama inside the mountain', async () => {
+  for (const tall of [24, 60]) {
+    const height = (x, z) => Math.min(tall, Math.max(0, x + z - 14) * 4)
+    const stage = await film({ height, cell: 2, size: 800 }, { x: -200, z: -200 })
+    stage.rig.view = 'diorama'
+    stage.shoot(0.5)
+    stage.vehicle.respawn({ x: 0, z: 0 })
+    let low = 100
+    stage.shoot(1.5, () => ({ throttle: 0.5 }), () => {
+      const { x, y, z } = stage.camera.position
+      low = Math.min(low, y - stage.ground.height(x, z))
+    })
+    within(low, 0.15, 200, `${tall} m cliff: metres above the ground`)
+  }
+})
+
+const placeOf = (x, z) => Math.floor(z / CELL + SIDE / 2) * SIDE + Math.floor(x / CELL + SIDE / 2)
+const roof = (x0, x1, z0, z1, y, floor = 0) => {
+  const columns = []
+  for (let z = z0; z < z1; z += CELL) for (let x = x0; x < x1; x += CELL) columns.push([placeOf(x, z), floor, 1 << (Math.floor(y / CELL) - floor - LOW)])
+  return columns.sort((a, b) => a[0] - b[0])
+}
+
+test('what the occluder file holds comes out as it went in, heights below zero too', () => {
+  const columns = [[5, -7, 1], [6, 40, 2 ** 28 - 1], [placeOf(-200, 300), 3, 5], [placeOf(410.2, 410.9), -12, 2 ** 27]].sort((a, b) => a[0] - b[0])
+  const back = []
+  readVeil(packVeil(columns), (...column) => back.push(column))
+  assert.deepEqual(back, columns)
+})
+
+test('an awning without a body hides the car from above it, not from below', () => {
+  const veils = new Veils()
+  const car = new Vector3(0, 1.3, 0)
+  assert.equal(veils.clearance(car, new Vector3(0, 6, 8)), 1, 'nothing loaded yet')
+  veils.add(packVeil(roof(-3, 3, 3, 6, 3.6)))
+  veils.add(packVeil(roof(-3, 3, 40, 43, 3.6)))
+  within(veils.clearance(car, new Vector3(0, 6, 8)), 0.3, 0.7, 'share of the way that is free')
+  assert.equal(veils.clearance(car, new Vector3(0, 2.6, 8)), 1, 'under the awning')
+  assert.equal(veils.clearance(car, new Vector3(0, 6, -8)), 1, 'on the other side')
+  assert.equal(veils.clearance(car, new Vector3(0, 40, 4)), 1, 'steep, over its edge')
+  assert.ok(veils.clearance(new Vector3(0, 1.3, 37), new Vector3(0, 6, 45)) < 1, 'the second region counts as well')
+  veils.add(packVeil(roof(-3, 3, 3, 6, 9, 10)))
+  assert.ok(veils.clearance(car, new Vector3(0, 6, 8)) < 1, 'two regions on one spot keep both heights')
+  assert.ok(veils.clearance(new Vector3(0, 7, 0), new Vector3(0, 10, 8)) < 1)
+})
+
+test('with an awning behind the car the eye finds a place that sees it', async () => {
+  const stage = await film({}, { x: 0, z: 0 })
+  const { rig, state, shoot, camera } = stage
+  rig.veils.add(packVeil(roof(-4, 4, 3, 12, 3)))
+  rig.snap(state)
+  const from = new Vector3()
+  const seen = () => rig.veils.clearance(from.copy(state.position).setY(state.position.y + 1.3), camera.position)
+  assert.equal(seen(), 1, 'after a cut')
+  let hidden = 0
+  shoot(2, () => ({ throttle: 0.2 }), (spent) => {
+    if (spent > 0.4 && seen() < 1) hidden++
+  })
+  assert.equal(hidden, 0)
+})
+
+test('the diorama stays up over a row of awnings and comes down once for two halls', async () => {
+  const drops = async (roofs) => {
+    const stage = await film({}, { x: 0, z: 300 })
+    const { rig, state, vehicle, shoot } = stage
+    for (const [from, to] of roofs) rig.veils.add(packVeil(roof(-8, 8, to, from, 4)))
+    rig.view = 'diorama'
+    vehicle.respawn({ x: 0, z: 262, speed: 14 })
+    rig.snap(state)
+    let count = 0
+    let low = false
+    shoot(7, () => ({ throttle: state.speed < 14 ? 0.5 : 0 }), () => {
+      const now = rig.eye.distanceTo(state.position) < 16
+      if (now && !low) count++
+      low = now
+    })
+    assert.ok(state.position.z < 185, 'the car went under all of them')
+    return count
+  }
+  assert.equal(await drops([240, 230, 220, 210, 200].map((z) => [z, z - 4])), 0, 'awnings')
+  assert.equal(await drops([[240, 216], [206, 186]]), 1, 'halls')
+})
+
+test('the picture shakes with the blows the car takes, not with those of loose things', async () => {
+  const stage = await film({}, { x: 0, z: 0 })
+  const { physics, vehicle, events, rig, camera, shoot } = stage
+  events.on('impact', ({ force }) => rig.kick(Math.min(0.8, force * 0.7)))
+  const crate = (id, x, y, z, mass) => ({ id, shape: 'box', half: [0.6, 0.6, 0.6], at: [x, y, z], mass, impact: 'wood', friction: 0.6, sleeping: false })
+  physics.addDynamics([crate('a', 14, 12, -20, 60), crate('b', -14, 9, -18, 400), crate('c', 10, 15, -26, 20)])
+  physics.addStatics([{ shape: 'box', half: [30, 4, 1], at: [0, 4, -90], surface: 'stone' }])
+  let hits = 0
+  events.on('impact', () => hits++)
+  const quiet = camera.quaternion.clone()
+  let swing = 0
+  shoot(2.5, () => ({}), () => (swing = Math.max(swing, camera.quaternion.angleTo(quiet))))
+  assert.ok(hits > 2, 'the crates did fall')
+  within(swing, 0, 0.0005, 'radians while crates fall twenty metres away')
+  vehicle.respawn({ x: 0, z: -50, speed: 26 })
+  rig.snap(stage.state)
+  const last = camera.quaternion.clone()
+  let jolt = 0
+  shoot(1.6, () => ({ throttle: 1 }), () => {
+    jolt = Math.max(jolt, camera.quaternion.angleTo(last))
+    last.copy(camera.quaternion)
+  })
+  assert.ok(jolt > 0.008, `a wall at 26 m/s is felt, ${jolt.toFixed(4)} radians in one frame`)
 })

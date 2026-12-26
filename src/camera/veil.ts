@@ -1,0 +1,162 @@
+export const CELL = 0.5
+export const SIDE = 2048
+export const LOW = 2
+export const TALL = 28
+
+const HALF = (SIDE * CELL) / 2
+const SKIP = 1.1
+const EMPTY = -1
+
+interface Point {
+  x: number
+  y: number
+  z: number
+}
+
+export type Column = [place: number, floor: number, mask: number]
+
+export const packVeil = (columns: Column[]) => {
+  const bytes: number[] = []
+  const put = (value: number) => {
+    let rest = value
+    while (rest > 127) {
+      bytes.push((rest % 128) + 128)
+      rest = Math.floor(rest / 128)
+    }
+    bytes.push(rest)
+  }
+  let place = 0
+  let floor = 0
+  put(columns.length)
+  for (const [at, base, mask] of columns) {
+    const climb = base - floor
+    put(at - place)
+    put(climb < 0 ? -climb * 2 - 1 : climb * 2)
+    put(mask)
+    place = at
+    floor = base
+  }
+  let text = ''
+  for (const byte of bytes) text += String.fromCharCode(byte)
+  return btoa(text)
+}
+
+export const readVeil = (text: string, each: (place: number, floor: number, mask: number) => void) => {
+  const bytes = atob(text)
+  let at = 0
+  const take = () => {
+    let value = 0
+    let size = 1
+    for (;;) {
+      const byte = bytes.charCodeAt(at++)
+      value += (byte & 127) * size
+      if (byte < 128) return value
+      size *= 128
+    }
+  }
+  let place = 0
+  let floor = 0
+  for (let left = take(); left > 0; left--) {
+    place += take()
+    const climb = take()
+    floor += climb % 2 ? -(climb + 1) / 2 : climb / 2
+    each(place, floor, take())
+  }
+}
+
+export class Veils {
+  count = 0
+  #places = new Int32Array(0)
+  #floors = new Int16Array(0)
+  #masks = new Uint32Array(0)
+  #wrap = 0
+
+  add(text: string) {
+    let size = 0
+    readVeil(text, () => size++)
+    this.#reserve(this.count + size)
+    readVeil(text, (place, floor, mask) => this.#put(place, floor, mask))
+  }
+
+  clearance(from: Point, to: Point) {
+    if (!this.count) return 1
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const dz = to.z - from.z
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    let t = SKIP / Math.max(length, 1e-6)
+    if (t >= 1) return 1
+    let i = Math.floor((from.x + dx * t + HALF) / CELL)
+    let j = Math.floor((from.z + dz * t + HALF) / CELL)
+    const right = dx > 0 ? 1 : -1
+    const down = dz > 0 ? 1 : -1
+    const wide = dx ? CELL / Math.abs(dx) : Infinity
+    const deep = dz ? CELL / Math.abs(dz) : Infinity
+    let nextX = dx ? ((i + (dx > 0 ? 1 : 0)) * CELL - HALF - from.x) / dx : Infinity
+    let nextZ = dz ? ((j + (dz > 0 ? 1 : 0)) * CELL - HALF - from.z) / dz : Infinity
+    while (t < 1) {
+      const next = Math.min(nextX, nextZ, 1)
+      if (this.#meets(j * SIDE + i, from.y + dy * t, from.y + dy * next)) return t
+      if (nextX < nextZ) {
+        i += right
+        nextX += wide
+      } else {
+        j += down
+        nextZ += deep
+      }
+      t = next
+    }
+    return 1
+  }
+
+  #meets(place: number, one: number, two: number) {
+    const slot = this.#find(place)
+    if (this.#places[slot] !== place) return false
+    const base = this.#floors[slot] + LOW
+    const low = Math.max(0, Math.floor(Math.min(one, two) / CELL) - base)
+    const high = Math.min(TALL - 1, Math.floor(Math.max(one, two) / CELL) - base)
+    return low <= high && ((this.#masks[slot] >>> low) & ((2 << (high - low)) - 1)) !== 0
+  }
+
+  #find(place: number) {
+    const wrap = this.#wrap
+    let slot = (Math.imul(place, 0x9e3779b1) >>> 8) & wrap
+    while (this.#places[slot] !== place && this.#places[slot] !== EMPTY) slot = (slot + 1) & wrap
+    return slot
+  }
+
+  #put(place: number, floor: number, mask: number) {
+    const slot = this.#find(place)
+    if (this.#places[slot] === place) {
+      const shift = floor - this.#floors[slot]
+      this.#masks[slot] |= shift < 0 ? mask >>> Math.min(31, -shift) : mask << Math.min(31, shift)
+      return
+    }
+    this.#places[slot] = place
+    this.#floors[slot] = floor
+    this.#masks[slot] = mask
+    this.count++
+  }
+
+  #reserve(count: number) {
+    if (count * 2 <= this.#places.length) return
+    const places = this.#places
+    const floors = this.#floors
+    const masks = this.#masks
+    const room = 2 ** Math.ceil(Math.log2(Math.max(1024, count * 2)))
+    this.#places = new Int32Array(room).fill(EMPTY)
+    this.#floors = new Int16Array(room)
+    this.#masks = new Uint32Array(room)
+    this.#wrap = room - 1
+    this.count = 0
+    for (let slot = 0; slot < places.length; slot++) if (places[slot] !== EMPTY) this.#put(places[slot], floors[slot], masks[slot])
+  }
+}
+
+export const loadVeils = async (veils: Veils, pause?: () => Promise<unknown> | null | undefined | false) => {
+  const packs = ((await import('./veils.json')) as unknown as { default: Record<string, string> }).default
+  for (const id in packs) {
+    await pause?.()
+    veils.add(packs[id])
+  }
+}
