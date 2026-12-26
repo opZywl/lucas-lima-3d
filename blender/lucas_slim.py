@@ -63,8 +63,20 @@ def shade(color, light=48, dim=16):
     return out
 
 
+INNER = 80.0
+
+
 class Slim(biome.Glb):
     def add(self, name, soup, pick, material=None, color=True, extras=None, at=None):
+        if not name.startswith('static/') or (extras and extras.get('floor')):
+            return self.write(name, soup, pick, material, extras, at)
+        mid = soup.position.reshape(-1, 3, 3).mean(1)
+        part = np.where(np.hypot(mid[:, 0], mid[:, 2]) < INNER, 0, 1 + (np.degrees(np.arctan2(mid[:, 2], mid[:, 0])) % 360 // 90))
+        _, _, kind, flag = name.split('/')
+        for q in np.unique(part[pick]):
+            self.write(f'static/{int(q)}/{kind}/{flag}', soup, pick & (part == q), material, extras, at)
+
+    def write(self, name, soup, pick, material, extras, at):
         rows = np.nonzero(np.repeat(pick, 3))[0]
         if not len(rows):
             return
@@ -75,7 +87,10 @@ class Slim(biome.Glb):
         normal = np.where(level[:, None], np.round(normal, 4), turn(normal))
         texture = soup.uv[rows].astype(float)
         tone = shade(soup.color[rows].astype(float))
-        if 'tex' in spec:
+        floor = extras and extras.get('floor')
+        if floor:
+            pass
+        elif spec.get('drawn'):
             texture = fold(texture, islands(np.round(np.concatenate([position, texture], 1), 4), np.arange(len(rows)).reshape(-1, 3)))
         else:
             texture = np.zeros_like(texture)
@@ -83,6 +98,8 @@ class Slim(biome.Glb):
             tone[:] = (0, 0, 0, 1)
             if spec.get('power', 0) != 1.6:
                 normal[:] = (0, 1, 0)
+        if extras and extras.get('floor'):
+            tone[:] = (0, 0, 0, 1)
         table = np.concatenate([position, normal, texture, tone], 1).astype('f4')
         _, first, inverse = np.unique(table, axis=0, return_index=True, return_inverse=True)
         table = table[first]

@@ -11,6 +11,7 @@ GRAIN = {
 }
 TAU = math.tau
 SOFT = 110.0
+EMBER = {'bulb_warm': 2.6, 'bulb_red': 1.4, 'screen': 0.8, 'led_white': 1.0, 'led_purple': 1.2, 'led_green': 1.0}
 
 
 def vec(*p):
@@ -200,11 +201,12 @@ class Clay:
         j = np.array([q for q in range(count) if q not in skip])
         i = np.arange(rows - 1)
         k = (j + 1) % cols
-        mid = (rows - 1) // 2
-        a, b, c = r[mid, j[0]], r[mid + 1, j[0]], r[mid, k[0]]
+        some = np.unique(np.linspace(0, rows - 2, min(rows - 1, 9)).astype(int))
+        few = np.unique(np.linspace(0, len(j) - 1, min(len(j), 7)).astype(int))
+        a, b, c = r[some][:, j[few]], r[some + 1][:, j[few]], r[some][:, k[few]]
         normal = np.cross(b - a, c - a)
-        away = ((a + b + c) / 3 - r[mid:mid + 2].mean((0, 1))) if facing is None else np.asarray(facing, float)
-        flip = float(normal @ away) < 0
+        away = ((a + b + c) / 3 - (r[some].mean(1) + r[some + 1].mean(1))[:, None] / 2 + (0, 1e-3, 0)) if facing is None else np.asarray(facing, float)
+        flip = float((normal * away).sum()) < 0
         index = np.empty((rows - 1, len(j), 4), int)
         index[..., 0] = i[:, None] * cols + j
         index[..., 1] = (i[:, None] + 1) * cols + j
@@ -592,13 +594,20 @@ class Hub(Biome):
     def wash(self, at, aim, power, size=(1.0, 1.0), color='#ffffff', spread=150.0):
         self.washes.append((at, aim, power, size, color, spread))
 
+    def _light_scene(self, glow):
+        super()._light_scene(glow)
+        for name, power in EMBER.items():
+            m = bpy.data.materials.get(name)
+            if m:
+                kit.principled(m).inputs['Emission Strength'].default_value = power * glow
+
     def _stand_ins(self, loose=False):
         made = super()._stand_ins(loose)
         if loose:
             for item in self.data['movers']:
                 if 'at' in item:
                     for name in item['protos']:
-                        made.append(copy(self.protos[name]['object'], item['at'], item.get('yaw', 0), item.get('scale', 1)))
+                        made.append(copy(self.protos[name]['object'], item['at'], item.get('yaw', 0), item.get('scale', 1), coll=collection('substitutos')))
             return made
         tones = {}
         for q, (path, power, width, height, color, closed) in enumerate(self.glows):
