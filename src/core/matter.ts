@@ -90,12 +90,12 @@ export class Matter {
       const near = vec3(0).toVar()
       If(baked.greaterThan(0.5), () => {
         const own = light.rgb.mul(light.rgb).mul(LIGHT_RANGE).toVar()
-        near.assign(own.div(max(own.r, own.g, own.b).div(LIGHT_KNEE).add(1)))
+        near.assign(own.div(max(own.r, own.g, own.b).div(LIGHT_KNEE).add(1)).mul(uLamp))
       }).Else(() => {
         const pool = maps.lamps(positionWorld).mul(smoothstep(-1, 1, normalWorld.y).mul(0.5).add(0.5)).toVar()
         near.assign(pool.mul(mix(vec3(1.9, 1.35, 0.72), vec3(1), clamp(pool.r.sub(pool.b).mul(4), 0, 1))).mul(light.a).div(Math.PI))
       })
-      return near.mul(uLamp)
+      return near
     })()
     const pane = floor(positionWorld.xz.mul(0.62)).add(floor(positionWorld.y.mul(0.4)).mul(17))
     const variety = mix(float(0.28), float(1.25), (hash as any)(pane.x.mul(13.1).add(pane.y.mul(71.7))))

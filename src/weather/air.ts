@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cross, dot, exp, float, length, max, mix, mod, mrt, normalize, positionPrevious, positionView, screenUV, smoothstep, step, texture, vec2, vec3, vec4 } from './tsl'
 import type { Ctx } from '../core/context'
-import { shared, uCar, uCarVelocity, uDelta, uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
+import { shared, uCar, uCarVelocity, uDelta, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import { PAINT, type WorldMaps } from '../terrain/maps'
-import type { Pool } from './pool'
 
 export const uDrift = shared(new THREE.Vector3())
 export const uDriftBefore = shared(new THREE.Vector3())
@@ -143,13 +142,11 @@ export class Air {
   readonly ctx: Ctx
   readonly maps: WorldMaps
   readonly sky: Sky
-  readonly pool: Pool
 
-  constructor(ctx: Ctx, maps: WorldMaps, sky: Sky, pool: Pool) {
+  constructor(ctx: Ctx, maps: WorldMaps, sky: Sky) {
     this.ctx = ctx
     this.maps = maps
     this.sky = sky
-    this.pool = pool
   }
 
   get rich() {
@@ -157,13 +154,11 @@ export class Air {
   }
 
   sun(point: any) {
-    const a = this.maps.paint(point.xz, PAINT.sun).level(0).rgb
-    const serra = this.maps.paint(point.xz, PAINT.sky).level(0).r
-    return dot(a, uWeights.xyz).add(serra.mul(uWeights.w))
+    return this.maps.paint(point.xz, PAINT.light).level(0).r
   }
 
   snow(xz: any) {
-    return this.maps.paint(xz, PAINT.sky).level(0).b
+    return this.maps.paint(xz, PAINT.light).level(0).b
   }
 
   dome(level: any = 8) {
@@ -188,7 +183,7 @@ export class Air {
   }
 
   lamps(point: any) {
-    return this.pool.around(point)
+    return this.maps.lamps(point)
   }
 
   heightAt(xz: any) {

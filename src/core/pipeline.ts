@@ -9,7 +9,7 @@ import { CalmPrograms } from './calm'
 import { Halo } from './halo'
 import { Haze } from './haze'
 import { uCrease } from './paint'
-import { uSunDirection } from './uniforms'
+import { uOrbDirection } from './uniforms'
 import { Warmer, type Stage } from './warm'
 
 const sight = new THREE.Vector3()
@@ -75,9 +75,9 @@ export class Pipeline {
 
   #aimRays(strength: number) {
     const camera = this.#camera
-    const aim = this.#aim.copy(uSunDirection.value).multiplyScalar(2000).add(camera.position).project(camera)
+    const aim = this.#aim.copy(uOrbDirection.value).multiplyScalar(2000).add(camera.position).project(camera)
     camera.getWorldDirection(sight)
-    const ahead = sight.dot(uSunDirection.value)
+    const ahead = sight.dot(uOrbDirection.value)
     const outside = Math.max(Math.abs(aim.x), Math.abs(aim.y))
     const { spot, aspect, shaft } = this.#halo
     spot.value.set(aim.x * 0.5 + 0.5, 0.5 - aim.y * 0.5)

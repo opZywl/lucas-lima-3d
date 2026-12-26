@@ -3,7 +3,7 @@ import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, sm
 import type { Layout, Span } from '../core/layout'
 import { readPixels, type Pixels } from '../core/pixels'
 import { spend } from '../core/spend'
-import { shared, uTime, uWeights, uWind } from '../core/uniforms'
+import { shared, uLamp } from '../core/uniforms'
 import type { Ground } from './ground'
 
 export interface LightRegion {
@@ -11,6 +11,13 @@ export interface LightRegion {
   center: [number, number]
   half: number
   gain: number
+}
+
+export interface Lamp {
+  at: THREE.Vector3
+  color: THREE.Color
+  power: number
+  reach: number
 }
 
 function traceRiver(layout: Layout) {
@@ -39,10 +46,13 @@ function traceRiver(layout: Layout) {
   return map
 }
 
-export const PAINT = { a: 0, b: 1, c: 2, sun: 3, sky: 4 } as const
+export const PAINT = { a: 0, b: 1, c: 2, light: 3 } as const
 export const climateOf = (natal: any, praia: any, serra: any) => vec4(natal.add(praia).add(serra).oneMinus().max(0), natal, praia, serra)
 const LAMP_SIDE = 1024
-const LAMP_SLOTS = 2
+const LAMP_SLOTS = 3
+const WORLD_SLOT = LAMP_SLOTS - 1
+const WORLD_GAIN = 6
+const LANTERN = { color: new THREE.Color('#ffb469'), power: 34, reach: 12, every: 9, rise: 2.6 }
 
 function stack(images: Pixels[], climate: Pixels) {
   const [{ width, height }] = images
@@ -63,6 +73,23 @@ function stack(images: Pixels[], climate: Pixels) {
   return map
 }
 
+function lanterns({ points, width }: Span) {
+  const lamps: Lamp[] = []
+  const { every, rise, ...lit } = LANTERN
+  let gone = every / 2
+  for (let i = 1; i < points.length; i++) {
+    const [ax, , az] = points[i - 1]
+    const [x, y, z] = points[i]
+    const length = Math.hypot(x - ax, z - az)
+    gone += length
+    if (gone < every) continue
+    gone -= every
+    const aside = (width / 2 + 0.7) / length
+    for (const side of [-aside, aside]) lamps.push({ ...lit, at: new THREE.Vector3(x + (z - az) * side, y + rise, z - (x - ax) * side) })
+  }
+  return lamps
+}
+
 function lampStack() {
   const map = new THREE.DataArrayTexture(new Uint8Array(LAMP_SIDE * LAMP_SIDE * 4 * LAMP_SLOTS), LAMP_SIDE, LAMP_SIDE, LAMP_SLOTS)
   map.colorSpace = THREE.NoColorSpace
@@ -79,16 +106,23 @@ export class WorldMaps {
   readonly paints: THREE.DataArrayTexture
   readonly channel: THREE.DataTexture
   readonly noise: THREE.Texture
+  readonly flash = { place: shared(new THREE.Vector4(0, -500, 0, 1)), color: shared(new THREE.Color(0, 0, 0)) }
+  readonly #ground: Ground
+  #sent = false
   readonly #tunnels: { a: any; b: any; reach: any }[] = []
   readonly #lamps = lampStack()
-  readonly #regions = Array.from({ length: LAMP_SLOTS }, () => ({ center: shared(new THREE.Vector2()), half: shared(1), gain: shared(0) }))
+  readonly #regions = Array.from({ length: WORLD_SLOT }, () => ({ center: shared(new THREE.Vector2()), half: shared(1), gain: shared(0) }))
 
   static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
-    const [climate, ...lights] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPixels('terrain/light_a.webp'), readPixels('terrain/light_b.webp')])
-    return new WorldMaps(ground, layout, noise, stack([...ground.layers, ...lights], climate))
+    const [climate, light] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPixels('terrain/light.webp')])
+    return new WorldMaps(ground, layout, noise, stack([...ground.layers, light], climate))
   }
 
   private constructor(ground: Ground, layout: Layout, noise: THREE.Texture, paints: THREE.DataArrayTexture) {
+    this.#ground = ground
+    this.#lamps.onUpdate = () => {
+      this.#sent = true
+    }
     this.size = layout.size
     this.samples = layout.samples
     this.paints = paints
@@ -126,6 +160,7 @@ export class WorldMaps {
     spend(this.normal)
     this.channel = traceRiver(layout)
     for (const tunnel of layout.tunnels) this.#addTunnel(tunnel)
+    this.addLamps(layout.tunnels.flatMap(lanterns))
   }
 
   #addTunnel(span: Span) {
@@ -141,9 +176,42 @@ export class WorldMaps {
     gain.value = region.gain
     const { data } = await readPixels(`biomes/light_${region.id}.webp`, LAMP_SIDE)
     ;(this.#lamps.image.data as Uint8Array).set(data, LAMP_SIDE * LAMP_SIDE * 4 * slot)
-    this.#lamps.needsUpdate = true
+    this.#send(slot)
     center.value.set(...region.center)
     half.value = region.half
+  }
+
+  addLamps(lamps: Lamp[]) {
+    if (!lamps.length) return
+    const data = this.#lamps.image.data as Uint8Array
+    const from = LAMP_SIDE * LAMP_SIDE * 4 * WORLD_SLOT
+    const cell = this.size / LAMP_SIDE
+    const pour = (at: number, amount: number) => {
+      data[at] = Math.min(255, Math.round(Math.sqrt((data[at] / 255) ** 2 + amount / WORLD_GAIN) * 255))
+    }
+    for (const { at, color, power, reach } of lamps) {
+      const rise = THREE.MathUtils.clamp(at.y - this.#ground.height(at.x, at.z), 1.5, 4.5)
+      const column = (value: number) => Math.min(LAMP_SIDE - 1, Math.max(0, Math.floor((value + this.size / 2) / cell)))
+      const [i0, i1, j0, j1] = [column(at.x - reach), column(at.x + reach), column(at.z - reach), column(at.z + reach)]
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const gap = Math.hypot((i + 0.5) * cell - this.size / 2 - at.x, (j + 0.5) * cell - this.size / 2 - at.z)
+          if (gap >= reach) continue
+          const away = gap * gap + rise * rise
+          const glow = ((power / (Math.PI * 4)) * (1 - (gap / reach) ** 2) ** 2 * Math.sqrt(rise / Math.sqrt(away))) / away
+          const texel = from + (j * LAMP_SIDE + i) * 4
+          pour(texel, glow * color.r)
+          pour(texel + 1, glow * color.g)
+          pour(texel + 2, glow * color.b)
+        }
+      }
+    }
+    this.#send(WORLD_SLOT)
+  }
+
+  #send(slot: number) {
+    if (this.#sent) this.#lamps.addLayerUpdate(slot)
+    this.#lamps.needsUpdate = true
   }
 
   paint(xz: any, layer: number) {
@@ -182,13 +250,9 @@ export class WorldMaps {
   }
 
   sunlight = (Fn as any)(() => {
-    const a = this.paint(positionWorld.xz, PAINT.sun).rgb
-    const serra = this.paint(positionWorld.xz, PAINT.sky).r
-    const lit = dot(a, uWeights.xyz).add(serra.mul(uWeights.w))
+    const lit = this.paint(positionWorld.xz, PAINT.light).r
     const ground = (texture as any)(this.normal, this.texel(positionWorld.xz)).b
-    const passing = (texture as any)(this.noise, positionWorld.xz.sub((uWind as any).xz.mul(uTime.mul(7))).div(1150)).level(2).r
-    const cover = smoothstep(0.52, 0.72, passing).mul(dot(uWeights, vec4(0.2, 0.3, 0.42, 0.55)))
-    return mix(lit, float(1), smoothstep(14, 46, positionWorld.y.sub(ground))).mul(cover.oneMinus())
+    return mix(lit, float(1), smoothstep(14, 46, positionWorld.y.sub(ground)))
   })
 
   tunnel = (Fn as any)(([point]: [any]) => {
@@ -208,7 +272,7 @@ export class WorldMaps {
   })
 
   ambient = (Fn as any)(() => {
-    const open = this.paint(positionWorld.xz, PAINT.sky).g
+    const open = this.paint(positionWorld.xz, PAINT.light).g
     const ground = (texture as any)(this.normal, this.texel(positionWorld.xz)).b
     const lifted = mix(open, float(1), smoothstep(6, 40, positionWorld.y.sub(ground)))
     return lifted.mul(this.tunnel(positionWorld).mul(0.97).oneMinus())
@@ -224,11 +288,22 @@ export class WorldMaps {
         sum.addAssign(code.mul(code).mul(gain).mul(smoothstep(0, 0.04, edge)))
       })
     })
+    sum.mulAssign(uLamp)
+    const code = (texture as any)(this.#lamps, this.uv(point.xz)).depth(int(WORLD_SLOT)).level(0).rgb.toVar()
+    If(code.r.greaterThan(0), () => {
+      const rise = point.y.sub((texture as any)(this.normal, this.texel(point.xz)).level(0).b)
+      sum.addAssign(code.mul(code).mul(WORLD_GAIN).mul(smoothstep(13, 5, rise)))
+    })
+    const { place, color } = this.flash as any
+    If(color.r.greaterThan(0), () => {
+      const gap = place.xyz.sub(point).length().toVar()
+      sum.addAssign(color.mul(smoothstep(place.w, 0, gap)).div(gap.mul(gap).add(8)))
+    })
     return sum
   })
 
   snow(xz: any) {
-    return this.paint(xz, PAINT.sky).b
+    return this.paint(xz, PAINT.light).b
   }
 
   grass(xz: any) {

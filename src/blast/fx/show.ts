@@ -46,8 +46,8 @@ export class Show {
   calm = false
 
   constructor(engine: Engine, models: Map<string, Model>) {
-    const { ctx, maps, sky, pool } = engine
-    const air = new Air(ctx, maps, sky, pool)
+    const { ctx, maps, sky } = engine
+    const air = new Air(ctx, maps, sky)
     this.#engine = engine
     this.#share = ctx.quality.tier === 'low' ? 0.6 : ctx.quality.tier === 'medium' ? 0.85 : 1
     const k = this.#share
@@ -58,7 +58,7 @@ export class Show {
     this.#rings = makeRings(air, 20)
     this.#scorch = makeScorch(air, 28)
     this.#pops = makePops(20)
-    this.#flash = new Flash(pool)
+    this.#flash = new Flash(maps)
     this.swarms = [this.#fire, this.#dust, this.#chunks, this.#stars, this.#rings, this.#scorch, this.#pops]
   }
 

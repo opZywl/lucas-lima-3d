@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, output, positionWorld, pow, sign, sin, smoothstep, step, uint, uv, vec2, vec3, vec4 } from 'three/tsl'
 import type { Layout } from '../core/layout'
 import { uCrease, uLift, uRim, uShadeHigh, uShadeLow, uVeil, uVivid } from '../core/paint'
-import { shared, uLamp, uSunColor, uSunDirection, uTime } from '../core/uniforms'
+import { shared, uLamp, uOrbDirection, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
 import { Ambient } from './ambient'
 import { MOODS, type Mood, type Tone } from './moods'
@@ -42,7 +42,7 @@ export interface Weathering {
 
 export class Sky {
   readonly mood: Mood = structuredClone(MOODS.lucas)
-  readonly sunDirection = new THREE.Vector3(0.4, 0.8, 0.3)
+  readonly sunDirection = new THREE.Vector3()
   readonly sunColor = new THREE.Color()
   readonly dome: THREE.Mesh
   readonly environment: any
@@ -50,7 +50,7 @@ export class Sky {
   readonly cloudTop: any = shared(new THREE.Vector3())
   readonly cloudLow: any = shared(new THREE.Vector3())
   #lights = new Map<BiomeId, THREE.Texture>()
-  #directions = {} as Record<BiomeId, THREE.Vector3>
+  #suns: Layout['suns']
   #shades = { zenith: shared(new THREE.Vector3()), middle: shared(new THREE.Vector3()), skyline: shared(new THREE.Vector3()), halo: shared(new THREE.Vector3()), below: shared(new THREE.Vector3()), towards: shared(new THREE.Vector2(1, 0)) }
   #orb = shared(new THREE.Vector3())
   #orbSize = shared(0.05)
@@ -69,7 +69,9 @@ export class Sky {
 
   private constructor(renderer: THREE.WebGPURenderer, layout: Layout) {
     this.#renderer = renderer
-    for (const id of BIOMES) this.#directions[id] = directionOf(layout.suns[id].azimuth, layout.suns[id].elevation)
+    this.#suns = layout.suns
+    directionOf(layout.suns.lucas.azimuth, layout.suns.lucas.elevation, this.sunDirection)
+    uSunDirection.value.copy(this.sunDirection)
     this.#ambient = new Ambient(renderer)
     this.environment = this.#ambient.output
     this.dome = this.#makeDome()
@@ -84,7 +86,7 @@ export class Sky {
     const center = shared(new THREE.Vector3()).onRenderUpdate((frame: any, self: any) => self.value.setFromMatrixPosition(frame.camera.matrixWorld))
     const seen = (Fn as any)(() => {
       const direction = normalize(positionWorld.sub(center)).toVar()
-      const facing = dot(direction, uSunDirection).clamp(-1, 1).toVar()
+      const facing = dot(direction, uOrbDirection).clamp(-1, 1).toVar()
       const above = smoothstep(-0.02, 0.03, direction.y).toVar()
       const base = this.radiance(direction).toVar()
       const angle = (acos as any)(facing).toVar()
@@ -109,8 +111,8 @@ export class Sky {
   }
 
   #craters(direction: any, angle: any, size: any) {
-    const right = normalize(cross(vec3(0, 1, 0), uSunDirection as any))
-    const up = cross(uSunDirection as any, right)
+    const right = normalize(cross(vec3(0, 1, 0), uOrbDirection as any))
+    const up = cross(uOrbDirection as any, right)
     const at: any = vec2(dot(direction, right), dot(direction, up)).div(size)
     let dark: any = float(0)
     for (const [x, y, r] of [[-0.32, 0.28, 0.24], [0.3, 0.42, 0.13], [0.16, -0.18, 0.3], [-0.42, -0.36, 0.16], [0.56, -0.02, 0.1], [-0.05, 0.62, 0.1], [0.36, -0.62, 0.12]]) dark = max(dark, smoothstep(r, r * 0.82, length(at.sub(vec2(x, y)))))
@@ -167,7 +169,7 @@ export class Sky {
     target.texture.mapping = THREE.EquirectangularReflectionMapping
     target.texture.wrapS = THREE.RepeatWrapping
     const mood = MOODS[id]
-    const sun = this.#directions[id]
+    const sun = directionOf(this.#suns[id].azimuth, this.#suns[id].elevation)
     const material = new THREE.NodeMaterial()
     material.fragmentNode = (Fn as any)(() => {
       const turn = uv().x.sub(0.5).mul(TAU)
@@ -203,22 +205,21 @@ export class Sky {
   update(climate: Climate, eye: THREE.Vector3) {
     const wanted = BIOMES.filter((id) => climate.weights[id] > 0.001)
     for (const id of wanted) if (!this.#lights.has(id)) void this.load(id)
-    this.sunDirection.set(0, 0, 0)
     let first = true
+    let height = 0
+    let total = 0
     for (const id of wanted) {
       const weight = climate.weights[id]
       this.#mix(MOODS[id], weight, first ? 0 : 1)
-      this.sunDirection.addScaledVector(this.#directions[id], weight)
+      height += this.#suns[id].elevation * weight
+      total += weight
       first = false
     }
     for (const { mood, weight } of this.spells) if (weight > 0.001) this.#mix(mood, weight, 1 - weight)
     const { mood } = this
     this.sunColor.setRGB(...mood.sun)
     this.#ambient.update(wanted.map((id) => ({ light: this.#lights.get(id)!, weight: climate.weights[id] * mood.gloss })))
-    if (this.sunDirection.lengthSq() < 0.02) this.sunDirection.set(0, 1, 0)
-    this.sunDirection.y = Math.max(this.sunDirection.y, 0.07)
-    this.sunDirection.normalize()
-    uSunDirection.value.copy(this.sunDirection)
+    const orb = directionOf(this.#suns.lucas.azimuth, total ? height / total : this.#suns.lucas.elevation, uOrbDirection.value)
     uSunColor.value.copy(this.sunColor)
     const shades = this.#shades
     shades.zenith.value.fromArray(mood.zenith)
@@ -226,7 +227,7 @@ export class Sky {
     shades.skyline.value.fromArray(mood.skyline)
     shades.halo.value.fromArray(mood.halo)
     shades.below.value.fromArray(mood.below)
-    shades.towards.value.set(this.sunDirection.x, this.sunDirection.z).normalize()
+    shades.towards.value.set(orb.x, orb.z).normalize()
     this.cloudTop.value.fromArray(mood.cloudTop)
     this.cloudLow.value.fromArray(mood.cloudLow)
     this.#orb.value.fromArray(mood.orb)

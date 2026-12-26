@@ -10,7 +10,6 @@ import { Ground } from '../terrain/ground'
 import { WorldMaps } from '../terrain/maps'
 import { Terrain } from '../terrain/terrain'
 import { Water } from '../water/water'
-import { Pool } from '../weather/pool'
 import type { BiomeId, CarState, Frame, Quality, Tier } from '../types'
 import { Assets, solid } from './assets'
 import { Climate } from './climate'
@@ -77,7 +76,6 @@ export class Engine {
   readonly climate: Climate
   readonly sun: THREE.DirectionalLight
   readonly shadows: RingShadows
-  readonly pool: Pool
   readonly biomes = new Map<string, Biome>()
   readonly focus = new THREE.Vector3()
   pipeline: Pipeline
@@ -140,8 +138,6 @@ export class Engine {
     this.sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize)
     this.shadows = new RingShadows(this.sun, RINGS[quality.tier], (maps.sunlight as any)())
     ;(this.sun.shadow as any).shadowNode = this.shadows
-    this.pool = new Pool(quality)
-    if (this.pool.light) scene.add(this.pool.light)
     scene.add(this.sun, this.sun.target, new LampLight(maps), sky.dome, terrain.group, water.group, clouds.mesh)
     ;(scene as any).environmentNode = sky.environment
     this.pipeline = new Pipeline(ctx.renderer, scene, ctx.camera, quality, sky, maps, this.shadows)

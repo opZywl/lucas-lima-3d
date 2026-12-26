@@ -35,7 +35,7 @@ export async function world(query: URLSearchParams) {
   const grass = await Grass.create(ctx, {
     heightTexture: maps.height,
     worldSize: layout.size,
-    nodes: { height: maps.heightAt, normal: (xz) => maps.normalAt(xz), density: read(PAINT.c, 'b'), snow: read(PAINT.sky, 'b'), beach: read(PAINT.b, 'g'), dry: () => 0.25 },
+    nodes: { height: maps.heightAt, normal: (xz) => maps.normalAt(xz), density: read(PAINT.c, 'b'), snow: read(PAINT.light, 'b'), beach: read(PAINT.b, 'g'), dry: () => 0.25 },
     occupied: (x, z) => ['grass', 'sand', 'dirt', 'snow'].includes(ground.surface(x, z))
   })
   const off = (query.get('off') ?? '').split(',')

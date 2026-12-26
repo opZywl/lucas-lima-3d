@@ -435,7 +435,8 @@ def shadow(elevation, azimuth, softness=0.05):
     return ndi.gaussian_filter(lit, 0.7)
 
 
-SUNS = {'lucas': (38, 140), 'natal': (14, 250), 'praia': (50, 215), 'serra': (16, 95)}
+SUN = (38, 140)
+ORBS = {'lucas': 38, 'natal': 14, 'praia': 50, 'serra': 16}
 
 
 def horizon(a):
@@ -447,9 +448,9 @@ def horizon(a):
 
 
 with ThreadPoolExecutor(6) as pool:
-    cast = {k: pool.submit(shadow, *v) for k, v in SUNS.items()}
+    cast = pool.submit(shadow, *SUN)
     around = [pool.submit(horizon, a) for a in np.linspace(0, 360, 12, endpoint=False)]
-    shadows = {k: v.result() for k, v in cast.items()}
+    sunlit = cast.result()
     sky = (sum(v.result() for v in around) / 12).clip(0, 1)
 
 log('clima e camadas')
@@ -506,8 +507,7 @@ def picture(name, r, g, b, size=SIZE):
 picture('layers_a.webp', layers[0], layers[1], layers[2])
 picture('layers_b.webp', layers[3], layers[4], layers[5])
 picture('layers_c.webp', layers[6], layers[7], grass)
-picture('light_a.webp', shadows['lucas'], shadows['natal'], shadows['praia'])
-picture('light_b.webp', shadows['serra'], sky, (snow * 0.9 + wn * 0.1).clip(0, 1))
+picture('light.webp', sunlit, sky, (snow * 0.9 + wn * 0.1).clip(0, 1))
 picture('climate.webp', wn, wp, ws, 256)
 
 np.save(os.path.join(OUT, 'height.npy'), height)
@@ -521,7 +521,7 @@ np.save(os.path.join(OUT, 'weights.npy'), (weights * 255).astype(np.uint8))
 layout = {
     'size': SIZE, 'samples': N, 'height': {'min': low, 'max': top}, 'sea': 0,
     'biomes': {k: {'center': [CENTER[k][0], LEVEL[k], CENTER[k][1]]} for k in ('lucas', 'natal', 'praia', 'serra')},
-    'suns': {k: {'elevation': v[0], 'azimuth': v[1]} for k, v in SUNS.items()},
+    'suns': {k: {'elevation': v, 'azimuth': SUN[1]} for k, v in ORBS.items()},
     'pads': [{'name': n, 'x': x, 'z': z, 'radius': r, 'y': y} for n, x, z, r, y, _ in PADS],
     'lake': LAKE,
     'river': [[round(float(v), 3) for v in (p[0], p[2], p[1], p[3])] for p in river],

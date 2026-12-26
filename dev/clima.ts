@@ -167,7 +167,6 @@ const every: Record<string, THREE.Object3D[]> = {
   fire: [weather.fire.flames],
   embers: [weather.fire.embers],
   halos: [weather.glow.halos],
-  pools: [weather.glow.pools],
   smoke: [weather.smoke.mesh],
   fountain: [weather.fountains.jets, weather.fountains.drops, weather.fountains.pools],
   flags: [weather.flags.mesh],

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, dot, exp, float, length, max, mix, normalize, output, positionWorld, pow, vec3, vec4 } from 'three/tsl'
 import type { Sky } from '../sky/sky'
-import { shared, uSunColor, uSunDirection } from './uniforms'
+import { shared, uOrbDirection, uSunColor } from './uniforms'
 
 export class Haze {
   readonly floor = shared(0)
@@ -27,7 +27,7 @@ export class Haze {
       const shown = output as any
       if (builder.material.blending === THREE.AdditiveBlending) return vec4(shown.rgb.mul(veil.oneMinus()), shown.a)
       const horizon = normalize(vec3(direction.x, max(direction.y, 0.015), direction.z))
-      const facing = max(dot(direction, uSunDirection), 0)
+      const facing = max(dot(direction, uOrbDirection), 0)
       const air = sky.radiance(horizon).mul(this.#tint as any).add((uSunColor as any).mul(pow(facing, 9)).mul(this.#glow).mul(0.16))
       return vec4(mix(shown.rgb, air, veil), shown.a)
     })()

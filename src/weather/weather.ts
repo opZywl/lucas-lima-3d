@@ -6,6 +6,7 @@ import type { Ctx } from '../core/context'
 import type { Engine } from '../core/engine'
 import type { Frame } from '../types'
 import { answer, type Ask } from './asks'
+import type { Lamp } from '../terrain/maps'
 import { Air, uBreeze, uCalm, uDrift, uDriftBefore, uEyeVelocity, uFlap, uFlapBefore, uGold, uLens, uReproject, uSteady } from './air'
 import { Aurora } from './aurora'
 import { blankShot, Burst } from './burst'
@@ -23,7 +24,6 @@ import { Leaves } from './leaves'
 import { Meteor } from './meteor'
 import { Motes } from './motes'
 import { Celebration, type Party } from './party'
-import type { Pool } from './pool'
 import { Ripples } from './ripples'
 import { drawShapes } from './shapes'
 import { shoveFrom } from './shove'
@@ -69,7 +69,6 @@ const hashOf = (at: [number, number, number]) => {
 
 export class Weather {
   readonly group = new THREE.Group()
-  readonly pool: Pool
   readonly snow: Snow
   readonly motes: Motes
   readonly leaves: Leaves
@@ -114,8 +113,7 @@ export class Weather {
     this.#calm = this.#motion.matches ? 0.25 : 1
     const { maps, sky, layout } = engine
     const { quality } = ctx
-    this.pool = engine.pool
-    const air = new Air(ctx, maps, sky, this.pool)
+    const air = new Air(ctx, maps, sky)
     const share = { low: 0.35, medium: 0.65, high: 1, ultra: 1.3 }[quality.tier]
     this.snow = new Snow(air, textures.shapes)
     this.motes = new Motes(air, textures.shapes)
@@ -140,13 +138,12 @@ export class Weather {
     this.group.name = 'weather'
     this.group.add(
       this.snow.mesh, this.motes.mesh, this.leaves.mesh, this.fireflies.mesh,
-      this.fire.flames, this.fire.embers, this.glow.halos, this.glow.pools, this.smoke.mesh,
+      this.fire.flames, this.fire.embers, this.glow.halos, this.smoke.mesh,
       this.fountains.jets, this.fountains.drops, this.fountains.pools, this.flags.mesh, this.falls.group,
       this.burst.puffs, this.burst.bits, this.ripples.mesh, this.crowns.mesh, this.gusts.mesh, this.tracks.mesh, this.aurora.mesh, this.meteor.mesh
     )
     if (this.spray.mesh) this.group.add(this.spray.mesh)
     uCalm.value = this.#calm
-    this.pool.reduced = this.#motion.matches
     this.#motion.addEventListener('change', this.#settle)
     this.#off = ctx.events.on('boom', ({ position, radius }) => shoveFrom(position, radius, this.#time))
   }
@@ -154,25 +151,26 @@ export class Weather {
   #settle = () => {
     this.#calm = this.#motion.matches ? 0.25 : 1
     uCalm.value = this.#calm
-    this.pool.reduced = this.#motion.matches
   }
 
   set reduced(value: boolean) {
     this.#calm = value ? 0.25 : 1
     uCalm.value = this.#calm
-    this.pool.reduced = value
   }
 
   add(biome: Pick<Biome, 'id' | 'data'>) {
     const { points, lights, light } = biome.data
+    const lamps: Lamp[] = []
     for (const lamp of lights) {
-      const at = new THREE.Vector3(...lamp.at)
-      this.glow.add(this.pool.add({ at, color: new THREE.Color(lamp.color), power: lamp.power, reach: lamp.reach, flame: 0, baked: !!light, phase: hashOf(lamp.at) * 40 }))
+      const lit = { at: new THREE.Vector3(...lamp.at), color: new THREE.Color(lamp.color), power: lamp.power, reach: lamp.reach }
+      this.glow.add({ ...lit, flame: 0, phase: hashOf(lamp.at) * 40 })
+      if (!light) lamps.push(lit)
     }
-    for (const point of points) this.#place(point)
+    for (const point of points) this.#place(point, lamps)
+    this.#engine.maps.addLamps(lamps)
   }
 
-  #place(point: PointData) {
+  #place(point: PointData, lamps: Lamp[]) {
     const at = new THREE.Vector3(...point.at)
     const phase = hashOf(point.at)
     const read = (key: string, fallback: number) => (typeof point[key] === 'number' ? (point[key] as number) : fallback)
@@ -182,7 +180,9 @@ export class Weather {
       const power = 88 * (size / 0.35) ** 1.15
       const heart = at.clone()
       heart.y += size * 0.85
-      this.glow.add(this.pool.add({ at: heart, color: FLAME, power, reach: 7 + size * 11, flame: 1, baked: false, phase: phase * 40 }))
+      const lit = { at: heart.clone(), color: FLAME, power, reach: 7 + size * 11 }
+      this.glow.add({ ...lit, flame: 1, phase: phase * 40 })
+      lamps.push(lit)
       if (size > 0.55) {
         heart.y += size * 0.9
         this.smoke.add(heart, size * 0.55, 'fire', phase)
@@ -271,8 +271,6 @@ export class Weather {
     this.leaves.update(weights.serra + weights.praia * 0.5 + weights.lucas * 0.75)
     this.fireflies.update(climate.night)
     this.fire.update()
-    this.pool.update(dt, frame.time, car.position, camera.position)
-    this.glow.update()
     this.smoke.update()
     this.fountains.update(camera.position)
     this.flags.update()
