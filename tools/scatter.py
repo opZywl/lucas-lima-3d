@@ -28,6 +28,7 @@ free = ((~water) & (height > 1.6)).astype(np.float32) * np.clip((near_road - 2.5
 for pad in layout['pads']:
     free *= np.hypot(X - pad['x'], Z - pad['z']) > pad['radius'] + (1 if pad['name'] in ('camp', 'falls', 'summit') else 4)
 free *= ~((X > -142) & (X < 170) & (Z > 258) & (Z < 292))
+free *= np.hypot((X - layout['lake']['x']) / layout['lake']['rx'], (Z - layout['lake']['z']) / layout['lake']['rz']) > 1.08
 
 
 def soft(a, b, v):
