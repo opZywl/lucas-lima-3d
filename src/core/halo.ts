@@ -1,8 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { Fn, clamp, dot, float, length, max, min, rtt, screenUV, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, clamp, dot, float, ivec2, length, max, min, rtt, screenUV, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { release } from './held'
 
 const LEVELS = [0.85, 0.8, 0.75, 0.6]
 const START = 1.05
+const SIDE = 4
+const CLEAR = 1.4
 
 const draw = (shader: any, scale: number): any =>
   (rtt as any)((Fn as any)(shader)(), null, null, { type: THREE.HalfFloatType, resolutionScale: scale, depthBuffer: false })
@@ -48,10 +51,20 @@ export class Halo {
 
   constructor(beauty: any, beams: boolean) {
     const first = draw(() => {
-      const seen = shrink(beauty, uv(), 1.5).toVar()
-      const peak = max(seen.r, max(seen.g, seen.b)).toVar()
-      const held = seen.rgb.mul(min((this.glare as any).div(max(peak, 0.001)), 1))
-      return vec4(held.mul(smoothstep(START - 0.12, START + 0.35, peak)), seen.a.oneMinus().mul(min(peak, 3.2)))
+      const corner = ivec2(uv().mul(vec2((textureSize as any)(beauty, 0))).sub(1.5) as any).toVar()
+      const glow = vec3(0).toVar()
+      const open = float(0).toVar()
+      for (let y = 0; y < SIDE; y++) {
+        for (let x = 0; x < SIDE; x++) {
+          const seen = beauty.load(corner.add(ivec2(x, y))).toVar()
+          const full = release(seen.rgb.max(0).toVar()).toVar()
+          const peak = max(full.r, max(full.g, full.b)).toVar()
+          const held = full.mul(min((this.glare as any).div(max(peak, 0.001)), 1))
+          glow.addAssign(held.mul(smoothstep(START - 0.12, START + 0.35, peak)))
+          open.addAssign(seen.a.oneMinus().mul(min(peak, CLEAR)))
+        }
+      }
+      return vec4(glow, open).div(SIDE * SIDE)
     }, 0.25)
     this.#levels.push(first)
     for (let i = 1; i < LEVELS.length; i++) {

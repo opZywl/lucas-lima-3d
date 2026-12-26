@@ -4,6 +4,7 @@ import sheet from '@shared/clouds.json'
 import { solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
+import { hold } from '../core/held'
 import { uSunDirection, uTime, uWind } from '../core/uniforms'
 import type { BiomeId } from '../types'
 import type { Sky } from './sky'
@@ -178,7 +179,7 @@ export class Clouds {
       const colour = mix(lit, skyline, veil)
       const near = smoothstep(traits.y.mul(0.2), traits.y.mul(0.85), traits.w)
       const alpha = smoothstep(0.16, 0.62, first.a).mul(traits.x).mul(near).toVar()
-      return vec4(colour, alpha)
+      return vec4(hold(colour.toVar()), alpha)
     })()
     material.colorNode = shaded.rgb
     material.opacityNode = shaded.a

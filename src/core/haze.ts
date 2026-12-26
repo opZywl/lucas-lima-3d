@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, dot, exp, float, length, max, mix, normalize, output, positionWorld, pow, vec3, vec4 } from 'three/tsl'
 import type { Sky } from '../sky/sky'
+import { hold } from './held'
 import { shared, uOrbDirection, uSunColor } from './uniforms'
 
 export class Haze {
@@ -29,7 +30,7 @@ export class Haze {
       const horizon = normalize(vec3(direction.x, max(direction.y, 0.015), direction.z))
       const facing = max(dot(direction, uOrbDirection), 0)
       const air = sky.radiance(horizon).mul(this.#tint as any).add((uSunColor as any).mul(pow(facing, 9)).mul(this.#glow).mul(0.16))
-      return vec4(mix(shown.rgb, air, veil), shown.a)
+      return vec4(hold(mix(shown.rgb, air, veil).toVar()), shown.a)
     })()
   }
 
