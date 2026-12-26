@@ -45,8 +45,16 @@
       "title": "capybara",
       "description": "Desktop widget that shows how much is left in each of your Claude Code accounts and switches to the one with the most room before you hit the limit. Built with Electron, Node.js, and Python, featuring a pixel-art capybara that reacts to your usage.",
       "image": "data/projects/11.webp",
-      "liveUrl": "https://github.com/opZywl/capybara",
+      "liveUrl": "https://opzywl.github.io/capybara/",
       "githubUrl": "https://github.com/opZywl/capybara"
+    },
+    {
+      "id": "21",
+      "title": "Boo-christmas",
+      "description": "Browser game about a ghost in a Santa hat who strings fairy lights around a planet the size of a snow globe. Made with Three.js and GLSL: loops closed on a sphere, five worlds drawn from a seed, music written in code, and a daily challenge with online ranking.",
+      "image": "data/projects/21.webp",
+      "liveUrl": "https://opzywl.github.io/boo-christmas/",
+      "githubUrl": "https://github.com/opZywl/boo-christmas"
     },
     {
       "id": "19",
@@ -75,7 +83,7 @@
     {
       "id": "2",
       "title": "FDP WEBSITE",
-      "description": "Official FDP Client website built with Next.js 15, React 19, and TypeScript, with docs, downloads, and a command palette.",
+      "description": "Official website of FDP Client that works like the client itself: the ClickGUI on the page switches on 36 of its modules, a wheel repaints everything in 67 themes, and 15 capes can be tried on your own skin. Covers FDP Client, Julia, and ZAVZ in five languages, with downloads, file checks, and changelogs. Built with Next.js 15, React 19, TypeScript, and WebGL as a static export.",
       "image": "data/projects/2.webp",
       "liveUrl": "https://fdpinfo.github.io/",
       "githubUrl": "https://github.com/FdpInfo/FdpInfo.github.io"
@@ -123,7 +131,7 @@
     {
       "id": "9",
       "title": "QR Code Generator",
-      "description": "Responsive QR code generator with customizable colors, sizes, and error-correction levels.",
+      "description": "Free QR code generator and scanner with 16 kinds of content, from links and Wi-Fi to contacts and Pix. Change the colors, add a logo, a photo, or a frame, and it reads the code back before you download it. Built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Radix UI, with no sign-up and no database.",
       "image": "data/projects/9.webp",
       "liveUrl": "https://qrcode-yzy.vercel.app/",
       "githubUrl": "https://github.com/opZywl/qrcode"
