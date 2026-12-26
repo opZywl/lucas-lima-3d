@@ -1,6 +1,6 @@
 export type Rest = () => Promise<void> | null
 
-const BUDGET = { loading: 24, title: 7, driving: 3 }
+const BUDGET = { loading: 24, hold: 17, title: 7, driving: 3 }
 const world = globalThis as any
 
 export type Tempo = keyof typeof BUDGET
@@ -23,7 +23,7 @@ const next = () =>
     opened = performance.now()
   }))
 
-const silent = () => tempo !== 'loading' && performance.now() < hushed
+const silent = () => (tempo === 'title' || tempo === 'driving') && performance.now() < hushed
 
 const spent = () => silent() || performance.now() - opened >= BUDGET[tempo]
 

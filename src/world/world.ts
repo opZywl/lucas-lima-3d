@@ -63,6 +63,7 @@ const HOME: Record<BiomeId, Spot> = {
 const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle' }
 const STRETCH = { near: 0.82, normal: 1, far: 1.32 }
 const RESUME = 'lucas-lima-3d:resume'
+const PATIENCE = 1200
 const TITLE = {
   start: { x: 3.4, z: 48.2, yaw: 0.24 } as Spot,
   wide: { eye: [0.1, 20.8, 62.4], look: [-0.3, 15.9, 38], fov: 42 },
@@ -102,6 +103,7 @@ export class World {
   #tourFov = 42
   #first: BiomeId = 'lucas'
   #tell: (share: number, label: Text) => void = () => {}
+  #news: [number, Text] = [0, { en: '', pt: '' }]
   #full = false
   #veil = 0
   #view: CameraRig['view'] = 'chase'
@@ -133,15 +135,17 @@ export class World {
     world.#first = first
     world.#tell = (share, label) => progress(0.4 + share * 0.56, label)
     progress(0.36, { en: 'building the plaza', pt: 'montando a praça' })
-    await Promise.all([land, regions.load(first, 0)])
-    await world.#stage()
-    progress(0.97, { en: 'opening the gates', pt: 'abrindo os portões' })
     world.vehicle.respawn(spawn)
     physics.update(1 / 60)
     world.rig.snap(ctx.car)
     engine.focus.copy(ctx.car.position)
+    await Promise.all([land.then(() => engine.settle()), regions.load(first, 0), world.#stage()])
+    progress(0.97, { en: 'opening the gates', pt: 'abrindo os portões' })
     if (world.#staged && !ui.settings.reduced) world.blast?.letters?.wait()
     ui.setWorld(worldFromLayout(engine.layout, world.game.landmarks))
+    world.#tell = () => {}
+    world.whole = world.#finish()
+    await Promise.race([world.whole, new Promise((done) => setTimeout(done, PATIENCE))])
     await engine.settle()
     world.#tell = progress
     return world
@@ -283,7 +287,11 @@ export class World {
     const total = jobs.reduce((sum, { weight }) => sum + weight, 0)
     const open = new Set(jobs)
     let done = 0
-    this.#tell(0, jobs[0].label)
+    const say = (share: number, { label }: { label: Text }) => {
+      this.#news = [share, label]
+      this.#tell(share, label)
+    }
+    say(0, jobs[0])
     await Promise.all(
       jobs.map(async (job) => {
         try {
@@ -294,7 +302,7 @@ export class World {
         open.delete(job)
         done += job.weight
         const [next = job] = open
-        this.#tell(done / total, next.label)
+        say(done / total, next)
       })
     )
   }
@@ -499,9 +507,11 @@ export class World {
       this.engine.step(tempo.step(Math.min(timer.getDelta(), 0.05)))
     })
     addEventListener('resize', () => this.engine.resize())
-    this.ui.onHold = () => workDuring('loading')
+    this.ui.onHold = () => {
+      workDuring('hold')
+      this.#tell(...this.#news)
+    }
     workDuring('title')
     hush(falling ? 0.5 + ARRIVAL : 0.9)
-    this.whole = this.#finish()
   }
 }
