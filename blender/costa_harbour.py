@@ -238,8 +238,13 @@ def harbour(b):
     return start, end, centre
 
 
+def sides(protos):
+    kind = protos[0].split('_')[0]
+    return bulwark(*{'bote': (2.65, 0.92, 0.62, 0.26), 'pesqueiro': (5.0, 1.62, 1.3, 0.6, 0.2), 'navio': (12.0, 2.95, 2.1, 1.15, 0.2)}[kind])
+
+
 def mooring(b, name, protos, at, yaw, lift, roll, period, phase):
-    b.mover(name, protos, 'bob', at=[round(v, 3) for v in at], yaw=round(yaw, 4), lift=lift, roll=roll, period=period, phase=phase)
+    b.mover(name, protos, 'bob', at=[round(v, 3) for v in at], yaw=round(yaw, 4), lift=lift, roll=roll, period=period, phase=phase, solid=sides(protos))
 
 
 def fleet(b, start, end, centre):
@@ -255,7 +260,7 @@ def fleet(b, start, end, centre):
     for x, z in ((150, 384), (163, 409), (222, 414), (238, 398), (120, 436), (258, 412), (-84, 410), (330, 470)):
         b.place('boia', (x, 0, z), b.rng.uniform(0, 6))
     for name, protos, points, speed in ROUTES:
-        b.mover(name, protos, 'path', points=[[x, 0, z] for x, z in points], speed=speed, closed=True, gap=0, tilt=0.07, follow='water')
+        b.mover(name, protos, 'path', points=[[x, 0, z] for x, z in points], speed=speed, closed=True, gap=0, tilt=0.07, follow='water', solid=sides(protos))
 
 
 ROUTES = [

@@ -153,7 +153,7 @@ def buoy(b):
     p.sheet('cloth_red', [[(0, 2.65, 0), (0, 2.2, 0)], [(0.75, 2.42, 0.08), (0.72, 2.4, 0.08)]])
     p.sheet('cloth_red', [[(0, 2.65, 0), (0, 2.2, 0)], [(0.75, 2.42, 0.08), (0.72, 2.4, 0.08)]], flip=True)
     b.proto('boia', p.objects('boia', 50), slice=0)
-    b.mover('boias', ['boia'], 'bob', lift=0.16, roll=0.16, period=3.4)
+    b.mover('boias', ['boia'], 'bob', lift=0.16, roll=0.16, period=3.4, solid=[{'shape': 'cylinder', 'at': (0, 0.1, 0), 'radius': 0.62, 'height': 1.2, 'surface': 'metal'}])
 
 
 def loose_gear(b):

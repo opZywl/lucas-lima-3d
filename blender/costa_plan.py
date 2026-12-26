@@ -65,11 +65,11 @@ STACKS = [
     dict(name='gigante_leste', at=(1010, -40), seed=278, voxel=0.8, tris=FAR, dip=(-0.05, -0.12), beds=(6, 15), flute=(7.5, 2.4), strata=1.8, chip=(6, 1.1), turf=dict(thick=2.4, over=3.2, droop=2.6), pillars=[
         P(0, 0, 150, 26, 'club', lean=(-6, 14), hook=(-5, 9), stretch=1.3, turn=1.4, sides=7, tilt=(0.12, 0.16), broken=0.3),
         P(4, -34, 82, 15, 'needle', lean=(0, -9), tilt=(0.1, -0.5), broken=0.5)]),
-    dict(name='salao', at=(-600, -46), seed=289, tris=HERO, dip=(0.06, -0.08), beds=(3.4, 9.5), flute=(5.2, 1.8), strata=1.25, turf=dict(thick=1.8, over=2.5, droop=2.0), pillars=[
+    dict(name='salao', at=(-508, -408), seed=289, tris=HERO, dip=(0.06, -0.08), beds=(3.4, 9.5), flute=(5.2, 1.8), strata=1.25, turf=dict(thick=1.8, over=2.5, droop=2.0), pillars=[
         P(0, 0, 80, 18, 'club', lean=(6, -3), hook=(5, 0), sides=8, stretch=1.35, turn=1.5, tilt=(-0.07, 0.03), broken=0.10, dome=0.6),
         P(14, 22, 49, 10.5, 'tower', lean=(3, 4), tilt=(-0.1, 0.06), broken=0.14),
         P(15, -20, 30, 9.5, 'stub', lean=(2, -3), tilt=(-0.1, -0.1), broken=0.3)]),
-    dict(name='moinho', at=(-648, -112), seed=295, tris=GOOD, dip=(0.06, -0.08), beds=(3.2, 9), flute=(4.8, 1.6), strata=1.2, turf=dict(thick=1.7, over=2.3, droop=1.9), pillars=[
+    dict(name='moinho', at=(-556, -474), seed=295, tris=GOOD, dip=(0.06, -0.08), beds=(3.2, 9), flute=(4.8, 1.6), strata=1.2, turf=dict(thick=1.7, over=2.3, droop=1.9), pillars=[
         P(0, 0, 92, 12.5, 'club', lean=(6, 6), hook=(4, 3), sides=7, stretch=1.2, turn=0.6, tilt=(-0.05, -0.04), broken=0.12, dome=0.5),
         P(-6, -15, 56, 9, 'needle', lean=(-3, -5), tilt=(0.1, -0.5), broken=0.4)]),
     dict(name='arco_oeste', at=(-598, 158), seed=307, tris=(7200, 1500), dip=(0.05, 0.16), beds=(3, 8.5), flute=(4.8, 1.5), strata=1.3, turf=dict(thick=1.7, over=2.2, droop=1.9), pillars=[
