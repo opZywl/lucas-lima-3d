@@ -10,7 +10,14 @@ export interface SolidPack {
 const SURFACES: Surface[] = ['stone', 'wood', 'metal']
 const BOX = 8
 
+const unpackBlock = ([kind, bottom, top, x, z, ...steps]: number[]): StaticSpec => {
+  const points: number[] = []
+  for (let i = -2; i < steps.length; i += 2) for (const y of [bottom, top]) points.push((x + (steps[i] ?? 0)) / 10, y / 10, (z + (steps[i + 1] ?? 0)) / 10)
+  return { shape: 'hull', surface: SURFACES[kind - SURFACES.length], points: Float32Array.from(points) }
+}
+
 export const unpackSolid = (row: number[]): StaticSpec => {
+  if (row[0] >= SURFACES.length) return unpackBlock(row)
   const surface = SURFACES[row[0]]
   if (row.length === BOX) return { shape: 'box', surface, at: [row[1] / 100, row[2] / 100, row[3] / 100], yaw: (row[4] * Math.PI) / 180, half: [row[5] / 100, row[6] / 100, row[7] / 100] }
   const points = new Float32Array(row.length - 1)

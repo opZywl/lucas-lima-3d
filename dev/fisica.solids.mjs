@@ -1,14 +1,13 @@
-import { readFileSync, writeFileSync } from 'node:fs'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { writeFileSync } from 'node:fs'
 import { runways } from '../src/physics/runway.ts'
 import { describeShape, rotationOf } from '../src/physics/shapes.ts'
 import { stampOf } from '../src/physics/solids.ts'
+import { read, regionOf, triangles } from './fisica.glb.mjs'
 import { createIsland, layout, REGIONS } from './fisica.island.ts'
+import { findShoals } from './fisica.shoals.mjs'
 
 const write = process.argv.includes('--write')
 const only = process.argv.slice(2).find((word) => !word.startsWith('--'))?.split(',') ?? REGIONS
-const root = new URL('../', import.meta.url)
-const read = (path) => readFileSync(new URL(path, root))
 const CELL = 0.5
 const SIDE = 2200
 const HALF = (SIDE * CELL) / 2
@@ -31,10 +30,7 @@ const KINDS = [
   ['stone', /./]
 ]
 const SURFACES = ['stone', 'wood', 'metal']
-const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
-const LIMIT = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535, 5126: 1 }
 
-await MeshoptDecoder.ready
 const { physics } = await createIsland({ loose: true, solids: false })
 const { ground, world, dynamics, R } = physics
 const all = () => {
@@ -56,41 +52,13 @@ for (const { points, width } of Object.values(layout.roads))
     for (let dz = -reach; dz <= reach; dz += CELL) for (let dx = -reach; dx <= reach; dx += CELL) if (dx * dx + dz * dz <= reach * reach) lanes[keyOf(x + dx, z + dz)] = 1
   }
 
-const data = new Map(REGIONS.map((region) => [region, JSON.parse(read(`public/assets/biomes/${region}.json`).toString())]))
+const data = new Map(REGIONS.map((region) => [region, regionOf(region)]))
 const places = REGIONS.flatMap((region) => data.get(region).points.map((point) => ({ ...point, region })))
 const sights = JSON.parse(read('shared/places.json').toString()).map(({ id, biome, x, z, r }) => ({ region: biome, name: `sight ${id}`, at: [x, 0, z], radius: r }))
 const played = runways(
   places.filter(({ name }) => name === 'ramp'),
   places.filter(({ name }) => name in PLAY).map(({ name, at, radius = 0 }) => [at[0], at[2], radius + PLAY[name]])
 )
-
-const glb = (region) => {
-  const file = read(`public/assets/biomes/${region}.glb`)
-  const size = file.readUInt32LE(12)
-  const gltf = JSON.parse(file.subarray(20, 20 + size).toString())
-  const bin = file.subarray(28 + size)
-  const views = new Map()
-  const view = (index) => {
-    if (views.has(index)) return views.get(index)
-    const { byteOffset = 0, byteLength, byteStride, extensions } = gltf.bufferViews[index]
-    const packed = extensions?.EXT_meshopt_compression
-    const out = packed ? { bytes: new Uint8Array(packed.count * packed.byteStride), stride: packed.byteStride } : { bytes: new Uint8Array(bin.subarray(byteOffset, byteOffset + byteLength)), stride: byteStride }
-    if (packed) MeshoptDecoder.decodeGltfBuffer(out.bytes, packed.count, packed.byteStride, new Uint8Array(bin.subarray(packed.byteOffset ?? 0, (packed.byteOffset ?? 0) + packed.byteLength)), packed.mode, packed.filter)
-    views.set(index, out)
-    return out
-  }
-  const accessor = (index) => {
-    const { bufferView, componentType, type, count, normalized, byteOffset = 0 } = gltf.accessors[index]
-    const { bytes, stride } = view(bufferView)
-    const Type = TYPES[componentType]
-    const size = Type.BYTES_PER_ELEMENT
-    const step = (stride ?? (type === 'SCALAR' ? 1 : 3) * size) / size
-    const values = new Type(bytes.buffer, bytes.byteOffset + byteOffset, Math.floor((bytes.byteLength - byteOffset) / size))
-    const unit = normalized ? LIMIT[componentType] : 1
-    return { count, get: (i, k) => values[i * step + k] / unit }
-  }
-  return { gltf, accessor }
-}
 
 let room = 3e5
 let corners = new Float32Array(room * 9)
@@ -110,41 +78,18 @@ const keep = (a, tag) => {
   corners.set(a, count * 9)
   tags[count++] = tag
 }
-const triangle = new Float64Array(9)
+const surfaceOf = (material) => KINDS.find(([, match]) => match.test(material))[0]
 for (const region of only) {
-  const { gltf, accessor } = glb(region)
   const { bodies = {}, movers = [], instances } = data.get(region)
   const skip = new Set([...Object.keys(bodies), ...movers.flatMap(({ protos }) => protos ?? [])])
-  for (const node of gltf.nodes) {
-    const [kind, name, own = ''] = node.name?.split('/') ?? []
-    if (node.mesh === undefined || (kind !== 'static' && kind !== 'proto') || SOFT.test(own) || (kind === 'proto' && (skip.has(name) || PASSABLE.test(name)))) continue
-    const stands = kind === 'proto' ? (instances[name] ?? []) : [[0, 0, 0, 0, 1]]
-    if (!stands.length) continue
-    const tag = labels.push({ region, name: kind === 'proto' ? name : 'static', material: own, surface: KINDS.find(([, match]) => match.test(own))[0] }) - 1
-    for (const primitive of gltf.meshes[node.mesh].primitives) {
-      const position = accessor(primitive.attributes.POSITION)
-      const index = accessor(primitive.indices)
-      const points = new Float32Array(position.count * 3)
-      for (let i = 0; i < position.count; i++) for (let k = 0; k < 3; k++) points[i * 3 + k] = position.get(i, k) * (node.scale?.[k] ?? 1) + (node.translation?.[k] ?? 0)
-      for (const [x0, y0, z0, yaw = 0, size = 1] of stands) {
-        const c = Math.cos(yaw) * size
-        const s = Math.sin(yaw) * size
-        for (let i = 0; i < index.count; i += 3) {
-          for (let k = 0; k < 3; k++) {
-            const at = index.get(i + k, 0) * 3
-            triangle[k * 3] = x0 + points[at] * c + points[at + 2] * s
-            triangle[k * 3 + 1] = y0 + points[at + 1] * size
-            triangle[k * 3 + 2] = z0 - points[at] * s + points[at + 2] * c
-          }
-          const floor = ground.height(triangle[0], triangle[2])
-          const low = Math.min(triangle[1], triangle[4], triangle[7])
-          const high = Math.max(triangle[1], triangle[4], triangle[7])
-          if (high < floor - 4 || low > floor + TALL + 2) continue
-          keep(triangle, tag)
-        }
-      }
-    }
-  }
+  const takes = (kind, name, material) =>
+    SOFT.test(material) || (kind === 'proto' && (skip.has(name) || PASSABLE.test(name))) ? null : labels.push({ region, name: kind === 'proto' ? name : 'static', material, surface: surfaceOf(material) }) - 1
+  triangles(region, instances, takes, (corner, tag) => {
+    const floor = ground.height(corner[0], corner[2])
+    const low = Math.min(corner[1], corner[4], corner[7])
+    const high = Math.max(corner[1], corner[4], corner[7])
+    if (high >= floor - 4 && low <= floor + TALL + 2) keep(corner, tag)
+  })
 }
 console.log(`${count} hard triangles near the ground in ${only.join(', ')}`)
 
@@ -419,12 +364,22 @@ const boxes = built.filter(({ shape }) => shape.box).length
 console.log(`${built.length} shapes: ${boxes} boxes, ${built.length - boxes} hulls`)
 for (const { region, surface } of built) tally[`${region} ${surface}`] = (tally[`${region} ${surface}`] ?? 0) + 1
 console.log(Object.entries(tally).sort().map(([name, n]) => `${name} ${n}`).join(', '))
+all()
+const boatish = new R.Ball(0.4)
+const { found: shoals } = findShoals({
+  ground,
+  regions: only.map((region) => data.get(region)),
+  soft: (material) => SOFT.test(material),
+  surfaceOf: (material) => SURFACES.indexOf(surfaceOf(material)),
+  known: (x, z, level) => touches(x, level + 0.35, z, boatish)
+})
+console.log(`${shoals.length} blocks in deep water: ${only.map((region) => `${region} ${shoals.filter((one) => one.region === region).length}`).join(', ')}`)
 if (write) {
-  const target = new URL('src/physics/solids.json', root)
-  const packs = JSON.parse(readFileSync(target).toString())
+  const target = new URL('../src/physics/solids.json', import.meta.url)
+  const packs = JSON.parse(read('src/physics/solids.json').toString())
   for (const region of only) {
     const rows = built.filter((one) => one.region === region).map(({ surface, shape: { box, hull } }) => [SURFACES.indexOf(surface), ...(box ?? [...hull[0], ...hull.slice(1).flatMap((p) => p.map((v, k) => v - hull[0][k]))])])
-    packs[region] = { stamp: stampOf(data.get(region)), rows }
+    packs[region] = { stamp: stampOf(data.get(region)), rows: [...rows, ...shoals.filter((one) => one.region === region).map(({ row }) => row)] }
   }
   const text = `{\n${REGIONS.filter((region) => packs[region]).map((region) => `"${region}": {"stamp": ${packs[region].stamp}, "rows": [\n${packs[region].rows.map((row) => JSON.stringify(row)).join(',\n')}\n]}`).join(',\n')}\n}\n`
   writeFileSync(target, text)
