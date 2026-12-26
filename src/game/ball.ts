@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, dot, float, max, min, mix, mx_noise_float, normalize, positionGeometry, smoothstep, vec3 } from 'three/tsl'
+import { Fn, abs, dot, float, max, min, mix, normalize, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 import type { Physics } from '../physics/world'
+import { Keeper } from './keeper'
 
 const PHI = (1 + Math.sqrt(5)) / 2
 const unit = (x: number, y: number, z: number, size: number): [number, number, number] => {
@@ -22,7 +23,7 @@ const SIXES = [
 ].map(([x, y, z]) => unit(x, y, z, 2.2673))
 
 export function ballMaterial() {
-  const material = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35 })
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.55 })
   material.name = 'football'
   const panels = (Fn as any)(() => {
     const n = normalize(positionGeometry).toVar()
@@ -38,10 +39,9 @@ export function ballMaterial() {
     }
     const seam = min(abs(best.sub(five)), max(best.sub(second), five.sub(best).mul(9)))
     const dark = smoothstep(-0.0004, 0.0004, five.sub(best))
-    return vec3(dark, smoothstep(0.001, 0.0062, seam), (mx_noise_float as any)(n.mul(7)))
+    return vec3(dark, smoothstep(0.002, 0.0072, seam), 0)
   })().toVar()
-  material.colorNode = mix(vec3(0.86, 0.85, 0.82), vec3(0.022), panels.x).mul(mix(float(0.42), float(1), panels.y)).mul(panels.z.mul(0.07).add(0.97))
-  material.roughnessNode = mix(float(0.42), float(0.36), panels.x).add(panels.y.oneMinus().mul(0.35))
+  material.colorNode = mix(vec3(1, 0.94, 0.85), vec3(0.045, 0.028, 0.13), max(panels.x, panels.y.oneMinus().mul(0.85)))
   return material
 }
 
@@ -52,8 +52,12 @@ export interface BallSpot {
   radius: number
 }
 
+const HOP = 8.4
+const DROP = 1.9
+
 export class Balls {
   readonly mesh: THREE.InstancedMesh
+  readonly keepers: Keeper[]
   readonly ids: number[]
   readonly spots: BallSpot[]
   #physics: Physics
@@ -62,6 +66,7 @@ export class Balls {
   constructor(physics: Physics, spots: BallSpot[]) {
     this.#physics = physics
     this.spots = spots
+    this.keepers = spots.map(({ x, y, z, radius }) => new Keeper({ x, y: y + radius, z }, { far: 3, patience: 8, clear: 16, lost: 75, floor: y + radius - DROP }))
     this.ids = physics.addDynamics(
       spots.map((spot, i) => ({ id: `football ${i} ${Math.round(spot.x)} ${Math.round(spot.z)}`, shape: 'ball' as const, radius: spot.radius, mass: 9 * spot.radius ** 2 * 1.6, at: [spot.x, spot.y + spot.radius, spot.z] as [number, number, number], impact: 'ball' as const, restitution: 0.72, friction: 0.7, damping: 0.42 }))
     )
@@ -79,7 +84,13 @@ export class Balls {
     if (this.#physics.sync(this.#target)) this.mesh.instanceMatrix.needsUpdate = true
   }
 
+  hop(index: number, strength = 1) {
+    this.#physics.kick(this.ids[index], 0, this.#physics.dynamics.masses[this.ids[index]] * HOP * strength, 0)
+  }
+
   reset(index: number) {
     this.#physics.reset(this.ids[index])
+    this.keepers[index].back()
+    this.hop(index)
   }
 }

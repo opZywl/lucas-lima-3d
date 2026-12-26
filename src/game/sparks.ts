@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, cos, dot, float, length, max, mix, normalize, normalLocal, positionGeometry, positionWorld, pow, sin, smoothstep, uv, varying, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, atan, attribute, cameraPosition, clamp, cos, dot, exp, float, fract, fwidth, length, max, mix, normalize, normalLocal, positionGeometry, positionWorld, pow, sin, smoothstep, step, uv, varyingProperty, vec3, vec4 } from 'three/tsl'
 import type { Ctx } from '../core/context'
-import { uNight, uTime } from '../core/uniforms'
+import { uNight } from '../core/uniforms'
+import { moving, now, past } from '../weather/air'
 import { glyphGeometry } from './glyph'
 
 export interface SparkSpot {
@@ -14,8 +15,17 @@ export interface SparkSpot {
 const LONG_AGO = -1000
 const NEVER = 1e6
 const REACH = 2.7
-const LIFT = 1.15
-const HEIGHT = 1.15
+const LIFT = 1.2
+const HEIGHT = 1.35
+const FAT = 1.42
+const TAU = Math.PI * 2
+const ROUND = 2.9
+
+const tint = (hex: string) => {
+  const { r, g, b } = new THREE.Color(hex)
+  return vec3(r, g, b)
+}
+const GOLD = '#ffc21f'
 
 export class Sparks {
   readonly group = new THREE.Group()
@@ -38,7 +48,7 @@ export class Sparks {
     this.#picks = new THREE.InstancedBufferAttribute(picks, 1)
     this.#picks.setUsage(THREE.DynamicDrawUsage)
     if (!spots.length) return
-    this.#add(glyphGeometry(HEIGHT), this.#glyph(), seat, 'glyphs')
+    this.#add(glyphGeometry(HEIGHT, FAT), this.#glyph(), seat, 'glyphs')
     this.#add(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), this.#beam(), seat, 'beams')
   }
 
@@ -54,46 +64,79 @@ export class Sparks {
   }
 
   #glyph() {
-    const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.32, metalness: 0 })
+    const material: any = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0 })
     material.name = 'spark'
     const seat: any = attribute('sparkSeat', 'vec4')
-    const age: any = uTime.sub(attribute('sparkPick', 'float'))
-    const gone = smoothstep(0.05, 0.75, age)
-    const spin = uTime.mul(1.35).add(seat.w.mul(6.283)).add(smoothstep(0, 0.75, age).mul(11))
-    const size = float(1).add(smoothstep(0, 0.16, age).mul(0.45)).mul(gone.oneMinus())
-    const turn = (v: any) => vec3(v.x.mul(cos(spin)).add(v.z.mul(sin(spin))), v.y, v.z.mul(cos(spin)).sub(v.x.mul(sin(spin))))
-    const bob = sin(uTime.mul(1.9).add(seat.w.mul(19))).mul(0.11).add(gone.mul(1.7))
-    material.positionNode = turn(positionGeometry.mul(size)).add(seat.xyz).add(vec3(0, bob, 0))
-    const normal = varying(turn(normalLocal))
-    material.colorNode = vec3(0.95)
+    const pick: any = attribute('sparkPick', 'float')
+    const facing = varyingProperty('vec3', 'sparkFacing') as any
+    const flare = varyingProperty('float', 'sparkFlare') as any
+    const stand = (time: any, keep: boolean) => {
+      const age = time.sub(pick).toVar()
+      const beat = fract(time.div(ROUND).add(seat.w)).toVar()
+      const wind = clamp(beat.div(0.13), 0, 1).mul(Math.PI).sin().mul(-0.42)
+      const k = clamp(beat.sub(0.12).div(0.62), 0, 1).toVar()
+      const whirl = exp(k.mul(-6)).mul(cos(k.mul(9))).oneMinus().mul(TAU).mul(step(0.12, beat))
+      const away = cameraPosition.sub(seat.xyz).toVar()
+      const spin = atan(away.x, away.z).add(wind).add(whirl).add(smoothstep(0, 0.5, age).mul(13)).toVar()
+      const leap = abs(sin(time.mul(2.5).add(seat.w.mul(19)))).toVar()
+      const flat = pow(max(float(1).sub(leap.div(0.3)), 0), 2).toVar()
+      const taken = step(0, age).toVar()
+      const swell = mix(float(1), smoothstep(0, 0.17, age).mul(0.7).add(1).mul(smoothstep(0.17, 0.46, age).oneMinus()), taken)
+      const crouch = smoothstep(0, 0.05, age).mul(smoothstep(0.12, 0.05, age)).mul(0.4).mul(taken)
+      const wide = swell.mul(flat.mul(0.12).add(1).add(crouch))
+      const tall = swell.mul(flat.mul(-0.2).add(1).sub(crouch))
+      const c = cos(spin).toVar()
+      const s = sin(spin).toVar()
+      const turn = (v: any) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)))
+      if (keep) {
+        facing.assign(turn(normalLocal))
+        flare.assign(smoothstep(0, 0.1, age).mul(smoothstep(0.5, 0.2, age)).mul(taken))
+      }
+      return turn(positionGeometry.mul(vec3(wide, tall, wide))).add(seat.xyz).add(vec3(0, leap.mul(0.3).add(smoothstep(0.02, 0.5, age).mul(1.5).mul(taken)), 0))
+    }
+    material.positionNode = moving(() => stand(now, true), () => stand(past, false))
+    material.colorNode = tint(GOLD)
     material.emissiveNode = (Fn as any)(() => {
       const view = normalize(cameraPosition.sub(positionWorld))
-      const rim = pow(float(1).sub(max(dot(normalize(normal), view), 0)), 2)
-      const flash = smoothstep(0, 0.1, age).mul(gone.oneMinus())
-      return vec3(0.96, 0.98, 1).mul(mix(float(1.1), float(0.55), uNight).add(rim.mul(1.3)).add(flash.mul(4)))
+      const rim = pow(float(1).sub(max(dot(normalize(facing), view), 0)), 2.5)
+      return mix(tint('#ff9d0a').mul(mix(float(0.18), float(0.42), uNight)), vec3(1), clamp(rim.mul(0.7).add(flare), 0, 1))
     })()
     return material
   }
 
   #beam() {
-    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })
+    const material: any = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })
     material.name = 'spark beam'
     const seat: any = attribute('sparkSeat', 'vec4')
-    const gone = smoothstep(0, 0.4, uTime.sub(attribute('sparkPick', 'float')))
-    const away = cameraPosition.sub(seat.xyz)
-    const reach = length(away.xz)
-    const side = normalize(vec3(away.z, 0, away.x.negate()))
-    const shape = positionGeometry
-    material.positionNode = seat.xyz.add(side.mul(shape.x.mul(0.9))).add(vec3(0, shape.y.mul(gone.oneMinus()).mul(7).sub(0.9), 0))
-    const near = varying(smoothstep(70, 34, reach).mul(smoothstep(3, 9, reach)))
-    material.colorNode = (Fn as any)(() => {
-      const at = uv()
-      const across = at.x.sub(0.5).mul(2)
-      const core = pow(float(1).sub(across.abs()), 3)
-      const fade = pow(at.y.oneMinus(), 2.2).mul(smoothstep(0, 0.1, at.y))
-      const drift = sin(at.y.mul(22).sub(uTime.mul(1.6)).add(seat.w.mul(12))).mul(0.18).add(0.82)
-      return vec4(vec3(0.92, 0.96, 1).mul(core.mul(fade).mul(drift).mul(near).mul(mix(float(0.75), float(0.3), uNight))), 1)
-    })()
+    const near = varyingProperty('float', 'beamNear') as any
+    const seed = varyingProperty('float', 'beamSeed') as any
+    const stand = (time: any, keep: boolean) => {
+      const gone = smoothstep(0, 0.3, time.sub(attribute('sparkPick', 'float') as any))
+      const away = cameraPosition.sub(seat.xyz)
+      const reach = length(away.xz)
+      const side = normalize(vec3(away.z, 0, away.x.negate()))
+      const shape = positionGeometry
+      const slim = shape.y.mul(-0.55).add(1).mul(sin(time.mul(3).add(seat.w.mul(12)).sub(shape.y.mul(5))).mul(0.08).add(1)).mul(gone.oneMinus())
+      if (keep) {
+        near.assign(smoothstep(86, 60, reach).mul(smoothstep(6, 14, reach)))
+        seed.assign(seat.w)
+      }
+      return seat.xyz.add(side.mul(shape.x.mul(slim).mul(1.05))).add(vec3(0, shape.y.mul(6.4).sub(0.95), 0))
+    }
+    material.positionNode = moving(() => stand(now, true), () => stand(past, false))
+    const shade = (Fn as any)(() => {
+      const at = uv().toVar()
+      const across = abs(at.x.sub(0.5)).mul(2).toVar()
+      const wide = max(fwidth(across), 0.01)
+      const body = smoothstep(float(0.92), float(0.92).sub(wide), across)
+      const rise = fract(at.y.mul(2.2).sub(now.mul(0.5)).add(seed)).toVar()
+      const band = step(0.55, rise)
+      const core = smoothstep(float(0.5), float(0.5).sub(wide), across) as any
+      const fade = (smoothstep(1, 0.25, at.y) as any).mul(smoothstep(0, 0.05, at.y))
+      return (vec4 as any)(mix(tint('#ffd45c'), vec3(1), core.mul(0.6)), body.mul(fade).mul(band.mul(0.16).add(0.2)).mul(core.mul(0.6).add(0.7)).mul(near))
+    })().toVar()
+    material.colorNode = shade.rgb
+    material.opacityNode = shade.a
     return material
   }
 
@@ -109,7 +152,7 @@ export class Sparks {
   take(spot: SparkSpot) {
     this.taken.add(spot.id)
     const index = this.spots.indexOf(spot)
-    ;(this.#picks.array as Float32Array)[index] = uTime.value
+    ;(this.#picks.array as Float32Array)[index] = now.value
     this.#picks.needsUpdate = true
   }
 
