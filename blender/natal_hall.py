@@ -167,13 +167,13 @@ def inside(s, half, nave, d, line1, line2):
                 x = lerp(-d / 2, d / 2, (q + 0.5) / 5)
                 window(c, x, 1.45, 1.0, 1.25, 'flat', z=0.0, bars=(1, 2), sill=False, snow=False)
         c.beam((sx * nave, 7.2, -d + 0.3), (sx * nave, 7.2, -0.2), 0.36, 0.4, WOOD, (0, 1, 0), step=4)
-        table(c, sx * 5.0, -11.6, 9.0)
+        table(c, sx * 5.15, -11.6, 9.0)
         for k in (-1, 1):
             for q in range(3):
-                s.spot((sx * 5.0 + k * 0.78, 0.045, -8.6 - q * 2.7), -k * math.pi / 2, ('sit', 'talk', 'sit', 'cheer')[(q + (k > 0)) % 2 * 2 if q != 1 else 0], 0.5)
+                s.spot((sx * 5.15 + k * 0.7, 0.045, -8.6 - q * 2.7), -k * math.pi / 2, ('sit', 'talk', 'sit', 'cheer')[(q + (k > 0)) % 2 * 2 if q != 1 else 0], 0.5)
         s.drum(0.4, 5, (sx * nave, 0, -7.0), 'wood')
         s.drum(0.4, 5, (sx * nave, 0, -15.6), 'wood')
-        s.solid((1.9, 1.0, 9.2), (sx * 5.05, 0, -11.6))
+        s.solid((1.75, 1.0, 9.2), (sx * 5.15, 0, -11.6))
         s.lamp((sx * 4.4, 3.5, -7.5), 48)
         s.lamp((sx * 4.4, 3.5, -15.5), 48)
     for z in (-6.8, -15.0):
@@ -215,11 +215,11 @@ def table(c, x, z, long):
     for sx in (-0.32, 0, 0.32):
         c.box((0.31, 0.09, long), (x + sx, 0.86, z), PALE, c=0.02, along='z')
     for k in (-1, 1):
-        for sx in (-0.95, 0.95):
-            slab(c, (0.12, 0.46, 0.34), (x + sx, 0.04, z + k * long * 0.36), WOOD)
+        for sx in (-0.72, 0.72):
+            slab(c, (0.12, 0.46, 0.28), (x + sx, 0.04, z + k * long * 0.36), WOOD)
         c.rail([(x, 0.04, z + k * long * 0.36), (x, 0.88, z + k * long * 0.36)], 0.9, 0.16, WOOD, (0, 0, 1), profile=FLAT, caps=(False, False))
-    for sx in (-0.95, 0.95):
-        c.box((0.36, 0.08, long), (x + sx, 0.46, z), PALE, c=0.02, along='z')
+    for sx in (-0.72, 0.72):
+        c.box((0.3, 0.08, long), (x + sx, 0.46, z), PALE, c=0.02, along='z')
     rng = c.rng
     for q in range(int(long / 0.62)):
         zz = z - long / 2 + 0.4 + q * 0.62

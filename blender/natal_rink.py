@@ -167,7 +167,7 @@ def rink(v):
     goal_frame(v, RINK[0] + 18.5, RINK[1], -math.pi / 2)
     v.point('ball', (RINK[0], ICE, RINK[1]), radius=0.75)
     tops = []
-    for a in (76, 128, 168, 206, 238, 284, 318, 356, 396):
+    for a in (76, 128, 190, 216, 242, 284, 318, 356, 396):
         b = math.radians(a)
         x, z = RINK[0] + math.sin(b) * (RINK[2] + 2.6), RINK[1] + math.cos(b) * (RINK[3] + 2.4)
         if v.terrain.height(x, z) > ICE + 1.4:
@@ -285,4 +285,4 @@ def pin_protos(v):
     c = Clay(52)
     ball_(c, (0, 0.72, 0), 0.72, SNOW, 16, 10)
     v.proto('bolao', c, reach=170)
-    v.body('bolao', 60, 'snow', parts=[{'shape': 'ball', 'at': (0, 0.72, 0), 'radius': 0.72}], friction=0.4, restitution=0.25)
+    v.body('bolao', 260, 'snow', parts=[{'shape': 'ball', 'at': (0, 0.72, 0), 'radius': 0.72}], friction=0.4, restitution=0.25)
