@@ -8,6 +8,7 @@ import type { Quality } from '../types'
 import { CalmPrograms } from './calm'
 import { Halo } from './halo'
 import { Haze } from './haze'
+import { release } from './held'
 import { uCrease } from './paint'
 import { uOrbDirection } from './uniforms'
 import { Warmer, type Stage } from './warm'
@@ -52,7 +53,7 @@ export class Pipeline {
     const beauty = scenePass.getTextureNode('output')
     this.#halo = new Halo(beauty, quality.tier !== 'low')
     const graded = (Fn as any)(() => {
-      const seen = beauty.rgb.max(0).toVar()
+      const seen = release(beauty.rgb.max(0).toVar()).toVar()
       const open = this.#halo.over(seen, this.#warmth).mul(this.#exposure).toVar()
       const grey: any = dot(open, vec3(0.2126, 0.7152, 0.0722)).toVar()
       open.assign(mix(vec3(grey), open, this.#saturation).max(0).mul(this.#tint as any))
@@ -122,6 +123,10 @@ export class Pipeline {
     const shades = this.#shadows.stages().map((stage) => ({ ...stage, context, depth: SHADE_DEPTH }))
     this.#shadows.sweep(object)
     await this.#warmer.warm(object, [main, ...shades], rank)
+  }
+
+  set scale(value: number) {
+    this.scenePass.setResolutionScale(value)
   }
 
   set hazeFloor(value: number) {

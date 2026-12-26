@@ -23,7 +23,7 @@ import { guessTier, makeQuality, savedTier } from './quality'
 import { rest } from './rest'
 import { loadStrokes } from './strokes'
 import { Swift } from './swift'
-import { uCar, uCarVelocity, uDelta, uFocus, uTime } from './uniforms'
+import { uCar, uCarVelocity, uDelta, uEye, uFocus, uTime } from './uniforms'
 import layoutData from '@shared/layout.json'
 
 const RINGS: Record<Tier, { reach: number[]; every: number[] }> = {
@@ -83,7 +83,7 @@ export class Engine {
   readonly #rehearsed: THREE.Object3D[] = []
   blind = false
   #frame: Frame = { dt: 0, time: 0 }
-  #ratio: number
+  #ratio = 1
   #average = 1 / 60
   #work = 0.004
 
@@ -131,7 +131,6 @@ export class Engine {
     this.materials = materials
     materials.coat = (name, shade) => terrain.coat(name, shade)
     this.climate = climate
-    this.#ratio = ctx.quality.pixelRatio
     const { scene, quality } = ctx
     this.sun = new THREE.DirectionalLight(0xffffff, 1)
     this.sun.castShadow = true
@@ -195,9 +194,9 @@ export class Engine {
   }
 
   set ratio(value: number) {
-    if (Math.abs(value - this.#ratio) < 0.02) return
+    if (value === this.#ratio) return
     this.#ratio = value
-    this.ctx.renderer.setPixelRatio(value)
+    this.pipeline.scale = value
   }
 
   get ratio() {
@@ -242,6 +241,7 @@ export class Engine {
     this.water.update(eye)
     this.clouds.update(eye, frame.time)
     Batch.eye.copy(eye)
+    uEye.value.copy(eye)
     if (this.blind) return
     ctx.scene.updateMatrixWorld()
     this.pipeline.sync()
