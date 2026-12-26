@@ -167,7 +167,7 @@ export const L = {
   hintCamera: { en: 'camera', pt: 'câmera' },
   hintSail: { en: 'sail', pt: 'navegar' },
   hintSwing: { en: 'swing the stern', pt: 'jogar a popa' },
-  hintShore: { en: 'the south beach leads back to land', pt: 'a praia do sul leva de volta pra terra' }
+  hintShore: { en: 'flags mark the ramps back to land', pt: 'bandeira marca rampa de volta pra terra' }
 } satisfies Record<string, Text>
 
 export const tiers: Record<'auto' | Tier, Text> = {

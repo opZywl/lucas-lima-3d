@@ -8,10 +8,21 @@ const ASHORE = 6
 const SPRING = 30
 const RIM = 300
 const BANK = 7
+const DOOR = 16
+const CLIMB = 25
+
+export interface Landing {
+  id: string
+  x: number
+  z: number
+}
 
 export class Voyage {
   #ledger: Ledger
   #river: Layout['river']
+  #landings: Landing[]
+  #door: Landing | null = null
+  #since = 0
   #fall = 0
   #clock = 0
   #dry = Infinity
@@ -22,9 +33,10 @@ export class Voyage {
   #turn = 0
   #angle = NaN
 
-  constructor(ledger: Ledger, river: Layout['river']) {
+  constructor(ledger: Ledger, river: Layout['river'], landings: Landing[] = []) {
     this.#ledger = ledger
     this.#river = river
+    this.#landings = landings
     let most = 0
     for (let i = 1; i < river.length; i++) {
       const drop = river[i - 1][1] - river[i][1]
@@ -39,6 +51,7 @@ export class Voyage {
     if (this.#clock < TICK) return
     const { x, z } = car.position
     const moved = Math.hypot(x - this.#x, z - this.#z)
+    this.#land(x, z, moved, car.afloat === true)
     this.#dry = car.afloat ? 0 : this.#dry + this.#clock
     this.#clock = 0
     this.#x = x
@@ -56,6 +69,22 @@ export class Voyage {
     }
     this.#descend(x, z)
     this.#circle(x, z)
+  }
+
+  #land(x: number, z: number, moved: number, afloat: boolean) {
+    if (!(moved < JUMP)) this.#door = null
+    if (afloat) {
+      this.#door = this.#landings.find((landing) => Math.hypot(landing.x - x, landing.z - z) < DOOR) ?? null
+      this.#since = 0
+      return
+    }
+    if (!this.#door) return
+    this.#since += this.#clock
+    if (this.#since > CLIMB) this.#door = null
+    else if (Math.hypot(this.#door.x - x, this.#door.z - z) > DOOR) {
+      this.#ledger.mark('ashore', this.#door.id)
+      this.#door = null
+    }
   }
 
   #descend(x: number, z: number) {

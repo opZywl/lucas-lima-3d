@@ -111,6 +111,7 @@ export const goals: Goal[] = [
   goal('beach', 'splash', 'splash', 1, ['NOW IT IS A BOAT.', 'Drive into deep water.'], ['AGORA É BARCO.', 'Entre com o carro na água funda.'], { icon: 'wave' }),
   goal('beach', 'swim', 'swim', 30, ['FREESTYLE.', 'Spend 30 seconds in the water.'], ['NADO LIVRE.', 'Some 30 segundos dentro da água.'], { unit: 's', icon: 'wave' }),
   goal('beach', 'sail', 'sail', 3, ['CAPTAIN.', 'Sail 3 km.'], ['CAPITÃO.', 'Navegue 3 km.'], { unit: 'km', icon: 'wave' }),
+  goal('beach', 'ashore', 'ashore', 4, ['DRY LAND.', 'Leave the water by 4 different ramps.'], ['TERRA FIRME.', 'Saia da água por 4 rampas diferentes.'], { icon: 'flag' }),
   goal('beach', 'around', 'around', 1, ['AROUND THE WORLD.', 'Sail all the way around the island.'], ['VOLTA AO MUNDO.', 'Dê a volta na ilha inteira pela água.'], { icon: 'globe' }),
   goal('beach', 'sand', 'sand', 1, ['SAND IN EVERYTHING.', 'Drive 1 km on the sand.'], ['AREIA ATÉ NO BOLSO.', 'Dirija 1 km na areia.'], { unit: 'km' }),
   goal('beach', 'pier', 'at:pier', 1, ['END OF THE ROAD.', 'Drive to the tip of the pier.'], ['FIM DA LINHA.', 'Vá até a ponta do píer.'], { icon: 'pin' }),

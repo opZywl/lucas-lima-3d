@@ -52,7 +52,8 @@ export class Progress {
     this.group.add(this.confettis.mesh, this.beacon.group)
     if (hats) this.group.add(hats.seat)
     this.#driving = new Driving(ledger, spans('bridges', layout.bridges), spans('tunnels', layout.tunnels))
-    this.#voyage = new Voyage(ledger, layout.river)
+    const landings = world.regions.points('landing').map((point) => ({ id: String((point as { id?: string }).id ?? point.at.join()), x: point.at[0], z: point.at[2] }))
+    this.#voyage = new Voyage(ledger, layout.river, landings)
     const creatures = world.regions.points('animal').map((point) => ({ kind: String((point as { kind?: string }).kind ?? 'animal'), x: point.at[0], z: point.at[2] }))
     this.#company = new Company(ledger, creatures, () => world.people?.bodies() ?? [])
     const { sparks } = world.game

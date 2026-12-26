@@ -85,15 +85,15 @@ export const sailing: Record<Device, Hint[]> = {
     { keys: keys('W', 'A', 'S', 'D'), label: L.hintSail },
     { keys: said('space', 'espaço'), label: L.hintHop },
     { keys: keys('CTRL', 'B'), label: L.hintSwing },
-    { keys: drawn('sun'), label: L.hintShore }
+    { keys: drawn('flag'), label: L.hintShore }
   ],
   gamepad: [
     { keys: keys('RT', 'LT'), label: L.hintSail },
     { keys: keys('Y'), label: L.hintHop },
     { keys: keys('X'), label: L.hintSwing },
-    { keys: drawn('sun'), label: L.hintShore }
+    { keys: drawn('flag'), label: L.hintShore }
   ],
-  touch: [{ keys: drawn('sun'), label: L.hintShore }]
+  touch: [{ keys: drawn('flag'), label: L.hintShore }]
 }
 
 export const stuckHint: Record<Device, Hint> = {

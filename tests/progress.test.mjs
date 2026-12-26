@@ -204,6 +204,29 @@ test('rewards follow the groups, can be worn and go away with a reset', () => {
   for (const reward of rewards) if (reward.group && reward.group !== 'total') assert.ok(reward.need <= goals.filter((goal) => goal.group === reward.group).length, reward.id)
 })
 
+test('every ramp out of the water counts once and only when the car really leaves', () => {
+  const { ledger } = make({})
+  const landings = [0, 100, 200, 300].map((x, i) => ({ id: `rampa ${i}`, x, z: 500 }))
+  const voyage = new Voyage(ledger, layout.river, landings)
+  const pass = (x, z, afloat) => {
+    for (let i = 0; i < 16; i++) voyage.update(1 / 60, { position: { x, y: 0, z }, afloat })
+  }
+  const climb = (x) => {
+    for (let z = 530; z > 470; z -= 4) pass(x, z, z > 498)
+  }
+  climb(0)
+  climb(0)
+  assert.equal(ledger.value('ashore'), 1)
+  for (let z = 530; z > 470; z -= 4) pass(100, z, true)
+  pass(100, 490, false)
+  pass(100, 530, true)
+  assert.equal(ledger.value('ashore'), 1)
+  climb(50)
+  assert.equal(ledger.value('ashore'), 1)
+  for (const x of [100, 200, 300]) climb(x)
+  assert.equal(ledger.value('ashore'), 4)
+})
+
 test('sailing counts metres, the waterfall, the whole river and a lap around the island', () => {
   const { ledger } = make({})
   const voyage = new Voyage(ledger, layout.river)
