@@ -199,7 +199,7 @@ test('soltar na descida joga o carro no mar, longe da doca, boiando e sem dano',
       report.push(`${from.toFixed(0)} m`)
       assert.equal(flight.state, 'dropped', tag)
       assert.equal(vehicle.ride, null, tag)
-      assert.ok(far > 11, `${tag} caiu perto da doca ${far.toFixed(1)}`)
+      assert.ok(far > 18, `${tag} caiu perto da doca ${far.toFixed(1)}`)
       assert.ok(upright(state) > 0.93, `${tag} em pe ${upright(state).toFixed(2)}`)
       assert.equal(state.afloat, true, `${tag} boia`)
       assert.equal(vehicle.damage, 0, `${tag} dano`)
