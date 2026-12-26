@@ -286,7 +286,7 @@ def bollard(c, snow=False):
 
 
 def guard_stone(c):
-    c.block((0.5, 1.15, 0.42), MOSS, 0.1, 0.05, (0, 0.2, 0), rotation(0.1, 0.03, 0.04), scale=1.6, bottom=False)
+    c.block((0.58, 1.72, 0.5), MOSS, 0.12, 0.06, (0, 0.46, 0), rotation(0.1, 0.03, 0.04), scale=1.6, bottom=False)
 
 
 def stake(c):
@@ -345,7 +345,7 @@ def register(b):
     make('lamp_post_snow', lantern_post, pole(0.2, 3.4), 200, snow=True)
     make('lamp_black', black_post, pole(0.22, 3.4), 200)
     make('bollard', bollard, pole(0.17, 0.9), 90)
-    make('guard_stone', guard_stone, block(0.5, 0.8, 0.42), 130)
+    make('guard_stone', guard_stone, block(0.58, 1.3, 0.5), 130)
     make('stake', stake, (), 110, False)
     make('kerb', kerb, (), 100, False)
     make('paver', paver, (), 100, False)
