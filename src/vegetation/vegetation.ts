@@ -89,18 +89,18 @@ export class Vegetation {
       const { leaf, shade } = dressed[tree ? 0 : 1]
       const { lean, branch, flutter } = motionOf(name)
       const sway = new THREE.Vector4(lean, branch, flutter, 1)
+      const crown = new THREE.Vector2(info.height * (tree ? 0.64 : 0.5), info.crownRadius + (tree ? 1.2 : 0.4))
       const first = bandOf(0, near, soft)
       const second = bandOf(near, far, softFar)
       second.x = near - soft
-      second.y = near + soft
       const third = bandOf(far, this.#reach, this.#reach * 0.07)
       third.x = far - softFar
-      third.y = far + softFar
       const show = (lod: number, limits: THREE.Vector4) => {
         const batch = new Batch(total)
         const mesh = batch.add(library.part(name, lod)!, leaf, `${name} ${lod}`)
         mesh.userData.band = limits
         mesh.userData.motion = sway
+        mesh.userData.crown = crown
         mesh.receiveShadow = true
         mesh.castShadow = false
         this.group.add(mesh)

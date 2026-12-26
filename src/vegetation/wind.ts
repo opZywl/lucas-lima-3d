@@ -13,14 +13,14 @@ export const gust = (Fn as any)(([at]: [any]) => {
   return roll.mul(0.3).add(ripple.mul(0.16)).add(swell.mul(0.18)).add(0.46).clamp(0, 1)
 }).setLayout({ name: 'gust', type: 'float', inputs: [{ name: 'at', type: 'vec2' }] })
 
-export const swing = (offset: any, root: any, weights: any, motion: any, blow: any) => {
+export const swing = (offset: any, root: any, weights: any, motion: any, blow: any, near: any) => {
   const power = length(uWind.xz).toVar()
   const own = root.x.mul(0.71).add(root.z.mul(0.43)).toVar()
   const phase = weights.z.mul(6.283).add(own.mul(2.3)).toVar()
   const sway = weights.y
   const beat = sin(uTime.mul(1.27).add(own)).mul(0.34).add(sin(uTime.mul(2.05).add(own.mul(1.9))).mul(0.12))
   const lean = (uWind.xz as any).mul(blow.mul(0.95).add(beat.mul(blow.mul(0.7).add(0.3)))).mul(sway).mul(motion.x)
-  const lively = blow.mul(0.8).add(0.24).mul(power)
+  const lively = blow.mul(0.8).add(0.24).mul(power).mul(near).toVar()
   const lift = sin(uTime.mul(2.13).add(phase)).mul(sway).mul(motion.y).mul(lively)
   const side = cos(uTime.mul(1.71).add(phase.mul(1.3))).mul(sway).mul(motion.y).mul(lively).mul(0.7)
   const quick = phase.mul(3.1).add(offset.y.mul(1.9)).toVar()

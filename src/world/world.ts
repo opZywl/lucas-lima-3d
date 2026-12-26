@@ -28,7 +28,9 @@ import { turfTone } from '../terrain/terrain'
 import { worldFromLayout, type Ui } from '../ui/ui'
 import { Grass } from '../vegetation/grass'
 import { loadPlacements, mergePlacements } from '../vegetation/placements'
+import { SPECIES } from '../vegetation/species'
 import { Vegetation } from '../vegetation/vegetation'
+import { clearVerge } from '../vegetation/verge'
 import { riverCurrent } from '../water/flow'
 import { Weather } from '../weather/weather'
 import { Pace } from './pace'
@@ -186,6 +188,7 @@ export class World {
     const { ctx, ground, maps, layout } = engine
     const wild = await loadPlacements(ctx)
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...[...this.regions.data.values()].map((data) => data.plants))
+    clearVerge(placed, SPECIES, layout, (x, z) => ground.height(x, z))
     const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z), tone: (name, x, z, dice, warmth) => leafTone(engine.climate.lean(x, z, dice), name, (dice * 7.31) % 1, warmth) })
     await engine.enter(plants.group, 0)
     this.plants = plants
