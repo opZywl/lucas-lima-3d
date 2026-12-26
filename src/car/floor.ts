@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import * as nodes from 'three/tsl'
 import { lampOf, type LampName } from './bones'
-import { groundMotion, settled } from './still'
+import { settled } from './still'
 
 const { length, max, mix, positionGeometry, smoothstep, uniform, varying, vec2, vec3 } = nodes as any
 
@@ -22,7 +22,7 @@ export class Floor {
   #slope = { x: 0, z: 0 }
   #fresh = true
 
-  constructor(levels: any, moving: boolean) {
+  constructor(levels: any) {
     const depth = SPAN.back - SPAN.front
     const geometry = new THREE.PlaneGeometry(SPAN.x * 2, depth, 6, 10).rotateX(-Math.PI / 2).translate(0, 0, (SPAN.back + SPAN.front) / 2)
     const material: any = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
@@ -47,7 +47,6 @@ export class Floor {
     const u = positionGeometry.x.div(SPAN.x * 2).add(0.5)
     const v = positionGeometry.z.sub(SPAN.front).div(depth)
     material.positionNode = settled(() => mix(mix(a, b, u), mix(c, d, u), v))
-    if (moving) material.mrtNode = groundMotion()
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.name = 'car_floor'
     this.mesh.frustumCulled = false

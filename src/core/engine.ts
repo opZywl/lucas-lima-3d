@@ -87,6 +87,7 @@ export class Engine {
   #frame: Frame = { dt: 0, time: 0 }
   #ratio: number
   #average = 1 / 60
+  #work = 0.004
 
   static async create(options: EngineOptions) {
     const layout = layoutData as unknown as Layout
@@ -211,7 +212,17 @@ export class Engine {
     return this.#average
   }
 
+  get work() {
+    return this.#work
+  }
+
   step(dt: number) {
+    const began = performance.now()
+    this.#advance(dt)
+    this.#work += ((performance.now() - began) / 1000 - this.#work) * 0.04
+  }
+
+  #advance(dt: number) {
     const { ctx, sun, sky, focus } = this
     const frame = this.#frame
     frame.dt = dt

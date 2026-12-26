@@ -109,8 +109,8 @@ export class CarVisual {
     this.#reach = FAR[quality.tier]
     this.signals = new Lamps()
     this.#halos = makeHalos(this.#coat.levels, this.#night)
-    this.#cones = makeCones(this.#haze, this.#ground, quality.taa)
-    this.#floor = new Floor(this.#coat.levels, quality.taa)
+    this.#cones = makeCones(this.#haze)
+    this.#floor = new Floor(this.#coat.levels)
     this.body.add(this.signals.group, this.#halos, this.#cones, this.#seat())
     this.group.add(this.#floor.mesh)
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches

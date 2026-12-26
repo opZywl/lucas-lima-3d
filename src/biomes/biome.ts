@@ -115,7 +115,10 @@ export class Biome {
         const seats = rows.map(([x, y, z, yaw, scale, tint]) => ({ matrix: new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromAxisAngle(UP, yaw), size.setScalar(scale)), tint, reach, flat: !list[0].shadow }))
         corral.seat(name, corral.cast(name, list.map(({ geometry, name: material, local }) => ({ geometry, name: material, matrix: local }))), seats)
       }
-      if (wanted.has(name)) this.protos.set(name, list.map((part) => ({ ...part, geometry: compact(part.geometry) })))
+      if (!wanted.has(name)) continue
+      this.protos.set(name, list.map((part) => ({ ...part, geometry: compact(part.geometry) })))
+      const pause = rest()
+      if (pause) await pause
     }
     this.batches.push(...(await corral.close(id, { fine: false, snowy: id === 'natal', rest })))
     for (const batch of this.batches) this.group.add(batch as unknown as THREE.Object3D)

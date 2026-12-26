@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as nodes from 'three/tsl'
 import { lampOf, type LampName } from './bones'
 import { GLARE } from './lamps'
-import { motionBehind } from './still'
 
 const { abs, attribute, cameraProjectionMatrix, int, modelViewMatrix, normalView, normalize, positionGeometry, positionViewDirection, smoothstep, uv, varying, vec3, vec4 } = nodes as any
 
@@ -82,7 +81,7 @@ export const makeHalos = (levels: any, night: any) => {
   return mesh
 }
 
-export const makeCones = (haze: any, ground: any, moving: boolean) => {
+export const makeCones = (haze: any) => {
   const height = 6.4
   const cone = new THREE.CylinderGeometry(0.15, 1.45, height, 28, 5, true).translate(0, -height / 2, 0).rotateX(Math.PI / 2 - 0.085)
   const pair = mergeGeometries([cone.clone().rotateY(0.045).translate(-0.51, 1, -1.84), cone.clone().rotateY(-0.045).translate(0.51, 1, -1.84)])
@@ -97,7 +96,6 @@ export const makeCones = (haze: any, ground: any, moving: boolean) => {
   const level = varying(haze.x.mul(attribute('lamp', 'float').oneMinus()).add(haze.y.mul(attribute('lamp', 'float'))))
   material.colorNode = vec3(1, 0.84, 0.58)
   material.opacityNode = along.oneMinus().pow(1.35).mul(smoothstep(0, 0.02, along)).mul(smoothstep(0.02, 0.62, facing)).mul(level).mul(0.085)
-  if (moving) material.mrtNode = motionBehind(ground)
   const mesh = new THREE.Mesh(pair, material)
   mesh.name = 'car_cones'
   mesh.renderOrder = 6

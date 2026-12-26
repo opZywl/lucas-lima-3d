@@ -4,6 +4,7 @@ import type { Engine } from '../core/engine'
 const PERIOD = 1.2
 const LOW = 47
 const HIGH = 57
+const BUSY = 0.72
 
 export class Pace {
   enabled = true
@@ -32,7 +33,8 @@ export class Pace {
     this.#clock = 0
     const engine = this.#engine
     const rate = 1 / engine.average
-    this.#slow = rate < LOW ? this.#slow + 1 : 0
+    const drawing = engine.work < engine.average * BUSY
+    this.#slow = rate < LOW && drawing ? this.#slow + 1 : 0
     this.#quick = rate > HIGH ? this.#quick + 1 : 0
     if (this.#slow >= 2 && engine.ratio > this.#floor) {
       if (this.#raised) this.#patience = Math.min(120, this.#patience * 2)

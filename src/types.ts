@@ -19,9 +19,6 @@ export interface Quality {
   viewDistance: number
   density: number
   people: number
-  reflections: boolean
-  ao: boolean
-  taa: boolean
   bloom: boolean
 }
 

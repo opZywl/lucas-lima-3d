@@ -62,7 +62,7 @@ export async function createStage(options: { eye?: number[]; at?: number[]; nigh
   if (size > 0) scene.add(floor)
 
   const tier = (query.get('tier') as Tier) ?? 'high'
-  const quality: Quality = { tier, webgpu: (renderer.backend as any).isWebGPUBackend === true, mobile: false, pixelRatio: 1, samples: 4, shadowSize: 2048, cascades: 3, viewDistance: 900, density: 1, people: 60, reflections: true, ao: true, taa: true, bloom: true }
+  const quality: Quality = { tier, webgpu: (renderer.backend as any).isWebGPUBackend === true, mobile: false, pixelRatio: 1, samples: 4, shadowSize: 2048, cascades: 3, viewDistance: 900, density: 1, people: 60, bloom: true }
 
   const car: CarState = {
     position: new THREE.Vector3(0, 0, 500),
