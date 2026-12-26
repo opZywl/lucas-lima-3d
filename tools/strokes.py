@@ -305,14 +305,53 @@ def woven():
     return 0.5 + dabs(191, 3, 14, (1, 1.6), 0.08, 0.06, 0.07, 0.3) + 0.03 * np.sign(np.sin(X * np.pi * 96)) * np.sign(np.sin(Y * np.pi * 96))
 
 
+def streak(a, b, wide, thin, soft=0.0022):
+    run = np.hypot(b[0] - a[0], b[1] - a[1]) + 1e-9
+    dx, dy = (b[0] - a[0]) / run, (b[1] - a[1]) / run
+    cx, cy = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    px = (X - cx + 0.5) % 1 - 0.5
+    py = (Y - cy + 0.5) % 1 - 0.5
+    along = px * dx + py * dy
+    across = np.abs(px * -dy + py * dx)
+    past = np.maximum(np.abs(along) - run / 2, 0)
+    girth = wide + (thin - wide) * np.clip(along / run + 0.5, 0, 1)
+    return smooth(girth + soft, girth - soft, np.hypot(across, past))
+
+
+def crack(dice, at, lean, reach, wide, forks=2):
+    out = np.zeros_like(X)
+    steps = 7
+    p = np.array(at, float)
+    for i in range(steps):
+        turn = lean + dice.uniform(-0.55, 0.55)
+        q = p + np.array([np.cos(turn), np.sin(turn)]) * reach / steps * dice.uniform(0.7, 1.3)
+        out = np.maximum(out, streak(p, q, wide * (1 - i / steps) + 0.0008, wide * (1 - (i + 1) / steps) + 0.0008))
+        if forks and i in (1, 3):
+            out = np.maximum(out, crack(dice, q, turn + dice.choice((-1, 1)) * dice.uniform(0.7, 1.1), reach * 0.42, wide * 0.62, 0))
+        p = q
+    return out
+
+
 def frozen():
-    x, y = bend(201, 0.03, 2, 6)
-    near, wall, own, dx, dy = pebbled(x, y, 201, 4, 1.0)
-    near2, wall2, own2, _, _ = pebbled(x, y, 207, 9, 1.0)
-    out = 0.46 + dabs(203, 1, 5, (1, 1.8), 0.04, 0.12, 0.08, 0.16)
-    big = smooth(0.035, 0.012, wall) * smooth(-0.35, 0.1, cloud(205, 2, 5))
-    small = smooth(0.03, 0.01, wall2) * smooth(0.25, 0.55, cloud(209, 2, 6))
-    return out + big * 0.42 + small * 0.26
+    dice = np.random.default_rng(77)
+    x, y = bend(201, 0.05, 1, 4)
+    pool = cloud(203, 1, 3) + cloud(205, 3, 8) * 0.32
+    out = 0.5 - 0.2 * smooth(0.12, 0.2, pool) + 0.1 * smooth(-0.3, -0.38, pool) + dabs(203, 1, 5, (1, 1.8), 0.03, 0.12, 0.05, 0.16)
+    lines = np.zeros_like(X)
+    for at, lean, reach in (((0.12, 0.2), 0.5, 0.52), ((0.72, 0.86), -2.2, 0.46), ((0.88, 0.34), 2.0, 0.36)):
+        lines = np.maximum(lines, crack(dice, at, lean, reach, 0.0062))
+    for _ in range(9):
+        turn, bow = dice.uniform(0, 6.28), dice.uniform(-0.5, 0.5)
+        p = dice.random(2)
+        for _ in range(6):
+            q = p + np.array([np.cos(turn), np.sin(turn)]) * 0.055
+            lines = np.maximum(lines, streak(p, q, 0.0011, 0.0011, 0.0014) * 0.62)
+            p, turn = q, turn + bow * 0.3
+    shine = np.zeros_like(X)
+    for cx, cy, reach, wide in ((0.3, 0.62, 0.2, 0.021), (0.352, 0.655, 0.13, 0.009), (0.78, 0.18, 0.16, 0.017), (0.735, 0.15, 0.09, 0.007), (0.6, 0.5, 0.075, 0.011), (0.06, 0.93, 0.1, 0.013), (0.095, 0.955, 0.055, 0.006)):
+        d = np.array((0.78, -0.62)) * reach
+        shine = np.maximum(shine, streak((cx - d[0], cy - d[1]), (cx + d[0], cy + d[1]), wide, wide * 0.72, 0.003))
+    return np.clip(out + lines * 0.4 + shine * 0.36, 0, 1)
 
 
 def surf():

@@ -19,7 +19,7 @@
   "cobble_snow": { "drawn": true, "size": 2, "snow": 0.45, "surface": "snow" },
   "snow_fresh": { "drawn": true, "size": 3, "surface": "snow" },
   "snow_packed": { "drawn": true, "size": 2.5, "surface": "snow" },
-  "ice": { "drawn": true, "size": 5, "shine": 0.6, "surface": "ice" },
+  "ice": { "drawn": true, "size": 5, "shine": 0.6, "snow": 0.05, "surface": "ice" },
   "log_wall": { "drawn": true, "size": 2, "surface": "wood" },
   "planks_dark": { "drawn": true, "size": 2, "surface": "wood" },
   "planks_weathered": { "drawn": true, "size": 2, "surface": "wood" },
