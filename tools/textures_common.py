@@ -2,7 +2,6 @@ import hashlib
 import json
 import os
 import time
-import urllib.request
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 
@@ -10,55 +9,10 @@ import cv2
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = os.path.join(ROOT, 'assets-src', 'tex')
 CACHE = os.path.join(ROOT, 'assets-src', 'tex', '_cache')
 PUBLIC = os.path.join(ROOT, 'public', 'assets')
-TABLE = os.path.join(ROOT, 'shared', 'materials.json')
-API = 'https://api.polyhaven.com'
-AGENT = {'User-Agent': 'texture-pipeline/1.0'}
 WORKERS = 5
 CLOCK = {'end': None}
-
-
-def request(url, attempts=4):
-    for attempt in range(attempts):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60) as response:
-                return response.read()
-        except Exception:
-            if attempt == attempts - 1:
-                raise
-            time.sleep(1.5 * (attempt + 1))
-
-
-def api(path):
-    file = os.path.join(CACHE, 'api', path.strip('/').translate(str.maketrans('/?=&', '____')) + '.json')
-    if not os.path.exists(file):
-        os.makedirs(os.path.dirname(file), exist_ok=True)
-        with open(file, 'wb') as out:
-            out.write(request(API + path))
-    with open(file, encoding='utf8') as source:
-        return json.load(source)
-
-
-def download(url, path):
-    if os.path.exists(path) and os.path.getsize(path) > 0:
-        return False
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    partial = f'{path}.{os.getpid()}.part'
-    with open(partial, 'wb') as out:
-        out.write(request(url))
-    os.replace(partial, path)
-    return True
-
-
-def table():
-    with open(TABLE, encoding='utf8') as source:
-        return json.load(source)
-
-
-def tex_ids():
-    return sorted({spec['tex'] for spec in table().values() if spec.get('tex')})
 
 
 def load(path, flags=cv2.IMREAD_COLOR):
@@ -85,23 +39,8 @@ def save(path, image, quality=95):
     os.replace(partial, path)
 
 
-def to_linear(value):
-    value = np.asarray(value, np.float32)
-    return np.where(value <= 0.04045, value / 12.92, ((value + 0.055) / 1.055) ** 2.4)
-
-
-def to_srgb(value):
-    value = np.clip(np.asarray(value, np.float32), 0, None)
-    return np.where(value <= 0.0031308, value * 12.92, 1.055 * value ** (1 / 2.4) - 0.055)
-
-
 def quantize(value):
     return np.clip(np.round(np.asarray(value) * 255), 0, 255).astype(np.uint8)
-
-
-def hex_linear(color):
-    code = color.lstrip('#')
-    return to_linear(np.array([int(code[i:i + 2], 16) / 255 for i in (0, 2, 4)]))
 
 
 def digest(*parts):

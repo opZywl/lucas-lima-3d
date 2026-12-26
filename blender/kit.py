@@ -77,37 +77,6 @@ def material(name, color='#808080', rough=0.5, metal=0.0, emissive=None, power=0
     return m
 
 
-def textured(m, folder, size=1.0, tint='#ffffff', rough=None, files=('color.jpg', 'normal.jpg', 'arm.jpg')):
-    t = m.node_tree
-    b = principled(m)
-    uv = t.nodes.new('ShaderNodeUVMap')
-    mp = t.nodes.new('ShaderNodeMapping')
-    mp.inputs['Scale'].default_value = (1 / size,) * 3
-    t.links.new(uv.outputs[0], mp.inputs[0])
-
-    def tex(file, color):
-        n = t.nodes.new('ShaderNodeTexImage')
-        n.image = _image(os.path.join(folder, file), color)
-        t.links.new(mp.outputs[0], n.inputs[0])
-        return n
-
-    mul = t.nodes.new('ShaderNodeMix')
-    mul.data_type = 'RGBA'
-    mul.blend_type = 'MULTIPLY'
-    mul.inputs['Factor'].default_value = 1
-    mul.inputs['B'].default_value = (*linear(tint), 1)
-    t.links.new(tex(files[0], True).outputs[0], mul.inputs['A'])
-    t.links.new(mul.outputs['Result'], b.inputs['Base Color'])
-    if rough is None:
-        sep = t.nodes.new('ShaderNodeSeparateColor')
-        t.links.new(tex(files[2], False).outputs[0], sep.inputs[0])
-        t.links.new(sep.outputs[1], b.inputs['Roughness'])
-    nm = t.nodes.new('ShaderNodeNormalMap')
-    t.links.new(tex(files[1], False).outputs[0], nm.inputs['Color'])
-    t.links.new(nm.outputs[0], b.inputs['Normal'])
-    return m
-
-
 def grassy_top(m, rock='#6f7073', grass='#5d7a34'):
     t = m.node_tree
     facing = t.nodes.new('ShaderNodeNewGeometry')
@@ -134,9 +103,6 @@ def mat(name):
     m = material(name, spec.get('color', spec.get('tint', '#9a9a9a')), spec.get('rough', 0.8), spec.get('metal', 0.0), spec.get('emissive'), spec.get('power', 0), spec.get('opacity', 1))
     if spec.get('kind') == 'cliff':
         grassy_top(m)
-    folder = os.path.join(SRC, 'tex', spec.get('tex', '-'))
-    if spec.get('tex') and os.path.exists(os.path.join(folder, 'color.jpg')):
-        textured(m, folder, spec.get('size', 2), spec.get('tint', '#ffffff'), spec.get('rough'))
     return m
 
 

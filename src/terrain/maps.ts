@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, uniform, vec3, vec4 } from 'three/tsl'
+import { Fn, If, clamp, dot, float, int, ivec2, max, min, mix, positionWorld, smoothstep, texture, textureLoad, vec3, vec4 } from 'three/tsl'
 import type { Layout, Span } from '../core/layout'
 import { readPixels, type Pixels } from '../core/pixels'
-import { uTime, uWeights, uWind } from '../core/uniforms'
+import { shared, uTime, uWeights, uWind } from '../core/uniforms'
 import type { Ground } from './ground'
 
 export interface LightRegion {
@@ -80,7 +80,7 @@ export class WorldMaps {
   readonly noise: THREE.Texture
   readonly #tunnels: { a: any; b: any; reach: any }[] = []
   readonly #lamps = lampStack()
-  readonly #regions = Array.from({ length: LAMP_SLOTS }, () => ({ center: uniform(new THREE.Vector2()), half: uniform(1), gain: uniform(0) }))
+  readonly #regions = Array.from({ length: LAMP_SLOTS }, () => ({ center: shared(new THREE.Vector2()), half: shared(1), gain: shared(0) }))
 
   static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
     const [climate, ...lights] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPixels('terrain/light_a.webp'), readPixels('terrain/light_b.webp')])
@@ -129,7 +129,7 @@ export class WorldMaps {
   #addTunnel(span: Span) {
     const first = span.points[0]
     const last = span.points[span.points.length - 1]
-    this.#tunnels.push({ a: uniform(new THREE.Vector3(...first)), b: uniform(new THREE.Vector3(...last)), reach: uniform(span.width / 2 + 3) })
+    this.#tunnels.push({ a: shared(new THREE.Vector3(...first)), b: shared(new THREE.Vector3(...last)), reach: shared(span.width / 2 + 3) })
   }
 
   async addLight(region: LightRegion) {
