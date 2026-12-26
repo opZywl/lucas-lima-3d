@@ -1,142 +1,143 @@
-import { Group, Matrix4, type PerspectiveCamera } from 'three/webgpu'
+import { Group, Matrix4, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import type { BiomeData } from '../biomes/data.ts'
 import type { Ctx } from '../core/context.ts'
-import type { BiomeId, Frame } from '../types.ts'
-import { Brain, dice, Route, type Actor } from './brain.ts'
-import { CAST, pack, type Role } from './cast.ts'
-import { Crowd } from './crowd.ts'
-import { FLOATS, STATE, WEAR } from './look.ts'
-import { Motion, type Clip } from './motion.ts'
-import type { PeoplePlan, PersonBody, PoseId } from './types.ts'
+import { rest } from '../core/rest.ts'
+import type { Frame } from '../types.ts'
+import { SPECIES, type Species } from '../vegetation/species.ts'
+import type { Hand } from './acting/kit.ts'
+import { FACE_AT } from './draw/board.ts'
+import { Crowd } from './draw/crowd.ts'
+import { readFolk, type FolkMeta } from './draw/folk.ts'
+import { enrich } from './extras.ts'
+import { Homes, type Home } from './mind/homes.ts'
+import { Mind } from './mind/mind.ts'
+import { Person } from './mind/person.ts'
+import { Stream, type View } from './mind/stream.ts'
+import { survey } from './surroundings.ts'
+import type { PeoplePlan, PersonBody } from './types.ts'
 
-const NEAR = 18
-const MIDDLE = 55
-const HIDDEN = 230
-const LONG = STATE * 4
-const PREVIOUS = (STATE + 1) * 4
-const HANDS = new Set<PoseId>(['phone', 'call', 'photo', 'lie'])
-const FLOOR = new Set<PoseId>(['sitGround', 'lie'])
-const PROPS: Record<string, number> = { phone: 1 << WEAR.phone, call: 1 << WEAR.call, photo: 1 << WEAR.photo }
+const NEAR = 14
+const MIDDLE = 38
+const HIDDEN = 240
+const SHADED = 52
+const KIT = 26
+const HANDS: Hand[] = ['open', 'fist', 'point']
 
-interface Person {
-  actor: Actor
-  role: Role
-  crowd: Crowd
-  level: number
-  seen: number
-  wear: number
-  state: Float32Array
+const girth = (name: string) => {
+  const kind = SPECIES[name as Species]
+  return kind?.kind === 'tree' ? kind.trunkRadius : 0
 }
 
-const smooth = (x: number) => x * x * (3 - 2 * x)
+const pop = (v: number) => {
+  if (v >= 1) return 1
+  if (v <= 0) return 0
+  const t = v - 1
+  return 1 + 2.9 * t * t * t + 1.9 * t * t
+}
 
-export class People {
+export class People implements View {
+  readonly mind: Mind
+  readonly crowd: Crowd
+  milliseconds = 0
+  drawn = 0
   #ctx: Ctx
-  #motion: Motion
-  #brain: Brain
-  #root = new Group()
-  #crowds: Crowd[] = []
-  #people: Person[] = []
+  #stream: Stream
+  #root: Group
+  #parts: Map<string, number>
+  #hands = new Map<Hand, [number, number]>()
+  #emotes = new Map<string, number>()
+  #kits: Uint8Array[]
+  #counts: Uint8Array
+  #bodies: PersonBody[]
   #view = new Matrix4()
   #planes = new Float32Array(16)
   #tick = 0
-  #off: () => void
+  #off: (() => void)[] = []
 
   static async create(ctx: Ctx, plan: PeoplePlan, enter: (group: Group) => Promise<void> | void = (group) => void ctx.scene.add(group)): Promise<People> {
-    const people = new People(ctx, await Motion.create(ctx.assets), plan)
-    await people.#populate(plan)
-    await enter(people.#root)
+    const { assets, quality } = ctx
+    const [meta, bytes, ids] = await Promise.all([assets.json<FolkMeta>('people/folk.json'), assets.binary('people/folk.bin'), assets.json<string[]>('biomes/index.json').catch(() => [] as string[])])
+    const packs = (await Promise.all(ids.map((id) => assets.json<BiomeData>(`biomes/${id}.json`).catch(() => null)))).filter((pack) => pack !== null)
+    const { solids, fires } = await survey(ctx.ground, packs, girth, rest)
+    const homes = new Homes(11, rest)
+    await homes.settle(enrich({ ...plan, fires }, solids))
+    const root = new Group()
+    root.name = 'people'
+    const { list } = homes
+    const count = Math.min(quality.people, list.length)
+    const folk = readFolk(meta, bytes)
+    const crowd = await Crowd.create(folk, Math.max(1, count), root, true, rest)
+    const persons: Person[] = []
+    for (let i = 0; i < count; i++) {
+      persons.push(new Person(i, list[i].look, list[i].seed))
+      await rest()
+    }
+    const people = new People(ctx, root, crowd, folk.partOf, new Mind(ctx.ground, solids, ctx.car, persons, homes.scenes), list)
+    crowd.warm()
+    await enter(root)
     return people
   }
 
-  constructor(ctx: Ctx, motion: Motion, plan: PeoplePlan) {
+  private constructor(ctx: Ctx, root: Group, crowd: Crowd, parts: Map<string, number>, mind: Mind, homes: Home[]) {
     this.#ctx = ctx
-    this.#motion = motion
-    this.#brain = new Brain(ctx.ground, ctx.car, 7, plan.blocks)
-    this.#root.name = 'people'
-    this.#off = ctx.events.on('horn', () => this.#brain.honk())
+    this.#root = root
+    this.#parts = parts
+    this.crowd = crowd
+    this.mind = mind
+    this.#bodies = mind.people.map((person) => person.body)
+    this.#kits = mind.people.map(() => new Uint8Array(KIT))
+    this.#counts = new Uint8Array(mind.people.length)
+    for (const hand of HANDS) this.#hands.set(hand, [parts.get(`hand:${hand}R`)!, parts.get(`hand:${hand}L`)!])
+    for (const [name, id] of parts) if (name.startsWith('emote:')) this.#emotes.set(name.slice(6), id)
+    this.#stream = new Stream(homes, mind, (person, home) => this.#dress(person, home))
+    this.#listen()
   }
 
-  async #populate(plan: PeoplePlan) {
-    const { quality } = this.#ctx
-    const random = dice(11)
-    const wanted = plan.walks.reduce((sum, walk) => sum + walk.count, 0) + plan.spots.length
-    const share = Math.min(1, quality.density, quality.people / Math.max(1, wanted))
-    const decks = new Map<string, Role[]>()
-    const used = new Map<string, number>()
-    const picks: { actor: Actor; role: Role; look: number; biome: BiomeId }[] = []
+  #listen() {
+    const { events } = this.#ctx
+    const { news } = this.mind
+    const impact = { kind: 'soft' as const, force: 0, position: new Vector3() }
+    const splash = { force: 0.35, position: new Vector3() }
+    this.mind.thud = ({ actor }, force) => {
+      impact.force = force
+      impact.position.set(actor.x, actor.y + 0.5, actor.z)
+      events.emit('impact', impact)
+    }
+    this.mind.splash = ({ actor }) => {
+      splash.position.set(actor.x, this.#ctx.ground.water(actor.x, actor.z), actor.z)
+      events.emit('splash', splash)
+    }
+    this.#off.push(
+      events.on('horn', () => news.horn()),
+      events.on('boom', ({ position, radius }) => news.boom(position, radius)),
+      events.on('crash', ({ position, force }) => news.crash(position, force)),
+      events.on('wreck', ({ position }) => news.wreck(position)),
+      events.on('repaired', () => news.party(26, 0.8)),
+      events.on('goal', () => news.party(45)),
+      events.on('strike', () => news.party(60)),
+      events.on('unlock', () => news.party(38, 0.7)),
+      events.on('flip', () => news.party(45, 0.75)),
+      events.on('jump', ({ meters }) => meters > 9 && news.party(45, 0.6)),
+      events.on('lap', () => news.party(60)),
+      events.on('hop', () => news.party(16, 0.35)),
+      events.on('lowrider', ({ up }) => up && news.party(20, 0.6)),
+      events.on('happening', ({ state }) => news.happening(state))
+    )
+  }
 
-    const draw = (biome: BiomeId, child: boolean, floor: boolean) => {
-      const key = `${biome}${child}${floor}`
-      let deck = decks.get(key)
-      if (!deck?.length) {
-        deck = CAST.filter((role) => role.looks[biome] && !!role.child === child && !(floor && role.skirt))
-        for (let i = deck.length - 1; i > 0; i--) {
-          const j = Math.floor(random() * (i + 1))
-          ;[deck[i], deck[j]] = [deck[j], deck[i]]
-        }
-        decks.set(key, deck)
-      }
-      return deck.pop()!
+  #dress(person: Person, home: Home) {
+    const { look, seed } = home
+    const kit = this.#kits[person.id]
+    let count = 0
+    for (const name of look.parts) {
+      const part = this.#parts.get(name)
+      if (part !== undefined && count < KIT - 4) kit[count++] = part
     }
-
-    const cast = (biome: BiomeId, child: boolean, floor = false) => {
-      const role = draw(biome, child, floor)
-      const count = used.get(role.id + biome) ?? 0
-      used.set(role.id + biome, count + 1)
-      const actor = this.#brain.add({ rig: this.#motion.rig(role.rig), scale: 0.94 + random() * 0.11, child, x: 0, z: 0, yaw: 0 })
-      picks.push({ actor, role, look: count, biome })
-      return actor
-    }
-
-    let owed = 0
-    let given = 0
-    for (const walk of plan.walks) {
-      if (walk.path.length < 2) continue
-      const route = new Route(walk.path, walk.loop)
-      if (route.total < 2) continue
-      owed += walk.count * share
-      const count = Math.round(owed) - given
-      given += count
-      for (let i = 0; i < count; i++) {
-        const luck = random()
-        const pace = walk.pace ?? (luck < 0.2 ? 'stroll' : luck < 0.88 ? 'walk' : 'brisk')
-        const lead = cast(walk.biome, false)
-        this.#brain.walk(lead, route, ((i + random() * 0.6) / count) * route.total, random() < 0.5 ? 1 : -1, pace)
-        if (i + 1 < count && pace !== 'run' && random() < 0.34) {
-          i++
-          this.#brain.follow(cast(walk.biome, random() < 0.45), lead, random() < 0.5 ? 1 : -1)
-        }
-      }
-    }
-    const spots = plan.spots.length
-    const keep = Math.round(spots * share)
-    for (let i = 0, taken = 0; i < spots; i++) {
-      if (Math.floor(((i + 1) * keep) / spots) <= taken) continue
-      taken++
-      const { at, yaw, pose, biome, seat, radius = 3.5 } = plan.spots[i]
-      const actor = cast(biome, !HANDS.has(pose) && random() < 0.16, FLOOR.has(pose))
-      if (pose === 'skate') {
-        const ring = Array.from({ length: 24 }, (_, k): [number, number] => [at[0] + Math.sin(yaw + (k / 24) * Math.PI * 2) * radius, at[2] + Math.cos(yaw + (k / 24) * Math.PI * 2) * radius])
-        const route = new Route(ring, true)
-        this.#brain.walk(actor, route, 0, random() < 0.5 ? 1 : -1, 'skate')
-      } else this.#brain.stay(actor, pose, at, yaw, seat)
-    }
-
-    const roles = [...new Set(picks.map((pick) => pick.role))]
-    this.#crowds = await Promise.all(roles.map((role) => Crowd.create(this.#ctx.assets, role.id, this.#motion.rig(role.rig), this.#motion.bones, picks.filter((pick) => pick.role === role).length, this.#root, [true, true, false])))
-    for (const { actor, role, look, biome } of picks) {
-      const looks = role.looks[biome]!
-      const outfit = looks[look % looks.length]
-      const jitter = 0.93 + random() * 0.14
-      const vary = (tint?: [number, number, number]) => pack((tint ?? [1, 1, 1]).map((v) => v * jitter) as [number, number, number])
-      const state = new Float32Array(FLOATS)
-      state[LONG] = vary(outfit.top)
-      state[LONG + 1] = vary(outfit.bottom)
-      state[LONG + 2] = pack(outfit.accent)
-      const wear = (outfit.wear ?? []).reduce((sum, kind) => sum | (1 << WEAR[kind]), 0)
-      this.#people.push({ actor, role, crowd: this.#crowds[roles.indexOf(role)], level: 3, seen: -9, wear, state })
-    }
-    for (const crowd of this.#crowds) crowd.warm()
+    this.#counts[person.id] = count
+    person.actor.dress(look, seed)
+    this.crowd.board.dress(person.id, look.tones, look.pattern, look.hat)
+    person.seen = -9
+    person.level = 1
   }
 
   #frustum(camera: PerspectiveCamera) {
@@ -149,7 +150,7 @@ export class People {
       const y = m[7] + sign * m[4 + row]
       const z = m[11] + sign * m[8 + row]
       const w = m[15] + sign * m[12 + row]
-      const size = Math.hypot(x, y, z) || 1
+      const size = Math.sqrt(x * x + y * y + z * z) || 1
       planes[i * 4] = x / size
       planes[i * 4 + 1] = y / size
       planes[i * 4 + 2] = z / size
@@ -157,79 +158,84 @@ export class People {
     }
   }
 
-  #inside(x: number, y: number, z: number, margin: number) {
+  sees(x: number, y: number, z: number, margin: number) {
     const p = this.#planes
     for (let i = 0; i < 16; i += 4) if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -margin) return false
     return true
   }
 
-  #pose(state: Float32Array, at: number, clip: Clip, time: number) {
-    const f = time * clip.fps
-    const first = Math.min(Math.floor(f), clip.frames - 1)
-    const second = clip.loop ? (first + 1) % clip.frames : Math.min(first + 1, clip.frames - 1)
-    state[at] = clip.row + first
-    state[at + 1] = clip.row + second
-    state[at + 2] = Math.min(1, f - first)
-  }
-
-  #write(person: Person) {
-    const { actor: p, state, wear } = person
-    if (person.seen === this.#tick - 1) state.copyWithin(PREVIOUS, 0, LONG)
-    const drop = this.#brain.offset(p, p.a)
-    const w = p.b ? smooth(p.w) : 0
-    state[0] = p.x
-    state[1] = p.y + p.lift + (p.b && !p.upper ? drop + (this.#brain.offset(p, p.b) - drop) * w : drop)
-    state[2] = p.z
-    state[3] = p.yaw
-    this.#pose(state, 4, p.a, p.ta)
-    state[7] = w
-    if (p.b) {
-      this.#pose(state, 8, p.b, p.tb)
-      state[11] = p.upper ? 1 : 0
+  #draw(person: Person, dt: number, zoom: number) {
+    const { actor: p, id } = person
+    const { position: eye } = this.#ctx.camera
+    const dx = p.x - eye.x
+    const dy = p.y + 1 - eye.y
+    const dz = p.z - eye.z
+    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    p.scale = pop(person.born)
+    if (distance > HIDDEN || p.scale < 0.03 || !this.sees(p.x, p.y + 0.9, p.z, distance < SHADED ? 5 : 1.6)) {
+      p.skip(dt)
+      person.lag = 0
+      return
     }
-    state[12] = p.gaze
-    state[13] = p.nod
-    state[14] = p.scale
-    state[LONG + 3] = wear | (PROPS[p.b && p.w > 0.45 ? p.b.name : p.a.name] ?? 0)
-    if (person.seen !== this.#tick - 1) state.copyWithin(PREVIOUS, 0, LONG)
+    const far = distance * zoom
+    const { crowd } = this
+    const { board } = crowd
+    const fresh = person.seen !== this.#tick - 1
     person.seen = this.#tick
+    person.lag += dt
+    const { level } = person
+    person.level = far < NEAR * (level === 0 ? 1.08 : 0.96) ? 0 : far < MIDDLE * (level <= 1 ? 1.05 : 0.97) ? 1 : 2
+    const still = far > 30 && person.mode === 'spot' && !p.over ? 1 : 0
+    const every = (far < 22 ? 1 : far < 60 ? 2 : far < 110 ? 3 : 5) + still
+    if (fresh) p.settle()
+    if (fresh || (this.#tick + id) % every === 0) {
+      const start = board.start(id)
+      p.update(person.lag, this.mind.floor)
+      person.lag = 0
+      p.write(board.data, start)
+      board.data.set(p.expression(), start + FACE_AT * 4)
+      board.place(id, p.x, p.y + p.look.heel, p.z, distance < SHADED)
+    }
+    const kit = this.#kits[id]
+    let count = this.#counts[id]
+    kit[count++] = this.#hands.get(p.hands[0])![0]
+    kit[count++] = this.#hands.get(p.hands[1])![1]
+    if (p.item && p.puppet.gripSize > 0.02) {
+      const item = this.#parts.get(p.item)
+      if (item !== undefined) kit[count++] = item
+    }
+    if (p.emote && p.puppet.halo > 0.02) {
+      const emote = this.#emotes.get(p.emote)
+      if (emote !== undefined) kit[count++] = emote
+    }
+    crowd.push(id, person.level, kit, count)
+    this.drawn++
   }
 
   update(frame: Frame): void {
-    const { camera, quality } = this.#ctx
-    const eye = camera.position
+    const began = performance.now()
+    const { camera, quality, car } = this.#ctx
+    const dt = Math.min(frame.dt, 0.1)
     this.#tick++
-    this.#brain.update(frame.dt, eye.x, eye.z)
+    this.drawn = 0
     this.#frustum(camera)
+    this.#stream.update(dt, car.position.x, car.position.z, this)
+    this.mind.update(dt)
     const zoom = (Math.tan((camera.fov * Math.PI) / 360) / 0.4142) * (quality.mobile || quality.tier === 'low' ? 1.7 : 1)
-    for (const crowd of this.#crowds) crowd.begin()
-    for (const person of this.#people) {
-      const p = person.actor
-      if (!p.awake) continue
-      const dx = p.x - eye.x
-      const dy = p.y + 1 - eye.y
-      const dz = p.z - eye.z
-      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
-      if (distance > HIDDEN) continue
-      const far = distance * zoom
-      const slack = person.level === 0 ? 1.07 : 0.95
-      const reach = person.level <= 1 ? 1.05 : 0.97
-      person.level = far < NEAR * slack ? 0 : far < MIDDLE * reach ? 1 : 2
-      if (!this.#inside(p.x, p.y + 0.9, p.z, person.level < 2 ? 8 : 2)) continue
-      this.#write(person)
-      person.crowd.push(person.level, person.state)
-    }
-    for (const crowd of this.#crowds) crowd.end()
+    const { people } = this.mind
+    this.crowd.begin()
+    for (let i = 0; i < people.length; i++) if (people[i].mode !== 'off') this.#draw(people[i], dt, zoom)
+    this.crowd.end()
+    this.milliseconds += (performance.now() - began - this.milliseconds) * 0.04
   }
 
   bodies(): readonly PersonBody[] {
-    return this.#brain.bodies
+    return this.#bodies
   }
 
   dispose(): void {
-    this.#off()
-    for (const crowd of this.#crowds) crowd.dispose()
-    this.#motion.dispose()
+    for (const off of this.#off) off()
+    this.crowd.dispose()
     this.#root.removeFromParent()
   }
 }
