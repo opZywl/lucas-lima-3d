@@ -141,7 +141,7 @@ def scatter(b):
         ('rocha_longa', 58.6, 347.2, 2.4, 0.95, True), ('rocha_baixa', 55.0, 348.4, 1.0, 1.25, False),
         ('rocha_longa', 103.0, 343.2, 0.2, 0.9, True), ('rocha_baixa', 100.4, 345.6, 1.7, 1.0, False),
         ('rocha_alta', 190.0, 334.0, 0.9, 1.35, True), ('rocha_longa', 191.0, 325.0, 2.0, 1.4, True), ('rocha_baixa', 187.5, 338.5, 0.0, 1.5, False),
-        ('rocha_longa', 26.0, 366.0, 0.7, 1.25, False), ('rocha_alta', -44.0, 371.0, 2.1, 1.1, False), ('rocha_baixa', 31.5, 362.5, 1.2, 1.6, False),
+        ('rocha_longa', 97.0, 368.0, 0.7, 1.25, False), ('rocha_alta', -44.0, 371.0, 2.1, 1.1, False), ('rocha_baixa', 102.0, 364.0, 1.2, 1.6, False),
     ]
     for name, x, z, yaw, size, solid in sites:
         if solid:

@@ -92,7 +92,7 @@ def fleet(b):
         b.model(name, lambda c: sail(c, name), seed=150 + i)
     b.mover('velas na areia', list(SAILS), 'swing', axis='y', angle=0.15, period=5.4)
     c = b.clay('areia dos barcos', 136, shadow=False)
-    line = [(26.2, 344.0, 0.10, 0, 'vela_ponto'), (32.6, 346.6, -0.08, 1, 'vela_ondas'), (39.6, 344.8, 0.14, 2, 'vela_sol'), (46.4, 346.2, -0.04, 0, 'vela_coral'), (53.2, 343.6, 0.16, 1, 'vela_noite'), (-21.0, 347.4, -0.14, 2, 'vela_coral'), (-27.8, 348.6, 0.08, 0, 'vela_noite'), (81.6, 343.4, 0.12, 1, 'vela_ponto')]
+    line = [(-34.6, 347.6, 0.10, 0, 'vela_ponto'), (32.6, 346.6, -0.08, 1, 'vela_ondas'), (39.6, 344.8, 0.14, 2, 'vela_sol'), (46.4, 346.2, -0.04, 0, 'vela_coral'), (53.2, 343.6, 0.16, 1, 'vela_noite'), (-21.0, 347.4, -0.14, 2, 'vela_coral'), (-27.8, 348.6, 0.08, 0, 'vela_noite'), (81.6, 343.4, 0.12, 1, 'vela_ponto')]
     for i, (x, z, yaw, kind, art) in enumerate(line):
         b.free(art, x, z, 1.6)
         y = b.lowest(x, z, 1.4) + 0.05
