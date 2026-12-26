@@ -4,7 +4,7 @@ import { drawing, h } from '../ui/dom'
 import { icon, type IconName } from '../ui/icons'
 import { Locale } from '../ui/i18n'
 import { L } from '../ui/labels'
-import { clamp, createDrive, fromTouch, type Action, type Drive } from './mapping'
+import { clamp, createDrive, fromTouch, pulled, type Action, type Corners, type Drive } from './mapping'
 import { mark } from './marks'
 
 const REACH = 56
@@ -36,6 +36,7 @@ export class TouchControls {
   #fingers = new Map<number, Finger>()
   #boosting = false
   #hopping = false
+  #corners: Corners | null = null
   #drifting = false
   #gasAt = -Infinity
   #carry = false
@@ -48,9 +49,9 @@ export class TouchControls {
     this.#brake = this.#pedal('down', 'touch-brake', L.brake)
     this.#gas = this.#pedal('up', 'touch-gas', L.throttle)
     const pedals = h('div', { class: 'touch-pedals' }, this.#brake, this.#gas)
-    this.#boost = this.#button(icon('boost', { size: 28, stroke: 2.4 }), L.boost, 'touch-big')
-    this.#hop = this.#button(mark('hop', 28, 2.4), L.hop, 'touch-big')
-    this.#drift = this.#button(mark('drift', 28, 2.4), L.handbrake, 'touch-big')
+    this.#boost = this.#named(icon('boost', { size: 28, stroke: 2.4 }), L.boost, L.hintBoost)
+    this.#hop = this.#named(mark('hop', 28, 2.4), L.hop, L.hintHop)
+    this.#drift = this.#named(mark('drift', 28, 2.4), L.handbrake, L.hintHandbrake)
     const horn = this.#button(icon('horn', { size: 22 }), L.horn)
     const camera = this.#button(icon('camera', { size: 22 }), L.switchCamera)
     const small = h('div', { class: 'touch-row' }, camera, horn)
@@ -67,8 +68,10 @@ export class TouchControls {
     })
     this.#hold(this.#hop, (held) => {
       this.#hopping = held
+      if (!held) this.#pull(null)
       this.#keepGas(held)
     })
+    this.#listenPull()
     this.#hold(this.#drift, (held) => {
       this.#drifting = held
       this.#keepGas(held)
@@ -85,6 +88,7 @@ export class TouchControls {
     this.#thumb = -1
     this.#fingers.clear()
     this.#boosting = this.#hopping = this.#drifting = this.#carry = false
+    this.#pull(null)
     this.#moveKnob(0)
     this.#base.style.transform = ''
     for (const node of [this.#base, this.#gas, this.#brake, this.#boost, this.#hop, this.#drift]) node.classList.remove('is-held')
@@ -97,6 +101,34 @@ export class TouchControls {
 
   #button(drawn: string, label: (typeof L)[keyof typeof L], extra = '') {
     return this.#locale.bind(h('button', { class: `touch-button ${extra}`.trim(), type: 'button', tabindex: '-1' }, drawing(drawn)), label, 'aria-label')
+  }
+
+  #named(drawn: string, label: (typeof L)[keyof typeof L], name: (typeof L)[keyof typeof L]) {
+    const button = this.#button(drawn, label, 'touch-big')
+    button.append(this.#locale.bind(h('span', { class: 'touch-name mono', 'aria-hidden': 'true' }), name))
+    return button
+  }
+
+  #pull(corners: Corners | null) {
+    this.#corners = corners
+    const arrow = this.#hop.firstElementChild as HTMLElement
+    if (!corners) arrow.style.rotate = ''
+    else arrow.style.rotate = corners.includes(0) ? (corners.includes(1) ? '0deg' : '-90deg') : corners.includes(1) ? '90deg' : '180deg'
+  }
+
+  #listenPull() {
+    let x = 0
+    let y = 0
+    this.#hop.addEventListener('pointerdown', (event) => {
+      x = event.clientX
+      y = event.clientY
+    })
+    this.#hop.addEventListener('pointermove', (event) => {
+      const corners = this.#hopping ? pulled(event.clientX - x, event.clientY - y) : null
+      if (!corners || corners === this.#corners) return
+      this.#pull(corners)
+      this.#publish()
+    })
   }
 
   #keepGas(held: boolean) {
@@ -114,7 +146,7 @@ export class TouchControls {
     if (this.#gas.classList.contains('is-held') && !gas) this.#gasAt = performance.now()
     this.#gas.classList.toggle('is-held', gas)
     this.#brake.classList.toggle('is-held', brake)
-    fromTouch(this.#offset, gas || this.#carry, brake, this.#boosting, this.drive, this.#drifting, this.#hopping)
+    fromTouch(this.#offset, gas || this.#carry, brake, this.#boosting, this.drive, this.#drifting, this.#hopping, this.#corners)
   }
 
   #moveKnob(offset: number) {
@@ -186,7 +218,7 @@ export class TouchControls {
     button.addEventListener('pointerdown', (event) => {
       this.onUse()
       button.setPointerCapture(event.pointerId)
-      button.classList.add('is-held')
+      button.classList.add('is-held', 'is-known')
       change(true)
     })
     const end = () => {

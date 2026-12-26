@@ -1,6 +1,7 @@
 import type { Events } from '../core/events'
 import type { Lang } from '../types'
 import { Hands, Repeater, awake, clamp, createDrive, curve, deadzone, fromKeys, fromPad, keyActions, keyDrive, keyLift, merge, padDriving, padMenus, pinchZoom, release, smooth, wheelZoom, type Action, type Device, type Drive } from './mapping'
+import { Rumble } from './rumble'
 import { TouchControls } from './touch'
 
 export type { Action, Device, Drive } from './mapping'
@@ -37,6 +38,7 @@ export class Input implements Drive {
   scroll = 0
   device: Device
   readonly touch: TouchControls
+  readonly rumble?: Rumble
   #mode: Mode = 'panel'
   #target: HTMLElement
   #events?: Events
@@ -60,6 +62,7 @@ export class Input implements Drive {
     this.#events = options.events
     this.device = options.touch ? 'touch' : 'keyboard'
     this.touch = new TouchControls(options.lang ?? 'en')
+    if (options.events) this.rumble = new Rumble(options.events, () => this.device)
     this.touch.onAction = (action) => this.fire(action)
     this.touch.onUse = () => this.#use('touch')
     options.root.append(this.touch.element)
@@ -122,6 +125,7 @@ export class Input implements Drive {
   dispose() {
     this.#stop.abort()
     this.#guard(false)
+    this.rumble?.dispose()
     this.touch.element.remove()
     this.#handlers.clear()
     this.#devices.clear()

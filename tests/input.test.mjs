@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { source } from '../tools/snapshot.mjs'
 
 const map = await source('input/mapping.ts')
-const { Hands, PAD, Repeater, approach, awake, createDrive, curve, deadzone, fromKeys, fromPad, fromTouch, merge, pinchZoom, smooth, wheelZoom } = map
+const { Hands, PAD, Repeater, approach, awake, createDrive, curve, deadzone, fromKeys, fromPad, fromTouch, merge, pinchZoom, pulled, smooth, wheelZoom } = map
 
 const drive = (change = {}) => ({ ...createDrive(), ...change })
 
@@ -47,10 +47,14 @@ test('arrows drive on their own and lift the car while the letters drive', () =>
   assert.equal(hands.step(both, 0.1), false)
   const out = fromKeys(both, createDrive(), hands.arrowsDrive)
   assert.deepEqual([out.throttle, out.steer, out.lift], [1, 0, [1, 1, 1, 0]])
-  assert.equal(hands.step(arrows, 1), false)
-  for (let i = 0; i < 30; i++) assert.equal(hands.step(arrows, 1), false)
-  assert.equal(hands.step(new Set(), 0.1), true)
-  assert.equal(hands.step(arrows, 0.1), true)
+  for (let i = 0; i < 20; i++) assert.equal(hands.step(i % 2 ? arrows : new Set(), 0.25), false, 'short taps right after the letters still lift')
+  hands.step(new Set(), 0.01)
+  for (let i = 0; i < 5; i++) assert.equal(hands.step(arrows, 0.1), false)
+  for (let i = 0; i < 2; i++) hands.step(arrows, 0.1)
+  assert.equal(hands.arrowsDrive, true, 'who keeps an arrow down without any letter wants to drive')
+  hands.step(both, 0.1)
+  assert.equal(hands.step(new Set(), 5.9), false)
+  assert.equal(hands.step(new Set(), 0.2), true, 'after a while they drive again')
 })
 
 test('every key has one job', () => {
@@ -98,6 +102,15 @@ test('touch: drift and hop have their own buttons, both pedals also drift, boost
   assert.deepEqual(fromTouch(0, true, false, false, createDrive(), true), drive({ throttle: 1, handbrake: 1 }))
   assert.deepEqual(fromTouch(0, true, false, false, createDrive(), false, true), drive({ throttle: 1, hop: 1 }))
   assert.equal(fromTouch(0, false, true, false, createDrive()).brake, 1)
+})
+
+test('touch: pulling the hop button to a side raises that side of the car instead of hopping', () => {
+  assert.equal(pulled(6, -9), null)
+  assert.deepEqual([pulled(0, -40), pulled(3, 40), pulled(-40, 8), pulled(40, 8)], [[0, 1], [2, 3], [0, 2], [1, 3]])
+  assert.deepEqual(fromTouch(0, false, false, false, createDrive(), false, true, pulled(-40, 8)), drive({ lift: [1, 0, 1, 0] }))
+  const held = createDrive()
+  fromTouch(0, false, false, false, held, false, true, pulled(0, -40))
+  assert.deepEqual(fromTouch(0, false, false, false, held), drive())
 })
 
 test('devices add up: the strongest command wins', () => {
@@ -158,4 +171,36 @@ test('menus: a held direction repeats after a pause', () => {
   assert.equal(repeater.step(down, 0.1), 'down')
   assert.equal(repeater.step(pad(), 0.016), null)
   assert.equal(repeater.step(pad([0, 0, 0, 0], { [PAD.left]: 1 }), 0.016), 'left')
+})
+
+test('rumble: the strongest hit wins, a bomb far away and the keyboard stay silent, reduced motion too', async () => {
+  const { Events } = await source('core/events.ts')
+  const { Rumble } = await source('input/rumble.ts')
+  const felt = []
+  const { getGamepads } = navigator
+  navigator.getGamepads = () => [{ vibrationActuator: { playEffect: async (_, { duration, strongMagnitude }) => felt.push([duration, strongMagnitude]) } }, null]
+  try {
+    let device = 'gamepad'
+    const events = new Events()
+    const rumble = new Rumble(events, () => device)
+    const at = { x: 0, y: 0, z: 0 }
+    events.emit('boom', { position: at, radius: 7, source: 'bomb', car: false })
+    assert.equal(felt.length, 0)
+    events.emit('crash', { force: 0.4, speed: 12, position: at })
+    events.emit('wreck', { position: at })
+    events.emit('crash', { force: 0.4, speed: 12, position: at })
+    assert.equal(felt.length, 2)
+    assert.ok(felt[1][0] > felt[0][0] && felt[1][1] > felt[0][1])
+    device = 'keyboard'
+    events.emit('wreck', { position: at })
+    device = 'gamepad'
+    rumble.calm = true
+    events.emit('wreck', { position: at })
+    rumble.calm = false
+    rumble.dispose()
+    events.emit('wreck', { position: at })
+    assert.equal(felt.length, 2)
+  } finally {
+    navigator.getGamepads = getGamepads
+  }
 })

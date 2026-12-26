@@ -59,8 +59,24 @@
 .touch-pedal { border-radius: 16px; }
 .touch-brake { width: 72px; height: 88px; }
 .touch-gas { width: 80px; height: 116px; }
-.touch-button { width: 46px; height: 46px; padding: 0; border-radius: 50%; }
+.touch-button { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; }
 .touch-big { width: 60px; height: 60px; }
+.touch-name {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  padding: 1px 7px 2px;
+  border: 1px solid var(--inner);
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  translate: -50% 0;
+  transition: opacity 300ms;
+}
+.is-known > .touch-name { opacity: 0; }
 .touch-pedal.is-held, .touch-button.is-held { background: var(--solid); border-color: var(--solid); box-shadow: none; color: var(--on-solid); }
 
 @media (max-height: 480px) {
@@ -75,3 +91,4 @@
   .touch-gas { width: 70px; }
   .touch-big { width: 54px; height: 54px; }
 }
+.ui[data-device='touch'] .hud .speed { width: 104px; }

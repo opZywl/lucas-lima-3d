@@ -18,6 +18,7 @@ import type { Input } from '../input/input'
 import { Life } from '../life/life'
 import { People } from '../people/people'
 import type { PeoplePlan, PoseId } from '../people/types'
+import { clearLanes, runways } from '../physics/runway'
 import { Vehicle, type Spot } from '../physics/vehicle'
 import { Physics } from '../physics/world'
 import { Progress } from '../progress/progress'
@@ -177,6 +178,7 @@ export class World {
     this.vehicle = new Vehicle(physics, ctx.car)
     this.rig = new CameraRig(ctx.camera, ground)
     this.rig.obstacle = (from, to) => physics.clearance(from, to, 'camera')
+    this.rig.cabin = car.body.matrix
     this.pace = new Pace(engine)
     physics.setWaves((x, z) => water.height(x, z, uTime.value) - ground.water(x, z), riverCurrent(layout))
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
@@ -194,14 +196,18 @@ export class World {
   async #plant() {
     const { engine } = this
     const { ctx, ground, maps, layout } = engine
-    const wild = await loadPlacements(ctx)
-    const placed = mergePlacements(wild as Record<string, Float32Array>, ...[...this.regions.data.values()].map((data) => data.plants))
+    const packs = [...this.regions.data.values()]
+    const ramps = this.regions.points('ramp')
+    const open = runways(ramps, packs.flatMap((data) => data.clear ?? []))
+    const wild = await loadPlacements(ctx, undefined, (name, x, z) => SPECIES[name].kind === 'plant' || !open(x, z, 0.5))
+    const placed = mergePlacements(wild as Record<string, Float32Array>, ...packs.map((data) => data.plants))
     clearVerge(placed, SPECIES, layout, (x, z) => ground.height(x, z))
+    clearLanes(placed, SPECIES, runways(ramps))
     const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z), tone: (name, x, z, dice, warmth) => leafTone(engine.climate.lean(x, z, dice), name, (dice * 7.31) % 1, warmth) })
     await engine.enter(plants.group, 0)
     this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
-    mow(ground, maps, layout.size, [...this.regions.data.values()].flatMap((data) => data.mown ?? []))
+    mow(ground, maps, layout.size, packs.flatMap((data) => data.mown ?? []))
     const layer = (index: number, channel: 'r' | 'g' | 'b') => (xz: any) => maps.paint(xz, index).level(0)[channel]
     const grass = await Grass.create(ctx, {
       heightTexture: maps.height,
@@ -340,6 +346,8 @@ export class World {
     rig.stretch = STRETCH[camera]
     rig.still = settings.reduced
     this.car.still = settings.reduced
+    this.vehicle.calm = settings.reduced
+    if (this.input.rumble) this.input.rumble.calm = settings.reduced
     if (weather) weather.reduced = settings.reduced
     if (content) content.calm = settings.reduced
   }

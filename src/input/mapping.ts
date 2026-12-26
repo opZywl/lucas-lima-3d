@@ -33,7 +33,7 @@ export interface PadState {
 }
 
 type Pedal = 'throttle' | 'brake' | 'left' | 'right' | 'handbrake' | 'boost' | 'hop'
-type Corners = readonly number[]
+export type Corners = readonly number[]
 
 const FRONT: Corners = [0, 1]
 const REAR: Corners = [2, 3]
@@ -81,18 +81,25 @@ export const arrowLift: Record<string, Corners | undefined> = {
 }
 
 const LETTERS = ['KeyW', 'KeyA', 'KeyS', 'KeyD']
-const HABIT = 12
+const HABIT = 6
+const INSIST = 0.6
 
 export class Hands {
   arrowsDrive = true
   #since = Infinity
+  #pushed = 0
 
   step(held: ReadonlySet<string>, dt: number) {
-    const letters = LETTERS.some((code) => held.has(code))
+    let letters = false
+    let arrows = false
+    for (const code of held) {
+      if (code in arrowLift) arrows = true
+      else if (LETTERS.includes(code)) letters = true
+    }
     this.#since = letters ? 0 : this.#since + dt
-    const arrows = Object.keys(arrowLift).some((code) => held.has(code))
+    this.#pushed = arrows && !letters ? this.#pushed + dt : 0
     if (letters) this.arrowsDrive = false
-    else if (!arrows && this.#since > HABIT) this.arrowsDrive = true
+    else if (arrows ? this.#pushed > INSIST : this.#since > HABIT) this.arrowsDrive = true
     return this.arrowsDrive
   }
 }
@@ -190,14 +197,24 @@ export function fromPad(pad: PadState, out: Drive): Drive {
   return out
 }
 
-export function fromTouch(offset: number, gas: boolean, brake: boolean, boost: boolean, out: Drive, drift = false, hop = false): Drive {
+const PULL = 22
+
+export function pulled(x: number, y: number): Corners | null {
+  if (x * x + y * y < PULL * PULL) return null
+  if (Math.abs(x) > Math.abs(y)) return x < 0 ? LEFT : RIGHT
+  return y < 0 ? FRONT : REAR
+}
+
+export function fromTouch(offset: number, gas: boolean, brake: boolean, boost: boolean, out: Drive, drift = false, hop = false, corners: Corners | null = null): Drive {
   const both = gas && brake
   out.throttle = Number(gas || boost)
   out.brake = both ? 0 : Number(brake)
   out.steer = curve(deadzone(offset, 0.06, 1), 1.35)
   out.handbrake = Number(both || drift)
   out.boost = boost
-  out.hop = Number(hop)
+  out.hop = Number(hop && !corners)
+  out.lift.fill(0)
+  if (corners) raise(out, corners)
   return out
 }
 

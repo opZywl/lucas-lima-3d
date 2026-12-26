@@ -160,7 +160,11 @@ export const L = {
   hintRespawn: { en: 'stuck? back to the road', pt: 'preso? voltar para a pista' },
   hintBoost: { en: 'boost', pt: 'turbo' },
   hintMenu: { en: 'menu', pt: 'menu' },
-  hintMap: { en: 'map', pt: 'mapa' }
+  hintMap: { en: 'map', pt: 'mapa' },
+  hintLowrider: { en: 'raise a wheel', pt: 'levantar uma roda' },
+  hintFlips: { en: 'flip in the air', pt: 'girar no ar' },
+  hintHorn: { en: 'horn', pt: 'buzina' },
+  hintCamera: { en: 'camera', pt: 'câmera' }
 } satisfies Record<string, Text>
 
 export const tiers: Record<'auto' | Tier, Text> = {

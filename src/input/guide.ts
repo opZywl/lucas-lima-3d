@@ -26,7 +26,7 @@ export const controls: Control[] = [
   { id: 'boost', label: L.boost, keyboard: keys('SHIFT'), gamepad: keys('B'), touch: drawn('boost') },
   { id: 'handbrake', label: L.handbrake, keyboard: keys('CTRL', 'B'), gamepad: keys('X'), touch: said('drift button', 'botão de derrapar') },
   { id: 'flips', label: L.flips, keyboard: keys('S', 'CTRL'), gamepad: keys('LT', 'X'), touch: said('small pedal, in the air', 'pedal pequeno, no ar') },
-  { id: 'lowrider', label: L.lowrider, keyboard: [...keys('1', '2', '3', '4'), ...said('numpad', 'numérico')], gamepad: keys('LB', 'RB'), touch: said('keyboard or gamepad', 'teclado ou controle') },
+  { id: 'lowrider', label: L.lowrider, keyboard: [...keys('1', '2', '3', '4'), ...said('numpad', 'numérico')], gamepad: keys('LB', 'RB'), touch: said('pull the hop button to a side', 'puxe o botão de pular para um lado') },
   { id: 'interact', label: L.interact, keyboard: keys('E', 'ENTER'), gamepad: keys('A'), touch: said('tap the prompt', 'toque no aviso') },
   { id: 'horn', label: L.horn, keyboard: keys('H'), gamepad: keys('L3'), touch: drawn('horn') },
   { id: 'respawn', label: L.respawn, keyboard: keys('R'), gamepad: keys('VIEW'), touch: said('in the menu', 'no menu') },
@@ -62,6 +62,22 @@ export const hints: Record<Device, Hint[]> = {
     { keys: said('left thumb', 'polegar esquerdo'), label: { en: 'steers', pt: 'vira' } },
     { keys: said('right thumb', 'polegar direito'), label: { en: 'drives, hops and drifts', pt: 'acelera, pula e derrapa' } }
   ]
+}
+
+export const tricks: Record<Device, Hint[]> = {
+  keyboard: [
+    { keys: keys('1', '2', '3', '4'), label: L.hintLowrider },
+    { keys: [...said('space', 'espaço'), ...keys('S')], label: L.hintFlips },
+    { keys: keys('C'), label: L.hintCamera },
+    { keys: keys('H'), label: L.hintHorn }
+  ],
+  gamepad: [
+    { keys: keys('LB', 'RB'), label: L.hintLowrider },
+    { keys: keys('Y', 'LT'), label: L.hintFlips },
+    { keys: keys('R3'), label: L.hintCamera },
+    { keys: keys('L3'), label: L.hintHorn }
+  ],
+  touch: [{ keys: said('hop button', 'botão de pular'), label: { en: 'pulled to a side raises the car', pt: 'puxado para um lado levanta o carro' } }]
 }
 
 export const stuckHint: Record<Device, Hint> = {

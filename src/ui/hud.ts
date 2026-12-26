@@ -1,7 +1,8 @@
 import './styles/hud.css'
-import { controls, hints, stuckHint, type Hint } from '../input/guide'
+import { controls, hints, stuckHint, tricks, type Hint } from '../input/guide'
 import type { Device } from '../input/mapping'
 import type { BiomeId, CarState, Prompt, Text } from '../types'
+import { amount } from './amounts'
 import { biomeIcons, type Chart } from './chart'
 import { drawing, h, setText } from './dom'
 import { drawGlyph } from './glyphs'
@@ -11,10 +12,15 @@ import { L, biomes, count, placeName, sections } from './labels'
 import { Minimap } from './minimap'
 
 const TOP_SPEED = 200
+const BAR_STEPS = 120
+const BAR_PACE = 11
 const HINT_SECONDS = 16
+const TRICK_SECONDS = 12
+const TRICKS_AFTER = 16
 const STUCK_SECONDS = 3
 const STUCK_SHOWS = 5
 const ARRIVAL = 2600
+const FAINT = { duration: 260 }
 
 const INTERACT = controls.find((control) => control.id === 'interact')!
 
@@ -55,6 +61,8 @@ export class Hud {
   #hints = h('ul', { class: 'hints mono', hidden: true })
   #hintTime = HINT_SECONDS
   #hintMoved = 0
+  #tricksIn = TRICKS_AFTER
+  #tricking = false
   #stuck = 0
   #stuckShown = 0
   #lap = h('div', { class: 'lap frame', hidden: true })
@@ -65,7 +73,8 @@ export class Hud {
   #best = 0
   #mute: HTMLButtonElement
   #kmh = -1
-  #share = -1
+  #bar = 0
+  #step = 0
   #live = h('p', { class: 'sr', 'aria-live': 'polite' })
 
   constructor(locale: Locale, device: Device, actions: HudActions, reduced: () => boolean) {
@@ -74,6 +83,7 @@ export class Hud {
     this.#reduced = reduced
     this.#mute = this.#tile('sound', L.mute, actions.mute)
     this.#prompt.addEventListener('click', () => actions.interact())
+    this.#dash.style.transition = 'none'
     this.minimap.element.addEventListener('click', () => actions.map())
     locale.bind(this.minimap.element, sections.map, 'aria-label')
     this.#lap.append(this.#lapTime, this.#lapNote)
@@ -93,7 +103,32 @@ export class Hud {
   show() {
     this.element.hidden = false
     this.#badge.hidden = !this.#biome
-    if (!this.#reduced()) this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
+    if (this.#reduced()) return
+    this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
+    void this.#rehearse()
+  }
+
+  async #rehearse() {
+    const { t, lang } = this.#locale
+    const prompt = this.#prompt
+    const words = (kind: string) => h('div', { class: kind }, h('b', { text: '.' }), h('span', { class: 'mono', text: '.' }))
+    const mark = drawing(icon('gem', { size: 22 }), 'note-icon')
+    const line = h('i', { class: 'note-line', style: '--share:0.5' })
+    const note = h('div', { class: 'note frame is-unlock', 'aria-hidden': 'true', style: 'position:absolute;top:0;left:50%;width:300px;pointer-events:none' }, mark, words('note-text'), h('span', { class: 'note-count mono', text: amount(1, 2, lang) }), line)
+    const pieces: HTMLElement[] = [note]
+    this.element.append(note)
+    if (!this.#shown) {
+      prompt.replaceChildren(drawGlyph(INTERACT[this.#device][0], t), words('prompt-text'))
+      prompt.inert = true
+      prompt.hidden = false
+      pieces.push(prompt)
+    }
+    mark.animate([{ transform: 'scale(0.2) rotate(-40deg)' }, { transform: 'none' }], FAINT)
+    line.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(0.5)' }], FAINT)
+    await Promise.allSettled(pieces.map((piece) => piece.animate([{ opacity: 0.01, transform: 'translateY(-26px) scale(0.94)' }, { opacity: 0.01, transform: 'none' }], FAINT).finished))
+    note.remove()
+    prompt.inert = false
+    prompt.hidden = !this.#shown
   }
 
   setDevice(device: Device) {
@@ -181,6 +216,7 @@ export class Hud {
 
   showHints() {
     this.#hintTime = HINT_SECONDS
+    this.#tricking = false
     this.#writeHints()
   }
 
@@ -190,10 +226,11 @@ export class Hud {
       this.#kmh = kmh
       this.#speed.textContent = String(kmh)
     }
-    const share = Math.round(Math.min(1, kmh / TOP_SPEED) * 50) / 50
-    if (share !== this.#share) {
-      this.#share = share
-      this.#dash.style.transform = `scaleX(${share})`
+    this.#bar += (Math.min(1, kmh / TOP_SPEED) - this.#bar) * (1 - Math.exp(-dt * BAR_PACE))
+    const step = Math.round(this.#bar * BAR_STEPS)
+    if (step !== this.#step) {
+      this.#step = step
+      this.#dash.style.transform = `scaleX(${step / BAR_STEPS})`
     }
     this.minimap.update(dt, car.position.x, car.position.z, Math.atan2(-car.forward.x, -car.forward.z))
     if (this.#hintTime > 0) {
@@ -201,6 +238,14 @@ export class Hud {
       if (kmh > 12) this.#hintMoved += dt
       if (this.#hintTime <= 0 || this.#hintMoved > 9) {
         this.#hintTime = 0
+        this.#writeHints()
+      }
+    } else if (this.#tricksIn > 0 && kmh > 20) {
+      this.#tricksIn -= dt
+      if (this.#tricksIn <= 0) {
+        this.#tricking = true
+        this.#hintTime = TRICK_SECONDS
+        this.#hintMoved = 0
         this.#writeHints()
       }
     }
@@ -243,13 +288,14 @@ export class Hud {
     const show = !this.#shown && (stuck || (this.#hintTime > 0 && this.#device !== 'touch'))
     this.#hints.hidden = !show
     if (!show) return
-    const list: Hint[] = stuck ? [stuckHint[this.#device]] : hints[this.#device]
+    const list: Hint[] = stuck ? [stuckHint[this.#device]] : (this.#tricking ? tricks : hints)[this.#device]
     this.#hints.replaceChildren(...list.map(({ keys, label }) => h('li', null, h('span', { class: 'keys' }, ...keys.map((glyph) => drawGlyph(glyph, t))), h('span', { text: t(label) }))))
   }
 
   #writePrompt() {
     const prompt = this.#shown
     this.#prompt.hidden = !prompt
+    this.#prompt.inert = false
     this.#writeHints()
     if (!prompt) return
     const { t } = this.#locale
@@ -258,6 +304,7 @@ export class Hud {
     this.#prompt.classList.toggle('is-touch', touch)
     this.#prompt.replaceChildren(mark, h('span', { class: 'prompt-text' }, h('b', { text: t(prompt.label) }), prompt.hint && h('span', { class: 'mono', text: t(prompt.hint) })))
     setText(this.#live, prompt.hint ? `${t(prompt.label)}, ${t(prompt.hint)}` : t(prompt.label))
+    for (const animation of this.#prompt.getAnimations()) animation.cancel()
     if (!this.#reduced()) this.#prompt.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
   }
 
