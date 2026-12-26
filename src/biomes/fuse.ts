@@ -68,6 +68,7 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
   const index = new Uint32Array(corners)
   const step = fine ? 3 : 4
   const shapes: Shape[] = []
+  const extent = fine ? new THREE.Box3() : new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1))
   let vertex = 0
   let corner = 0
   for (const mold of molds) {
@@ -78,7 +79,12 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
     }
     const center = new THREE.Vector3()
     if (!whole.isEmpty()) whole.getCenter(center)
-    const half = whole.isEmpty() ? 1 : Math.max(...whole.getSize(size).toArray()) / 2 + 1e-5
+    const bare = whole.isEmpty()
+    if (fine) extent.union(whole)
+    whole.getSize(size)
+    const half = bare ? 1 : Math.max(size.x, size.y, size.z) / 2 + 1e-5
+    const radius = bare ? 0 : size.length() / 2
+    const foot = fine || bare ? 0 : size.y / 2
     const start = corner
     for (const { geometry, matrix, row, span, baked } of mold) {
       const { position, normal, uv, color } = geometry.attributes as Record<string, THREE.BufferAttribute>
@@ -151,8 +157,8 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
       count: corner - start,
       matrix: fine ? new THREE.Matrix4() : new THREE.Matrix4().makeTranslation(center.x, center.y, center.z).scale(size.setScalar(half)),
       center,
-      radius: whole.isEmpty() ? 0 : whole.getSize(size).length() / 2,
-      foot: fine || whole.isEmpty() ? 0 : whole.getSize(size).y / 2
+      radius,
+      foot
     })
   }
   const geometry = new THREE.BufferGeometry()
@@ -162,5 +168,7 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
   geometry.setAttribute('color', new THREE.BufferAttribute(paints, 4, true))
   geometry.setAttribute('matter', new THREE.BufferAttribute(codes, 4, true))
   geometry.setIndex(new THREE.BufferAttribute(index, 1))
+  geometry.boundingBox = extent
+  geometry.boundingSphere = extent.getBoundingSphere(new THREE.Sphere())
   return { geometry, shapes }
 }
