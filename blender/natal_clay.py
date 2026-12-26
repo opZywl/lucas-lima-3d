@@ -410,7 +410,7 @@ class Clay:
         uv = np.round(np.concatenate(self.uv) * 16).astype('f4') / 16
         tags = np.concatenate(self.tags).astype('i4')
         names = self.names
-        bare = np.array(['tex' not in MATS[n] for n in names])[tags]
+        bare = np.array([not MATS[n].get('drawn') for n in names])[tags]
         uv[np.repeat(bare, sizes)] = 0
         uv = toned(names, tags, loops, sizes, uv, len(p), self.total)
         if keep is not None:

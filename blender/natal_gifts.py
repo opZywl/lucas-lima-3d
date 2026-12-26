@@ -66,6 +66,7 @@ def bow(c, at, size, m, loops=6, deep=0.34, tails=True, yaw=0.0, tilt=0.5):
 
 def label(s, y, z, w=2.0, h=1.2, item='', board=PALE, tie_to=None, tone='cloth_red', angle=0.0):
     c = s.c
+    s.front = z
     with c.at(0, y, z):
         a, b, k = w / 2 + 0.17, h / 2 + 0.15, 0.3
         shape = [(-a - 0.42, 0.0), (-a - 0.08, -b + 0.04), (-a + k, -b), (a, -b), (a, b), (-a + k, b), (-a - 0.08, b - 0.04)]
@@ -110,8 +111,8 @@ def dots(c, w, h, d, m, r=0.13, rows=3, cols=4, y=0.0, star_=False, out=0.028):
                     if star_:
                         shape_star(c, x, py, reach + out, r * 1.35, m, c.rng.uniform(-0.3, 0.3))
                     else:
-                        a = np.arange(8) * TAU / 8
-                        c.face(np.stack([x + np.cos(a) * r, py + np.sin(a) * r, np.full(8, reach + out)], 1), m, (0, 0, 1))
+                        a = np.arange(11) * TAU / 11
+                        c.face(np.stack([x + np.cos(a) * r, py + np.sin(a) * r, np.full(11, reach + out)], 1), m, (0, 0, 1))
 
 
 def snow_top(c, w, d, y, seed=1, k=0.5):
@@ -167,7 +168,7 @@ def gift_drum(s, item, r=1.55, h=2.3, paper='paint_white', line='paint_red', ban
     s.drum(r + 0.12, h + 0.5)
 
 
-def gift_hexa(s, item, r=1.65, h=2.6, paper='paint_green', line=GOLD, band_='cloth_red'):
+def gift_hexa(s, item, r=1.65, h=2.6, paper='paint_green', line='paint_white', band_='cloth_white'):
     c, n = s.c, 6
     turn_ = math.pi / 6
     c.lathe([(r - 0.05, 0), (r, 0.07), (r, h * 0.33), (r, h * 0.66), (r, h)], paper, n, start=turn_)
@@ -227,9 +228,9 @@ def gifts(v):
     makers = {
         'fdpclient': lambda s, i: gift_classic(s, i, 2.8, 2.35, 'matte_black', 'paint_white', 'cloth_red', 'stripes'),
         'julia-visuals': lambda s, i: gift_drum(s, i),
-        'zavz-inject': lambda s, i: gift_classic(s, i, 2.7, 2.7, 'paint_red', GOLD, 'cloth_white', 'stars', False),
+        'zavz-inject': lambda s, i: gift_classic(s, i, 2.7, 2.7, 'paint_red', 'paint_white', 'cloth_white', 'stars', False),
         'liquidlauncher': lambda s, i: gift_hexa(s, i),
-        'liquidbounce': lambda s, i: gift_classic(s, i, 2.75, 2.2, 'paint_blue', 'paint_white', GOLD, 'dots'),
+        'liquidbounce': lambda s, i: gift_classic(s, i, 2.75, 2.2, 'paint_blue', 'paint_white', 'cloth_red', 'dots'),
         'sistemas-lineares': lambda s, i: gift_sack(s, i)
     }
     out = []
@@ -239,11 +240,12 @@ def gifts(v):
         with s.c.at(yaw=0.0):
             makers[item](s, item)
         s.point('panel', (0, 0, 3.35), panel={'kind': 'downloads', 'id': item}, radius=5)
-        s.lamp((1.75, 0.3, 2.6), 34, aim=(0.0, 1.35, 1.3), angle=80)
-        s.lamp((-1.75, 0.3, 2.6), 34, aim=(0.0, 1.35, 1.3), angle=80)
+        far = max(2.55, s.front + 1.15)
+        for sx in (-1, 1):
+            s.lamp((sx * 1.6, 0.5, far + 0.1), 42, aim=(0.0, 1.35, s.front), angle=95)
         mound(s.c, 0.1, 0, -0.5, 2.3, 1.9, 0.2, n=12, rings=2, seed=q + 9)
         for sx in (-1, 1):
-            lantern(s.c, sx * 1.8, 0.27, 2.55, 0.44, BULB, 0)
+            lantern(s.c, sx * 1.8, 0.27, far, 0.44, BULB, 0)
         out.append(s)
     return out
 

@@ -270,6 +270,24 @@ STYLE = ('casa', 'toldo', 'casa', 'toldo', 'pavilhao', 'casa', 'toldo', 'casa', 
 TONES = (('cloth_red', 'cloth_white'), ('cloth_red', 'cloth_white'), ('cloth_green', 'cloth_white'), ('cloth_green', 'cloth_white'), ('cloth_red', 'canvas'), ('cloth_red', 'cloth_white'), ('cloth_blue', 'cloth_white'), ('cloth_blue', 'cloth_white'), ('cloth_red', 'cloth_white'), ('cloth_green', 'canvas'), ('canvas',))
 
 
+def rear(c, index, half, high, z, tones):
+    with c.at(0, 0, z, yaw=math.pi):
+        planks(c, -half, half, 0.03, high, WOOD if index % 2 else 'planks_brown', (0.36, 0.54), 0.05, 3)
+        for y in (0.5, 1.72):
+            c.rail([(-half, y, 0.055), (half, y, 0.055)], 0.15, 0.08, PALE, (0, 0, 1), profile=FLAT, caps=(False, False))
+        valance(c, -half - 0.04, half + 0.04, high - 0.02, 0.1, tones, 0.4, 0.3)
+        if index % 3 == 0:
+            wreath(c, (0.0, 1.22, 0.13), 0.4)
+        elif index % 3 == 1:
+            for sx in (-1, 1):
+                c.tube([(sx * 0.5 - 0.16, 0.1, 0.42), (sx * 0.5 + 0.1 * sx, 1.55, 0.12)], 0.028, 'wood_plain', 5)
+            c.lathe_at((0.52, 0.02, 0.44), [(0.2, 0), (0.13, 0.12), (0.05, 0.34), (0.03, 0.36)], 'canvas', 8)
+            c.box((0.34, 0.4, 0.04), (-0.68, 0.02, 0.43), 'metal_brushed', c=0.01, along='x')
+        else:
+            for dx, r, h in ((-0.95, 0.3, 0.62), (-0.35, 0.27, 0.52), (0.9, 0.32, 0.6)):
+                c.lathe_at((dx, 0.0, 0.42), [(r * 0.86, 0.0), (r, h * 0.2), (r * 0.94, h * 0.6), (r * 0.42, h * 0.86), (r * 0.34, h * 0.92), (r * 0.6, h * 1.06), (0.02, h)], 'canvas', 9)
+
+
 def stall(v, index, x, z):
     s = Site(v, f'barraca_{index}', (x, z), facing(x, z), 860 + index * 7, y=LEVEL)
     c = s.c
@@ -284,8 +302,8 @@ def stall(v, index, x, z):
                 c.sheet(np.array([[(x_, y, w) for x_ in (-deep / 2, 0, deep / 2)] for y in (0.04, 1.15)]), PALE, (0, 0, face_), turned=True)
         bent(c, (sx * half, high - 0.75, 0), (sx * (half - 0.7), high - 0.06, 0), 0.14, 0.16, (sx * 0.1, 0.1, 0), WOOD, n=4, plain=True)
     with c.at(0, 0, -deep):
-        for w, face_ in ((0.05, 1), (-0.05, -1)):
-            c.sheet(np.array([[(x_, y, w) for x_ in np.linspace(-half, half, 4)] for y in (0.04, 1.2, high)]), WOOD, (0, 0, face_), turned=True)
+        c.sheet(np.array([[(x_, y, 0.05) for x_ in np.linspace(-half, half, 4)] for y in (0.04, 1.2, high)]), WOOD, (0, 0, 1), turned=True)
+    rear(c, index, half, high, -deep - 0.04, tones)
     carved(c, (-half - 0.3, high, 0.0), (half + 0.3, high, 0.0), 0.26, 0.28, size=0.9, step=3)
     counter(c, half - 0.1, -0.02, PALE if index % 2 else 'planks_brown', tones if index % 3 != 1 else None)
     if style == 'casa':

@@ -232,7 +232,9 @@ def wreath(c, at, r=0.42, yaw=0.0, bow='cloth_red', n=12, dots=True):
             tie(c, (0, -r * 0.98, r * 0.52), r * 0.72, bow)
 
 
-def ball_(c, at, r, m, n=6, rows=4):
+def ball_(c, at, r, m, n=7, rows=4):
+    if r > 0.055:
+        n, rows = max(7, n), max(4, rows)
     a = np.linspace(0.0, math.pi, rows + 1)
     with c.at(*at, yaw=c.rng.random() * TAU):
         c.lathe(np.stack([np.maximum(np.sin(a) * r, 0.002), -np.cos(a) * r], 1), m, n)

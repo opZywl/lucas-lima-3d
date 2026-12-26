@@ -174,8 +174,8 @@ def inside(s, half, nave, d, line1, line2):
         s.drum(0.4, 5, (sx * nave, 0, -7.0), 'wood')
         s.drum(0.4, 5, (sx * nave, 0, -15.6), 'wood')
         s.solid((1.9, 1.0, 9.2), (sx * 5.05, 0, -11.6))
-        s.lamp((sx * 4.8, 3.0, -7.5), 74)
-        s.lamp((sx * 4.8, 3.0, -15.5), 74)
+        s.lamp((sx * 4.4, 3.5, -7.5), 48)
+        s.lamp((sx * 4.4, 3.5, -15.5), 48)
     for z in (-6.8, -15.0):
         s.place('coroa', (0, 7.4, z), 0.0, 1.0)
         s.lamp((0, 5.5, z), 130, size=0.5)
@@ -206,7 +206,7 @@ def inside(s, half, nave, d, line1, line2):
     s.lamp((0, 2.6, -7.5), 150, WARM, 0.8, real=True, reach=20)
     c.sheet(np.array([[(x, 0.062, z) for x in (-1.05, 0, 1.05)] for z in np.linspace(back + 3.0, -0.6, 12)]), 'cloth_red', (0, 1, 0))
     for sx in (-1, 1):
-        c.sheet(np.array([[(sx * x, 0.066, z) for x in (0.8, 0.92)] for z in np.linspace(back + 3.1, -0.7, 12)]), 'paint_yellow', (0, 1, 0))
+        c.sheet(np.array([[(sx * x, 0.066, z) for x in (0.8, 0.92)] for z in np.linspace(back + 3.1, -0.7, 12)]), 'paint_white', (0, 1, 0))
     s.solid((6.4, 4, 1.7), (0, 0, back + 0.7), surface='stone')
     s.point('spark', (0, 1.1, back + 5.2))
 
