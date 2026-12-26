@@ -1,4 +1,5 @@
 import type { Vec3 } from '../biomes/data'
+import { carousel } from '../portfolio/carousel'
 import type { PanelRequest, Portfolio, Prompt, Text } from '../types'
 import type { MapPoint } from '../ui/ui'
 import type { IconName } from '../ui/icons'
@@ -84,7 +85,8 @@ export class Guide {
   }
 
   setPortfolio(portfolio: Portfolio) {
-    this.places = this.#points.flatMap(({ at, panel, radius }, i) => {
+    this.places = this.#points.flatMap(({ at, panel: asked, radius }, i) => {
+      const panel = asked?.kind === 'project' ? { ...asked, index: carousel.at(asked.index) } : asked
       const label = panel && named(panel, portfolio)
       if (!panel || !label) return []
       return [{ x: at[0], y: at[1], z: at[2], radius: radius ?? RADIUS, request: panel, prompt: { id: `${i}`, label, hint: verbs[panel.kind] } }]

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import type { Biome } from '../../biomes/biome'
 import type { ScreenData } from '../../biomes/data'
 import type { Ctx } from '../../core/context'
+import { carousel } from '../../portfolio/carousel'
 import { dataUrl } from '../../portfolio/data'
 import type { Lang, Portfolio, Tier } from '../../types'
 import { clamp, mashText, num, ramp } from '../random'
@@ -89,6 +90,7 @@ export class Screens {
     this.#studio = studio
     this.#words = words
     this.#portfolio = portfolio
+    carousel.total = portfolio.projects.length
     this.#lang = lang
     const { tier } = ctx.quality
     this.#slots = new Array(SLOTS[tier]).fill(null)
@@ -114,7 +116,8 @@ export class Screens {
   }
 
   #compose(board: Board) {
-    const panel = panelOf(board.data as ScreenData, this.#portfolio, this.#lang, this.#words)
+    const data = board.data as ScreenData
+    const panel = panelOf(data.kind === 'project' && data.index !== undefined ? { ...data, index: carousel.at(Number(data.index)) } : data, this.#portfolio, this.#lang, this.#words)
     board.panel = panel
     board.picture = panel.picture ? new URL(dataUrl(panel.picture), location.href).href : ''
     board.print = JSON.stringify(panel)
@@ -173,6 +176,7 @@ export class Screens {
 
   async add(biome: Biome, boards: Board[], seats: Seat[], warm: (object: THREE.Object3D) => Promise<unknown>) {
     if (!boards.length) return
+    for (const { data } of boards) if (data.kind === 'project') carousel.slots = Math.max(carousel.slots, Number(data.index ?? 0) + 1)
     const { tier } = this.#ctx.quality
     const far = stack(FAR[tier], boards.length, 4)
     const wall: Wall = { id: biome.id, far, sheets: [], center: new THREE.Vector3(), radius: 0, reach: 0 }
@@ -231,6 +235,7 @@ export class Screens {
 
   set portfolio(portfolio: Portfolio) {
     this.#portfolio = portfolio
+    carousel.total = portfolio.projects.length
     this.refresh()
   }
 
@@ -392,6 +397,10 @@ export class Screens {
 
   update(dt: number, eye: THREE.Vector3, car: THREE.Vector3) {
     if (!this.#boards.length) return
+    if (carousel.step(dt)) {
+      this.refresh()
+      this.#ctx.events.emit('turn')
+    }
     this.#judge(eye, car, dt)
     this.#seatNear()
     this.#receive()

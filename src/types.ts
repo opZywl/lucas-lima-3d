@@ -178,6 +178,7 @@ export interface GameEvents {
   quality: { quality: Quality }
   pause: { open: boolean }
   panel: { request: PanelRequest | null }
+  turn: void
   travel: { biome: BiomeId }
   respawn: void
   horn: void

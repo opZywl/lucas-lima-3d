@@ -87,7 +87,7 @@ def project_gate(hub):
     puff(c, (half * 2 + 1.6, 2.6, 0.3), (0, 9.05, 0.72), INDIGO, 0.12, seg=1, foot=True)
     puff(c, (half * 2 + 1.6, 2.6, 0.3), (0, 9.05, -0.72), INDIGO, 0.12, seg=1, foot=True)
     s.text('PROJECTS||PROJETOS', (0, 10.75, 0.9), size=1.9, width=14.5, color='#ffffff', glow=1.6)
-    s.text('Fifteen builds, straight ahead||Quinze projetos, logo em frente', (0, 9.55, 0.9), size=0.62, width=14.5, color='#ffd24a', glow=1.0)
+    s.text('Things I built, straight ahead||O que eu já fiz, logo em frente', (0, 9.55, 0.9), size=0.62, width=14.5, color='#ffd24a', glow=1.0)
     s.text('PLAZA||PRA\u00c7A', (0, 10.4, -0.9), math.pi, size=1.9, width=14.5, color='#ffffff', glow=1.4)
     for x in (-1, 1):
         for q in range(6):

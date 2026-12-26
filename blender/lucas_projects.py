@@ -51,7 +51,7 @@ def purple_gate(hub, x=33.4):
         s.lamp((sx * (half - 1.4), 0.25, -2.6), 2200, (sx * half, 6.5, 0), 70, PURPLE)
         s.wash_floor(sx * 3.2, 2.4)
         s.mover(f'lampiao_roxo{sx}', ['lampiao_roxo'], 'swing', (sx * (half + 2.0), 7.2, 0), angle=0.1, period=2.7 + sx * 0.2)
-    s.text('Fifteen builds, straight ahead||Quinze projetos, logo em frente', (0, 7.76, 0.56), size=0.5, width=11, glow=1)
+    s.text('Things I built, straight ahead||O que eu já fiz, logo em frente', (0, 7.76, 0.56), size=0.5, width=11, glow=1)
 
 
 def wash_floor(self, x, z):

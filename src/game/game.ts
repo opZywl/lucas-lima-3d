@@ -11,6 +11,7 @@ import { Balls } from './ball'
 import { Compass } from './compass'
 import { Course } from './course'
 import { crossing, type Gate, type Spot3 } from './gate'
+import { carousel } from '../portfolio/carousel'
 import { Guide } from './guide'
 import { Jump } from './jump'
 import { flat } from './keeper'
@@ -123,6 +124,7 @@ export class Game {
     })
     ctx.events.on('respawn', () => this.#jump.cancel())
     ctx.events.on('erase', () => this.#forget())
+    ctx.events.on('turn', () => this.guide.setPortfolio(options.portfolio))
     input.on('interact', () => this.#open())
   }
 
@@ -131,6 +133,7 @@ export class Game {
   }
 
   setPortfolio(portfolio: Portfolio) {
+    this.#options.portfolio = portfolio
     this.guide.setPortfolio(portfolio)
     this.#rings.lay(this.#seats())
     this.#near = this.#shown = -1
@@ -171,6 +174,7 @@ export class Game {
     if (near !== this.#shown && (this.#held >= HOLD || near < 0)) {
       this.#shown = near
       this.#rings.active = near
+      carousel.held = near >= 0 && this.guide.places[near].request.kind === 'project'
       ui.prompt(near < 0 ? null : this.guide.places[near].prompt)
     }
     this.#rings.update(dt)
