@@ -1,10 +1,12 @@
 import { Matrix4, Object3D, ShadowBaseNode, Vector3, type DirectionalLight, type Material, type NodeFrame, type OrthographicCamera, type RenderTarget } from 'three/webgpu'
 import { Fn, If, abs, float, lightShadowMatrix, max, positionWorld, shadow, smoothstep, vec4 } from 'three/tsl'
+import { soften } from './soften'
 
 const UP = new Vector3(0, 1, 0)
 const DEPTH = 420
 export const SHADE_ONLY = 2
 const SWEEP = 20
+const SLACK = 1.3
 
 class Caster extends Object3D {
   target = new Object3D()
@@ -56,9 +58,10 @@ export class RingShadows extends (ShadowBaseNode as any) {
       const own = this.shadow.clone()
       own.autoUpdate = false
       own.needsUpdate = true
-      own.radius = i === 0 ? 1.6 : 1.2
+      const texel = (size * 2) / own.mapSize.width
+      own.filterNode = soften(own.mapSize.width, i === 0 && reach.length > 1)
       own.bias = -0.00006 * (1 + i)
-      own.normalBias = 0.018 * (1 + i * 2.6)
+      own.normalBias = texel * SLACK
       Object.assign(own.camera, { left: -size, right: size, top: size, bottom: -size, near: 0.5, far: DEPTH * 2 })
       own.camera.updateProjectionMatrix()
       own.camera.layers.set(SHADE_ONLY)

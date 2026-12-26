@@ -18,6 +18,7 @@ const STEADY = new Set(['render', 'frame'])
 const STILL = new Set(['ModelNode', 'Object3DNode', 'ReferenceNode', 'ReferenceBaseNode', 'MaterialReferenceNode', 'MaterialNode'])
 
 interface Crew {
+  shades: Set<any>
   steady: Set<any>
   shared: Set<any>
   tracks: Set<Track>
@@ -156,7 +157,7 @@ export class Swift {
 
   #crew(context: any) {
     let crew = this.#crews.get(context)
-    if (!crew) this.#crews.set(context, (crew = { steady: new Set(), shared: new Set(), tracks: new Set(), done: -1, stale: false }))
+    if (!crew) this.#crews.set(context, (crew = { shades: new Set(), steady: new Set(), shared: new Set(), tracks: new Set(), done: -1, stale: false }))
     return crew
   }
 
@@ -235,23 +236,36 @@ export class Swift {
       }
     }
     crew.tracks.add(track)
+    for (const node of before) if (node.isShadowBaseNode) crew.shades.add(node)
     for (const node of steady) crew.steady.add(node)
     for (const binding of track.shared) crew.shared.add(binding)
     return track
   }
 
-  #muster(crew: Crew, frame: any) {
+  #ahead(node: any, item: any) {
+    const { _nodes: nodes } = this.#engine
+    const frame = nodes.nodeFrame
+    if (node._swiftBefore === frame.renderId) return
+    nodes.getNodeFrameForRender(item).updateBeforeNode(node)
+    if (settled(frame.updateBeforeMap, frame, node)) node._swiftBefore = frame.renderId
+  }
+
+  #muster(crew: Crew, item: any) {
     const { _nodes: nodes, backend } = this.#engine
-    crew.done = frame.renderId
+    crew.done = nodes.nodeFrame.renderId
     if (crew.stale) {
       crew.stale = false
+      crew.shades.clear()
       crew.steady.clear()
       crew.shared.clear()
-      for (const { steady, shared } of crew.tracks) {
+      for (const { before, steady, shared } of crew.tracks) {
+        for (const node of before) if (node.isShadowBaseNode) crew.shades.add(node)
         for (const node of steady) crew.steady.add(node)
         for (const binding of shared) crew.shared.add(binding)
       }
     }
+    for (const node of crew.shades) this.#ahead(node, item)
+    const frame = nodes.getNodeFrameForRender(item)
     for (const node of crew.steady) frame.updateNode(node)
     for (const binding of crew.shared) {
       nodes.updateGroup(binding)
@@ -269,12 +283,7 @@ export class Swift {
     item.clippingContext = clipping
     item.drawRange = track.geometry.drawRange
     item.group = group
-    for (let i = 0; i < before.length; i++) {
-      const node = before[i]
-      if (node._swiftBefore === frame.renderId) continue
-      nodes.getNodeFrameForRender(item).updateBeforeNode(node)
-      if (settled(frame.updateBeforeMap, frame, node)) node._swiftBefore = frame.renderId
-    }
+    for (let i = 0; i < before.length; i++) this.#ahead(before[i], item)
     for (let i = 0; i < eager.length; i++) nodes.getNodeFrameForRender(item).updateBeforeNode(eager[i])
     for (let i = 0; i < attributes.length; i++) {
       const attribute = attributes[i]
@@ -282,7 +291,7 @@ export class Swift {
       versions[i] = attribute.version
       if (engine._attributes.get(attribute).version !== attribute.version) engine._geometries.updateForRender(item)
     }
-    if (track.crew.done !== frame.renderId) this.#muster(track.crew, nodes.getNodeFrameForRender(item))
+    if (track.crew.done !== frame.renderId) this.#muster(track.crew, item)
     const { elements } = item.object.matrixWorld
     let moved = false
     for (let i = 0; i < 16; i++) {
