@@ -9,6 +9,7 @@ export type Level = (x: number, z: number) => number
 const HALF = 1.3
 const SPEED = 5.4
 const FALL = 9.2
+const ROOM = 13
 
 const Mode = { Swim: 0, Dive: 1, Rise: 2, Air: 3, Sink: 4 } as const
 
@@ -229,6 +230,13 @@ export class Pod {
     this.#wash(one, level, half, tx, tz, dt)
   }
 
+  #crowded(one: Dolphin) {
+    const { car, camera } = this.#ctx
+    this.route.at(one.along + one.v * 1.6, next)
+    const near = (x: number, z: number) => Math.hypot(next[0] - x, next[2] - z) < ROOM
+    return near(car.position.x, car.position.z) || near(camera.position.x, camera.position.z)
+  }
+
   #swim(one: Dolphin, dt: number) {
     one.grip = Math.min(1, one.grip + dt * 0.55)
     one.cycle += dt / one.period
@@ -245,7 +253,8 @@ export class Pod {
     one.y += one.vy * dt
     if (one.wait >= 0) {
       one.wait -= dt
-      if (one.wait < 0 && one.y < -0.75) {
+      if (one.wait < 0 && this.#crowded(one)) one.wait = 0.4
+      else if (one.wait < 0 && one.y < -0.75) {
         one.mode = Mode.Dive
         one.clock = 0
         one.climb = (-(2.5 + one.seed * 0.5 + one.y) / 0.78) * (Math.PI / 2)
