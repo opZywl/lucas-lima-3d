@@ -6,6 +6,7 @@ import { GRID, SHAPE } from './shapes'
 import { roofed } from './shelter'
 import { shoved } from './shove'
 
+const NEAREST = 0.0062
 const COUNT = { low: 620, medium: 1500, high: 2300, ultra: 3200 }
 
 export class Snow {
@@ -41,12 +42,12 @@ export class Snow {
       return at.add((wake as any)(at, car, uCarVelocity)).add(shoved(at, recent ? now : past).mul(1.8)).toVar()
     }
     const spread = (at: any, velocity: any, kept: any) => {
-      const size = mix(mixed(5.3).mul(0.08).add(0.085), mixed(5.3).mul(0.034).add(0.034), near)
+      const size = mix(mixed(5.3).mul(0.08).add(0.085), mixed(5.3).mul(0.034).add(0.034), near).min(length(at.sub(cameraPosition)).mul(NEAREST))
       return smeared(at, positionLocal, size.mul(step(seed.w, this.amount)).mul(kept), mixed(3.1).mul(6.28).add(now.mul(mixed(9.7).sub(0.5).mul(2.6))), velocity)
     }
     const keptAt = (at: any) => {
       const away = at.sub(cameraPosition)
-      return smoothstep(1, 0.76, length(away.div(span.mul(0.5)))).mul(smoothstep(0.8, 2, length(away))).mul((air.maps.tunnel as any)(at).oneMinus()).mul(roofed(at).oneMinus())
+      return smoothstep(1, 0.76, length(away.div(span.mul(0.5)))).mul(smoothstep(1.6, 5, length(away))).mul((air.maps.tunnel as any)(at).oneMinus()).mul(roofed(at).oneMinus())
     }
 
     const material = veil(air.ctx, false)
