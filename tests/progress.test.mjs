@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+import { Board } from '../src/progress/board.ts'
+import { goals, groups } from '../src/progress/catalogue.ts'
+import { Driving } from '../src/progress/driving.ts'
+import { feed } from '../src/progress/feed.ts'
+import { Ledger } from '../src/progress/ledger.ts'
+import { PlaceBook, heading } from '../src/progress/places.ts'
+import { rewards, Wardrobe } from '../src/progress/rewards.ts'
+
+const places = JSON.parse(fs.readFileSync(new URL('../shared/places.json', import.meta.url), 'utf8'))
+const layout = JSON.parse(fs.readFileSync(new URL('../shared/layout.json', import.meta.url), 'utf8'))
+
+const memory = (value = null) => ({ value, read() { return this.value }, write(next) { this.value = structuredClone(next) } })
+const make = (saved) => {
+  const store = memory(saved)
+  const ledger = new Ledger(store)
+  const board = new Board(ledger)
+  const log = []
+  board.onUnlock = (goal) => log.push(goal.id)
+  board.onStep = (goal) => log.push(`step ${goal.id} ${goal.value}`)
+  return { store, ledger, board, log }
+}
+class Bus {
+  map = new Map()
+  on(name, run) {
+    const list = this.map.get(name) ?? []
+    this.map.set(name, [...list, run])
+    return () => this.map.set(name, this.map.get(name).filter((item) => item !== run))
+  }
+  emit(name, payload) {
+    for (const run of this.map.get(name) ?? []) run(payload)
+  }
+}
+
+test('the catalogue is complete, bilingual and dry', () => {
+  assert.ok(goals.length >= 60 && goals.length <= 80, String(goals.length))
+  assert.equal(new Set(goals.map((goal) => goal.id)).size, goals.length)
+  const ids = new Set(groups.map((group) => group.id))
+  for (const goal of goals) {
+    assert.ok(ids.has(goal.group), goal.id)
+    assert.ok(goal.total > 0, goal.id)
+    for (const lang of ['en', 'pt']) {
+      const title = goal.title[lang]
+      assert.equal(title, title.toUpperCase(), title)
+      assert.match(title, /\.$/, title)
+      assert.ok(title.length <= 28, `${title} ${title.length}`)
+      assert.match(goal.hint[lang], /^\p{Lu}.*\.$/u, goal.hint[lang])
+      assert.ok(goal.hint[lang].length <= 64, goal.hint[lang])
+    }
+  }
+  for (const lang of ['en', 'pt']) assert.equal(new Set(goals.map((goal) => goal.title[lang])).size, goals.length)
+  for (const group of groups) assert.ok(goals.filter((goal) => goal.group === group.id).length >= 4, group.id)
+})
+
+test('old saves keep their progress and only jump distances change unit', () => {
+  const { ledger, board, log } = make({ tour: ['lucas', 'natal'], horn: 25, leap: 1, gallery: ['a', 'b'], lap: 1, photo: 1 })
+  board.settle()
+  assert.equal(ledger.value('tour'), 2)
+  assert.equal(ledger.value('leap'), 25)
+  assert.deepEqual([...ledger.done].sort(), ['gallery1', 'horn', 'lap', 'leap', 'photo'])
+  assert.deepEqual(log, [])
+})
+
+test('counting unlocks once, tells sensible steps and survives a reload', () => {
+  const { store, ledger, board, log } = make()
+  for (let i = 0; i < 30; i++) ledger.add('horn')
+  assert.deepEqual(log, ['step horn 10', 'horn'])
+  ledger.flush()
+  const again = make(store.value)
+  assert.equal(again.ledger.value('horn'), 30)
+  assert.ok(again.board.get('horn').done)
+  assert.equal(again.board.get('horn100').value, 30)
+  again.board.clear()
+  assert.equal(again.board.done, 0)
+  assert.equal(again.store.value.entries.horn, undefined)
+  assert.equal(board.done, 1)
+})
+
+test('a goal stays done when its total grows later', () => {
+  const { ledger, board } = make()
+  board.setTotal('gallery', 2)
+  ledger.mark('gallery', 'a')
+  ledger.mark('gallery', 'b')
+  assert.ok(board.get('gallery').done)
+  board.setTotal('gallery', 9)
+  assert.ok(board.get('gallery').done)
+})
+
+test('the last one comes when every other is done', () => {
+  const { ledger, board, log } = make()
+  ledger.add('minutes', 42)
+  for (const goal of goals) if (goal.id !== 'all') board.grant(goal.id)
+  assert.equal(log.at(-1), 'all')
+  assert.equal(board.done, goals.length)
+  assert.equal(ledger.finished, 42)
+})
+
+test('events feed the right goals', () => {
+  const { ledger, board, log } = make()
+  const bus = new Bus()
+  let time = 0
+  feed(bus, board, () => time)
+  const boom = (at, source = 'bomb', car = false) => {
+    time = at
+    bus.emit('boom', { source, car, radius: 7 })
+  }
+  boom(0)
+  for (let i = 0; i < 4; i++) boom(10 + i)
+  assert.equal(ledger.value('chain'), 4)
+  boom(14, 'bomb', true)
+  assert.ok(log.includes('chain') && log.includes('bomb') && log.includes('blown'))
+  boom(15, 'car', true)
+  assert.equal(ledger.value('bomb'), 6)
+  bus.emit('biome', { id: 'natal' })
+  bus.emit('goal', { count: 1 })
+  assert.ok(log.includes('coldshot') && log.includes('goal'))
+  bus.emit('topple', { set: 'letters', down: 9, total: 9 })
+  assert.ok(log.includes('typo') && log.includes('letters'))
+  bus.emit('flip', { kind: 'back', turns: 2 })
+  assert.ok(log.includes('back') && log.includes('double'))
+  bus.emit('unlock', { id: 'sneaker' })
+  assert.ok(log.includes('sneaker') && !log.includes('sneakers'))
+  bus.emit('lap', { seconds: 140, best: 140 })
+  assert.ok(log.includes('lap') && !log.includes('fastlap'))
+  bus.emit('happening', { id: 'rain', state: 'start' })
+  bus.emit('happening', { id: 'rain', state: 'won' })
+  assert.ok(log.includes('witness') && log.includes('won'))
+})
+
+test('places are unique, inside the world and well spread', () => {
+  assert.ok(places.length >= 38 && places.length <= 48, String(places.length))
+  assert.equal(new Set(places.map((place) => place.id)).size, places.length)
+  for (const place of places) {
+    for (const key of ['name', 'line', 'hint']) for (const lang of ['en', 'pt']) assert.ok(place[key][lang].length > 3 && place[key][lang].length <= 52, `${place.id} ${key} ${place[key][lang].length}`)
+    assert.match(place.name.pt, /^[^a-z]+\.$/)
+    assert.doesNotMatch(place.name.pt, /LUCAS LIMA/)
+  }
+  for (const a of places) for (const b of places) if (a !== b && !a.seen && !b.seen) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > Math.max(a.r, b.r), `${a.id} ${b.id}`)
+})
+
+test('driving through a place finds it once, seeing a far one needs a look', () => {
+  const { ledger } = make()
+  const book = new PlaceBook(places, ledger)
+  const seen = []
+  book.onFound = (place, found) => seen.push([place.id, found])
+  let arrived = null
+  book.onArrive = (place) => (arrived = place.id)
+  book.follow('lighthouse')
+  for (let i = 0; i < 10; i++) book.update(0.2, 240, 334, 0, -1)
+  assert.deepEqual(seen, [['lighthouse', 1]])
+  assert.equal(arrived, 'lighthouse')
+  assert.equal(book.target, null)
+  const gap = Math.hypot(60, 57)
+  for (let i = 0; i < 10; i++) book.update(0.2, 240, 334, 60 / gap, 57 / gap)
+  assert.equal(seen.at(-1)[0], 'whale')
+  assert.equal(ledger.value('places:praia'), 2)
+  assert.equal(heading(0, -1), 'n')
+  assert.equal(heading(1, 0), 'e')
+  assert.equal(heading(-1, 1), 'sw')
+})
+
+const wheel = (surface = 'asphalt') => ({ contact: true, surface })
+const car = (over = {}) => ({ position: { x: 0, y: 14, z: 0 }, velocity: { x: 0, y: 0, z: -20 }, forward: { x: 0, y: 0, z: -1 }, wheels: [wheel(), wheel(), wheel(), wheel()], submerged: 0, airborne: false, reverse: false, ...over })
+
+test('driving adds distance, drifts, air time and crossings', () => {
+  const { ledger, log } = make()
+  const spans = (kind) => layout[kind].map((span) => ({ id: `${kind}:${span.road}`, half: span.width / 2, points: span.points }))
+  const driving = new Driving(ledger, spans('bridges'), spans('tunnels'))
+  for (let i = 0; i < 60 * 60; i++) driving.update(1 / 60, car(), true)
+  assert.ok(Math.abs(ledger.value('km') - 1.2) < 0.02, String(ledger.value('km')))
+  assert.ok(log.includes('km1'))
+  for (let i = 0; i < 300; i++) driving.update(1 / 60, car({ velocity: { x: 9, y: 0, z: -14 } }), true)
+  for (let i = 0; i < 60; i++) driving.update(1 / 60, car(), true)
+  assert.ok(log.includes('drift'))
+  for (let i = 0; i < 120; i++) driving.update(1 / 60, car({ airborne: true, wheels: [] , position: { x: 0, y: 91, z: 0 } }), true)
+  assert.ok(Math.abs(ledger.value('air') - 2 / 60) < 0.01)
+  driving.leapt(30)
+  assert.ok(log.includes('freefly'))
+  for (const kind of ['bridges', 'tunnels']) for (const span of layout[kind]) for (const [x, y, z] of span.points) for (let i = 0; i < 6; i++) driving.update(1 / 60, car({ position: { x, y, z } }), true)
+  assert.ok(log.includes('bridges') && log.includes('tunnels'))
+  const before = ledger.value('km')
+  for (let i = 0; i < 100; i++) driving.update(1 / 60, car(), false)
+  assert.equal(ledger.value('km'), before)
+})
+
+test('rewards follow the groups, can be worn and go away with a reset', () => {
+  const { board, ledger } = make()
+  const wardrobe = new Wardrobe(board)
+  const won = []
+  wardrobe.onUnlock = (reward) => won.push(reward.id)
+  assert.ok(wardrobe.open('factory') && wardrobe.open('bare') && !wardrobe.open('tomato'))
+  assert.equal(wardrobe.wear('tomato'), false)
+  ledger.add('horn', 25)
+  ledger.add('laps')
+  wardrobe.review()
+  assert.deepEqual(won, ['tomato'])
+  assert.ok(wardrobe.wear('tomato'))
+  board.clear()
+  wardrobe.review()
+  assert.equal(wardrobe.worn.paint, 'factory')
+  for (const reward of rewards) if (reward.group && reward.group !== 'total') assert.ok(reward.need <= goals.filter((goal) => goal.group === reward.group).length, reward.id)
+})

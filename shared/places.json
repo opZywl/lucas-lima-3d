@@ -1,0 +1,840 @@
+[
+ {
+  "id": "letters",
+  "biome": "lucas",
+  "x": 0,
+  "z": 23,
+  "r": 13,
+  "name": {
+   "en": "THE LETTERS.",
+   "pt": "AS LETRAS."
+  },
+  "line": {
+   "en": "nine of them, none glued down",
+   "pt": "são nove, nenhuma colada no chão"
+  },
+  "hint": {
+   "en": "right in front of where you start",
+   "pt": "bem na frente de onde você começa"
+  }
+ },
+ {
+  "id": "monument",
+  "biome": "lucas",
+  "x": 0,
+  "z": 0,
+  "r": 14,
+  "name": {
+   "en": "THE BRACES.",
+   "pt": "AS CHAVES."
+  },
+  "line": {
+   "en": "every project starts with one",
+   "pt": "todo projeto começa com uma"
+  },
+  "hint": {
+   "en": "the exact middle of the plaza",
+   "pt": "o meio exato da praça"
+  }
+ },
+ {
+  "id": "gallery",
+  "biome": "lucas",
+  "x": 57,
+  "z": 0,
+  "r": 15,
+  "name": {
+   "en": "PROJECT STREET.",
+   "pt": "RUA DOS PROJETOS."
+  },
+  "line": {
+   "en": "purple lights on both sides",
+   "pt": "luz roxa dos dois lados"
+  },
+  "hint": {
+   "en": "east side of the plaza",
+   "pt": "lado leste da praça"
+  }
+ },
+ {
+  "id": "links",
+  "biome": "lucas",
+  "x": -58,
+  "z": 0,
+  "r": 14,
+  "name": {
+   "en": "LINK STREET.",
+   "pt": "RUA DOS LINKS."
+  },
+  "line": {
+   "en": "five boards, five ways to find me",
+   "pt": "cinco placas, cinco jeitos de me achar"
+  },
+  "hint": {
+   "en": "west side of the plaza",
+   "pt": "lado oeste da praça"
+  }
+ },
+ {
+  "id": "cafe",
+  "biome": "lucas",
+  "x": -41,
+  "z": 45,
+  "r": 11,
+  "name": {
+   "en": "THE CAFÉ.",
+   "pt": "O CAFÉ."
+  },
+  "line": {
+   "en": "coffee, code and a chair",
+   "pt": "café, código e uma cadeira"
+  },
+  "hint": {
+   "en": "follow the smell of coffee, southwest",
+   "pt": "siga o cheiro de café, a sudoeste"
+  }
+ },
+ {
+  "id": "noticeboard",
+  "biome": "lucas",
+  "x": 41,
+  "z": 44,
+  "r": 10,
+  "name": {
+   "en": "THE NOTICE BOARD.",
+   "pt": "O QUADRO DE AVISOS."
+  },
+  "line": {
+   "en": "what I am up to right now",
+   "pt": "o que eu ando fazendo agora"
+  },
+  "hint": {
+   "en": "southeast corner of the plaza",
+   "pt": "canto sudeste da praça"
+  }
+ },
+ {
+  "id": "fountain",
+  "biome": "lucas",
+  "x": 44,
+  "z": -43,
+  "r": 11,
+  "name": {
+   "en": "THE FOUNTAIN.",
+   "pt": "O CHAFARIZ."
+  },
+  "line": {
+   "en": "coins not included",
+   "pt": "moedas não inclusas"
+  },
+  "hint": {
+   "en": "you can hear the water, northeast",
+   "pt": "dá para ouvir a água, a nordeste"
+  }
+ },
+ {
+  "id": "hotspring",
+  "biome": "lucas",
+  "x": -44,
+  "z": -42,
+  "r": 11,
+  "name": {
+   "en": "THE HOT SPRING.",
+   "pt": "A ÁGUA QUENTE."
+  },
+  "line": {
+   "en": "the capybara got here first",
+   "pt": "a capivara chegou antes"
+  },
+  "hint": {
+   "en": "steam in the northwest corner",
+   "pt": "tem vapor no canto noroeste"
+  }
+ },
+ {
+  "id": "windmill",
+  "biome": "lucas",
+  "x": -70,
+  "z": -60,
+  "r": 14,
+  "name": {
+   "en": "THE WINDMILL.",
+   "pt": "O MOINHO."
+  },
+  "line": {
+   "en": "turns even without wind",
+   "pt": "gira até sem vento"
+  },
+  "hint": {
+   "en": "look for the sails above the roofs",
+   "pt": "procure as pás por cima dos telhados"
+  }
+ },
+ {
+  "id": "clock",
+  "biome": "lucas",
+  "x": 37,
+  "z": -85,
+  "r": 14,
+  "name": {
+   "en": "THE CLOCK TOWER.",
+   "pt": "A TORRE DO RELÓGIO."
+  },
+  "line": {
+   "en": "more or less on time",
+   "pt": "mais ou menos na hora"
+  },
+  "hint": {
+   "en": "the tall one near the north gate",
+   "pt": "a mais alta perto do portão norte"
+  }
+ },
+ {
+  "id": "tree",
+  "biome": "natal",
+  "x": 0,
+  "z": -330,
+  "r": 20,
+  "name": {
+   "en": "THE BIG TREE.",
+   "pt": "A ÁRVORE."
+  },
+  "line": {
+   "en": "somebody had a very long ladder",
+   "pt": "alguém tinha uma escada bem comprida"
+  },
+  "hint": {
+   "en": "you can see it from the north road",
+   "pt": "dá para ver da estrada do norte"
+  }
+ },
+ {
+  "id": "market",
+  "biome": "natal",
+  "x": -27,
+  "z": -340,
+  "r": 9,
+  "name": {
+   "en": "THE MARKET.",
+   "pt": "A FEIRINHA."
+  },
+  "line": {
+   "en": "gingerbread, candles and wool",
+   "pt": "pão de mel, velas e lã"
+  },
+  "hint": {
+   "en": "little stalls around the tree",
+   "pt": "barraquinhas em volta da árvore"
+  }
+ },
+ {
+  "id": "station",
+  "biome": "natal",
+  "x": 57,
+  "z": -349,
+  "r": 14,
+  "name": {
+   "en": "THE STATION.",
+   "pt": "A ESTAÇÃO."
+  },
+  "line": {
+   "en": "the train does not wait",
+   "pt": "o trem não espera"
+  },
+  "hint": {
+   "en": "follow the rails, east of the tree",
+   "pt": "siga os trilhos, a leste da árvore"
+  }
+ },
+ {
+  "id": "rink",
+  "biome": "natal",
+  "x": -86,
+  "z": -371,
+  "r": 25,
+  "name": {
+   "en": "THE FROZEN LAKE.",
+   "pt": "O LAGO CONGELADO."
+  },
+  "line": {
+   "en": "a goal, a ball and no grip",
+   "pt": "um gol, uma bola e nenhuma aderência"
+  },
+  "hint": {
+   "en": "west of the village, where it gets slippery",
+   "pt": "a oeste da vila, onde escorrega"
+  }
+ },
+ {
+  "id": "bowling",
+  "biome": "natal",
+  "x": 24,
+  "z": -295,
+  "r": 13,
+  "name": {
+   "en": "THE BOWLING LANE.",
+   "pt": "O BOLICHE."
+  },
+  "line": {
+   "en": "the car is the ball",
+   "pt": "o carro é a bola"
+  },
+  "hint": {
+   "en": "just past the village gate, to the east",
+   "pt": "logo depois do portão da vila, a leste"
+  }
+ },
+ {
+  "id": "belltower",
+  "biome": "natal",
+  "x": 19,
+  "z": -360,
+  "r": 12,
+  "name": {
+   "en": "THE BELL TOWER.",
+   "pt": "O CAMPANÁRIO."
+  },
+  "line": {
+   "en": "the owl lives upstairs",
+   "pt": "a coruja mora lá em cima"
+  },
+  "hint": {
+   "en": "behind the tree, a bit to the east",
+   "pt": "atrás da árvore, um pouco a leste"
+  }
+ },
+ {
+  "id": "hall",
+  "biome": "natal",
+  "x": -17,
+  "z": -359,
+  "r": 11,
+  "name": {
+   "en": "THE GREAT HALL.",
+   "pt": "O SALÃO."
+  },
+  "line": {
+   "en": "long tables, short speeches",
+   "pt": "mesas longas, discursos curtos"
+  },
+  "hint": {
+   "en": "behind the tree, a bit to the west",
+   "pt": "atrás da árvore, um pouco a oeste"
+  }
+ },
+ {
+  "id": "igloo",
+  "biome": "natal",
+  "x": -20,
+  "z": -280,
+  "r": 11,
+  "name": {
+   "en": "THE IGLOO.",
+   "pt": "O IGLU."
+  },
+  "line": {
+   "en": "warmer than it looks",
+   "pt": "mais quente do que parece"
+  },
+  "hint": {
+   "en": "next to the village entrance",
+   "pt": "do lado da entrada da vila"
+  }
+ },
+ {
+  "id": "coveredbridge",
+  "biome": "natal",
+  "x": -233,
+  "z": -276,
+  "r": 15,
+  "name": {
+   "en": "THE COVERED BRIDGE.",
+   "pt": "A PONTE COBERTA."
+  },
+  "line": {
+   "en": "the only road with a roof",
+   "pt": "a única estrada com telhado"
+  },
+  "hint": {
+   "en": "between the snow and the highlands",
+   "pt": "entre a neve e a serra"
+  }
+ },
+ {
+  "id": "northtunnel",
+  "biome": "natal",
+  "x": 0,
+  "z": -212,
+  "r": 15,
+  "name": {
+   "en": "THE NORTH TUNNEL.",
+   "pt": "O TÚNEL DO NORTE."
+  },
+  "line": {
+   "en": "night on one side, snow on the other",
+   "pt": "noite de um lado, neve do outro"
+  },
+  "hint": {
+   "en": "on the road to the snow",
+   "pt": "na estrada para a neve"
+  }
+ },
+ {
+  "id": "startline",
+  "biome": "praia",
+  "x": -60,
+  "z": 274,
+  "r": 11,
+  "name": {
+   "en": "THE STARTING LINE.",
+   "pt": "A LARGADA."
+  },
+  "line": {
+   "en": "twelve gates and back",
+   "pt": "doze portais e volta"
+  },
+  "hint": {
+   "en": "the arch on the beach road",
+   "pt": "o arco na avenida da praia"
+  }
+ },
+ {
+  "id": "pier",
+  "biome": "praia",
+  "x": 71,
+  "z": 396,
+  "r": 10,
+  "name": {
+   "en": "THE PIER.",
+   "pt": "O PÍER."
+  },
+  "line": {
+   "en": "the road ends, the sea does not",
+   "pt": "a estrada acaba, o mar não"
+  },
+  "hint": {
+   "en": "the longest way into the sea",
+   "pt": "o caminho mais comprido mar adentro"
+  }
+ },
+ {
+  "id": "arena",
+  "biome": "praia",
+  "x": 143,
+  "z": 325,
+  "r": 17,
+  "name": {
+   "en": "THE PLAYGROUND.",
+   "pt": "O PARQUINHO."
+  },
+  "line": {
+   "en": "ramps, tyres and dominoes",
+   "pt": "rampas, pneus e dominós"
+  },
+  "hint": {
+   "en": "east end of the sand",
+   "pt": "na ponta leste da areia"
+  }
+ },
+ {
+  "id": "pitch",
+  "biome": "praia",
+  "x": -39,
+  "z": 326,
+  "r": 14,
+  "name": {
+   "en": "THE BEACH PITCH.",
+   "pt": "O CAMPINHO."
+  },
+  "line": {
+   "en": "the goalkeeper went for a swim",
+   "pt": "o goleiro foi dar um mergulho"
+  },
+  "hint": {
+   "en": "two goals in the middle of the sand",
+   "pt": "dois gols no meio da areia"
+  }
+ },
+ {
+  "id": "stage",
+  "biome": "praia",
+  "x": -70,
+  "z": 298,
+  "r": 11,
+  "name": {
+   "en": "THE STAGE.",
+   "pt": "O PALCO."
+  },
+  "line": {
+   "en": "sound check since Tuesday",
+   "pt": "passando o som desde terça"
+  },
+  "hint": {
+   "en": "music on the west side of the boardwalk",
+   "pt": "tem música no lado oeste do calçadão"
+  }
+ },
+ {
+  "id": "rockarch",
+  "biome": "praia",
+  "x": -128,
+  "z": 269,
+  "r": 13,
+  "name": {
+   "en": "THE ROCK ARCH.",
+   "pt": "O ARCO DE PEDRA."
+  },
+  "line": {
+   "en": "nobody built it",
+   "pt": "ninguém construiu"
+  },
+  "hint": {
+   "en": "the road goes right through it",
+   "pt": "a estrada passa por dentro dele"
+  }
+ },
+ {
+  "id": "shipwreck",
+  "biome": "praia",
+  "x": -97,
+  "z": 335,
+  "r": 14,
+  "name": {
+   "en": "THE OLD SHIP.",
+   "pt": "O NAVIO VELHO."
+  },
+  "line": {
+   "en": "parked here a long time ago",
+   "pt": "estacionou aqui faz tempo"
+  },
+  "hint": {
+   "en": "wood bones on the western sand",
+   "pt": "costelas de madeira na areia do oeste"
+  }
+ },
+ {
+  "id": "lighthouse",
+  "biome": "praia",
+  "x": 240,
+  "z": 334,
+  "r": 15,
+  "name": {
+   "en": "THE LIGHTHOUSE.",
+   "pt": "O FAROL."
+  },
+  "line": {
+   "en": "stripes, stairs and a big lamp",
+   "pt": "listras, escada e uma lâmpada enorme"
+  },
+  "hint": {
+   "en": "a dirt road leaves the beach to the east",
+   "pt": "uma estrada de terra sai da praia para leste"
+  }
+ },
+ {
+  "id": "lookout",
+  "biome": "praia",
+  "x": 424,
+  "z": 4,
+  "r": 16,
+  "name": {
+   "en": "THE LOOKOUT.",
+   "pt": "O MIRANTE."
+  },
+  "line": {
+   "en": "telescopes with nobody in front",
+   "pt": "lunetas sem fila"
+  },
+  "hint": {
+   "en": "the end of the east road",
+   "pt": "o fim da estrada do leste"
+  }
+ },
+ {
+  "id": "southtunnel",
+  "biome": "praia",
+  "x": 0,
+  "z": 196,
+  "r": 15,
+  "name": {
+   "en": "THE SOUTH TUNNEL.",
+   "pt": "O TÚNEL DO SUL."
+  },
+  "line": {
+   "en": "in at night, out at noon",
+   "pt": "entra de noite, sai de dia"
+  },
+  "hint": {
+   "en": "on the road to the sea",
+   "pt": "na estrada para o mar"
+  }
+ },
+ {
+  "id": "stonebridge",
+  "biome": "praia",
+  "x": -207,
+  "z": 226,
+  "r": 14,
+  "name": {
+   "en": "THE STONE BRIDGE.",
+   "pt": "A PONTE DE PEDRA."
+  },
+  "line": {
+   "en": "the river ends right after it",
+   "pt": "o rio acaba logo depois"
+  },
+  "hint": {
+   "en": "where the river meets the ring road",
+   "pt": "onde o rio cruza a estrada do anel"
+  }
+ },
+ {
+  "id": "whale",
+  "biome": "praia",
+  "x": 300,
+  "z": 391,
+  "r": 92,
+  "seen": true,
+  "name": {
+   "en": "WHALE ROCK.",
+   "pt": "A PEDRA DA BALEIA."
+  },
+  "line": {
+   "en": "it has not moved in a while",
+   "pt": "não se mexe faz um tempo"
+  },
+  "hint": {
+   "en": "look at the sea from the lighthouse",
+   "pt": "olhe o mar lá do farol"
+  }
+ },
+ {
+  "id": "palmisland",
+  "biome": "praia",
+  "x": -104,
+  "z": 474,
+  "r": 150,
+  "seen": true,
+  "name": {
+   "en": "PALM ISLAND.",
+   "pt": "A ILHA DAS PALMEIRAS."
+  },
+  "line": {
+   "en": "close enough to look, too far to park",
+   "pt": "perto para olhar, longe para estacionar"
+  },
+  "hint": {
+   "en": "look at the sea from the western sand",
+   "pt": "olhe o mar da areia do oeste"
+  }
+ },
+ {
+  "id": "longhouse",
+  "biome": "serra",
+  "x": -343,
+  "z": 3,
+  "r": 12,
+  "name": {
+   "en": "THE LONGHOUSE.",
+   "pt": "A CASA LONGA."
+  },
+  "line": {
+   "en": "the biggest door in the highlands",
+   "pt": "a maior porta da serra"
+  },
+  "hint": {
+   "en": "west side of the timber village",
+   "pt": "lado oeste da vila de madeira"
+  }
+ },
+ {
+  "id": "mill",
+  "biome": "serra",
+  "x": -346,
+  "z": -44,
+  "r": 12,
+  "name": {
+   "en": "THE HILL MILL.",
+   "pt": "O MOINHO DA SERRA."
+  },
+  "line": {
+   "en": "flour on the floor since forever",
+   "pt": "farinha no chão desde sempre"
+  },
+  "hint": {
+   "en": "up the first bend of the summit trail",
+   "pt": "na primeira curva da trilha do topo"
+  }
+ },
+ {
+  "id": "sawmill",
+  "biome": "serra",
+  "x": -242,
+  "z": -11,
+  "r": 12,
+  "name": {
+   "en": "THE SAWMILL.",
+   "pt": "A SERRARIA."
+  },
+  "line": {
+   "en": "the river does all the work",
+   "pt": "o rio faz todo o trabalho"
+  },
+  "hint": {
+   "en": "by the river, next to the west bridge",
+   "pt": "na beira do rio, do lado da ponte do oeste"
+  }
+ },
+ {
+  "id": "capybaras",
+  "biome": "serra",
+  "x": -272,
+  "z": -17,
+  "r": 10,
+  "name": {
+   "en": "THE CAPYBARA SPA.",
+   "pt": "O SPA DAS CAPIVARAS."
+  },
+  "line": {
+   "en": "members only",
+   "pt": "só para sócias"
+  },
+  "hint": {
+   "en": "there is a sign about who may enter",
+   "pt": "tem uma placa dizendo quem pode entrar"
+  }
+ },
+ {
+  "id": "cave",
+  "biome": "serra",
+  "x": -357,
+  "z": -21,
+  "r": 9,
+  "name": {
+   "en": "THE CAVE.",
+   "pt": "A CAVERNA."
+  },
+  "line": {
+   "en": "something shines at the back",
+   "pt": "tem algo brilhando lá no fundo"
+  },
+  "hint": {
+   "en": "a dark hole behind the longhouse",
+   "pt": "um buraco escuro atrás da casa longa"
+  }
+ },
+ {
+  "id": "treehouses",
+  "biome": "serra",
+  "x": -281,
+  "z": -52,
+  "r": 12,
+  "name": {
+   "en": "THE TREE HOUSES.",
+   "pt": "AS CASAS NA ÁRVORE."
+  },
+  "line": {
+   "en": "the lift is a basket",
+   "pt": "o elevador é um cesto"
+  },
+  "hint": {
+   "en": "look up, north of the village",
+   "pt": "olhe para cima, ao norte da vila"
+  }
+ },
+ {
+  "id": "camp",
+  "biome": "serra",
+  "x": -301,
+  "z": 65,
+  "r": 13,
+  "name": {
+   "en": "THE CAMP.",
+   "pt": "O ACAMPAMENTO."
+  },
+  "line": {
+   "en": "the marshmallow burned",
+   "pt": "o marshmallow queimou"
+  },
+  "hint": {
+   "en": "smoke south of the village",
+   "pt": "tem fumaça ao sul da vila"
+  }
+ },
+ {
+  "id": "waterfall",
+  "biome": "serra",
+  "x": -301,
+  "z": -176,
+  "r": 15,
+  "name": {
+   "en": "THE WATERFALL.",
+   "pt": "A CACHOEIRA."
+  },
+  "line": {
+   "en": "you hear it before you see it",
+   "pt": "você ouve antes de ver"
+  },
+  "hint": {
+   "en": "north of the village, off the ring road",
+   "pt": "ao norte da vila, saindo da estrada do anel"
+  }
+ },
+ {
+  "id": "halfway",
+  "biome": "serra",
+  "x": -386,
+  "z": -76,
+  "r": 11,
+  "name": {
+   "en": "HALFWAY UP.",
+   "pt": "O MEIO DO CAMINHO."
+  },
+  "line": {
+   "en": "good place to regret it",
+   "pt": "bom lugar para se arrepender"
+  },
+  "hint": {
+   "en": "keep climbing the trail",
+   "pt": "continue subindo a trilha"
+  }
+ },
+ {
+  "id": "summit",
+  "biome": "serra",
+  "x": -455,
+  "z": -108,
+  "r": 14,
+  "name": {
+   "en": "THE SUMMIT.",
+   "pt": "O TOPO."
+  },
+  "line": {
+   "en": "nowhere left to climb",
+   "pt": "não tem mais para onde subir"
+  },
+  "hint": {
+   "en": "the end of the career trail",
+   "pt": "o fim da trilha da carreira"
+  }
+ },
+ {
+  "id": "westbridge",
+  "biome": "serra",
+  "x": -222,
+  "z": 0,
+  "r": 10,
+  "name": {
+   "en": "THE WEST BRIDGE.",
+   "pt": "A PONTE DO OESTE."
+  },
+  "line": {
+   "en": "the river passes under your feet",
+   "pt": "o rio passa debaixo dos seus pés"
+  },
+  "hint": {
+   "en": "on the road to the highlands",
+   "pt": "na estrada para a serra"
+  }
+ }
+]
