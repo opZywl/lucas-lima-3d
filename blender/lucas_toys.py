@@ -1,5 +1,4 @@
 from lucas_boards import *
-from lucas_capy import capy_protos
 
 SCALE = ('C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5')
 
@@ -433,9 +432,8 @@ def spring(hub):
     s.point('sound', (0, 1.2, 0), kind='river', radius=10)
     for a in (0.0, 2.1, 4.2):
         s.lamp((math.sin(a) * 3.0, 2.0, math.cos(a) * 3.0), 520)
-    for name, (px, py, pz), yaw, k in (('capivara_deitada', (-1.2, 0.2, 0.9), 0.7, 1.1), ('capivara_deitada', (1.6, 0.16, -1.2), 2.4, 0.95), ('capivara', (-6.8, 0, 2.6), 2.2, 1.0)):
-        wx, wy, wz = s.to(px, py, pz)
-        hub.place(name, (wx, wy, wz), s.yaw + yaw + math.pi, k)
+    for px, pz, yaw, pose in ((-1.3, 1.0, 0.7, 'rest'), (1.7, -1.3, 2.4, 'rest'), (-7.0, 2.7, 2.2, 'stand')):
+        s.point('animal', (px, 0, pz), yaw, kind='capybara', pose=pose, radius=0.4 if pose == 'rest' else 1.6, crown=pose == 'rest')
     s.done()
 
 
@@ -468,7 +466,6 @@ def flying(hub):
 
 
 def toys(hub):
-    capy_protos(hub)
     flat_ = Clay(50)
     xylophone(hub, flat_)
     piano(hub, flat_)

@@ -15,6 +15,7 @@ import { uTime } from '../core/uniforms'
 import { Game } from '../game/game'
 import { Happenings } from '../happenings/happenings'
 import type { Input } from '../input/input'
+import { Life } from '../life/life'
 import { People } from '../people/people'
 import type { PeoplePlan, PoseId } from '../people/types'
 import { Vehicle, type Spot } from '../physics/vehicle'
@@ -84,6 +85,7 @@ export class World {
   readonly game: Game
   readonly audio: GameAudio
   people: People | null = null
+  life: Life | null = null
   plants: Vegetation | null = null
   grass: Grass | null = null
   content: Content | null = null
@@ -221,6 +223,15 @@ export class World {
     this.people = people
   }
 
+  async #wake() {
+    const { engine, regions, parts } = this
+    const life = await Life.create({ ctx: engine.ctx, engine })
+    life.company = () => this.people?.bodies() ?? []
+    this.life = life
+    parts.push(life)
+    await regions.invite((biome) => life.add(biome))
+  }
+
   async #furnish() {
     const { engine, physics, regions, ui } = this
     const { ctx } = engine
@@ -275,6 +286,7 @@ export class World {
       { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
       { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
+      { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
       { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
       { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
       { label: { en: 'painting the sky', pt: 'pintando o céu' }, weight: 2, run: () => this.#skies(this.#first) },
