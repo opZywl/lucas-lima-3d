@@ -338,7 +338,7 @@ def camp(b):
     line = [(x, drop(x, z) + 4.2, z) for x, z in high[:-1]]
     lights(b, c, line + [line[0]], 0.7)
     b.place('lenha', (-292.2, drop(-292.2, 80.6), 80.6), 2.5)
-    b.prop('canoe', (-312.2, drop(-312.2, 76.0) + 0.42, 76.0), 0.15, 1.0, dynamic=False)
+    b.place('canoa', (-312.2, drop(-312.2, 76.0) + 0.42, 76.0), 0.15)
     with c.at((-312.2, drop(-312.2, 76.0), 76.0), yaw=0.15):
         for z in (-1.3, 1.3):
             c.beam((-0.65, 0.36, z), (0.65, 0.36, z), 0.14, 0.12, TIMBER, 0.02)
@@ -347,8 +347,8 @@ def camp(b):
                 c.beam((s * 0.7, -0.1, z + 0.2), (s * 0.45, 0.42, z), 0.09, 0.09, TIMBER, 0.0, up=(0, 0, 1))
     b.collider('box', (-312.2, drop(-312.2, 76) + 0.5, 76.0), half=(0.55, 0.5, 2.3), yaw=0.15, surface='wood')
     for x, z, a in ((-294.6, 55.9, 0.4), (-287.0, 63.6, 2.0), (-300.9, 77.4, 4.0)):
-        b.prop('backpack', (x, drop(x, z), z), a, 0.75, dynamic=True)
-    b.prop('axe_stump', (-290.2, drop(-290.2, 82.2), 82.2), 0.6, 1.0, dynamic=False)
+        b.loose('mochila', (x, drop(x, z), z), a, 0.85)
+    b.place('toco_machado', (-290.2, drop(-290.2, 82.2), 82.2), 0.6)
     for x, z in ((-303.2, 61.2), (-302.4, 60.6)):
         b.loose('caixote', (x, drop(x, z), z), 0.5)
     b.loose('barril', (-306.8, drop(-306.8, 52.6), 52.6), 0.5)
@@ -369,6 +369,7 @@ def camp(b):
 
 def sample(b):
     protos(b)
+    gear_protos(b)
     trail_protos(b)
     village_protos(b)
     camp(b)

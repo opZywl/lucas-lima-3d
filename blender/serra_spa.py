@@ -34,8 +34,11 @@ def stone_lamp(c, at, yaw=0.0, k=1.0):
 def pool(b, c):
     cx, cz = SPA
     n = 40
-    ring = [(cx + math.cos(-TAU * i / n) * (shore(-TAU * i / n) + 0.15), WATER, cz + math.sin(-TAU * i / n) * (shore(-TAU * i / n) + 0.15)) for i in range(n)]
-    c.raw(ring, [tuple(range(n))], 'glass_dark')
+    def ripple(k, lift=0.0):
+        return [(cx + math.cos(-TAU * i / n) * (shore(-TAU * i / n) + 0.15) * k, WATER + lift, cz + math.sin(-TAU * i / n) * (shore(-TAU * i / n) + 0.15) * k) for i in range(n)]
+    c.rings([ripple(k) for k in (1.0, 0.72, 0.44, 0.16, 0.004)], 'planks_blue', caps=(False, False), faces_per_side=[list(range(n))])
+    for x, z, r in ((-1.7, 1.2, 0.62), (0.9, -1.9, 0.5), (1.9, 1.5, 0.74), (-2.4, -1.3, 0.46), (3.4, 0.0, 0.8)):
+        c.tube([(cx + x + math.cos(TAU * i / 14) * r, WATER + 0.02, cz + z + math.sin(TAU * i / 14) * r * 0.86) for i in range(14)], 0.035, 'cloth_white', 4, closed=True)
     rnd = random.Random(5)
     a = 0.0
     while a < TAU:

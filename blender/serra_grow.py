@@ -61,33 +61,6 @@ def patch_of(b, c, x, z, kind='red', size=1.0, seed=0, solid=True):
         b.collider('cylinder', (x, b.drop(x, z) + 1.1 * size, z), radius=0.42 * size, height=2.4 * size, surface='wood')
 
 
-def fallen(c, a, e, r=0.6, seed=0, moss=True, stubs=4):
-    rnd = random.Random(seed)
-    a, e = np.asarray(a, float), np.asarray(e, float)
-    n = 8
-    path = [a + (e - a) * i / (n - 1) + np.array([0, 0.12 * math.sin(i * 1.9 + seed), 0]) for i in range(n)]
-    radii = [r * lerp(1.12, 0.78, i / (n - 1)) for i in range(n)]
-    d = unit(e - a)
-    s, u, f = frame_of(d, (0, 1, 0))
-    rings = []
-    for i, (p, q) in enumerate(zip(path, radii)):
-        rings.append([p + (s * math.cos(-TAU * j / 12) + u * math.sin(-TAU * j / 12)) * q * (1 + 0.06 * math.sin(3 * TAU * j / 12 + i * 0.4 + seed)) for j in range(12)])
-    c.rings(rings, 'bark', caps=(True, True), cap_m='wood_plain', faces_per_side=[list(range(12))])
-    for i in range(stubs):
-        t = rnd.uniform(0.15, 0.9)
-        p = a + (e - a) * t
-        k = rnd.uniform(-1.2, 1.2)
-        w = unit(u * math.cos(k) + s * math.sin(k) + d * 0.5)
-        c.log(p + w * r * 0.6, p + w * (r + rnd.uniform(0.4, 1.1)), 0.13, 0.07, 'bark', 7, lip=0.0)
-    if moss:
-        rows = []
-        for i in range(n):
-            p, q = path[i], radii[i] + 0.035
-            wide = 0.95 + 0.35 * math.sin(i * 1.7 + seed)
-            rows.append([p + (s * math.sin(k) + u * math.cos(k)) * q for k in np.linspace(-wide, wide, 6)])
-        c.sheet(rows, 'turf', scale=0.6)
-
-
 def trunk_proto(b):
     c = Clay('tora', 233)
     r, half = 0.31, 1.75

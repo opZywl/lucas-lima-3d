@@ -1,5 +1,6 @@
 from natal_scenes import *
 from natal_hall import brazier
+from natal_toys import GIFTS
 
 
 def ring_path(r, n, start=0.0):
@@ -60,16 +61,15 @@ def scatter(v, room):
     for q, (p, w) in enumerate(zip(lane, t)):
         side = 1 if q % 2 else -1
         x, z = p + np.array((-w[1], w[0])) * side * 5.35
-        v.prop('candy_cane', (x, v.terrain.height(x, z) + 0.25, z), math.atan2(w[0], w[1]) + (math.pi if side > 0 else 0), 1.15, dynamic=True)
-    kinds = ('gift_a', 'gift_b', 'gift_c', 'gift_d', 'gift_e', 'gift_f')
+        v.loose('bengala', (x, v.terrain.height(x, z) + 0.04, z), math.atan2(w[0], w[1]) + (math.pi if side > 0 else 0), 1.05)
     made = 0
     for q in range(400):
         a, r = rng.uniform(0, 360), rng.uniform(8.9, 10.2)
         x, z = polar(a, r)
-        if room.gap(x, z, False) < 0.5 or min(math.hypot(x - g[0], z - g[1]) for g in plan.PRESENTS) < 3.0:
+        if room.gap(x, z, False) < 0.62 or min(math.hypot(x - g[0], z - g[1]) for g in plan.PRESENTS) < 3.0:
             continue
-        v.prop(kinds[made % 6], (x, LEVEL + 0.1, z), rng.uniform(0, TAU), 1.0, dynamic=True)
-        room.take(x, z, 0.5)
+        v.loose(GIFTS[made % 6], (x, LEVEL + 0.1, z), rng.uniform(0, TAU))
+        room.take(x, z, 0.62)
         made += 1
         if made >= 10:
             break
@@ -77,9 +77,9 @@ def scatter(v, room):
     for sx in (-1, 1):
         x = plan.HALL['at'][0] + math.cos(yaw) * sx * 5.6 + math.sin(yaw) * 2.6
         z = plan.HALL['at'][1] - math.sin(yaw) * sx * 5.6 + math.cos(yaw) * 2.6
-        v.prop('nutcracker', (x, LEVEL + 0.06, z), yaw + math.pi, 1.0, dynamic=True)
-    for x, z, name, k in ((-2.6, -304.6, 'bauble_a', 1.1), (4.6, -304.4, 'bauble_b', 1.0), (19.8, -311.0, 'bauble_c', 1.1), (-18.6, -311.6, 'bauble_b', 1.0), (12.6, -354.6, 'bauble_a', 1.0), (-11.6, -274.8, 'sled', 1.0), (-22.6, -281.0, 'sled', 1.0), (28.2, -353.4, 'sled', 1.0)):
-        v.prop(name, (x, v.terrain.height(x, z) + 0.08, z), rng.uniform(0, TAU), k, dynamic=True)
+        v.loose('quebra_nozes', (x, LEVEL + 0.06, z), yaw)
+    for x, z, name, k in ((-2.6, -304.6, 'bola_a', 1.0), (4.6, -304.4, 'bola_b', 0.9), (19.8, -311.0, 'bola_c', 1.0), (-18.6, -311.6, 'bola_b', 0.95), (12.6, -354.6, 'bola_a', 0.9), (-11.6, -274.8, 'treno', 1.0), (-22.6, -281.0, 'treno', 1.0), (28.2, -353.4, 'treno', 1.0)):
+        v.loose(name, (x, v.terrain.height(x, z) + 0.08, z), rng.uniform(0, TAU), k)
     for name, long, k in (('barril', 25.6, 0.85), ('caixote', 26.0, 0.9)):
         px, pz = polar(-54.3 if name == 'barril' else 54.4, long + 1.2)
         v.loose(name, (px, LEVEL + 0.06, pz), rng.uniform(0, TAU), k)

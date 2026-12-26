@@ -145,9 +145,13 @@ def mud(b):
     fallen(c, a, e, 0.45, 9, True, 4)
     b.clay(c)
     start_gate(b, track)
-    for s, u, name in ((77.0, 4.1, 'tyre_stack'), (79.0, 4.2, 'tyre_stack'), (91.8, -3.6, 'tyre_stack'), (93.6, -3.8, 'old_tyre'), (47.0, 3.4, 'old_tyre'), (114.0, 3.5, 'tyre_stack')):
-        p = track.at(s, u, 0.02)
-        b.prop(name, p, c.rng.uniform(0, 6))
+    for s, u, name in ((77.0, 4.1, 'pneus'), (79.0, 4.2, 'pneus'), (91.8, -3.6, 'pneus'), (93.6, -3.8, 'pneu'), (47.0, 3.4, 'pneu'), (114.0, 3.5, 'pneus')):
+        def lean(k):
+            x, z = track.xz(s, k)
+            return max(b.drop(x + i, z + j) for i in (-0.4, 0, 0.4) for j in (-0.4, 0, 0.4)) - min(b.drop(x + i, z + j) for i in (-0.4, 0, 0.4) for j in (-0.4, 0, 0.4))
+        u = min((u * k for k in (0.86, 0.94, 1.0, 1.1, 1.22, 1.34)), key=lean)
+        x, z = track.xz(s, u)
+        b.loose(name, (x, b.drop(x, z) + 0.02 + lean(u) * 0.2, z), c.rng.uniform(0, 6))
     rnd = random.Random(8)
     for i in range(46):
         s = 14 + 136 * i / 46 + rnd.uniform(-1, 1)

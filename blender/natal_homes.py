@@ -56,7 +56,7 @@ def yard(s, w, d, rng):
     other = -side
     s.place('pa', (other * (w / 2 - 0.35), 0.25, 0.32), rng.uniform(-0.2, 0.2), 1.0)
     if rng.random() < 0.6:
-        s.v.prop('sled', s.to(other * (w / 2 + 0.55), 0.05, 0.4), s.yaw + rng.uniform(-0.5, 0.5), 1.1, True)
+        s.v.loose('treno', s.to(other * (w / 2 + 0.7), 0.05, 0.4), s.yaw + rng.uniform(-0.5, 0.5), 1.0)
     for q in range(rng.randint(1, 2)):
         s.loose('barril', (side * (w / 2 - 0.1 + q * 0.95), 0.0, 1.15 + 0.25 * q), rng.uniform(0, 6), rng.uniform(0.85, 1.05))
 

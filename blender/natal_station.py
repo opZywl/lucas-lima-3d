@@ -181,10 +181,10 @@ def station(v):
         s.text('NATAL', (sx * 9.9, y + 1.81, back + 1.13), yaw=math.pi, size=0.5, color='#ffffff', width=1.9)
     for x in (-7.6, -4.4, 4.4, 7.6):
         s.place('banco', (x, y, mid + 2.2), math.pi)
-    v.prop('wooden_crate_02', s.to(-5.8, y, mid - 0.4), s.yaw + 0.3, 1.0, True)
-    v.prop('wooden_crate_01', s.to(-5.7, y + 0.464, mid - 0.4), s.yaw - 0.2, 1.0, True)
-    v.prop('gift_a', s.to(5.9, y, mid - 0.9), s.yaw + 0.4, 1.2, True)
-    v.prop('gift_c', s.to(6.6, y, mid - 0.6), s.yaw - 0.4, 1.2, True)
+    v.loose('caixote', s.to(-5.8, y, mid - 0.4), s.yaw + 0.3)
+    v.loose('caixote', s.to(-5.7, y + 0.79, mid - 0.4), s.yaw - 0.2, 0.8)
+    v.loose('presente_a', s.to(5.8, y, mid - 0.9), s.yaw + 0.4)
+    v.loose('presente_c', s.to(6.9, y, mid - 0.6), s.yaw - 0.4)
     s.loose('caixote', (9.0, y, mid + 1.6), 0.3)
     s.loose('barril', (-9.2, y, mid + 1.7), 0.0)
     for at, yaw, pose, seat in (((-2.2, y, back + 1.3), math.pi, 'wave', None), ((-1.3, y, back + 1.4), math.pi - 0.3, 'phone', None), ((3.1, y, back + 1.5), 2.6, 'talk', None), ((3.9, y, back + 1.9), -0.6, 'listen', None), ((-7.9, y, mid + 2.05), math.pi, 'sit', 0.48), ((4.2, y, mid + 2.05), math.pi, 'sit', 0.48), ((8.2, y, back + 1.4), math.pi - 0.2, 'photo', None), ((0.5, y, mid), 0.2, 'idle', None)):

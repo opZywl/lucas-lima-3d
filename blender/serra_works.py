@@ -1,4 +1,4 @@
-from serra_props import *
+from serra_gear import *
 
 
 def ring_stones(c, radius, y0, y1, size=(0.6, 0.34), seed=0, taper=0.0, m=(ROCK, WARM), bulge=0.08, center=(0, 0, 0), sweep=TAU, start=0.0, inner=False):

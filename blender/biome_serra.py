@@ -44,6 +44,7 @@ def report(b):
 def assemble(only=(), lean=False):
     b = Serra(lean)
     protos(b)
+    gear_protos(b)
     if 'trilha' not in (only or PARTS):
         trail_protos(b)
     if 'vila' not in (only or PARTS):

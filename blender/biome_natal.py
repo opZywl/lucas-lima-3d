@@ -9,13 +9,14 @@ from natal_tower import *
 from natal_train import *
 from natal_station import *
 from natal_people import *
+from natal_toys import *
 
 QUICK = 'rapido' in args()
 
 
 def build():
     v = Village('natal', (0, -330), half=128, chunk=64, lit=True)
-    for make in (small_protos, post_protos, lamp_protos, crown, hands, tree_protos, bench_proto, mast_proto, pin_protos, gate_proto):
+    for make in (small_protos, post_protos, lamp_protos, crown, hands, tree_protos, bench_proto, mast_proto, pin_protos, gate_proto, toy_protos):
         make(v)
     tree(v)
     gifts(v)

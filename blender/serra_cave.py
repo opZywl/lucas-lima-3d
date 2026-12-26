@@ -137,6 +137,7 @@ def cave(b):
         dx, _, dz = turned(yaw, x, 0, z)
         b.plant(kind, cx + dx, cz + dz, scale=scale)
     b.clearing(cx, cz, 6)
+    b.data.setdefault('mown', []).append([round(cx - 3.4, 2), cz, 2.3, 4.3, 1.5708])
     b.clearing(cx + 7, cz, 5)
 
 

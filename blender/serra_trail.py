@@ -243,7 +243,19 @@ def trail(b):
     pole(c, t.at(s - 4.6, -3.9, -0.3), 5.1, t.yaw(s) + 0.0, 1.1)
     b.place('fogareu', (cx + turned(yaw, 2.6, 0, 3.6)[0], y, cz + turned(yaw, 2.6, 0, 3.6)[2]), 0.3)
     b.point('fire', (cx + turned(yaw, 2.6, 0, 3.6)[0], y + 1.42, cz + turned(yaw, 2.6, 0, 3.6)[2]), size=0.55)
-    b.prop('dead_tree_trunk_02', tuple(t.at(118, -7.5, -0.1)), 0.7, 1.5, dynamic=False)
+    x, z = t.xz(118, -7.5)
+    along = lambda turn: [(x + k * math.cos(turn), z - k * math.sin(turn)) for k in (-3.0, -1.0, 1.0, 3.0)]
+
+    def tilt(turn):
+        lies = [b.drop(*p) for p in along(turn)]
+        return abs(lies[0] - lies[3]) + 2 * max(abs(lies[1] - (2 * lies[0] + lies[3]) / 3), abs(lies[2] - (lies[0] + 2 * lies[3]) / 3))
+    turn = min((i * math.pi / 18 for i in range(18)), key=tilt)
+    ends = along(turn)
+    lies = [b.drop(*p) for p in ends]
+    fallen(c, (ends[0][0], lies[0] + 0.42, ends[0][1]), (ends[3][0], lies[3] + 0.36, ends[3][1]), 0.52, 6, True, 4)
+    for q in range(3):
+        px, pz = (ends[q][0] + ends[q + 1][0]) / 2, (ends[q][1] + ends[q + 1][1]) / 2
+        b.collider('box', (px, (lies[0] * (2.5 - q) + lies[3] * (q + 0.5)) / 3 + 0.4, pz), half=(1.0, 0.5, 0.46), yaw=turn, surface='wood')
 
     s = 200.5
     yaw = t.yaw(s)

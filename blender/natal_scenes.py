@@ -1,4 +1,5 @@
 from natal_square import *
+from natal_toys import snowman
 
 ICE_BLUE = '#8fd0ff'
 
@@ -334,11 +335,7 @@ def well(v):
 
 def snowmen(v):
     for x, z, tx, tz in ((49.5, -312.2, 40, -326), (16.8, -281.4, 7, -283), (-37.6, -303.6, -30, -312), (-5.2, -279.4, 6, -281)):
-        yaw = facing(x, z, tx, tz) + math.pi
-        y = v.terrain.height(x, z)
-        v.prop('snowman_base', (x, y - 0.04, z), yaw, dynamic=True)
-        v.prop('snowman_torso', (x, y + 0.84, z), yaw, dynamic=True)
-        v.prop('snowman_head', (x, y + 1.56, z), yaw, dynamic=True)
+        snowman(v, x, z, facing(x, z, tx, tz))
     s = Site(v, 'familia', (49.5, -312.2), facing(49.5, -312.2, 40, -326), 1501)
     s.spot((1.5, 0, 0.9), -1.9, 'clap')
     s.spot((-1.4, 0, 0.8), 1.9, 'talk')
