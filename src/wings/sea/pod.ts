@@ -9,7 +9,9 @@ export type Level = (x: number, z: number) => number
 const HALF = 1.3
 const SPEED = 5.4
 const FALL = 9.2
-const ROOM = 13
+const ROOM = 12
+const BERTH = 9
+const AHEAD = [0.6, 1.4, 2.2, 3]
 
 const Mode = { Swim: 0, Dive: 1, Rise: 2, Air: 3, Sink: 4 } as const
 
@@ -56,6 +58,7 @@ class Dolphin {
   nose = -1
   tail = -1
   blown = false
+  berth = 0
 
   constructor(body: Swimmer, { side, back, size }: (typeof SEATS)[number], seed: number) {
     this.body = body
@@ -139,7 +142,7 @@ export class Pod {
     const { size } = body
     const half = HALF * size
     const goal = this.along - one.back + Math.sin(time * 0.23 + one.seed * 9) * 1.5
-    const aside = one.side + Math.sin(time * 0.17 + one.seed * 23) * 0.9
+    const aside = one.side + one.berth + Math.sin(time * 0.17 + one.seed * 23) * 0.9
     const wet = one.mode !== Mode.Air
     const hurry = one.mode === Mode.Dive || one.mode === Mode.Rise ? 2.5 : 0
     if (wet) one.v += (SPEED + hurry + clamp((goal - one.along) * 0.42, -2, 3.4) - one.v) * damp(1.7, dt)
@@ -150,6 +153,7 @@ export class Pod {
     this.route.at(one.along + 2, next)
     const tx = (next[0] - spot[0]) / 2
     const tz = (next[2] - spot[2]) / 2
+    one.berth += (this.#berth(one, tx, tz) - one.berth) * damp(1.6, dt)
     const x = spot[0] - tz * one.off
     const z = spot[2] + tx * one.off
     const level = this.#level(x, z)
@@ -231,10 +235,21 @@ export class Pod {
   }
 
   #crowded(one: Dolphin) {
-    const { car, camera } = this.#ctx
-    this.route.at(one.along + one.v * 1.6, next)
-    const near = (x: number, z: number) => Math.hypot(next[0] - x, next[2] - z) < ROOM
-    return near(car.position.x, car.position.z) || near(camera.position.x, camera.position.z)
+    const { position, velocity } = this.#ctx.car
+    return AHEAD.some((t) => {
+      this.route.at(one.along + one.v * t, next)
+      return Math.hypot(next[0] - position.x - velocity.x * t, next[2] - position.z - velocity.z * t) < ROOM
+    })
+  }
+
+  #berth(one: Dolphin, tx: number, tz: number) {
+    const { position, velocity } = this.#ctx.car
+    const dx = position.x + velocity.x * 0.8 - spot[0]
+    const dz = position.z + velocity.z * 0.8 - spot[2]
+    if (Math.abs(dx * tx + dz * tz) > ROOM * 1.6) return 0
+    const path = dz * tx - dx * tz
+    if (Math.abs(one.off - path) > BERTH) return one.berth
+    return path + (one.off < path ? -BERTH : BERTH) - one.side
   }
 
   #swim(one: Dolphin, dt: number) {
