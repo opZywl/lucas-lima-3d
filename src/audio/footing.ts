@@ -5,7 +5,7 @@ import { clamp } from './synth/parts.ts'
 
 const FASTEST = 46
 
-export type Ride = Pick<CarState, 'speed' | 'throttle' | 'submerged' | 'wheels'>
+export type Ride = Pick<CarState, 'speed' | 'throttle' | 'submerged' | 'afloat' | 'wheels'>
 
 export class Footing {
   feel = bare()
@@ -18,7 +18,8 @@ export class Footing {
 
   read(car: Ride, climate: Climate) {
     const { feel } = this
-    const dry = 1 - clamp(car.submerged)
+    const sailing = car.afloat === true
+    const dry = sailing ? 1 : 1 - clamp(car.submerged)
     let hiss = 0
     let tone = 0
     let spray = 0
@@ -39,8 +40,9 @@ export class Footing {
     let touching = 0
     for (let i = 0; i < car.wheels.length; i++) {
       const wheel = car.wheels[i]
-      if (!wheel.contact) continue
-      const own = SURFACE_FEEL[wheel.surface]
+      if (!wheel.contact && !sailing) continue
+      const surface = sailing ? 'water' : wheel.surface
+      const own = SURFACE_FEEL[surface]
       touching++
       hiss += own.hiss
       tone += own.tone * own.hiss
@@ -56,9 +58,9 @@ export class Footing {
       squeak += own.squeak
       slosh += own.slosh
       wash += own.wash
-      paved += PAVED[wheel.surface]
-      const hard = wheel.slip * SQUEAL[wheel.surface]
-      const loose = wheel.slip * SCRAPE[wheel.surface]
+      paved += PAVED[surface]
+      const hard = wheel.slip * SQUEAL[surface]
+      const loose = wheel.slip * SCRAPE[surface]
       squeal = Math.max(squeal, hard) + hard * 0.12
       scrape = Math.max(scrape, loose) + loose * 0.12
     }

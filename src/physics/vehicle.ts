@@ -2,6 +2,7 @@ import type { RigidBody } from '@dimforge/rapier3d-compat'
 import { tempo } from '../core/tempo.ts'
 import type { CarState, GameEvents } from '../types.ts'
 import { BodyState } from './body.ts'
+import { Boat, type Helm } from './boat.ts'
 import { GRAVITY, HALF, MASS, MIDDLE, RADIUS, SEATS } from './car.ts'
 import { createChassis } from './chassis.ts'
 import { Damage } from './damage.ts'
@@ -102,6 +103,7 @@ const WRECK_DRIFT = 1.4
 const SLOW_FROM = 3.6
 const PADDLE = 22000
 const PADDLE_PACE = 4.2
+const CUSHION = 0.35
 const LEAP_WET = 5
 const SCRUB = 26
 const ABYSS = -200
@@ -163,8 +165,10 @@ export class Vehicle implements PhysicsPart {
   #stunts = new Stunts()
   #escape = new Escape()
   #legs = new Legs()
+  #boat: Boat
   #detach: () => void
   #deaf: () => void
+  #hands: Helm = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: false }
   #pedals: Pedals = { pull: 0, brake: 0, hard: false, slide: 0, free: 0, grip: 1 }
   #before = new Float64Array(SEEN)
   #after = new Float64Array(SEEN)
@@ -236,6 +240,7 @@ export class Vehicle implements PhysicsPart {
     this.#colliders = colliders
     this.#shells = colliders.map((handle) => physics.world.colliders.get(handle)!.collisionGroups())
     this.#low = low
+    this.#boat = new Boat(physics, body)
     this.#dress()
     this.#crash = { force: 0, speed: 0, position: state.position.clone() }
     this.#wreckage = { position: state.position.clone() }
@@ -310,6 +315,7 @@ export class Vehicle implements PhysicsPart {
     this.physics.attend()
     for (const wheel of this.wheels) wheel.reset(pace / RADIUS)
     this.#legs.rest()
+    this.#boat.reset()
     this.#braced = 0
     this.drivetrain.reset(speed)
     this.#squash.reset()
@@ -417,9 +423,16 @@ export class Vehicle implements PhysicsPart {
     let grip = 0
     let firm = 0
     this.#steer(dt, pace)
-    this.#legs.step(physics, own, along, real, flat && this.#air < 0.1 && this.#wreck <= 0, body.handle)
+    const boat = this.#boat
+    const afloat = this.#wreck <= 0 && boat.sense(own, real, this.#air, wheels.filter(({ contact }) => contact).length)
+    this.#legs.step(physics, own, along, real, !afloat && flat && this.#air < 0.1 && this.#wreck <= 0, body.handle)
     for (const wheel of wheels) {
       wheel.stretch = this.#legs.reach
+      if (afloat) {
+        wheel.contact = false
+        wheel.load = 0
+        continue
+      }
       wheel.probe(physics, own, body.handle)
       if (!wheel.contact) continue
       grounded++
@@ -460,7 +473,8 @@ export class Vehicle implements PhysicsPart {
 
     this.#touching = Math.max(0, this.#touching - real)
     this.#loose = Math.max(0, this.#loose - real)
-    if (grounded || this.#touching > 0) {
+    const swimming = boat.ring > 0.4 && boat.share > 0.03
+    if (grounded || this.#touching > 0 || swimming) {
       if (this.#air > 0 && grounded) this.#landing(own)
       if (this.#air > 0.05) {
         this.#sailing = false
@@ -474,12 +488,15 @@ export class Vehicle implements PhysicsPart {
       this.#fall = Math.min(this.#fall, v.y)
       this.#fly(own, dt)
     }
+    if (boat.ring > 0) boat.step(own, this.#helm(), dt, this.#leaping, this.#touching > 0)
     this.#swim(own, dt, grounded, along)
     if (this.#wreck > 0) this.#stunts.reset()
-    else this.#stunts.step(own, grounded, dt)
+    else this.#stunts.step(own, swimming ? 4 : grounded, dt)
     this.#mercy = Math.max(0, this.#mercy - real)
-    this.#right(own, real)
-    this.#free(own, real, grounded, pace * PACE)
+    if (!swimming) {
+      this.#right(own, real)
+      this.#free(own, real, grounded, pace * PACE)
+    }
     spin.x -= spin.x * 0.1 * dt
     spin.y -= spin.y * 0.1 * dt
     spin.z -= spin.z * 0.1 * dt
@@ -518,6 +535,7 @@ export class Vehicle implements PhysicsPart {
     state.airborne = this.#air > 0.07 && this.#wet < 0.1 && this.#wreck <= 0
     state.boost = this.boosting
     state.submerged = this.#wet
+    state.afloat = this.#boat.afloat
     state.damage = this.#damage.value
     state.wrecked = this.#wreck > 0
     state.squash = this.#squash.shape
@@ -553,7 +571,7 @@ export class Vehicle implements PhysicsPart {
   dispose() {
     this.#detach()
     this.#deaf()
-    this.physics.release(this.#colliders)
+    this.physics.release([...this.#colliders, ...this.#boat.colliders])
     this.physics.world.removeRigidBody(this.#body)
   }
 
@@ -578,7 +596,7 @@ export class Vehicle implements PhysicsPart {
       wheels[i].stance = hop ? 'high' : up ? lifted : this.#honk > 0 && this.#honked === i ? 'mid' : 'low'
     }
     if (hop && !this.#hopping) {
-      this.#leaping = this.#wet > 0.3
+      this.#leaping = this.#wet > 0.3 || this.#boat.share > 0.12
       if (this.#air === 0 && this.#over === 0) {
         this.#news.hop = true
         this.#squash.press(1.3)
@@ -852,7 +870,13 @@ export class Vehicle implements PhysicsPart {
       floor.z = hit.normal.z * 0.8
       floor.y = Math.sqrt(Math.max(0.3, 1 - floor.x * floor.x - floor.z * floor.z))
     }
-    const height = Math.max(0, (hit ? hit.distance : FALL) - 0.8)
+    let height = Math.max(0, (hit ? hit.distance : FALL) - 0.8)
+    const wet = centre.y - 0.4 - this.physics.water.still(centre.x, centre.z)
+    if (wet < height) {
+      height = Math.max(0, wet)
+      floor.x = floor.z = 0
+      floor.y = 1
+    }
     return (v.y + Math.sqrt(v.y * v.y + 2 * GRAVITY * height)) / GRAVITY
   }
 
@@ -1060,6 +1084,18 @@ export class Vehicle implements PhysicsPart {
     spin.z += az * change
   }
 
+  #helm() {
+    const { input } = this
+    const helm = this.#hands
+    const free = this.#wreck <= 0 ? 1 : 0
+    helm.throttle = input.throttle * free
+    helm.brake = input.brake * free
+    helm.steer = input.steer * free
+    helm.handbrake = Number(input.handbrake) * free
+    helm.boost = input.boost
+    return helm
+  }
+
   #swim(own: BodyState, dt: number, grounded: number, along: number) {
     const { water } = this.physics
     const level = water.height(own.position.x, own.position.z)
@@ -1069,11 +1105,13 @@ export class Vehicle implements PhysicsPart {
       return
     }
     const { velocity: v, back, up } = own
-    const wade = unit(depth / 0.5) * unit(depth / 0.2)
+    const boat = this.#boat
+    const wheels = 1 - boat.ring
+    const wade = unit(depth / 0.5) * unit(depth / 0.2) * wheels
     const pace = Math.sqrt(v.x * v.x + v.z * v.z)
     const drag = SCRUB * wade * (4 + pace * 5)
     own.push(-v.x * drag, 0, -v.z * drag)
-    const share = water.float(own, HULL)
+    const share = boat.ring < 0.5 ? water.float(own, HULL) : 0
     if (share > 0.2 && grounded < 3) {
       const way = Math.sign(this.#pedals.pull)
       const boost = this.boosting ? 2.1 : 1
@@ -1210,7 +1248,7 @@ export class Vehicle implements PhysicsPart {
         body.setAngvel(spin, true)
       }
     }
-    if (this.#wreck <= 0 && this.#mercy <= 0 && position.y > ABYSS) this.#hurt(() => this.#damage.crash(hard))
+    if (this.#wreck <= 0 && this.#mercy <= 0 && position.y > ABYSS) this.#hurt(() => this.#damage.crash(hard * mix(1, CUSHION, this.#boat.ring)))
   }
 
   #haunt(ghost: boolean) {
@@ -1283,7 +1321,7 @@ export class Vehicle implements PhysicsPart {
     const { input } = this
     const grounded = this.#air === 0 && this.#wreck <= 0
     const pace = unit(Math.abs(this.speed) / 22)
-    const roll = grounded ? input.steer * pace * 0.115 : 0
+    const roll = grounded ? input.steer * pace * (this.#boat.afloat ? -0.09 : 0.115) : 0
     const pitch = grounded ? (this.boosting ? 0.06 : this.#drive * 0.03) * (this.#reverse ? -1 : 1) * unit(1.6 - pace) - this.#brake * 0.05 * unit(pace * 4) : 0
     this.#roll += (roll - this.#roll) * ease(9, dt)
     this.#pitch += (pitch - this.#pitch) * ease(8, dt)

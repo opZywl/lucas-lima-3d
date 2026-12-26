@@ -230,6 +230,7 @@ export class CarAir {
       this.#wet = Math.min(4, this.#wet + dt * 6)
       const level = this.#ground.water(car.position.x, car.position.z)
       if (level < -1e5) return
+      if (car.afloat && pace > 2) return this.#sail(car, level, pace, dt)
       const bow = Math.min(1, pace / 7)
       this.#ringRun += Math.max(pace, 0.9) * dt
       if (this.#ringRun > 1.7) {
@@ -256,6 +257,37 @@ export class CarAir {
       this.#drip--
       spot.copy(car.position).addScaledVector(car.forward, this.#spread(1.8)).addScaledVector(side, this.#spread(0.85))
       this.#bit(spot.x, car.position.y + 0.4, spot.z, car.velocity.x * 0.9, -0.1, car.velocity.z * 0.9, 0.045, 0.45, WATER[1], SHAPE.drop)
+    }
+  }
+
+  #sail(car: CarState, level: number, pace: number, dt: number) {
+    const random = this.#random
+    const fast = Math.min(1, pace / 14)
+    const { x: vx, z: vz } = car.velocity
+    const low = Math.max(0, 1 - Math.max(0, car.position.y - level + 0.2) * 1.4)
+    const lean = car.steer * fast
+    this.#foamRun = Math.min(6, this.#foamRun + (3 + 17 * fast) * low * this.#share * (0.5 + 0.5 * this.calm) * dt)
+    while (this.#foamRun >= 1) {
+      this.#foamRun--
+      const s = random() < 0.5 + lean * 0.9 ? 1 : -1
+      const along = 1.9 - random() * 1.5
+      const reach = 1.25 + (1.9 - along) * 0.28
+      spot.copy(car.position).addScaledVector(car.forward, along).addScaledVector(side, s * reach)
+      const out = s * (1.2 + random() * 2.6 * fast + Math.max(0, lean * s) * 2.4)
+      const up = 0.9 + random() * 1.7 * fast + Math.max(0, lean * s) * 1.6
+      if (random() < 0.55) this.#ball(spot.x, level + 0.08, spot.z, vx * 0.62 + side.x * out, up, vz * 0.62 + side.z * out, 0.1 + random() * 0.12 + fast * 0.08, 0.42, this.#pick(FOAM))
+      this.#bit(spot.x, level + 0.12, spot.z, vx * 0.68 + side.x * out * 1.3, up * 1.5 + 0.6, vz * 0.68 + side.z * out * 1.3, 0.06 + random() * 0.07, 0.75, this.#pick(WATER), SHAPE.drop)
+    }
+    const drive = car.boost ? 1.6 : car.throttle
+    this.#ringRun = Math.min(5, this.#ringRun + drive * (3 + 13 * fast) * low * this.#share * (0.5 + 0.5 * this.calm) * dt)
+    while (this.#ringRun >= 1) {
+      this.#ringRun--
+      spot.copy(car.position).addScaledVector(car.forward, -3.1).addScaledVector(side, this.#spread(0.3))
+      const high = (0.7 + random() * 0.8) * (0.6 + fast * 0.6) * (car.boost ? 1.45 : 1)
+      const lag = 0.66 + random() * 0.14
+      const wide = this.#spread(1.1)
+      if (random() < 0.6) this.#ball(spot.x, level + 0.03, spot.z, vx * lag + side.x * wide, high * 1.5, vz * lag + side.z * wide, 0.12 + random() * 0.1 + fast * 0.07, 0.34, this.#pick(FOAM))
+      this.#bit(spot.x, level + 0.08, spot.z, vx * lag + side.x * wide * 1.4, high * 2.7, vz * lag + side.z * wide * 1.4, 0.05 + random() * 0.06, 0.6, this.#pick(WATER), SHAPE.drop)
     }
   }
 

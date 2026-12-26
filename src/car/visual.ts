@@ -12,6 +12,7 @@ import { Dents } from './dents'
 import { DirtMeter } from './dirt'
 import { Driver } from './driver'
 import { fitTo } from './fit'
+import { Floats } from './floats'
 import { Floor } from './floor'
 import { makeCones, makeHalos } from './glow'
 import { Lamps, type Side } from './lamps'
@@ -58,6 +59,7 @@ export class CarVisual {
   #dents: Dents
   #beat: Beat
   #load: Load
+  #floats: Floats
   #chassis = new Chassis()
   #running = new Running()
   #sway = new Sway()
@@ -85,12 +87,13 @@ export class CarVisual {
   #contacts: THREE.Vector3[]
 
   static async create(ctx: Ctx): Promise<CarVisual> {
-    const { scene } = await ctx.assets.gltf('car/toy.glb')
-    return new CarVisual(ctx, scene)
+    const [{ scene }, floats] = await Promise.all([ctx.assets.gltf('car/toy.glb'), Floats.create(ctx.assets)])
+    return new CarVisual(ctx, scene, floats)
   }
 
-  private constructor(ctx: Ctx, scene: THREE.Object3D) {
+  private constructor(ctx: Ctx, scene: THREE.Object3D, floats: Floats) {
     this.#ctx = ctx
+    this.#floats = floats
     const { quality, events, climate, car } = ctx
     const simple = quality.tier === 'low'
     this.group.name = 'car'
@@ -111,7 +114,7 @@ export class CarVisual {
     this.#halos = makeHalos(this.#coat.levels, this.#night)
     this.#cones = makeCones(this.#haze)
     this.#floor = new Floor(this.#coat.levels)
-    this.body.add(this.signals.group, this.#halos, this.#cones, this.#seat())
+    this.body.add(this.signals.group, this.#halos, this.#cones, this.#seat(), floats.mesh)
     this.group.add(this.#floor.mesh)
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     this.#listen(events)
@@ -153,6 +156,7 @@ export class CarVisual {
 
   paint(main: string = FACTORY.main, trim: string = FACTORY.trim, pattern?: string) {
     this.#coat.paint(main, trim, pattern)
+    this.#floats.dress(main, trim)
   }
 
   blink(side: Side | null) {
@@ -254,7 +258,7 @@ export class CarVisual {
   #warmUp() {
     this.#warm--
     this.#reveal(true, true, true)
-    this.#halos.visible = this.#cones.visible = this.#floor.mesh.visible = true
+    this.#halos.visible = this.#cones.visible = this.#floor.mesh.visible = this.#floats.mesh.visible = true
   }
 
   #show(dt: number) {
@@ -273,7 +277,8 @@ export class CarVisual {
     this.#reveal(here && close, here && !close, here)
     this.#cones.visible = here && !inside && this.signals.haze * this.#behind > 0.01
     this.#halos.visible = here && !inside && this.signals.bright
-    this.#floor.mesh.visible = here
+    this.#floor.mesh.visible = here && this.#floats.open < 1
+    if (!here) this.#floats.mesh.visible = false
   }
 
   #dirty(frame: Frame) {
@@ -319,6 +324,8 @@ export class CarVisual {
     beat.begin(dt, time, climate.wind)
     this.#dirty(frame)
     this.#chassis.step(rig, beat)
+    this.#floats.step(beat, car.afloat === true)
+    this.#running.fold = this.#floats.fold
     this.#running.step(rig, beat)
     this.#sway.step(rig, beat, this.#wipers.angle)
     this.#show(dt)
@@ -380,6 +387,7 @@ export class CarVisual {
     }
     this.#pieces?.forEach(({ mesh }) => mesh.geometry.dispose())
     this.#floor.dispose()
+    this.#floats.dispose()
     this.signals.dispose()
     this.#coat.dispose()
     this.rig.dispose()

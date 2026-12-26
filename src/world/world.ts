@@ -102,7 +102,6 @@ export class World {
   #trunks: Trunks | null = null
   #portfolio: Portfolio
   #busy = false
-  #drowned = 0
   #tour = 0
   #staged = false
   #tourFov = 42
@@ -445,14 +444,9 @@ export class World {
     else vehicle.setInput({ throttle: 0, brake: 0, steer: 0, handbrake: 1, boost: false })
   }
 
-  #rescue(dt: number) {
-    const { car } = this.engine.ctx
-    const { position } = car
-    this.#drowned = car.submerged > 0.55 ? this.#drowned + dt : 0
-    if (this.#drowned > 5 || position.y < -18) {
-      this.#drowned = 0
-      this.engine.ctx.events.emit('respawn')
-    }
+  #rescue() {
+    const { car, events } = this.engine.ctx
+    if (car.position.y < -18) events.emit('respawn')
   }
 
   #watch(frame: Frame) {
@@ -499,7 +493,7 @@ export class World {
       physics.focus.y = car.position.y
       physics.focus.z = car.position.z
       physics.update(frame.dt)
-      if (this.started) this.#rescue(frame.dt)
+      if (this.started) this.#rescue()
     }
     if (people) {
       people.update(frame)

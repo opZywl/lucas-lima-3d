@@ -3,7 +3,7 @@ import type { Beat } from './beat.ts'
 import { CORNERS, boneOf } from './bones.ts'
 import { seat } from './fit.ts'
 import { aim, type Rig } from './rig.ts'
-import { Spring, clamp, turnOf } from './springs.ts'
+import { Spring, clamp, mix, smooth, turnOf } from './springs.ts'
 
 const WHEELS = CORNERS.map((corner) => boneOf(`wheel_${corner}`))
 const COILS = CORNERS.map((corner) => boneOf(`coil_${corner}`))
@@ -14,12 +14,14 @@ const COIL = 0.52
 const FASTEST = 0.42 * 60
 const EAGER = 1.22
 const SIDE = new Vector3(1, 0, 0)
+const TUCK = { x: 0.6, y: 0.36, late: 0.18 }
 
 export class Running {
   readonly hubs = CORNERS.map(() => new Vector3())
   readonly flat = [0, 0, 0, 0]
   whirl = 0
   grip = 0
+  fold = 0
   #soft = CORNERS.map(() => new Spring(6.8, 0.2))
   #down = [true, true, true, true]
   #seen = [0, 0, 0, 0]
@@ -77,13 +79,20 @@ export class Running {
       const steer = car.wheels[i].steer * EAGER
       matrix.makeRotationY(steer)
       matrix.multiply(this.#part.makeRotationZ(tilt * Math.cos(steer)))
+      const tucked = smooth(this.fold, axle * TUCK.late, 1 - TUCK.late + axle * TUCK.late)
+      if (tucked > 0) {
+        const hub = this.#to.set((k ? 1 : -1) * TUCK.x, TUCK.y, this.hubs[i].z).applyMatrix4(body)
+        this.hubs[i].lerp(hub, tucked)
+        this.hubs[i].y -= Math.sin(tucked * Math.PI) * 0.12
+        matrix.premultiply(this.#part.makeRotationZ((k ? 1 : -1) * tucked * Math.PI * 0.5))
+      }
       matrix.multiply(this.#part.makeScale(fit.size * (1 + flat * 0.62), fit.size * (1 - flat), fit.size * (1 + flat * 0.42)))
       matrix.multiply(this.#part.makeRotationX(-this.#shown[i]))
       matrix.setPosition(this.hubs[i])
       rig.put(WHEELS[i], matrix)
     }
     const middle = this.#from.addVectors(left, right).multiplyScalar(0.5)
-    const span = left.distanceTo(right) / 1.64
+    const span = mix(left.distanceTo(right) / 1.64, 0.6, this.fold)
     matrix.makeRotationZ(tilt).multiply(this.#part.makeScale(span, 1, 1)).setPosition(middle)
     rig.put(AXLES[axle], matrix)
     for (let k = 0; k < 2; k++) {

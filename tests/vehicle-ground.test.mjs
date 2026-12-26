@@ -194,7 +194,7 @@ test('a car beached on its belly tips over naturally and can be driven off', asy
   }
 })
 
-test('floats low in the water, paddles back slowly and drives out', async () => {
+test('opens the ring when it reaches deep water, backs up slowly and drives out', async () => {
   const height = (_x, z) => -4 * Math.min(1, Math.max(0, (10 - z) / 16))
   const { vehicle, state, events, run } = await createRig({ size: 300, cell: 1, height, surface: () => 'sand', water: (_x, z) => (z < 14 ? -0.6 : -Infinity) })
   const splashes = []
@@ -203,17 +203,19 @@ test('floats low in the water, paddles back slowly and drives out', async () => 
   run(7, (car) => ({ ...hold(car, 45) }))
   assert.equal(splashes.length, 1)
   within(splashes[0], 0.35, 1, 'splash')
-  within(state.submerged, 0.6, 1, 'submerged')
+  assert.equal(state.afloat, true)
+  within(state.submerged, 0.25, 0.6, 'submerged')
   assert.ok(upright(state) > 0.97)
-  within(state.position.y, -2.2, -1, 'floating height')
+  within(state.position.y, -1.5, -0.8, 'floating height')
   assert.ok(state.wheels.every((wheel) => !wheel.contact) && !state.airborne)
   within(state.rpm, 0.2, 1, 'engine speed with the wheels churning water')
   run(3, () => ({}))
   const from = state.position.z
-  run(4, () => ({ brake: 1 }))
-  within((state.position.z - from) / 4, 2, 7, 'metres per second paddling back')
+  run(1.2, () => ({ brake: 1 }))
+  within((state.position.z - from) / 1.2, 1, 8, 'metres per second backing up')
   run(25, () => ({ brake: 1 }), () => state.submerged === 0 && state.position.y > -0.2)
   assert.equal(state.submerged, 0)
+  assert.equal(state.afloat, false)
   assert.ok(vehicle.speed < -1, 'drives up the beach')
 })
 
