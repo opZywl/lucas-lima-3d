@@ -323,8 +323,33 @@ def rowboat(c, band='paint_blue', m='planks_white'):
 
 
 def buoy(c, m='paint_red'):
-    c.lathe([(0.1, -0.5), (0.5, -0.25), (0.55, 0.0), (0.5, 0.25), (0.26, 0.42), (0.16, 1.15), (0.2, 1.2), (0.12, 1.38), (0.0, 1.42)], m, 12)
-    c.lathe([(0.545, -0.06), (0.57, 0.0), (0.545, 0.1)], 'paint_white', 12)
+    c.lathe([(0.0, -0.6), (0.62, -0.55), (0.8, -0.34), (0.8, -0.04)], m, 14)
+    c.lathe([(0.8, -0.04), (0.83, 0.0), (0.83, 0.16), (0.8, 0.2)], 'paint_white', 14)
+    c.lathe([(0.8, 0.2), (0.8, 0.3), (0.7, 0.4), (0.0, 0.42)], m, 14)
+    feet = [(math.cos(TAU * (i + 0.5) / 4), math.sin(TAU * (i + 0.5) / 4)) for i in range(4)]
+    for i, (x, z) in enumerate(feet):
+        c.log((x * 0.56, 0.36, z * 0.56), (x * 0.3, 1.62, z * 0.3), 0.055, 0.045, 'paint_white', 6)
+        px, pz = feet[(i + 1) % 4]
+        for low, wide in ((0.8, 0.47), (1.24, 0.38)):
+            c.beam((x * wide, low, z * wide), (px * wide, low, pz * wide), 0.05, 0.09, m, 0.01)
+    c.lathe([(0.0, 1.56), (0.46, 1.58), (0.46, 1.7), (0.0, 1.71)], 'paint_white', 12)
+    c.lathe([(0.17, 1.71), (0.2, 1.8), (0.2, 2.0), (0.15, 2.08)], 'bulb_warm', 10)
+    c.lathe([(0.3, 2.04), (0.3, 2.1), (0.0, 2.3)], m, 10)
+    c.tube([(0, 2.2, 0), (0, 3.0, 0)], 0.026, IRON, 5)
+    c.slab([(0.0, 2.52), (0.62, 2.74), (0.0, 2.96)], 0.02, m, 0.004)
+
+
+HULLS = {
+    'veleiro': (3.1, 0.98, 0.62),
+    'bote': (2.1, 0.8, 0.5),
+}
+
+
+def bulwark(kind):
+    long, wide, high = HULLS[kind]
+    rim = [(0, -long), (wide * 0.72, -long * 0.55), (wide, 0), (wide * 0.86, long), (-wide * 0.86, long), (-wide, 0), (-wide * 0.72, -long * 0.55)]
+    points = [round(v, 3) for y, k in ((-0.35, 0.7), (high, 1.0)) for x, z in rim for v in (x * k, y, z * k)]
+    return [{'shape': 'hull', 'at': (0, 0, 0), 'points': points, 'surface': 'wood'}]
 
 
 def boats(b):
@@ -341,13 +366,13 @@ def boats(b):
     for i, (name, pts, speed, phase) in enumerate(loops):
         path = [tuple(round(float(v), 2) for v in p) for p in smooth(pts[:-1], 9, True)]
         path.append(path[0])
-        b.mover(f'veleiro {i}', [name], 'path', points=path, speed=speed, closed=True, follow='water', tilt=0.12, phase=phase)
+        b.mover(f'veleiro {i}', [name], 'path', points=path, speed=speed, closed=True, follow='water', tilt=0.12, phase=phase, solid=bulwark('veleiro'))
         b.place(name, (path[0][0], 0.0, path[0][2]), 0.0, 1.0)
         b.data['instances'][name].pop()
     for i, (name, x, z, yaw) in enumerate((('bote_a', PIER_X - 6.8, 372.0, 0.2), ('bote_b', PIER_X - 7.6, 379.5, -0.35), ('bote_b', PIER_X + 13.4, 389.0, 0.1), ('bote_a', 128.0, 356.0, 1.1))):
-        b.mover(f'bote {i}', [name], 'bob', at=(x, 0.0, z), yaw=yaw, lift=0.06, roll=0.07, period=3.0 + i * 0.4, phase=i * 0.23)
+        b.mover(f'bote {i}', [name], 'bob', at=(x, 0.0, z), yaw=yaw, lift=0.06, roll=0.07, period=3.0 + i * 0.4, phase=i * 0.23, solid=bulwark('bote'))
     for i, (x, z) in enumerate(((-30, 378), (5, 382), (40, 378), (104, 368), (122, 372), (-70, 376))):
-        b.mover(f'boia {i}', ['boia'], 'bob', at=(x, 0.05, z), yaw=0, lift=0.1, roll=0.16, period=2.5 + i * 0.2, phase=i * 0.17)
+        b.mover(f'boia {i}', ['boia'], 'bob', at=(x, 0.05, z), yaw=0, lift=0.1, roll=0.16, period=2.5 + i * 0.2, phase=i * 0.17, solid=[{'shape': 'cylinder', 'at': (0, 0.1, 0), 'radius': 0.82, 'height': 1.2, 'surface': 'metal'}])
 
 
 def kite(c, m='cloth_red', n=INK):

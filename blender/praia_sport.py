@@ -149,10 +149,8 @@ def boards(b):
                 c.beam((-w / 2 + 0.03, 0.14 + k * 0.29, 0), (w / 2 - 0.03, 0.14 + k * 0.29, 0), 0.05, 0.28, m, 0.01, dark=c.rng.uniform(0, 0.15))
             for s in (-0.4, 0.4):
                 c.log((s * w, -0.5, -0.09), (s * w, 0.98, -0.09), 0.055, 0.05, TIMBER, 6)
-        if m == 'planks_white' and i in (2, 6):
+        if m == 'planks_white':
             b.text('{.}', (a + w / 2, g + 0.46, z - 0.05), 0.0, 0.72, '#141414', 0.06)
-        elif m == 'planks_white':
-            b.text('LUCAS LIMA', (a + w / 2, g + 0.45, z - 0.05), 0.0, 0.42, '#141414', 0.06, width=w * 0.86)
     g = b.ground(cx, z)
     b.collider('box', (cx, g + 0.35, z), half=((x1 - x0) / 2, 0.55, 0.07), surface='wood')
 
