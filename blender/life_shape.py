@@ -49,8 +49,8 @@ class Piece:
 
 
 class Beast:
-    def __init__(self, bones, level=0):
-        self.level = level
+    def __init__(self, bones, level=0, mid=0.0):
+        self.level, self.mid = level, mid
         self.index = {bone[0]: i for i, bone in enumerate(bones)}
         self.joint = {bone[0]: np.array(bone[2:], float) for bone in bones}
         self.part = 'body'
@@ -106,7 +106,7 @@ class Beast:
         i, j = np.meshgrid(np.arange(m - 1), np.arange(n), indexing='ij')
         a, b, c, d = i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j
         faces = np.concatenate([np.stack([a, b, c], -1), np.stack([a, c, d], -1)], 2).reshape(-1, 3)
-        zones = [np.repeat(np.array([[ZONE[zone(q / max(1, m - 2), k / n) if callable(zone) else zone] for k in range(n)] for q in range(m - 1)]).ravel(), 2)]
+        zones = [np.repeat(np.array([[ZONE[zone(q / max(1, m - 2), (k + self.mid) / n) if callable(zone) else zone] for k in range(n)] for q in range(m - 1)]).ravel(), 2)]
         for end, on in ((0, caps[0]), (m - 1, caps[1])):
             if not on:
                 continue
@@ -117,7 +117,7 @@ class Beast:
             ring = end * n + np.arange(n)
             fan = np.stack([ring, np.roll(ring, -1), np.full(n, tip)], 1)
             faces = np.vstack([faces, fan[:, ::-1] if end == 0 else fan])
-            own = [ZONE[zone(0.0 if end == 0 else 1.0, k / n) if callable(zone) else zone] for k in range(n)]
+            own = [ZONE[zone(0.0 if end == 0 else 1.0, (k + self.mid) / n) if callable(zone) else zone] for k in range(n)]
             zones.append(np.array(own))
         return self.add(points, faces, np.concatenate(zones), tie, shares)
 
@@ -199,11 +199,11 @@ class Beast:
         ties = None if share is None else [np.interp(t, *share) for t, _ in shape]
         return self.loft(rings, zone, tie, ties)
 
-    def eye(self, at, r, out, tie='head', tall=1.18, deep=0.5, zone='ink', spark=True, arc=0.62):
+    def eye(self, at, r, out, tie='head', tall=1.18, deep=0.5, zone='ink', spark=True, arc=0.62, fine=(10, 6)):
         at, out = np.asarray(at, float), unit(out)
         lat = unit(np.cross((0, 1, 0), out))
         up = np.cross(out, lat)
-        n, rows = self.few(10, 7), self.few(6, 4)
+        n, rows = self.few(fine[0], 7), self.few(fine[1], 4)
         t = np.linspace(0, math.pi, rows + 1)
         a = np.linspace(0, TAU, n, endpoint=False)
         ball = np.array([(0, 0, -1)] + [(math.sin(q) * math.cos(w), math.sin(q) * math.sin(w), -math.cos(q)) for q in t[1:-1] for w in a] + [(0, 0, 1)])

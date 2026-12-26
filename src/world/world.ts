@@ -34,6 +34,7 @@ import { Vegetation } from '../vegetation/vegetation'
 import { clearVerge } from '../vegetation/verge'
 import { riverCurrent } from '../water/flow'
 import { Weather } from '../weather/weather'
+import { Wings } from '../wings/wings'
 import { Pace } from './pace'
 import { Regions } from './regions'
 import { Trunks } from './trunks'
@@ -90,6 +91,7 @@ export class World {
   grass: Grass | null = null
   content: Content | null = null
   weather: Weather | null = null
+  wings: Wings | null = null
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
@@ -232,6 +234,14 @@ export class World {
     await regions.invite((biome) => life.add(biome))
   }
 
+  async #soar() {
+    const { engine, regions, parts } = this
+    const wings = await Wings.create({ ctx: engine.ctx, engine, water: () => this.weather })
+    this.wings = wings
+    parts.push(wings)
+    await regions.invite((biome) => wings.add(biome))
+  }
+
   async #furnish() {
     const { engine, physics, regions, ui } = this
     const { ctx } = engine
@@ -287,6 +297,7 @@ export class World {
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
       { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
       { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
+      { label: { en: 'calling the dragon', pt: 'chamando o dragão' }, weight: 2, run: () => this.#soar() },
       { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
       { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
       { label: { en: 'painting the sky', pt: 'pintando o céu' }, weight: 2, run: () => this.#skies(this.#first) },

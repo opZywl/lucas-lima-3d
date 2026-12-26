@@ -1,9 +1,10 @@
-import { Group, Matrix4, type PerspectiveCamera } from 'three/webgpu'
+import { Group } from 'three/webgpu'
 import type { Biome } from '../biomes/biome.ts'
 import type { BiomeData, PointData } from '../biomes/data.ts'
 import type { Ctx } from '../core/context.ts'
 import type { Engine } from '../core/engine.ts'
 import { rest } from '../core/rest.ts'
+import { Sight } from '../core/sight.ts'
 import type { Frame, Tier } from '../types.ts'
 import { loadPlacements } from '../vegetation/placements.ts'
 import { SPECIES as PLANTS } from '../vegetation/species.ts'
@@ -64,8 +65,7 @@ export class Life {
   #actors = new Map<SpeciesId, Actor>()
   #busy = false
   #shows = new Map<Animal, Show>()
-  #view = new Matrix4()
-  #planes = new Float32Array(16)
+  #sight = new Sight()
   #tick = 0
   #dogs = 0
   #close = 1
@@ -176,30 +176,6 @@ export class Life {
     this.#busy = false
   }
 
-  #frustum(camera: PerspectiveCamera) {
-    const m = this.#view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements
-    const planes = this.#planes
-    for (let i = 0; i < 4; i++) {
-      const row = i >> 1
-      const sign = i & 1 ? -1 : 1
-      const x = m[3] + sign * m[row]
-      const y = m[7] + sign * m[4 + row]
-      const z = m[11] + sign * m[8 + row]
-      const w = m[15] + sign * m[12 + row]
-      const size = Math.hypot(x, y, z) || 1
-      planes[i * 4] = x / size
-      planes[i * 4 + 1] = y / size
-      planes[i * 4 + 2] = z / size
-      planes[i * 4 + 3] = w / size
-    }
-  }
-
-  #inside(x: number, y: number, z: number, margin: number) {
-    const p = this.#planes
-    for (let i = 0; i < 16; i += 4) if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -margin) return false
-    return true
-  }
-
   #live(a: Animal, dt: number, herd: Herd, speeds: Speeds, time: number) {
     consider(a, dt, herd, this.#senses, speeds)
     move(a, dt, this.#footing, herd)
@@ -265,7 +241,7 @@ export class Life {
     this.#tick++
     this.#danger.read(car, dt)
     this.#senses.company = this.company
-    this.#frustum(camera)
+    this.#sight.aim(camera)
     this.#crowd = 0
     const zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.4142
     const reach = REACH[quality.tier]
@@ -280,7 +256,7 @@ export class Life {
         continue
       }
       herd.alarm = Math.max(0, herd.alarm - dt)
-      const seen = this.#inside(herd.x, herd.y + 0.5, herd.z, herd.reach + 9)
+      const seen = this.#sight.sees(herd.x, herd.y + 0.5, herd.z, herd.reach + 9)
       const watchful = seen || Math.hypot(herd.x - this.#danger.x, herd.z - this.#danger.z) < herd.reach + 45
       herd.skipped = Math.max(0, herd.skipped) + dt
       if (!watchful && herd.skipped < 0.12) continue
@@ -292,7 +268,7 @@ export class Life {
         if (!seen) continue
         const distance = Math.hypot(a.x - eye.x, a.y - eye.y, a.z - eye.z)
         const fade = Math.min(1, (view - distance) / (view * 0.08))
-        if (fade <= 0 || !this.#inside(a.x, a.y + 0.4, a.z, distance < 60 ? 6 : 1.5)) continue
+        if (fade <= 0 || !this.#sight.sees(a.x, a.y + 0.4, a.z, distance < 60 ? 6 : 1.5)) continue
         this.#draw(a, i, actor, distance * zoom, fade, step, time)
       }
     }

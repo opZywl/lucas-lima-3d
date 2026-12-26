@@ -8,12 +8,12 @@ export class Flock {
   readonly mesh: Mesh
   readonly most: number
   chunks = 0
-  #zoo: Zoo
+  #zoo: Zoo<string>
   #geometry = new InstancedBufferGeometry()
   #list: Float32Array
   #who: InstancedBufferAttribute
 
-  constructor(zoo: Zoo, board: Board, parent: Group, shadows: boolean, most = 6144) {
+  constructor(zoo: Zoo<string>, board: Board, parent: Group, shadows: boolean, most = 6144) {
     this.#zoo = zoo
     this.most = most
     this.#list = new Float32Array(most * 2)

@@ -2,13 +2,21 @@ import json, os, sys, time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from life_rigs import TIPS
 from life_shape import ZONES, shaded
-from life_zoo import ZOO, beast, bones, mouth
+
+args = [a for a in sys.argv[sys.argv.index('--') + 1:] if a != '--'] if '--' in sys.argv else []
+PACK = args[0] if args else 'zoo'
+if PACK == 'sky':
+    from sky_zoo import ZOO, beast, bones
+    extra = lambda name: {}
+else:
+    from life_rigs import TIPS
+    from life_zoo import ZOO, beast, bones, mouth
+    extra = lambda name: {**{key: [round(v, 4) for v in at] for key, at in TIPS[name].items()}, 'mouth': [round(float(v), 4) for v in mouth(name)]}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public', 'assets', 'life')
-UNIT, SHUT, CHUNK = 12000, 1500, 32
+UNIT, SHUT, CHUNK = 12000, 560 if PACK == 'sky' else 1500, 32
 PARTS = ('body', 'plain', 'crown')
 
 
@@ -76,7 +84,7 @@ def main():
         rig = bones(name)
         species[name] = {
             'bones': rig,
-            'tips': {**{key: [round(v, 4) for v in at] for key, at in TIPS[name].items()}, 'mouth': [round(float(v), 4) for v in mouth(name)]},
+            'tips': extra(name),
             'lids': {bone[0]: {'axis': [1, 0, 0], 'close': 1} for bone in rig if bone[0].startswith('lid')},
             'box': [round(float(v), 3) for v in (*low, *high)],
             'parts': runs
@@ -85,13 +93,13 @@ def main():
     vertices, triangles = np.concatenate(vertices).astype('<u4'), np.concatenate(triangles)
     assert len(vertices) < 65536
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, 'zoo.bin'), 'wb') as f:
+    with open(os.path.join(OUT, f'{PACK}.bin'), 'wb') as f:
         f.write(vertices.tobytes())
         f.write(triangles.astype('<u2').tobytes())
     meta = {'unit': UNIT, 'shut': SHUT, 'zones': ZONES, 'vertices': len(vertices), 'triangles': len(triangles), 'species': species}
-    with open(os.path.join(OUT, 'zoo.json'), 'w') as f:
+    with open(os.path.join(OUT, f'{PACK}.json'), 'w') as f:
         json.dump(meta, f, separators=(',', ':'))
-    print('vertices', len(vertices), 'triangulos', len(triangles), 'KB', os.path.getsize(os.path.join(OUT, 'zoo.bin')) // 1024)
+    print('vertices', len(vertices), 'triangulos', len(triangles), 'KB', os.path.getsize(os.path.join(OUT, f'{PACK}.bin')) // 1024)
 
 
 main()

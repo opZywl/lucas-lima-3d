@@ -9,6 +9,7 @@ export class Puppet {
   readonly #head: number
   #wq: Float32Array
   #wp: Float32Array
+  #ws: Float32Array
 
   constructor(rig: Rig) {
     this.rig = rig
@@ -17,6 +18,7 @@ export class Puppet {
     this.size = new Float32Array(rig.count).fill(1)
     this.#wq = new Float32Array(rig.count * 4)
     this.#wp = new Float32Array(rig.count * 3)
+    this.#ws = new Float32Array(rig.count).fill(1)
   }
 
   play(clip: Clip, phase: number, weight = 1) {
@@ -95,6 +97,7 @@ export class Puppet {
     const { rig, q, size, root } = this
     const wq = this.#wq
     const wp = this.#wp
+    const ws = this.#ws
     const head = this.#head
     const { parents, offsets, joints, count } = rig
     for (let b = 0; b < count; b++) {
@@ -110,7 +113,8 @@ export class Puppet {
       z *= n
       w *= n
       const p = parents[b]
-      const longer = b === head ? 1 + root[3] : 1
+      const grown = p < 0 ? 1 : ws[p]
+      const longer = (b === head ? 1 + root[3] : 1) * grown
       const ox = offsets[j] * longer
       const oy = offsets[j + 1] * longer
       const oz = offsets[j + 2] * longer
@@ -149,7 +153,7 @@ export class Puppet {
       wp[j] = px
       wp[j + 1] = py
       wp[j + 2] = pz
-      const s = size[b]
+      const s = (ws[b] = size[b] * grown)
       const m00 = (1 - 2 * (y * y + z * z)) * s
       const m01 = 2 * (x * y - w * z) * s
       const m02 = 2 * (x * z + w * y) * s

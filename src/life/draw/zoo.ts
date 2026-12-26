@@ -12,25 +12,25 @@ export interface Beast extends RigData {
   parts: Record<Part, [near: Run, far: Run]>
 }
 
-export interface ZooMeta {
+export interface ZooMeta<Id extends string = SpeciesId> {
   unit: number
   shut: number
   zones: string[]
   vertices: number
   triangles: number
-  species: Record<SpeciesId, Beast>
+  species: Record<Id, Beast>
 }
 
-export interface Zoo {
-  meta: ZooMeta
+export interface Zoo<Id extends string = SpeciesId> {
+  meta: ZooMeta<Id>
   threads: DataTexture
   seams: DataTexture
 }
 
 const room = (count: number) => Math.ceil(count / WIDE) * WIDE * 4
 
-export async function openZoo(assets: Assets): Promise<Zoo> {
-  const [meta, bytes] = await Promise.all([assets.json<ZooMeta>('life/zoo.json'), assets.binary('life/zoo.bin')])
+export async function openZoo<Id extends string = SpeciesId>(assets: Assets, pack = 'zoo'): Promise<Zoo<Id>> {
+  const [meta, bytes] = await Promise.all([assets.json<ZooMeta<Id>>(`life/${pack}.json`), assets.binary(`life/${pack}.bin`)])
   await rest()
   const threads = new Uint32Array(room(meta.vertices))
   threads.set(new Uint32Array(bytes, 0, meta.vertices * 4))

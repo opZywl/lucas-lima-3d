@@ -1,5 +1,5 @@
 import type { DataTexture } from 'three/webgpu'
-import { Fn, If, attribute, cross, float, int, ivec2, mix, normalLocal, positionGeometry, smoothstep, textureLoad, uint, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, attribute, cross, float, int, ivec2, mix, normalLocal, positionGeometry, smoothstep, textureLoad, uint, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { painted } from '../../core/paint.ts'
 import { CHUNK, WIDE } from '../../people/draw/tailor.ts'
 import { LOOKS_AT, PLACE_AT, SPIN_AT, TONES_AT, type Board } from './board.ts'
@@ -7,7 +7,8 @@ import type { Zoo } from './zoo.ts'
 
 const spun = (q: any, v: any) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2))
 
-export function createHide(board: Board, { meta, threads, seams }: Zoo) {
+export function createHide(board: Board, { meta, threads, seams }: Zoo<string>) {
+  const lid: any = uniform(1 / meta.shut)
   const who: any = attribute('who', 'vec2')
   const corner: any = positionGeometry
   const read = (column: any) => (textureLoad as any)(board.texture, ivec2(column, int(who.x)))
@@ -25,7 +26,7 @@ export function createHide(board: Board, { meta, threads, seams }: Zoo) {
       const draw = () => {
         const ids = pull(seams, int(who.y).mul(CHUNK).add(int(corner.x)).toVar()).toVar()
         const a = pull(threads, int(corner.y.lessThan(0.5).select(ids.x, corner.y.lessThan(1.5).select(ids.y, ids.z))).toVar()).toVar()
-        const closing: any = vec3(byte(a.w, 1), byte(a.w, 2), byte(a.w, 3)).sub(128).div(meta.shut)
+        const closing: any = vec3(byte(a.w, 1), byte(a.w, 2), byte(a.w, 3)).sub(128).mul(lid)
         const still: any = vec3(half(a.x, 0), half(a.x, 1), half(a.y, 0)).sub(32768).div(meta.unit)
         const from = vec4(still.add(closing.mul(looks.x)), 1).toVar()
         const share = byte(a.z, 2).div(255).toVar()
