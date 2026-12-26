@@ -1,6 +1,6 @@
-import { ARM_L, ARM_R, BP, BR, BW, FP, HP, HR, HW, HX, HY, LEG_L, LEG_R, LIFT, NP, NR, NW, PLANT, SQ, arc, breathe, clamp, during, foot, hold, mix, mood, ramp, sway, swell, wave, type Act } from './kit.ts'
+import { ARM, ARM_L, ARM_R, BP, BR, BW, FP, HP, HR, HW, HX, HY, LEG_L, LEG_R, LIFT, NP, NR, NW, PLANT, SQ, act, arc, breathe, clamp, during, foot, hold, mix, mood, ramp, sway, swell, wave } from './kit.ts'
 
-export const skate: Act = {
+export const skate = act({
   gaze: 0.5,
   fade: 0.3,
   write(p, s) {
@@ -28,9 +28,9 @@ export const skate: Act = {
     breathe(p, s)
     mood(p, 0.9, 0.2 * swell(s.clock * 0.2 + s.seed), 1, 0.4)
   }
-}
+})
 
-export const twirl: Act = {
+export const twirl = act({
   gaze: 0,
   fade: 0.25,
   write(p, s) {
@@ -40,13 +40,13 @@ export const twirl: Act = {
     p[SQ] = 0.07 * up
     foot(p, LEG_R, -0.04 * up, 0.17 * up, 0.08 * up, -0.4 * up, 0.5)
     foot(p, LEG_L, -0.06 * up, 0, 0, 0, 0)
-    for (const [arm, k] of [[ARM_R, 1], [ARM_L, -1]] as const) sway(p, arm, -0.05, mix(0.9, 2.85, up) + 0.05 * k * wave(s.t * 2), mix(0.3, 0.7, up))
+    for (let arm = ARM_R, k = 1; arm <= ARM_L; arm += ARM, k = -1) sway(p, arm, -0.05, mix(0.9, 2.85, up) + 0.05 * k * wave(s.t * 2), mix(0.3, 0.7, up))
     p[NP] = -0.12 * up
     mood(p, 0.9, 0, 0.1, 0.5)
   }
-}
+})
 
-export const wobble: Act = {
+export const wobble = act({
   gaze: 0,
   fade: 0.12,
   snap: 1.4,
@@ -66,9 +66,9 @@ export const wobble: Act = {
     sway(p, ARM_L, 0.8 * wave(s.t * 2.9 + 0.5), 1.5 - 0.5 * a, 0.3)
     mood(p, -0.3, 0.8, 1.35, 1, 0.5, 0.8)
   }
-}
+})
 
-export const ready: Act = {
+export const ready = act({
   gaze: 1,
   fade: 0.2,
   write(p, s) {
@@ -78,16 +78,16 @@ export const ready: Act = {
     p[BP] = 0.14
     p[NP] = -0.1
     p[HX] = 0.04 * wave(s.clock * 0.57 + s.seed)
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, 0.9, 0.35, 1.0, 0.3, -0.4)
       hold(p, arm, 0.17, 0.1 + 0.03 * bounce, 0.27, 0.8)
     }
     mood(p, 0.9, 0.25, 1.1, 0.6)
   },
   feet: [{ x: 0.05, z: 0.04, out: 0.3 }, { x: 0.05, z: -0.04, out: 0.3 }]
-}
+})
 
-export const toss: Act = {
+export const toss = act({
   gaze: 1,
   fade: 0.08,
   snap: 1.7,
@@ -100,15 +100,15 @@ export const toss: Act = {
     p[LIFT] = 0.07 * arc(s.t, 0.28, 0.58)
     p[BP] = 0.26 * wind - 0.16 * go * (1 - after)
     p[NP] = -0.2 * go * (1 - after)
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, mix(0.6, 2.2, go) * (1 - 0.6 * after), 0.25, mix(1.6, 0.2, go), 0.1)
       hold(p, arm, 0.13, mix(0.04, 0.2, go), 0.26, (1 - go) * 0.95)
     }
     mood(p, 1, 0.75, 1.1, 0.8)
   }
-}
+})
 
-export const lob: Act = {
+export const lob = act({
   gaze: 1,
   fade: 0.1,
   snap: 1.7,
@@ -127,13 +127,12 @@ export const lob: Act = {
     p[LEG_L + FP] = 0.4 * wind
     mood(p, 0.8, 0.4 * go, 0.95, -0.2, -0.5)
   }
-}
+})
 
-export const carry: Act = {
-  upper: true,
+export const carry = act({
   gaze: 0.3,
   fade: 0.25,
-  wear: ['item:gift'],
+  item: 'item:gift',
   grip: { hand: 'both', at: [0, 0.06, -0.09], turn: [0, 0, 0], follow: 0, size: 0.95 },
   write(p, s) {
     const step = wave(s.phase * 2)
@@ -141,15 +140,15 @@ export const carry: Act = {
     p[BR] = 0.05 * wave(s.phase)
     p[NP] = 0.02
     p[NR] = 0.16
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, 0.7, 0.3, 1.5, 0.1, -0.2, 0.9)
       hold(p, arm, 0.185, -0.09 + 0.014 * step, 0.235, 1)
     }
     mood(p, 0.35, 0, 0.95, 0.2, 0.2, 0.8)
   }
-}
+})
 
-export const kick: Act = {
+export const kick = act({
   gaze: 1,
   fade: 0.1,
   snap: 1.7,
@@ -165,9 +164,9 @@ export const kick: Act = {
     sway(p, ARM_L, -0.6 * back + 0.9 * go, 0.7, 0.4)
     mood(p, 0.9, 0.6 * go, 1.1, 0.5)
   }
-}
+})
 
-export const pick: Act = {
+export const pick = act({
   gaze: 0.5,
   fade: 0.12,
   snap: 1.4,
@@ -178,10 +177,10 @@ export const pick: Act = {
     p[BP] = 0.85 * down
     p[NP] = -0.3 * down
     p[SQ] = 0.05 * arc(s.t, 0.4, 0.7)
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, 1.1, 0.25, 0.4)
       hold(p, arm, 0.14, mix(0.08, -0.1, down), 0.3 + 0.12 * down, 0.85)
     }
     mood(p, 0.7, 0.2 * down, 1, 0.4)
   }
-}
+})

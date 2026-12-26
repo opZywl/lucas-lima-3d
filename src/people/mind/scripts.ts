@@ -3,7 +3,7 @@ import { clamp, type Luck } from './dice.ts'
 import type { Beat, Person, Town } from './person.ts'
 
 const beat = (act: Act, low: number, high = low, face = false): Beat => ({ act, low, high, face })
-const { landing, scold, laugh, startle, plop, daze, shake, rise, dust, gasp, photo, point, cheer, clap, greet, bigWave, shrug, look, ponder, dodgeStep } = ACTS
+const { chill, landing, scold, laugh, startle, plop, daze, shake, rise, dust, gasp, photo, point, cheer, clap, greet, bigWave, shrug, look, ponder, dodgeStep, phone, shift, stretch } = ACTS
 
 const FALL = [beat(plop, 0.5), beat(daze, 1.6, 2.5), beat(shake, 0.9), beat(rise, 0.78)]
 
@@ -33,9 +33,20 @@ export const SCRIPTS = {
   crowdGasp: [beat(gasp, 1.6, 2.4, true), beat(photo, 5, 6.2, true)],
   crowdPoint: [beat(point, 2.4, 3.2, true), beat(ponder, 2.5, 4, true)],
   crowdLaugh: [beat(gasp, 1.1, 1.6, true), beat(laugh, 2.4, 4, true)],
+  crowdJoy: [beat(cheer, 2.4, 3.7, true), beat(clap, 2.2, 3.8, true), beat(bigWave, 1.9, 2.6, true), beat(cheer, 1.86, 3.7, true)],
+  crowdSky: [beat(point, 2.2, 3.2, true), beat(photo, 5, 6.2, true), beat(cheer, 1.86, 3.7, true), beat(clap, 2, 3, true)],
+  crowdParty: [beat(DANCES[0], 4, 6, true), beat(cheer, 1.86, 2.5, true), beat(DANCES[3], 4, 6, true), beat(clap, 2, 3, true)],
+  fanPhoto: [beat(bigWave, 1.6, 2.2, true), beat(photo, 2.8, 3.8, true), beat(cheer, 1.86, 2.5, true), beat(photo, 2.8, 3.8, true), beat(greet, 1.9, 2.7, true), beat(laugh, 1.6, 2.4, true)],
+  fanPoint: [beat(point, 2.2, 3.2, true), beat(laugh, 1.6, 2.6, true), beat(ponder, 2.2, 3, true), beat(greet, 1.9, 2.7, true), beat(clap, 2, 3, true)],
+  fanCheer: [beat(bigWave, 1.9, 2.6, true), beat(cheer, 1.86, 3.7, true), beat(DANCES[3], 3.4, 5, true), beat(clap, 2.2, 3.4, true), beat(cheer, 1.86, 2.5, true)],
+  fanDance: [beat(cheer, 1.86, 2.5, true), beat(DANCES[0], 4, 6, true), beat(photo, 2.8, 3.6, true), beat(DANCES[3], 3, 5, true)],
   puffed: [beat(gasp, 1.4, 2, true), beat(look, 1.2, 2.2, true)],
   cross: [beat(scold, 2, 3, true)],
   bonk: [beat(shake, 0.86), beat(laugh, 1.2, 1.9)],
+  robbed: [beat(startle, 1.1, 1.3), beat(shrug, 1.4), beat(ponder, 2, 3.4)],
+  freeze: [beat(chill, 5, 9)],
+  linger: [beat(look, 3, 5), beat(ponder, 3, 5), beat(phone, 6, 10), beat(shift, 3, 5)],
+  fidget: [beat(look, 3, 5), beat(shift, 3, 5), beat(stretch, 6.3), beat(look, 3, 5)],
   snowed: [beat(gasp, 0.7, 0.9), beat(shake, 0.86), beat(laugh, 1, 1.7)]
 } satisfies Record<string, Beat[]>
 

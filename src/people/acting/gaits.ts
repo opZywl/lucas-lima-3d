@@ -1,6 +1,6 @@
 import { LIFT } from '../body/pose.ts'
 import type { Gait } from '../body/steps.ts'
-import { ARM_L, ARM_R, BP, BR, BW, HP, HR, HW, HX, HY, NP, NR, NW, SQ, breathe, chance, clamp, drift, mix, mood, sway, wave, type Act, type Stage } from './kit.ts'
+import { ARM_L, ARM_R, BP, BR, BW, HP, HR, HW, HX, HY, NP, NR, NW, SQ, act, breathe, chance, clamp, drift, mix, mood, sway, wave, type Act, type Stage } from './kit.ts'
 import type { Pose } from '../body/pose.ts'
 
 export interface Style extends Gait {
@@ -68,7 +68,8 @@ const stride = (p: Pose, s: Stage, g: Style) => {
 
 const swellOf = (phase: number) => 0.5 - 0.5 * Math.cos(phase * Math.PI * 4)
 
-const walkAct = (id: StyleId, extra?: (p: Pose, s: Stage) => void): Act => ({
+const walkAct = (id: StyleId, extra?: (p: Pose, s: Stage) => void, halo = '') => act({
+  halo,
   fade: 0.22,
   snap: STYLES[id].duty < 0.5 ? 2.6 : 2.1,
   gaze: 0.8,
@@ -90,17 +91,14 @@ export const GAITS: Record<StyleId, Act> = {
   old: walkAct('old', (p) => mood(p, 0.5, 0, 0.75, 0.2)),
   toddle: walkAct('toddle', (p) => mood(p, 0.9, 0.35, 1.05, 0.5)),
   jog: walkAct('jog', (p, s) => mood(p, 0.3, 0.2 + 0.22 * swellOf(s.phase), 1, 0.2, -0.2)),
-  flee: {
-    ...walkAct('flee', (p, s) => {
-      const flap = wave(s.clock * 5.2 + s.seed)
-      p[ARM_R + 1] = 2.5 + 0.34 * flap
-      p[ARM_L + 1] = 2.5 - 0.34 * flap
-      p[ARM_R + 3] = 0.45 - 0.3 * flap
-      p[ARM_L + 3] = 0.45 + 0.3 * flap
-      mood(p, -0.6, 0.85, 1.3, 0.9, 0.5, 0.95)
-    }),
-    halo: 'drops'
-  },
+  flee: walkAct('flee', (p, s) => {
+    const flap = wave(s.clock * 5.2 + s.seed)
+    p[ARM_R + 1] = 2.5 + 0.34 * flap
+    p[ARM_L + 1] = 2.5 - 0.34 * flap
+    p[ARM_R + 3] = 0.45 - 0.3 * flap
+    p[ARM_L + 3] = 0.45 + 0.3 * flap
+    mood(p, -0.6, 0.85, 1.3, 0.9, 0.5, 0.95)
+  }, 'drops'),
   sneak: walkAct('sneak')
 }
 

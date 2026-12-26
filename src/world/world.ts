@@ -225,7 +225,7 @@ export class World {
       plan.spots.push(...data.spots.map((spot) => ({ ...spot, pose: POSES[spot.pose] ?? (spot.pose as PoseId) })))
     }
     if (!plan.walks.length && !plan.spots.length) return
-    const people = await People.create(this.engine.ctx, plan, (group) => this.engine.enter(group))
+    const people = await People.create(this.engine.ctx, plan, (group) => this.engine.enter(group), this.physics.dynamics, true)
     this.physics.addWalkers(people.bodies().length)
     this.people = people
   }
@@ -290,7 +290,8 @@ export class World {
     return this.#share([
       { label: { en: 'hanging the signs', pt: 'pendurando as placas' }, weight: 4, run: () => this.#furnish() },
       { label: { en: 'planting the trees', pt: 'plantando as árvores' }, weight: 4, run: () => this.#plant() },
-      { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() }
+      { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() },
+      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() }
     ])
   }
 
@@ -300,7 +301,6 @@ export class World {
       { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) },
       { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
-      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
       { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
       { label: { en: 'calling the dragon', pt: 'chamando o dragão' }, weight: 2, run: () => this.#soar() },
       { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
@@ -524,7 +524,10 @@ export class World {
     this.engine.pipeline.fade.value = 0
     void this.#curtain(1, 0.9)
     const falling = this.#staged && !this.ui.settings.reduced
-    if (falling) setTimeout(() => this.blast?.letters?.arrive(), 450)
+    if (falling) {
+      setTimeout(() => this.blast?.letters?.arrive(), 450)
+      setTimeout(() => this.people?.applaud(-0.5, 36.6), 450 + ARRIVAL * 1000)
+    }
     const timer = new THREE.Timer()
     timer.connect(document)
     renderer.setAnimationLoop(() => {

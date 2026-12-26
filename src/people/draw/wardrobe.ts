@@ -20,6 +20,7 @@ export interface Look {
   heel: number
   tuft: number
   skates: boolean
+  float: boolean
 }
 
 export interface Order {
@@ -90,6 +91,7 @@ const BUSHY = new Set(['afro', 'curls', 'long', 'wavy', 'bob', 'pigtails', 'pony
 const SOFT = new Set(['bob', 'long', 'wavy', 'pony', 'buns', 'topbun', 'braid', 'pigtails'])
 const COVER = new Set(['cap', 'beanie', 'skullcap', 'flaps', 'straw', 'bucket', 'ranger', 'gorro', 'cook'])
 const HIGH = new Set(['topbun', 'buns', 'crest', 'quiff', 'spiky'])
+const BURIED: Record<string, readonly string[]> = { band: ['afro', 'bob', 'bowl', 'curls', 'wavy'], muffs: ['afro', 'curls', 'wavy'], flower: ['wavy'] }
 
 const BUILDS: Record<Age, ShapeId[]> = {
   tot: ['tot'],
@@ -138,21 +140,24 @@ export function makeLook(order: Order, luck: Luck): Look {
   if (!skates && suit.feet === 'boot' && legs !== 'trousers') parts.push('bootcuff')
 
   const styles = age === 'tot' || age === 'child' ? SMALL : age === 'elder' ? AGED : age === 'teen' ? YOUNG : GROWN
-  let hair: string = pick(luck, styles)
+  const rolled: string = pick(luck, styles)
+  const gown = suit.legs === 'dress' || suit.legs === 'skirt' || suit.top === 'swimsuit'
+  let hair = suit.top === 'bare' && SOFT.has(rolled) ? 'crop' : gown && rolled === 'ring' ? 'bob' : rolled
   let hat = swims ? null : pick(luck, HATS[biome])
   if (seated && hat && ['straw', 'ranger', 'bucket'].includes(hat)) hat = null
   if (hat && COVER.has(hat) && HIGH.has(hair)) hair = BUSHY.has(hair) ? hair : 'crop'
   if (hat === 'flower' && !SOFT.has(hair)) hat = null
   if (hat === 'flaps' && BUSHY.has(hair)) hair = 'crop'
+  if (hat && BURIED[hat]?.includes(hair)) hat = null
   parts.push(`hair:${hair}`)
   if (hat) parts.push(`hat:${hat}`)
-  const bearded = age !== 'tot' && age !== 'child' && age !== 'teen' && !SOFT.has(hair) && luck() < (age === 'elder' ? 0.7 : 0.42)
+  const bearded = age !== 'tot' && age !== 'child' && age !== 'teen' && !SOFT.has(rolled) && luck() < (age === 'elder' ? 0.7 : 0.42) && !gown
   if (bearded) parts.push(`beard:${pick(luck, ['beard', 'goatee', 'moustache', 'moustache'])}`)
   const wearing = luck()
   if (biome === 'praia' ? wearing < 0.34 : wearing < 0.08) parts.push('eyes:shades')
   else if (wearing > (age === 'elder' ? 0.5 : 0.84)) parts.push('eyes:glasses')
   for (const piece of pick(luck, suit.gear ?? [[]])) if (!(seated && piece === 'backpack')) parts.push(`gear:${piece}`)
-  if (biome === 'praia' && (age === 'tot' || (age === 'child' && swims)) && !seated && luck() < 0.6) parts.push('gear:float')
+  if (swims ? luck() < 0.66 : biome === 'praia' && age === 'tot' && !seated && luck() < 0.6) parts.push('gear:float')
 
   const skin = tone(pick(luck, SKIN))
   const natural: HairTone[] = age === 'elder' ? ['silver', 'snow', 'silver', 'coffee'] : biome === 'lucas' && age !== 'child' && age !== 'tot' ? ['ink', 'coffee', 'chestnut', 'copper', 'blond', 'pink', 'sky', 'violet', 'honey'] : ['ink', 'ink', 'coffee', 'chestnut', 'copper', 'honey', 'blond']
@@ -180,5 +185,5 @@ export function makeLook(order: Order, luck: Luck): Look {
   paint(ZONE.ink, tone('#2f2947'))
   paint(ZONE.metal, tone('#aebfe0'))
   paint(ZONE.plain, [1, 1, 1])
-  return { shape, build, age, parts, tones, pattern: PATTERNS.indexOf(pattern), hat: !!hat && COVER.has(hat), heel: skates ? 0.058 : suit.feet === 'sandal' ? 0.018 : 0, tuft: hair === 'pony' || hair === 'braid' || hair === 'pigtails' || hat === 'gorro' || hat === 'beanie' ? 1 : 0.4, skates }
+  return { shape, build, age, parts, tones, pattern: PATTERNS.indexOf(pattern), hat: !!hat && COVER.has(hat), heel: skates ? 0.058 : suit.feet === 'sandal' ? 0.018 : 0, tuft: hair === 'pony' || hair === 'braid' || hair === 'pigtails' || hat === 'gorro' || hat === 'beanie' ? 1 : 0.4, skates, float: parts.includes('gear:float') }
 }

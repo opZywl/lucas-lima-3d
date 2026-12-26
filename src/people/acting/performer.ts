@@ -1,21 +1,19 @@
-import { BP, BROW, BW, CHANNELS, CURVE, FLIP, GAPE, HW, HY, LOOK_X, LOOK_Y, NP, NW, OPEN, PLANT, ROLL, SQ, TILT, WIDE, makePose, mixPose, mixUpper, resetPose, type Pose } from '../body/pose.ts'
+import { BP, BROW, BW, CURVE, FLIP, GAPE, HW, HY, LOOK_X, LOOK_Y, NP, NW, OPEN, PLANT, ROLL, SQ, TILT, WIDE, makePose, mixPose, mixUpper, resetPose, type Pose } from '../body/pose.ts'
 import { Puppet, type Grip } from '../body/puppet.ts'
 import { Springs } from '../body/springs.ts'
 import { Steps, type Floor } from '../body/steps.ts'
 import type { Look } from '../draw/wardrobe.ts'
 import { GAITS, STYLES, type StyleId } from './gaits.ts'
-import { chance, clamp, ease, type Act, type Foothold, type Hand, type Stage } from './kit.ts'
+import { act, chance, clamp, ease, type Act, type Foothold, type Hand, type Stage } from './kit.ts'
+import { REAL } from '../real.ts'
 
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
-const REST: Act = { write() {} }
+const REST = act({ write() {} })
 const LOOSE: Grip = { hand: 'free', at: [0, 0, 0], turn: [0, 0, 0], follow: 0, size: 1 }
 const goal = makePose()
 const other = makePose()
-const FLAT: Floor = (_x, _z, y) => y
-
-export interface Emote {
-  part: string
-  left: number
+const FLAT: Floor = (foot, body) => {
+  foot.toY = body.y
 }
 
 export class Performer {
@@ -24,65 +22,67 @@ export class Performer {
   readonly steps: Steps
   readonly springs = new Springs()
   readonly face = new Float32Array(12)
-  x = 0
-  y = 0
-  z = 0
-  yaw = 0
-  vx = 0
-  vz = 0
+  x = REAL
+  y = REAL
+  z = REAL
+  yaw = REAL
+  vx = REAL
+  vz = REAL
   seat = 0.46
-  beat = 0
+  beat = REAL
   pace = 1
   style: StyleId = 'relaxed'
   act: Act = REST
-  t = 0
-  span = 0
+  t = REAL
+  span = REAL
   over: Act | null = null
   clock: number
   seed: number
-  gazeX = 0
-  gazeY = 0
-  gazeZ = 0
-  gaze = 0
+  gazeX = REAL
+  gazeY = REAL
+  gazeZ = REAL
+  gaze = REAL
   emote = ''
   item = ''
+  sunk = REAL
   grip: Grip | null = null
   hands: [Hand, Hand] = ['open', 'open']
   eyes = 0
-  dizzy = 0
-  scale = 1
-  flip = 0
-  roll = 0
+  dizzy = REAL
+  scale = REAL
+  flip = REAL
+  roll = REAL
   own = ''
   readonly stand: [Foothold, Foothold]
   readonly stage: Stage
-  #emoteLeft = 0
+  #emoteLeft = REAL
   #old: Act | null = null
-  #oldT = 0
-  #fade = 1
+  #oldT = REAL
+  #fade = REAL
   #fading = 0.3
-  #overT = 0
-  #overSpan = 0
-  #overWeight = 0
-  #watch = 0
+  #overT = REAL
+  #overSpan = REAL
+  #overWeight = REAL
+  #watch = REAL
   #blinkAt: number
-  #blink = 1
-  #tuft = [0, 0, 0, 0]
-  #low = 0
-  #halo = 0
-  #haloRate = 0
-  #gripRate = 0
+  #blink = REAL
+  readonly #tuft = new Float64Array(4)
+  #low = REAL
+  #halo = REAL
+  #haloRate = REAL
+  #gripRate = REAL
 
   constructor(look: Look, seed: number) {
     this.look = look
     this.seed = seed
     this.clock = seed * 137
+    this.scale = this.#fade = this.#blink = 1
     this.puppet = new Puppet(look.shape)
     this.steps = new Steps(look.shape)
     this.#blinkAt = 1 + seed * 3
     const ahead = seed > 0.5 ? 1 : -1
     this.stand = [{ x: 0.012 + 0.02 * seed, z: 0.03 * ahead, out: 0.14 + 0.18 * seed }, { x: 0.012 + 0.02 * seed, z: -0.03 * ahead, out: 0.32 - 0.18 * seed }]
-    this.stage = { t: 0, clock: this.clock, phase: 0, speed: 0, pace: 1, seed, beat: 0, seat: 0.46, span: 0, lean: 0, shape: look.shape, stand: this.puppet.stand, tall: look.shape.tall }
+    this.stage = { t: REAL, clock: this.clock, phase: REAL, speed: REAL, pace: 1, seed, beat: REAL, seat: 0.46, span: REAL, lean: REAL, air: 0.5, shape: look.shape, stand: this.puppet.stand, tall: look.shape.tall }
   }
 
   dress(look: Look, seed: number) {
@@ -95,11 +95,11 @@ export class Performer {
     this.act = REST
     this.over = this.#old = null
     this.#fade = 1
-    this.#overWeight = this.#watch = this.#low = this.#halo = this.#haloRate = 0
+    this.#overT = this.#overSpan = this.#overWeight = this.#watch = this.#low = this.#halo = this.#haloRate = 0
     this.puppet.gripSize = 0
     this.grip = null
     this.item = this.emote = this.own = ''
-    this.gaze = this.dizzy = 0
+    this.gaze = this.dizzy = this.sunk = 0
     this.vx = this.vz = 0
     this.scale = 1
     this.flip = this.roll = 0
@@ -122,7 +122,7 @@ export class Performer {
     this.#emoteLeft -= dt
   }
 
-  play(act: Act, span = 0, fade = act.fade ?? 0.28) {
+  play(act: Act, span = 0, fade = act.fade) {
     if (act === this.act) {
       this.span = span
       return
@@ -170,8 +170,8 @@ export class Performer {
     this.gaze = weight
   }
 
-  #gaze(p: Pose, dt: number, weight: number) {
-    const wish = this.gaze * weight
+  #gaze(p: Pose, dt: number) {
+    const wish = this.gaze * (this.over ? Math.min(this.act.gaze, this.over.glance) : Math.min(this.act.gaze, 1))
     this.#watch += (wish - this.#watch) * Math.min(1, dt * 7)
     if (this.#watch < 0.01) return
     const now = this.springs.now
@@ -193,7 +193,7 @@ export class Performer {
     p[LOOK_Y] += (clamp((rise + now[NP] + now[BP]) * 2, -1, 1) - p[LOOK_Y]) * w
   }
 
-  #lids(dt: number) {
+  #lids(p: Pose, dt: number) {
     if (this.#blink < 1) {
       this.#blink = Math.min(1, this.#blink + dt / 0.17)
       if (this.#blink >= 1) {
@@ -201,10 +201,10 @@ export class Performer {
         this.#blinkAt = this.clock + (chance(n, this.seed) > 0.82 ? 0.12 : 1.4 + chance(n + 9, this.seed) * 3.6)
       }
     } else if (this.clock > this.#blinkAt) this.#blink = 0
-    return this.#blink < 1 ? 1 - Math.sin(this.#blink * Math.PI) ** 0.7 : 1
+    if (this.#blink < 1) p[OPEN] *= 1 - Math.sin(this.#blink * Math.PI) ** 0.7
   }
 
-  update(dt: number, floor: Floor = FLAT) {
+  update(dt: number, floor: Floor = FLAT, coarse = false) {
     const { stage, springs, puppet, steps } = this
     this.clock += dt
     this.t += dt
@@ -240,22 +240,24 @@ export class Performer {
       if (ending && this.#overWeight <= 0) this.over = null
     }
     const lead = this.over && this.#overWeight > 0.5 ? this.over : this.act
-    this.#gaze(goal, dt, Math.min(this.act.gaze ?? 0.7, this.over?.gaze ?? 1))
-    goal[OPEN] *= this.#lids(dt)
-    const snap = this.act.snap ?? 1
-    springs.follow(goal, dt, this.over ? Math.max(snap, this.over.snap ?? 1) : snap)
+    this.#gaze(goal, dt)
+    this.#lids(goal, dt)
+    const { snap } = this.act
+    springs.snap = this.over ? Math.max(snap, this.over.snap) : snap
+    springs.follow(goal, dt, coarse ? 2 : 8)
     const now = springs.now
-    steps.update(dt, this.x, this.y, this.z, this.yaw, this.vx, this.vz, STYLES[this.style], this.act.feet ?? this.stand, floor)
+    steps.update(dt, this, STYLES[this.style], this.act.feet ?? this.stand, floor)
     const plant = clamp(now[PLANT])
-    const low = clamp(steps.low(this.y), -0.22, 0.06) * plant
+    const low = clamp(steps.low(this), -0.22, 0.06) * plant
     this.#low += (low - this.#low) * Math.min(1, dt * 14)
     puppet.drop = this.#low
     this.#swing(dt, now)
     this.#hold(dt, lead)
     this.#mark(dt, lead)
-    this.hands = lead.hands ?? OPEN_HANDS
-    this.eyes = this.dizzy > 0 ? 2 : (lead.eyes ?? 0)
-    puppet.solve(now, steps.out, plant)
+    this.hands = lead.hands
+    this.eyes = this.dizzy > 0 ? 2 : lead.eyes
+    puppet.weight = plant
+    puppet.solve(now, steps.out)
   }
 
   #swing(dt: number, now: Pose) {
@@ -275,11 +277,11 @@ export class Performer {
 
   #hold(dt: number, lead: Act) {
     const { puppet } = this
-    const wish = this.own ? LOOSE : (lead.grip ?? this.act.grip ?? null)
-    const item = this.own || (lead.grip ? lead.wear?.[0] : this.act.grip ? this.act.wear?.[0] : '')
+    const wish = this.own ? LOOSE : (lead.grip ?? this.act.grip)
+    const item = this.own || (lead.grip ? lead.item : this.act.item)
     const same = wish !== null && item === this.item
     if (!same && puppet.gripSize < 0.05 && wish) {
-      this.item = item ?? ''
+      this.item = item
       this.grip = wish
     }
     if (same) this.grip = wish
@@ -298,7 +300,7 @@ export class Performer {
   #mark(dt: number, lead: Act) {
     const { puppet } = this
     this.#emoteLeft -= dt
-    const wanted = this.#emoteLeft > 0 ? this.emote : (lead.halo ?? '')
+    const wanted = this.#emoteLeft > 0 ? this.emote : lead.halo
     if (wanted && wanted !== this.emote && this.#halo < 0.05) this.emote = wanted
     const goalSize = wanted && wanted === this.emote ? 1 : 0
     const h = Math.min(dt, 1 / 40)
@@ -333,6 +335,3 @@ export class Performer {
     this.puppet.write(now, this.yaw, out, offset)
   }
 }
-
-const OPEN_HANDS: [Hand, Hand] = ['open', 'open']
-export const POSE_SIZE = CHANNELS

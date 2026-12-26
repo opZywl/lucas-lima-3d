@@ -181,7 +181,7 @@ export class Happenings {
   }
 
   #tell(id: string, state: GameEvents['happening']['state']) {
-    this.world.engine.ctx.events.emit('happening', { id, state })
+    this.world.engine.ctx.events.emit('happening', { id, state, position: this.#play?.place ?? null })
   }
 
   #begin(play: Play) {

@@ -2,6 +2,7 @@ import { ANKLE, BONE, BONES, CHEST_Y, FOREARM, HEAD_Y, HIPS_Y, HIP_DROP, HIP_WID
 import { ARM_L, ARM_R, BEND, BP, BR, BW, FLIP, FP, FW, FX, FY, FZ, GH, GRIP, GX, GY, GZ, HP, HR, HW, HX, HY, HZ, KNEE, LEG_L, LEG_R, LIFT, LOOSE, NP, NR, NW, ROLL, SPREAD, SQ, SWING, TURN, TWIST, WRIST, type Pose } from './pose.ts'
 import type { Shape } from './shape.ts'
 import { bow, copy, flipSide, lean, mat, mul, type Mat } from './turn.ts'
+import { REAL } from '../real.ts'
 
 const LINE = [0.5, 0.09, 0.075, 0.55, 0.155, 0.126, 0.65, 0.182, 0.151, 0.8, 0.18, 0.151, 0.95, 0.163, 0.133, 1.05, 0.13, 0.11, 1.15, 0.078, 0.076]
 const REACH = 0.9985
@@ -20,6 +21,9 @@ const other = mat()
 const fine = mat()
 const root = mat()
 const blank = mat()
+const by = new Float64Array(3)
+const bone = new Float64Array(6)
+const aim = new Float64Array(6)
 
 export interface Spot3 {
   x: number
@@ -33,24 +37,26 @@ export class Puppet {
   readonly size = new Float64Array(BONES * 3).fill(1)
   readonly free = new Float64Array(6)
   shape: Shape
-  stand = 0
-  tall = 1
-  halo = 0
-  spin = 0
-  tuftX = 0
-  tuftZ = 0
+  stand = REAL
+  tall = REAL
+  halo = REAL
+  spin = REAL
+  tuftX = REAL
+  tuftZ = REAL
   grip: Grip | null = null
-  gripSize = 0
-  drop = 0
-  grow = 1
-  tiltX = 0
-  tiltZ = 0
+  gripSize = REAL
+  drop = REAL
+  weight = REAL
+  grow = REAL
+  tiltX = REAL
+  tiltZ = REAL
   readonly #frame = new Float64Array([1, 0, 1, 1, 0])
   #side = new Float64Array(3)
-  #depth = 0
+  #depth = REAL
 
   constructor(shape: Shape) {
     this.shape = shape
+    this.grow = 1
     this.dress(shape)
   }
 
@@ -84,28 +90,40 @@ export class Puppet {
     }
   }
 
-  spot(bone: number, x: number, y: number, z: number, out: Float64Array | number[]) {
-    const m = this.turns[bone]
-    const a = bone * 3
+  #spot(from: number, out: Float64Array) {
+    const m = this.turns[from]
+    const a = from * 3
+    const x = by[0]
+    const y = by[1]
+    const z = by[2]
     out[0] = this.at[a] + m[0] * x + m[1] * y + m[2] * z
     out[1] = this.at[a + 1] + m[3] * x + m[4] * y + m[5] * z
     out[2] = this.at[a + 2] + m[6] * x + m[7] * y + m[8] * z
   }
 
-  #hang(bone: number, parent: number, x: number, y: number, z: number) {
+  #hang(child: number, parent: number) {
     const m = this.turns[parent]
     const { at } = this
-    at[bone * 3] = at[parent * 3] + m[0] * x + m[1] * y + m[2] * z
-    at[bone * 3 + 1] = at[parent * 3 + 1] + m[3] * x + m[4] * y + m[5] * z
-    at[bone * 3 + 2] = at[parent * 3 + 2] + m[6] * x + m[7] * y + m[8] * z
+    const x = by[0]
+    const y = by[1]
+    const z = by[2]
+    at[child * 3] = at[parent * 3] + m[0] * x + m[1] * y + m[2] * z
+    at[child * 3 + 1] = at[parent * 3 + 1] + m[3] * x + m[4] * y + m[5] * z
+    at[child * 3 + 2] = at[parent * 3 + 2] + m[6] * x + m[7] * y + m[8] * z
   }
 
-  #limb(first: number, a: number, b: number, tx: number, ty: number, tz: number, ex: number, ey: number, ez: number, arm: boolean, mirrored: boolean, give: number) {
+  #limb(first: number, arm: boolean, mirrored: boolean) {
     const { at, turns, size } = this
     const s = first * 3
-    let dx = tx - at[s]
-    const dy = ty - at[s + 1]
-    const dz = tz - at[s + 2]
+    const give = arm ? 1.14 : 1.3
+    let a = bone[0]
+    let b = bone[1]
+    let ex = aim[3]
+    let ey = aim[4]
+    let ez = aim[5]
+    let dx = aim[0] - at[s]
+    const dy = aim[1] - at[s + 1]
+    const dz = aim[2] - at[s + 2]
     if (mirrored) {
       dx = -dx
       ex = -ex
@@ -142,25 +160,39 @@ export class Puppet {
     let hx = ey * uz - ez * uy
     let hy = ez * ux - ex * uz
     let hz = ex * uy - ey * ux
-    if (arm) {
-      this.#basis(upper, px, py, pz, hx, hy, hz)
-      this.#basis(lower, qx, qy, qz, hx, hy, hz)
-    } else {
+    if (!arm) {
       hx = -hx
       hy = -hy
       hz = -hz
-      this.#pillar(upper, px, py, pz, hx, hy, hz)
-      this.#pillar(lower, qx, qy, qz, hx, hy, hz)
+    }
+    for (let i = 0; i < 2; i++) {
+      const out = i ? lower : upper
+      const vx = i ? qx : px
+      const vy = i ? qy : py
+      const vz = i ? qz : pz
+      const long = arm ? 0 : 1
+      const wide = arm ? 1 : 0
+      const sign = arm ? 1 : -1
+      out[long] = sign * vx
+      out[long + 3] = sign * vy
+      out[long + 6] = sign * vz
+      out[wide] = hx
+      out[wide + 3] = hy
+      out[wide + 6] = hz
+      out[2] = arm ? vy * hz - vz * hy : -(hy * vz - hz * vy)
+      out[5] = arm ? vz * hx - vx * hz : -(hz * vx - hx * vz)
+      out[8] = arm ? vx * hy - vy * hx : -(hx * vy - hy * vx)
     }
     if (mirrored) {
       flipSide(upper)
       flipSide(lower)
     }
     const flip = mirrored ? -1 : 1
-    for (const bone of [first + 1, first + 2]) {
-      at[bone * 3] = at[s] + px * a * flip
-      at[bone * 3 + 1] = at[s + 1] + py * a
-      at[bone * 3 + 2] = at[s + 2] + pz * a
+    for (let i = 1; i < 3; i++) {
+      const o = (first + i) * 3
+      at[o] = at[s] + px * a * flip
+      at[o + 1] = at[s + 1] + py * a
+      at[o + 2] = at[s + 2] + pz * a
     }
     const end = first + 3
     at[end * 3] = at[(end - 1) * 3] + qx * b * flip
@@ -172,37 +204,18 @@ export class Puppet {
     for (let i = 0; i < 3; i++) size[(first + i) * 3 + axis] = long
   }
 
-  #basis(out: Mat, ux: number, uy: number, uz: number, hx: number, hy: number, hz: number) {
-    out[0] = ux
-    out[3] = uy
-    out[6] = uz
-    out[1] = hx
-    out[4] = hy
-    out[7] = hz
-    out[2] = uy * hz - uz * hy
-    out[5] = uz * hx - ux * hz
-    out[8] = ux * hy - uy * hx
-  }
-
-  #pillar(out: Mat, ux: number, uy: number, uz: number, hx: number, hy: number, hz: number) {
-    out[0] = hx
-    out[3] = hy
-    out[6] = hz
-    out[1] = -ux
-    out[4] = -uy
-    out[7] = -uz
-    out[2] = -(hy * uz - hz * uy)
-    out[5] = -(hz * ux - hx * uz)
-    out[8] = -(hx * uy - hy * ux)
-  }
-
   #arm(pose: Pose, base: number, first: number, mirrored: boolean) {
     const { turns, shape, at } = this
     const a = UPPER_ARM * shape.reach
     const b = FOREARM * shape.reach
     const sign = mirrored ? -1 : 1
     const chest = turns[BONE.chest]
-    this.#hang(first, BONE.chest, sign * 0.158 * (0.35 + 0.65 * shape.chest[0]) * (0.85 + 0.15 * shape.arm), 0.155 * shape.torso, 0)
+    bone[0] = a
+    bone[1] = b
+    by[0] = sign * 0.158 * (0.35 + 0.65 * shape.chest[0]) * (0.85 + 0.15 * shape.arm)
+    by[1] = 0.155 * shape.torso
+    by[2] = 0
+    this.#hang(first, BONE.chest)
     for (let i = 0; i < 3; i++) this.size[(first + i) * 3] = shape.reach
     const swing = pose[base + SWING]
     const angle = pose[base + SPREAD] - Math.PI / 2
@@ -236,9 +249,12 @@ export class Puppet {
     fine[7] = 0
     fine[8] = c
     mul(turns[first + 2], turns[first], fine)
-    this.#hang(first + 1, first, sign * a, 0, 0)
-    this.#hang(first + 2, first, sign * a, 0, 0)
-    this.#hang(first + 3, first + 2, sign * b, 0, 0)
+    by[0] = sign * a
+    by[1] = 0
+    this.#hang(first + 1, first)
+    this.#hang(first + 2, first)
+    by[0] = sign * b
+    this.#hang(first + 3, first + 2)
     lean(turns[first + 1], turns[first], turns[first + 2], 0.5)
     const grip = Math.min(1, Math.max(0, pose[base + GRIP]))
     const e = (first + 3) * 3
@@ -252,30 +268,38 @@ export class Puppet {
       let gy = 0
       let gz = 0
       if (k < 1) {
-        this.spot(BONE.chest, x * (1 + 0.6 * (Math.max(shape.chest[0], shape.belly[0]) - 1)), y * shape.torso, z - this.#depth * Math.sign(-z || 1), goal)
+        by[0] = x * (1 + 0.6 * (Math.max(shape.chest[0], shape.belly[0]) - 1))
+        by[1] = y * shape.torso
+        by[2] = z - this.#depth * Math.sign(-z || 1)
+        this.#spot(BONE.chest, goal)
         gx += goal[0] * (1 - k)
         gy += goal[1] * (1 - k)
         gz += goal[2] * (1 - k)
       }
       if (k > 0) {
         const { head } = shape
-        this.spot(BONE.head, x * head[0], y * head[1], z * head[2], goal)
+        by[0] = x * head[0]
+        by[1] = y * head[1]
+        by[2] = z * head[2]
+        this.#spot(BONE.head, goal)
         gx += goal[0] * k
         gy += goal[1] * k
         gz += goal[2] * k
       }
-      const tx = at[e] + (gx - at[e]) * grip
-      const ty = at[e + 1] + (gy - at[e + 1]) * grip
-      const tz = at[e + 2] + (gz - at[e + 2]) * grip
       const out = 0.55 + twist
-      const pole = this.#side
       const px = sign * out
-      pole[0] = chest[0] * px - chest[1] * 0.8 + chest[2] * 0.3
-      pole[1] = chest[3] * px - chest[4] * 0.8 + chest[5] * 0.3
-      pole[2] = chest[6] * px - chest[7] * 0.8 + chest[8] * 0.3
-      this.#mix(first, grip, a, b, tx, ty, tz, pole[0], pole[1], pole[2], mirrored)
+      const w = grip * grip * (3 - 2 * grip)
+      const o = first * 3
+      const m = (first + 1) * 3
+      aim[0] = at[e] + (gx - at[e]) * grip
+      aim[1] = at[e + 1] + (gy - at[e + 1]) * grip
+      aim[2] = at[e + 2] + (gz - at[e + 2]) * grip
+      aim[3] = ((at[m] - at[o]) / a) * (1 - w) * 0.8 + (chest[0] * px - chest[1] * 0.8 + chest[2] * 0.3) * w
+      aim[4] = ((at[m + 1] - at[o + 1]) / a) * (1 - w) * 0.8 + (chest[3] * px - chest[4] * 0.8 + chest[5] * 0.3) * w
+      aim[5] = ((at[m + 2] - at[o + 2]) / a) * (1 - w) * 0.8 + (chest[6] * px - chest[7] * 0.8 + chest[8] * 0.3) * w
+      this.#limb(first, true, mirrored)
     }
-    this.#clear(first, a, b, mirrored)
+    this.#clear(first, mirrored)
     const ch = Math.cos(pose[base + TURN])
     const sh = Math.sin(pose[base + TURN])
     const cw = Math.cos(-pose[base + WRIST])
@@ -293,22 +317,9 @@ export class Puppet {
     mul(turns[first + 3], turns[first + 2], local)
   }
 
-  #mix(first: number, grip: number, a: number, b: number, tx: number, ty: number, tz: number, ex: number, ey: number, ez: number, mirrored: boolean) {
-    const { at } = this
-    const e = (first + 1) * 3
-    const s = first * 3
-    const ox = at[e] - at[s]
-    const oy = at[e + 1] - at[s + 1]
-    const oz = at[e + 2] - at[s + 2]
-    const fx = ox / a
-    const fy = oy / a
-    const fz = oz / a
-    const w = grip * grip * (3 - 2 * grip)
-    this.#limb(first, a, b, tx, ty, tz, fx * (1 - w) * 0.8 + ex * w, fy * (1 - w) * 0.8 + ey * w, fz * (1 - w) * 0.8 + ez * w, true, mirrored, 1.14)
-  }
-
-  #clear(first: number, a: number, b: number, mirrored: boolean) {
+  #clear(first: number, mirrored: boolean) {
     const { at, turns, shape } = this
+    const a = bone[0]
     const e = (first + 3) * 3
     const chest = turns[BONE.chest]
     const c = BONE.chest * 3
@@ -339,17 +350,24 @@ export class Puppet {
     const pz = (inside < 0.25 ? -rz : lz) * grow
     const s = (first + 1) * 3
     const o = first * 3
-    const tx = at[e] + chest[0] * px + chest[2] * pz
-    const ty = at[e + 1] + chest[3] * px + chest[5] * pz
-    const tz = at[e + 2] + chest[6] * px + chest[8] * pz
-    this.#limb(first, a, b, tx, ty, tz, (at[s] - at[o]) / a, (at[s + 1] - at[o + 1]) / a, (at[s + 2] - at[o + 2]) / a, true, mirrored, 1.14)
+    aim[0] = at[e] + chest[0] * px + chest[2] * pz
+    aim[1] = at[e + 1] + chest[3] * px + chest[5] * pz
+    aim[2] = at[e + 2] + chest[6] * px + chest[8] * pz
+    aim[3] = (at[s] - at[o]) / a
+    aim[4] = (at[s + 1] - at[o + 1]) / a
+    aim[5] = (at[s + 2] - at[o + 2]) / a
+    this.#limb(first, true, mirrored)
   }
 
-  #leg(pose: Pose, base: number, first: number, mirrored: boolean, planted: ArrayLike<number> | null, weight: number) {
+  #leg(pose: Pose, base: number, first: number, mirrored: boolean, planted: Float64Array | null) {
     const { shape, turns, at } = this
     const sign = mirrored ? -1 : 1
     const hips = turns[BONE.hips]
-    this.#hang(first, BONE.hips, sign * HIP_WIDE * (0.4 + 0.6 * shape.hips[0]), -HIP_DROP * shape.torso, 0)
+    const { weight } = this
+    by[0] = sign * HIP_WIDE * (0.4 + 0.6 * shape.hips[0])
+    by[1] = -HIP_DROP * shape.torso
+    by[2] = 0
+    this.#hang(first, BONE.hips)
     const loose = Math.min(1, Math.max(0, pose[LOOSE]))
     const wide = sign * (HIP_WIDE * (0.4 + 0.6 * shape.hips[0]) + pose[base + FX])
     const rise = ANKLE * shape.foot
@@ -402,27 +420,48 @@ export class Puppet {
       ky += (y - ky) * loose
       kz += (z - kz) * loose
     }
-    this.#limb(first, THIGH * shape.stride, SHIN * shape.stride, tx, ty, tz, kx, ky, kz, false, mirrored, 1.3)
+    bone[0] = THIGH * shape.stride
+    bone[1] = SHIN * shape.stride
+    aim[0] = tx
+    aim[1] = ty
+    aim[2] = tz
+    aim[3] = kx
+    aim[4] = ky
+    aim[5] = kz
+    this.#limb(first, false, mirrored)
   }
 
-  solve(pose: Pose, planted: ArrayLike<number> | null, weight: number) {
+  solve(pose: Pose, planted: Float64Array | null) {
     const { turns, at, shape } = this
     const { torso } = shape
     at[0] = pose[HX]
     at[1] = this.stand + pose[HY] + this.drop
     at[2] = -pose[HZ]
-    bow(turns[BONE.hips], pose[HP], pose[HW], pose[HR])
-    bow(local, pose[BP] * 0.45 + shape.stoop * 0.4, pose[BW] * 0.45, pose[BR] * 0.45)
-    mul(turns[BONE.spine], turns[BONE.hips], local)
-    bow(local, pose[BP] * 0.55 + shape.stoop * 0.6, pose[BW] * 0.55, pose[BR] * 0.55)
-    mul(turns[BONE.chest], turns[BONE.spine], local)
-    bow(local, pose[NP] - shape.stoop * 0.8, pose[NW], pose[NR])
-    mul(turns[BONE.head], turns[BONE.chest], local)
-    this.#hang(BONE.spine, BONE.hips, 0, (0.72 - HIPS_Y) * torso, 0)
-    this.#hang(BONE.chest, BONE.spine, 0, (CHEST_Y - 0.72) * torso, 0)
-    this.#hang(BONE.head, BONE.chest, 0, (HEAD_Y - CHEST_Y) * torso - NECK, 0)
-    this.#leg(pose, LEG_R, BONE.legR, false, planted, weight)
-    this.#leg(pose, LEG_L, BONE.legL, true, planted, weight)
+    by[0] = pose[HP]
+    by[1] = pose[HW]
+    by[2] = pose[HR]
+    bow(turns[BONE.hips], by)
+    by[0] = pose[BP] * 0.45 + shape.stoop * 0.4
+    by[1] = pose[BW] * 0.45
+    by[2] = pose[BR] * 0.45
+    mul(turns[BONE.spine], turns[BONE.hips], bow(local, by))
+    by[0] = pose[BP] * 0.55 + shape.stoop * 0.6
+    by[1] = pose[BW] * 0.55
+    by[2] = pose[BR] * 0.55
+    mul(turns[BONE.chest], turns[BONE.spine], bow(local, by))
+    by[0] = pose[NP] - shape.stoop * 0.8
+    by[1] = pose[NW]
+    by[2] = pose[NR]
+    mul(turns[BONE.head], turns[BONE.chest], bow(local, by))
+    by[0] = by[2] = 0
+    by[1] = (0.72 - HIPS_Y) * torso
+    this.#hang(BONE.spine, BONE.hips)
+    by[1] = (CHEST_Y - 0.72) * torso
+    this.#hang(BONE.chest, BONE.spine)
+    by[1] = (HEAD_Y - CHEST_Y) * torso - NECK
+    this.#hang(BONE.head, BONE.chest)
+    this.#leg(pose, LEG_R, BONE.legR, false, planted)
+    this.#leg(pose, LEG_L, BONE.legL, true, planted)
     this.#arm(pose, ARM_R, BONE.armR, false)
     this.#arm(pose, ARM_L, BONE.armL, true)
     this.#trim()
@@ -431,25 +470,38 @@ export class Puppet {
   #trim() {
     const { turns, at, size, shape, grip } = this
     const { head } = shape
-    bow(local, this.tuftX, 0, this.tuftZ)
-    mul(turns[BONE.tuft], turns[BONE.head], local)
-    this.#hang(BONE.tuft, BONE.head, 0, (1.5 - HEAD_Y) * head[1], 0.12 * head[2])
+    by[0] = this.tuftX
+    by[1] = 0
+    by[2] = this.tuftZ
+    mul(turns[BONE.tuft], turns[BONE.head], bow(local, by))
+    by[0] = 0
+    by[1] = (1.5 - HEAD_Y) * head[1]
+    by[2] = 0.12 * head[2]
+    this.#hang(BONE.tuft, BONE.head)
     const h = BONE.halo * 3
-    this.#hang(BONE.halo, BONE.head, 0, (1.7 - HEAD_Y) * head[1], 0)
-    bow(turns[BONE.halo], 0, this.spin, 0)
+    by[1] = (1.7 - HEAD_Y) * head[1]
+    by[2] = 0
+    this.#hang(BONE.halo, BONE.head)
+    if (this.halo > 0) {
+      by[1] = this.spin
+      bow(turns[BONE.halo], by)
+    }
     size[h] = size[h + 1] = size[h + 2] = this.halo
     const p = BONE.prop * 3
     const scale = grip ? grip.size * this.gripSize : 0
     size[p] = size[p + 1] = size[p + 2] = scale
     if (!grip || scale <= 0) return
     const prop = turns[BONE.prop]
-    bow(local, grip.turn[0], grip.turn[1], grip.turn[2])
+    bow(local, grip.turn)
     if (grip.hand === 'free') {
       const { free } = this
       at[p] = free[0]
       at[p + 1] = free[1]
       at[p + 2] = free[2]
-      bow(prop, free[3], free[4], free[5])
+      by[0] = free[3]
+      by[1] = free[4]
+      by[2] = free[5]
+      bow(prop, by)
       return
     }
     if (grip.hand === 'chest') {
@@ -488,12 +540,12 @@ export class Puppet {
     this.#nudge(p, prop, grip.at, sign)
   }
 
-  #nudge(p: number, m: Mat, by: readonly number[], sign: number) {
+  #nudge(p: number, m: Mat, way: readonly number[], sign: number) {
     const { at } = this
-    const x = by[0] * sign
-    at[p] += m[0] * x + m[1] * by[1] + m[2] * by[2]
-    at[p + 1] += m[3] * x + m[4] * by[1] + m[5] * by[2]
-    at[p + 2] += m[6] * x + m[7] * by[1] + m[8] * by[2]
+    const x = way[0] * sign
+    at[p] += m[0] * x + m[1] * way[1] + m[2] * way[2]
+    at[p + 1] += m[3] * x + m[4] * way[1] + m[5] * way[2]
+    at[p + 2] += m[6] * x + m[7] * way[1] + m[8] * way[2]
   }
 
   reach(out: Spot3, both: boolean) {
@@ -517,7 +569,12 @@ export class Puppet {
     const high = tall * squash
     const pivot = this.stand + 0.12
     const flipped = Math.abs(pose[FLIP]) + Math.abs(pose[ROLL]) > 1e-4
-    if (flipped) bow(root, pose[FLIP], 0, pose[ROLL])
+    if (flipped) {
+      by[0] = pose[FLIP]
+      by[1] = 0
+      by[2] = pose[ROLL]
+      bow(root, by)
+    }
     const c = Math.cos(yaw)
     const s = Math.sin(yaw)
     const lift = pose[LIFT] * tall

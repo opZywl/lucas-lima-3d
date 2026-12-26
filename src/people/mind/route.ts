@@ -1,8 +1,8 @@
 import { clamp, span } from './dice.ts'
+import { REAL } from '../real.ts'
 
 const STEP = 0.5
 const ROUNDS = 6
-const SEARCH = 4.5
 
 export class Route {
   readonly loop: boolean
@@ -10,11 +10,13 @@ export class Route {
   readonly count: number
   readonly step: number
   readonly x: Float32Array
+  readonly y: Float32Array
   readonly z: Float32Array
-  px = 0
-  pz = 0
-  dx = 0
-  dz = 0
+  px = REAL
+  py = REAL
+  pz = REAL
+  dx = REAL
+  dz = REAL
 
   constructor(path: [number, number][], loop: boolean) {
     const keys = loop ? [...path, path[0]] : path
@@ -50,56 +52,14 @@ export class Route {
       z = nz
     }
     this.x = x
+    this.y = new Float32Array(n + 1)
     this.z = z
   }
 
-  mend(open: (x: number, z: number) => boolean) {
-    const { count, x, z, loop } = this
-    const push = new Float32Array(count + 1)
-    let sign = 1
-    let worst = 0
-    for (let i = 0; i <= count; i++) {
-      if (open(x[i], z[i])) continue
-      const [nx, nz] = this.#across(i)
-      for (let far = 0.3; far <= SEARCH; far += 0.3) {
-        const way = open(x[i] + nx * far * sign, z[i] + nz * far * sign) ? sign : open(x[i] - nx * far * sign, z[i] - nz * far * sign) ? -sign : 0
-        if (!way) continue
-        sign = way
-        push[i] = way * (far + 0.25)
-        worst = Math.max(worst, far)
-        break
-      }
-    }
-    if (!worst) return 0
-    const wide = Math.ceil(5 / this.step)
-    const eased = push.map((_, i) => {
-      let best = 0
-      for (let k = -wide; k <= wide; k++) {
-        const j = loop ? (i + k + count) % count : i + k
-        if (j < 0 || j > count) continue
-        const u = Math.abs(k) / wide
-        const v = push[j] * (1 - u * u * (3 - 2 * u))
-        if (Math.abs(v) > Math.abs(best)) best = v
-      }
-      return best
-    })
-    const sides = eased.map((_, i) => this.#across(i)[0])
-    const deeps = eased.map((_, i) => this.#across(i)[1])
-    for (let i = 0; i <= count; i++) {
-      x[i] += sides[i] * eased[i]
-      z[i] += deeps[i] * eased[i]
-    }
-    return worst
-  }
-
-  #across(i: number) {
-    const { x, z, count, loop } = this
-    const a = i > 0 ? i - 1 : loop ? count - 1 : 0
-    const b = i < count ? i + 1 : loop ? 1 : count
-    const dx = x[b] - x[a]
-    const dz = z[b] - z[a]
-    const size = span(dx, dz) || 1
-    return [-dz / size, dx / size]
+  rise(high: number, floor: (x: number, z: number, y: number) => number) {
+    const { x, y, z, count } = this
+    y[0] = floor(x[0], z[0], high)
+    for (let i = 1; i <= count; i++) y[i] = floor(x[i], z[i], y[i - 1])
   }
 
   wrap(s: number) {
@@ -121,9 +81,14 @@ export class Route {
     const dz = this.z[i + 1] - this.z[i]
     const size = span(dx, dz) || 1
     this.px = this.x[i] + dx * t
+    this.py = this.y[i] + (this.y[i + 1] - this.y[i]) * t
     this.pz = this.z[i] + dz * t
     this.dx = dx / size
     this.dz = dz / size
+  }
+
+  stroll(home: { start: number; dir: number; cruise: number }, time: number) {
+    this.sample(this.pendulum(home.start + home.dir * home.cruise * time))
   }
 
   nearest(x: number, z: number) {

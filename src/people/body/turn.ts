@@ -38,7 +38,10 @@ export const copy = (out: Mat, a: Mat) => {
   return out
 }
 
-export const bow = (out: Mat, pitch: number, yaw: number, roll: number) => {
+export const bow = (out: Mat, by: ArrayLike<number>) => {
+  const pitch = by[0]
+  const yaw = by[1]
+  const roll = by[2]
   const cx = Math.cos(pitch)
   const sx = -Math.sin(pitch)
   const cy = Math.cos(yaw)

@@ -1,29 +1,47 @@
 import type { CarState } from '../../types.ts'
 import { clamp, span, wrap } from './dice.ts'
+import { REAL } from '../real.ts'
 
 export const HALF_WIDTH = 1.0
 export const HALF_LENGTH = 2.15
 export const SKIN = 0.3
+export const CAB = 0.9
+export const BONNET = 1.11
+const ROOF = 1.73
 
 export class Threat {
-  x = 0
-  y = 0
-  z = 0
-  fx = 0
-  fz = -1
-  vx = 0
-  vz = 0
-  tx = 0
-  tz = -1
-  speed = 0
-  bend = 0
-  still = 0
+  x = REAL
+  y = REAL
+  z = REAL
+  fx = REAL
+  fz = REAL
+  vx = REAL
+  vz = REAL
+  tx = REAL
+  tz = REAL
+  speed = REAL
+  bend = REAL
+  still = REAL
   wide = HALF_WIDTH
   long = HALF_LENGTH
-  lateral = 0
-  along = 0
-  wait = 9
-  #heading = 0
+  lateral = REAL
+  along = REAL
+  wait = REAL
+  gapX = REAL
+  gapZ = REAL
+  side = REAL
+  ahead = REAL
+  #heading = REAL
+
+  constructor() {
+    this.fz = this.tz = -1
+    this.wait = 9
+    this.along = this.lateral = this.gapX = this.gapZ = this.side = this.ahead = 0
+  }
+
+  get top() {
+    return this.y + (this.ahead > CAB ? BONNET : ROOF)
+  }
 
   update(car: CarState, dt: number) {
     const { position, velocity, forward } = car
@@ -63,14 +81,19 @@ export class Threat {
     this.wait = this.speed > 0.4 ? Math.max(0, along - this.long - SKIN) / this.speed : 9
   }
 
-  gapX = 0
-  gapZ = 0
+  covers(x: number, z: number, pad: number) {
+    const rx = x - this.x
+    const rz = z - this.z
+    return Math.abs(rz * this.fx - rx * this.fz) < HALF_WIDTH + pad && Math.abs(rx * this.fx + rz * this.fz) < HALF_LENGTH + pad
+  }
 
   overlap(x: number, z: number, pad: number) {
     const rx = x - this.x
     const rz = z - this.z
     const side = rx * -this.fz + rz * this.fx
     const ahead = rx * this.fx + rz * this.fz
+    this.side = side
+    this.ahead = ahead
     const wide = HALF_WIDTH + pad - Math.abs(side)
     const long = HALF_LENGTH + pad - Math.abs(ahead)
     if (wide <= 0 || long <= 0) return 0

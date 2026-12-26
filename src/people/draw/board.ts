@@ -1,5 +1,6 @@
 import { ClampToEdgeWrapping, DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three/webgpu'
 import { BONES } from '../body/bones.ts'
+import type { Person } from '../mind/person.ts'
 import { ZONES } from './wardrobe.ts'
 
 export const TONES_AT = BONES * 3
@@ -39,13 +40,16 @@ export class Board {
     data[looks + 1] = hat ? 1 : 0
   }
 
-  place(row: number, x: number, y: number, z: number, shade: boolean) {
+  place({ actor, row, veil }: Person, shade: boolean) {
     const at = this.start(row) + PLACE_AT * 4
     const { data } = this
-    data[at] = x
-    data[at + 1] = y
-    data[at + 2] = z
-    data[at + 3] = shade ? 1 : 0
+    const { heel } = actor.look
+    data[at] = actor.x
+    data[at + 1] = actor.y + heel
+    data[at + 2] = actor.z
+    data[at + 3] = shade && !actor.sunk ? 1 : 0
+    data[at + 6] = actor.sunk && actor.sunk - heel
+    data[at + 7] = veil
   }
 
   flush() {

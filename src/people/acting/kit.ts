@@ -13,6 +13,7 @@ export interface Stage {
   seat: number
   span: number
   lean: number
+  air: number
   shape: Shape
   stand: number
   tall: number
@@ -25,13 +26,12 @@ export interface Foothold {
   out: number
 }
 
-export interface Act {
+export interface Plan {
   write(p: Pose, s: Stage): void
   fade?: number
   snap?: number
-  upper?: boolean
   hands?: [Hand, Hand]
-  wear?: string[]
+  item?: string
   grip?: Grip
   feet?: [Foothold, Foothold]
   eyes?: number
@@ -40,7 +40,30 @@ export interface Act {
   halo?: string
 }
 
+export interface Act {
+  readonly write: (p: Pose, s: Stage) => void
+  readonly fade: number
+  readonly snap: number
+  readonly hands: [Hand, Hand]
+  readonly item: string
+  readonly grip: Grip | null
+  readonly feet: [Foothold, Foothold] | null
+  readonly eyes: number
+  readonly gaze: number
+  readonly glance: number
+  readonly low: boolean
+  readonly halo: string
+}
+
+const OPEN_HANDS: [Hand, Hand] = ['open', 'open']
+
+export const act = ({ write, fade = 0.28, snap = 1, hands = OPEN_HANDS, item = '', grip, feet, eyes = 0, gaze, low = false, halo = '' }: Plan): Act => ({
+  write, fade, snap, hands, item, grip: grip ?? null, feet: feet ?? null, eyes, gaze: gaze ?? 0.7, glance: gaze ?? 1, low, halo
+})
+
 const TAU = Math.PI * 2
+export const ARM = ARM_L - ARM_R
+export const LEG = LEG_L - LEG_R
 export const wave = (cycles: number) => Math.sin(cycles * TAU)
 export const swell = (cycles: number) => 0.5 - 0.5 * Math.cos(cycles * TAU)
 export const clamp = (v: number, low = 0, high = 1) => (v < low ? low : v > high ? high : v)
@@ -99,6 +122,13 @@ export const mood = (p: Pose, curve: number, gape = 0, open = 1, brow = 0, tilt 
   p[BROW] = brow
   p[TILT] = tilt
   p[WIDE] = wide
+}
+
+export const foldArms = (p: Pose, amount = 1, high = 0) => {
+  p[ARM_R + TWIST] = p[ARM_L + TWIST] = 0.5
+  p[ARM_R + WRIST] = p[ARM_L + WRIST] = 0.1
+  hold(p, ARM_R, -0.01, 0.035 + high, 0.2, amount)
+  hold(p, ARM_L, -0.01, -0.035 + high, 0.165, amount)
 }
 
 export const breathe = (p: Pose, s: Stage, amount = 1) => {

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { enrich } from '../src/people/extras.ts'
+import { furnish } from '../src/people/places/index.ts'
 import { Homes } from '../src/people/mind/homes.ts'
 import { Mind } from '../src/people/mind/mind.ts'
 import { Person } from '../src/people/mind/person.ts'
 import { Stream } from '../src/people/mind/stream.ts'
-import { survey } from '../src/people/surroundings.ts'
+import { girthOf, survey } from '../src/people/surroundings.ts'
 
 const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const POSES = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle' }
@@ -12,10 +12,9 @@ export const PLACES = ['caminhos', 'costa', 'lucas', 'natal', 'praia', 'serra']
 
 export const packsOf = (ids = PLACES) => ids.map((id) => JSON.parse(file(`public/assets/biomes/${id}.json`)))
 export const planOf = (packs) => ({ walks: packs.flatMap((pack) => pack.walks), spots: packs.flatMap((pack) => pack.spots.map((spot) => ({ ...spot, pose: POSES[spot.pose] ?? spot.pose }))) })
-export const girths = () => {
-  const table = JSON.parse(file('shared/vegetation.json')).species
-  return (name) => (table[name]?.kind === 'tree' ? table[name].trunkRadius : 0)
-}
+export const girths = () => girthOf(JSON.parse(file('shared/vegetation.json')).species)
+
+const bombs = JSON.parse(file('shared/blast.json')).seats.map((seat) => [seat[1], seat[3]])
 
 const point = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c } })
 
@@ -32,7 +31,7 @@ export const flatland = (height = () => 0, { water = () => -Infinity, surface = 
   }
 })
 
-export const createTown = async ({ capacity = 60, ground, packs, ids = PLACES, plan, x = 0, z = 62, seed = 7, solids: blocks = [] } = {}) => {
+export const createTown = async ({ capacity = 60, ground, packs, ids = PLACES, plan, x = 0, z = 62, seed = 7, chairs = true, solids: blocks = [], heaps: seats = bombs, state, things } = {}) => {
   let island = null
   if (!ground) {
     const { createIsland } = await import('./fisica.island.ts')
@@ -41,17 +40,18 @@ export const createTown = async ({ capacity = 60, ground, packs, ids = PLACES, p
     packs ??= packsOf(ids)
   }
   packs ??= []
-  const { solids, fires } = await survey(ground, packs, packs.length ? girths() : () => 0)
+  const { solids, fires, heaps } = await survey(ground, packs, packs.length ? girths() : () => null, () => null, packs.length ? seats : [])
   solids.add(blocks)
   const homes = new Homes(11)
-  await homes.settle(plan ? { floor: (x, z) => solids.floor(x, z, ground.height(x, z) + 0.3), ...plan, fires: plan.fires ?? fires } : enrich({ ...planOf(packs), fires }, solids))
+  await homes.settle(plan ? { floor: (x, z) => solids.floor(x, z, ground.height(x, z) + 0.3), ...plan, fires: plan.fires ?? fires } : await furnish({ ...planOf(packs), fires }, packs, solids, { chairs, bombs }))
   const people = Array.from({ length: Math.min(capacity, homes.list.length) }, (_, i) => new Person(i, homes.list[i].look, homes.list[i].seed))
-  const car = { position: point(), velocity: point(), forward: point(0, 0, -1) }
+  const car = state ?? { position: point(), velocity: point(), forward: point(0, 0, -1) }
   const mind = new Mind(ground, solids, car, people, homes.scenes, seed)
+  if (things) mind.seat(homes.list, things, heaps)
   const stream = new Stream(homes.list, mind, (person, home) => person.actor.dress(home.look, home.seed))
-  const nowhere = { sees: () => false }
+  const nowhere = { x: 0, z: 0, toX: 0, toZ: 0, sees: () => false }
   const put = (px, pz, yaw = 0) => {
-    car.position.set(px, ground.height(px, pz) + 0.35, pz)
+    car.position.set(px, ground.height(px, pz), pz)
     car.forward.set(-Math.sin(yaw), 0, -Math.cos(yaw))
     car.velocity.set(0, 0, 0)
   }
@@ -59,11 +59,15 @@ export const createTown = async ({ capacity = 60, ground, packs, ids = PLACES, p
     car.velocity.set(car.forward.x * speed, 0, car.forward.z * speed)
     car.position.x += car.velocity.x * dt
     car.position.z += car.velocity.z * dt
-    car.position.y = ground.height(car.position.x, car.position.z) + 0.35
+    car.position.y = ground.height(car.position.x, car.position.z)
   }
-  put(x, z)
+  if (!state) put(x, z)
   const step = (dt, view = nowhere) => {
-    stream.update(dt, car.position.x, car.position.z, view)
+    if (view === nowhere) {
+      view.x = car.position.x
+      view.z = car.position.z
+    }
+    stream.update(dt, view)
     mind.update(dt)
     for (const person of people) {
       if (person.mode === 'off') continue
@@ -71,5 +75,5 @@ export const createTown = async ({ capacity = 60, ground, packs, ids = PLACES, p
       person.actor.update(dt, mind.floor)
     }
   }
-  return { ground, solids, homes, people, mind, stream, car, put, drive, step, packs, fires }
+  return { ground, solids, homes, people, mind, stream, car, put, drive, step, packs, fires, heaps }
 }

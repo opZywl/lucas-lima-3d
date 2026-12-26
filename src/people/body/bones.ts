@@ -7,7 +7,6 @@ export const BONE = {
   prop: 21, halo: 22
 } as const
 
-export type BoneName = keyof typeof BONE
 export const BONES = 23
 
 export const REST = new Float64Array([

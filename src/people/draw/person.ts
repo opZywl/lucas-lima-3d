@@ -1,5 +1,5 @@
 import { DoubleSide, type DataTexture } from 'three/webgpu'
-import { Fn, If, attribute, float, fwidth, int, ivec2, normalLocal, positionGeometry, textureLoad, uint, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, attribute, float, fwidth, int, ivec2, max, mix, normalLocal, positionGeometry, smoothstep, textureLoad, uint, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { painted } from '../../core/paint.ts'
 import { FACE_AT, PLACE_AT, TONES_AT, type Board } from './board.ts'
 import { paintCloth } from './cloth.ts'
@@ -7,6 +7,8 @@ import { paintFace } from './face.ts'
 import { CHUNK, REGION, WIDE } from './tailor.ts'
 
 const SKULL_Y = 1.415
+const GRAINS = 997
+const SHUFFLE = 7919
 
 export function createPerson(board: Board, threads: DataTexture, seams: DataTexture, unit: number) {
   const who: any = attribute('who', 'vec2')
@@ -27,7 +29,8 @@ export function createPerson(board: Board, threads: DataTexture, seams: DataText
     const looks = read(int(PLACE_AT + 1)).toVar()
     const k = byte(a.z, 3).div(255).mul(looks.y).oneMinus()
     const rest = vec3(point.x.mul(k), point.y.sub(SKULL_Y).mul(k).add(SKULL_Y), point.z.mul(k)).toVar()
-    return { a, b, rest, looks }
+    const grain = float(triangle.mul(int(SHUFFLE)).mod(int(GRAINS))).div(GRAINS)
+    return { a, b, rest, looks, grain }
   }
 
   const skin = (b: any, rest: any) => {
@@ -46,15 +49,21 @@ export function createPerson(board: Board, threads: DataTexture, seams: DataText
   const tint: any = varyingProperty('vec4', 'v_tint')
   const trim: any = varyingProperty('vec4', 'v_trim')
   const cloth: any = varyingProperty('vec4', 'v_cloth')
-  const spot: any = varyingProperty('vec3', 'v_spot')
+  const spot: any = varyingProperty('vec4', 'v_spot')
 
   const transform = (shadow: boolean) =>
     Fn(() => {
-      const { a, b, rest, looks } = fetch()
+      const { a, b, rest, looks, grain } = fetch()
       const place = read(int(PLACE_AT)).toVar()
       const out = vec3(place.xyz).toVar()
+      const sunk = float(-9).toVar()
       const draw = () => {
-        const { rows, out: now } = skin(b, rest)
+        const { rows, out: skinned } = skin(b, rest)
+        const now = skinned.toVar()
+        If(looks.z.greaterThan(0.01), () => {
+          sunk.assign(looks.z.sub(now.y))
+          now.y.assign(max(now.y, looks.z.sub(0.09)))
+        })
         out.addAssign(now)
         const [r, s, t] = rows.map((v) => v.xyz)
         const n = vec3(byte(a.z, 0), byte(a.z, 1), byte(a.z, 2)).sub(128).toVar()
@@ -64,13 +73,13 @@ export function createPerson(board: Board, threads: DataTexture, seams: DataText
         If(place.w.greaterThan(0.5), draw)
         return out
       }
-      draw()
+      If(looks.w.greaterThan(grain), draw)
       const zone = int(a.y.shiftRight(uint(16)).bitAnd(uint(255)))
       const color = vec3(byte(a.w, 0), byte(a.w, 1), byte(a.w, 2)).div(255).toVar()
       tint.assign(vec4(read(zone.add(TONES_AT)).xyz.mul(color), byte(a.w, 3).div(255)))
       trim.assign(vec4(read(int(TONES_AT + 3)).xyz.mul(color), who.x))
       cloth.assign(vec4(half(b.z, 0).div(65535), half(b.z, 1).div(32767.5), byte(a.y, 3), looks.x))
-      spot.assign(rest)
+      spot.assign(vec4(rest, sunk))
       return out
     })() as any
 
@@ -90,6 +99,10 @@ export function createPerson(board: Board, threads: DataTexture, seams: DataText
       const line = int(trim.w.add(0.5))
       const brow = read(int(TONES_AT + 1), line).xyz.mul(0.55)
       base.assign(paintFace(spot, tint.xyz, brow, read(int(FACE_AT), line), read(int(FACE_AT + 1), line), read(int(FACE_AT + 2), line), edge))
+    })
+    If(spot.w.greaterThan(-0.05), () => {
+      base.assign(mix(base, vec3(0.05, 0.44, 0.47), smoothstep(0, 0.16, spot.w).mul(0.4).add(0.45)))
+      base.assign(mix(base, vec3(0.9), smoothstep(0.036, 0.022, spot.w.abs())))
     })
     return vec4(base, 1)
   })() as any

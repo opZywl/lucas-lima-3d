@@ -35,10 +35,15 @@ test('os arquivos da gente ficam abaixo de 2 MB e so existe a gente nova', () =>
 test('toda peca que o guarda-roupa pede existe no modelo', () => {
   const missing = new Set()
   for (const look of looks()) for (const name of look.parts) if (!folk.partOf.has(name)) missing.add(name)
-  for (const act of [...Object.values(ACTS), ...DANCES]) for (const name of act.wear ?? []) if (!folk.partOf.has(name)) missing.add(name)
+  for (const act of [...Object.values(ACTS), ...DANCES]) if (act.item && !folk.partOf.has(act.item)) missing.add(act.item)
   for (const act of Object.values(ACTS)) if (act.halo && !folk.partOf.has(`emote:${act.halo}`)) missing.add(act.halo)
   for (const hand of ['open', 'fist', 'point']) for (const side of 'RL') if (!folk.partOf.has(`hand:${hand}${side}`)) missing.add(hand + side)
   assert.deepEqual([...missing], [])
+})
+
+test('todo gesto tem o mesmo molde, para o navegador nunca recompilar no meio do jogo', () => {
+  const molds = new Set([...Object.values(ACTS), ...Object.values(GAITS), ...DANCES].map((act) => Object.keys(act).join(' ')))
+  assert.equal(molds.size, 1, [...molds].join(' | '))
 })
 
 test('os tres niveis de detalhe custam o combinado', (t) => {
@@ -100,7 +105,7 @@ const stroll = (style, seconds, turn = 0, floor) => {
     actor.x += actor.vx * DT
     actor.z += actor.vz * DT
     if (floor) actor.y = floor(actor.x, actor.z)
-    actor.update(DT, floor ? (x, z) => floor(x, z) : undefined)
+    actor.update(DT, floor ? (foot) => (foot.toY = floor(foot.toX, foot.toZ)) : undefined)
     actor.write(out, 0)
     if (i < 60) continue
     for (const [n, foot] of [actor.steps.right, actor.steps.left].entries()) {

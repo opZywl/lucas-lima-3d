@@ -1,21 +1,27 @@
 import type { BiomeId } from '../../types.ts'
 import { STYLES, type StyleId } from '../acting/index.ts'
 import { makeLook, type Age, type Look } from '../draw/wardrobe.ts'
-import type { GamePlan, Pace, PeoplePlan, PoseId, SpotPlan } from '../types.ts'
+import type { GamePlan, Pace, PeoplePlan, Point, PoseId, RidePlan, SeatPlan, SpotPlan } from '../types.ts'
 import { clamp, dice, span, type Luck } from './dice.ts'
 import { habitsOf, type Habit } from './habits.ts'
 import type { Person } from './person.ts'
 import { Route } from './route.ts'
+import { REAL } from '../real.ts'
 
 const CIRCLE = 2.7
 const CHAIR = new Set<PoseId>(['sit', 'roast', 'guitar', 'nap'])
 const FLOOR = new Set<PoseId>(['sitGround', 'lie'])
 const GROWN = new Set<PoseId>(['phone', 'call', 'photo', 'lie', 'guitar', 'fish', 'nap'])
 const CHATTY = new Set<PoseId>(['talk', 'listen', 'idle', 'wave', 'sit'])
+const LONE = new Set<PoseId>(['skate', 'swim', 'ride'])
 const PLAYFUL = new Set<PoseId>(['cheer', 'clap', 'idle'])
 const FIRESIDE = 3.4
 const PAIRED = 0.34
-const MARGIN = 1
+const STEP = 0.5
+const NEIGHBOUR = 14
+const PRIME = 0.62
+const DENSE = 0.07
+const MODEST = 2
 
 export interface Scene {
   id: number
@@ -26,8 +32,10 @@ export interface Scene {
   speaker: Home | null
   left: number
   laugh: number
-  beat: number
+  live: number
+  since: number
   game: GamePlan | null
+  pull: number
 }
 
 export interface Home {
@@ -39,6 +47,13 @@ export interface Home {
   z: number
   yaw: number
   seat: number
+  front: number
+  chair: SeatPlan | null
+  lost: boolean
+  stay: boolean
+  ride: RidePlan | null
+  view: Point | null
+  pull: number
   radius: number
   route: Route | null
   start: number
@@ -48,6 +63,7 @@ export interface Home {
   lead: Home | null
   mate: Home | null
   scene: Scene | null
+  chatty: boolean
   age: Age
   look: Look
   seed: number
@@ -55,6 +71,9 @@ export interface Home {
   habits: Habit[]
   person: Person | null
   rank: number
+  asked: number
+  shut: number
+  masked: boolean
 }
 
 export const styleFor = (age: Age, pace: Pace, luck: Luck): StyleId => {
@@ -86,9 +105,11 @@ export class Homes {
   async settle(plan: PeoplePlan) {
     for (const walk of plan.walks) {
       if (walk.path.length < 2) continue
-      const route = new Route(walk.path, walk.loop)
+      const way = plan.pave ? await plan.pave(walk.path, walk.loop, walk.high) : walk
+      if (!way) continue
+      const route = new Route(way.path, way.loop)
       if (route.total < 2) continue
-      if (plan.open) route.mend((x, z) => plan.open!(x, z, MARGIN))
+      if (plan.rise) route.rise(way.high ?? NaN, plan.rise)
       for (let i = 0; i < walk.count; i++) {
         const luck = this.#luck
         const pace = walk.pace ?? 'walk'
@@ -97,6 +118,7 @@ export class Homes {
         const dir = bunch || luck() < 0.5 ? 1 : -1
         const lead = this.#add(walk.biome, 'idle', pace === 'skip' ? 'child' : undefined, pace)
         lead.route = route
+        lead.pull = walk.pull ?? (i ? 1 + 0.5 * luck() : 0.7)
         lead.gift = walk.biome === 'natal' && !bunch && lead.age !== 'child' && lead.age !== 'tot' && luck() < 0.4
         lead.start = start
         lead.dir = dir
@@ -107,6 +129,7 @@ export class Homes {
           mate.start = start
           mate.dir = dir
           mate.lead = lead
+          mate.pull = lead.pull
           mate.cruise = lead.cruise
           lead.mate = mate
         }
@@ -116,10 +139,15 @@ export class Homes {
     const spots: Home[] = []
     const players = (plan.games ?? []).map((game) => ({ game, homes: [] as Home[] }))
     for (const spot of plan.spots) {
-      const claim = players.find(({ game: { claim, at, biome } }) => claim && biome === spot.biome && PLAYFUL.has(spot.pose) && span(spot.at[0] - at[0], (spot.at[2] - at[1]) * 1.5) < claim)
+      const claim = players.find(({ game: { claim, at, biome, across: [ax, az] = [1, 0] } }) => {
+        if (!claim || biome !== spot.biome || !PLAYFUL.has(spot.pose)) return false
+        const [dx, dz] = [spot.at[0] - at[0], spot.at[2] - at[1]]
+        return span(dx * ax + dz * az, (dz * ax - dx * az) * 1.5) < claim
+      })
       const home = this.#place(claim ? { ...spot, pose: 'ball' } : spot, plan.fires ?? [])
       if (claim) claim.homes.push(home)
-      else if (home.pose !== 'skate' && home.pose !== 'swim') spots.push(home)
+      else if (!LONE.has(home.pose)) spots.push(home)
+      else home.pull ||= 1
       await this.#rest()
     }
     for (const { game, homes } of players) {
@@ -130,8 +158,12 @@ export class Homes {
       }
       if (homes.length > 1) this.#scene(homes, game)
     }
-    this.#gather(spots)
-    for (const home of this.list) home.habits = habitsOf(home, dice(home.id * 131 + 7))
+    await this.#gather(spots)
+    await this.#balance()
+    for (const home of this.list) {
+      home.habits = habitsOf(home, dice(home.id * 131 + 7))
+      if (home.id % 24 === 0) await this.#rest()
+    }
   }
 
   #add(biome: BiomeId, pose: PoseId, age: Age | undefined, pace: Pace): Home {
@@ -141,8 +173,8 @@ export class Homes {
     const look = makeLook({ biome, child, pose, floor: FLOOR.has(pose), age: child ? undefined : age }, dice(id * 977 + 11))
     const style = styleFor(look.age, pace, luck)
     const home: Home = {
-      id, biome, pose, x: 0, y: 0, z: 0, yaw: 0, seat: -1, radius: 0, route: null, start: 0, dir: 1,
-      cruise: cruiseOf(style, look, luck), style, lead: null, mate: null, scene: null, age: look.age, look, seed: luck(), gift: false, habits: [], person: null, rank: 0
+      id, biome, pose, x: 0, y: 0, z: 0, yaw: 0, seat: -1, front: STEP, chair: null, lost: false, stay: false, ride: null, view: null, pull: 1, radius: 0, route: null, start: 0, dir: 1,
+      cruise: cruiseOf(style, look, luck), style, lead: null, mate: null, scene: null, chatty: CHATTY.has(pose), age: look.age, look, seed: luck(), gift: false, habits: [], person: null, rank: REAL, asked: -9.5, shut: REAL, masked: false
     }
     this.list.push(home)
     return home
@@ -157,8 +189,8 @@ export class Homes {
     return [x, z]
   }
 
-  #place(spot: SpotPlan, fires: [number, number, number][], age?: Age) {
-    const { at, yaw, biome, seat = -1, radius } = spot
+  #place(spot: SpotPlan, fires: Point[], age?: Age) {
+    const { at, yaw, biome, seat = -1, radius, view = null, ride = null, chair = null, stay = false, pull = 0 } = spot
     const luck = this.#luck
     let { pose } = spot
     const fire = pose === 'sit' ? fires.findIndex((one) => span(one[0] - at[0], one[2] - at[2]) < FIRESIDE) : -1
@@ -167,7 +199,8 @@ export class Homes {
       this.#singing.add(fire)
     }
     const young = !GROWN.has(pose) && luck() < 0.17
-    const home = this.#add(biome, pose, age ?? (young && pose !== 'ball' ? 'child' : pose === 'guitar' || pose === 'ball' ? 'adult' : undefined), 'walk')
+    const home = this.#add(biome, pose, age ?? spot.age ?? (young && pose !== 'ball' ? 'child' : pose === 'guitar' || pose === 'ball' ? 'adult' : undefined), 'walk')
+    Object.assign(home, { view, ride, chair, stay, pull, front: chair?.front ?? STEP })
     home.x = at[0]
     home.y = at[1]
     home.z = at[2]
@@ -177,29 +210,55 @@ export class Homes {
     return home
   }
 
-  #gather(spots: Home[]) {
+  async #balance() {
+    const done: Scene[] = []
+    for (const scene of [...this.scenes].sort((a, b) => a.pull - b.pull)) {
+      let company = 0
+      for (const { x, z, homes } of done) if (span(x - scene.x, z - scene.z) < NEIGHBOUR) company += homes.length
+      scene.pull = Math.min(MODEST, PRIME + DENSE * company)
+      for (const home of scene.homes) home.pull = scene.pull
+      if (done.push(scene) % 48 === 0) await this.#rest()
+    }
+  }
+
+  async #gather(spots: Home[]) {
     const taken = new Set<Home>()
+    const cells = new Map<number, Home[]>()
+    const key = (x: number, z: number) => Math.floor(x / CIRCLE) * 4096 + Math.floor(z / CIRCLE)
+    for (const home of spots) {
+      const at = key(home.x, home.z)
+      const cell = cells.get(at)
+      if (cell) cell.push(home)
+      else cells.set(at, [home])
+    }
+    await this.#rest()
     for (const first of spots) {
       if (taken.has(first)) continue
       const homes = [first]
       taken.add(first)
       for (let i = 0; i < homes.length && homes.length < 7; i++) {
-        for (const other of spots) {
-          if (taken.has(other) || other.biome !== first.biome || Math.abs(other.y - homes[i].y) > 0.8 || span(other.x - homes[i].x, other.z - homes[i].z) > CIRCLE) continue
-          taken.add(other)
-          homes.push(other)
+        const { x, y, z } = homes[i]
+        for (let a = -1; a < 2; a++) {
+          for (let b = -1; b < 2; b++) {
+            for (const other of cells.get(key(x + a * CIRCLE, z + b * CIRCLE)) ?? []) {
+              if (taken.has(other) || other.biome !== first.biome || Math.abs(other.y - y) > 0.8 || span(other.x - x, other.z - z) > CIRCLE) continue
+              taken.add(other)
+              homes.push(other)
+            }
+          }
         }
       }
       this.#scene(homes, null)
+      if (this.scenes.length % 24 === 0) await this.#rest()
     }
   }
 
   #scene(homes: Home[], game: GamePlan | null) {
     const middle = (axis: 'x' | 'z') => homes.reduce((sum, home) => sum + home[axis], 0) / homes.length
-    const scene: Scene = { id: this.scenes.length, homes, x: middle('x'), z: middle('z'), chatty: !game && homes.filter((home) => CHATTY.has(home.pose)).length > 1, speaker: null, left: 0, laugh: 0, beat: 0, game }
+    const given = homes.filter((home) => home.pull).map((home) => home.pull)
+    const pull = game?.pull ?? (given.length ? Math.min(...given) : 0.85 + 0.35 * this.#luck())
+    const scene: Scene = { id: this.scenes.length, homes, x: middle('x'), z: middle('z'), chatty: !game && homes.filter(({ chatty }) => chatty).length > 1, speaker: null, left: REAL, laugh: REAL, live: 0, since: REAL, game, pull }
     for (const home of homes) home.scene = scene
     this.scenes.push(scene)
   }
 }
-
-export const chats = (home: Home) => CHATTY.has(home.pose)

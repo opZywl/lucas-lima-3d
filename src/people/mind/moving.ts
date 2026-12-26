@@ -3,9 +3,14 @@ import type { Person, Town } from './person.ts'
 import { HALF_LENGTH, HALF_WIDTH } from './threat.ts'
 
 const FEELERS = [0.6, -0.6, 1.25, -1.25, 1.95, -1.95]
+const SLIPS = [0.4, -0.4, 0.85, -0.85, 1.35, -1.35, 1.65, -1.65]
 const AHEAD = 0.8
 const PATIENCE = 2.4
 const GHOST = 2.2
+const SKIN = 0.08
+const OVER = 0.55
+const ISLE = 2
+const SHY = 0.35
 
 export const facing = (p: Person, x: number, z: number) => Math.atan2(p.actor.x - x, p.actor.z - z)
 
@@ -23,16 +28,49 @@ export const turnTo = (p: Person, goal: number, dt: number, stiff: number, limit
   return off
 }
 
-export const glide = (p: Person, dt: number, brake: number) => {
-  const { actor } = p
-  p.speed = Math.max(0, p.speed - brake * dt)
-  actor.x -= Math.sin(actor.yaw) * p.speed * dt
-  actor.z -= Math.cos(actor.yaw) * p.speed * dt
-}
-
 export const fits = (town: Town, p: Person, x: number, z: number) => town.solids.open(x, p.base, z)
 
-export const steer = (town: Town, p: Person, tx: number, tz: number, goal: number, dt: number, sharp = 3.4) => {
+export const goes = ({ solids }: Town, p: Person, x: number, z: number) => {
+  const { actor, base } = p
+  if (solids.open(x, base, z)) return true
+  if (solids.open(actor.x, base, actor.z)) return false
+  return !solids.hit(x, base + OVER, z, SKIN) || solids.hit(actor.x, base + OVER, actor.z, SKIN)
+}
+
+export const glide = (town: Town, p: Person, dt: number, brake: number) => {
+  const { actor } = p
+  if (p.speed <= 0) return
+  p.speed = Math.max(0, p.speed - brake * dt)
+  const x = actor.x - Math.sin(actor.yaw) * p.speed * dt
+  const z = actor.z - Math.cos(actor.yaw) * p.speed * dt
+  if (goes(town, p, x, z)) {
+    actor.x = x
+    actor.z = z
+  } else p.speed = 0
+}
+
+export const stranded = ({ finder }: Town, { actor, base }: Person) => {
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4
+    if (finder.clear(actor.x, base, actor.z, actor.x + Math.sin(a) * ISLE, actor.z + Math.cos(a) * ISLE, SKIN)) return false
+  }
+  return true
+}
+
+const slip = (town: Town, p: Person, aim: number, far: number) => {
+  const { actor } = p
+  for (const turn of SLIPS) {
+    const x = actor.x - Math.sin(aim + turn * p.side) * far
+    const z = actor.z - Math.cos(aim + turn * p.side) * far
+    if (!fits(town, p, x, z)) continue
+    actor.x = x
+    actor.z = z
+    return true
+  }
+  return false
+}
+
+export const steer = (town: Town, p: Person, tx: number, tz: number, goal: number, dt: number, sharp = 3.4, sure = false) => {
   const { actor } = p
   const { x, z } = actor
   let dx = tx - x
@@ -41,6 +79,7 @@ export const steer = (town: Town, p: Person, tx: number, tz: number, goal: numbe
   dx /= size
   dz /= size
   let slow = 1
+  let pushed = false
   const { near } = town
   for (let i = 0; i < near.length; i++) {
     const q = near[i]
@@ -59,21 +98,31 @@ export const steer = (town: Town, p: Person, tx: number, tz: number, goal: numbe
     const ox = -dz * push
     dz += dx * push
     dx += ox
+    pushed = true
     if (d < 0.75 && ahead > 0.8) slow = Math.min(slow, 0.45)
+  }
+  if (sure && pushed) {
+    const n = span(dx, dz) || 1
+    if (!fits(town, p, x + (dx / n) * SHY, z + (dz / n) * SHY)) {
+      dx = (tx - x) / size
+      dz = (tz - z) / size
+    }
   }
   const { threat } = town
   const cx = x - threat.x
   const cz = z - threat.z
   if (cx * cx + cz * cz < 64 && Math.abs(p.base - threat.y) < 1.8) {
     const { fx, fz } = threat
-    const wide = HALF_WIDTH + 0.62
-    const long = HALF_LENGTH + 0.62
+    const berth = sure ? 0.06 : 0.62
+    const reach = sure ? Math.min(size, 3.5) : 3.5
+    const wide = HALF_WIDTH + berth
+    const long = HALF_LENGTH + berth
     const lx = cx * -fz + cz * fx
     const lz = cx * fx + cz * fz
     const ax = dx * -fz + dz * fx
     const az = dx * fx + dz * fz
     let inside = false
-    for (let t = 0.4; t < 3.5 && !inside; t += 0.75) inside = Math.abs(lx + ax * t) < wide && Math.abs(lz + az * t) < long
+    for (let t = 0.4; t < reach && !inside; t += 0.75) inside = Math.abs(lx + ax * t) < wide && Math.abs(lz + az * t) < long
     if (inside) {
       let gx: number
       let gz: number
@@ -95,7 +144,7 @@ export const steer = (town: Town, p: Person, tx: number, tz: number, goal: numbe
   dx /= n
   dz /= n
   p.ghost = Math.max(0, p.ghost - dt)
-  if (goal > 0 && size > 0.5 && p.ghost <= 0) {
+  if (!sure && goal > 0 && size > 0.5 && p.ghost <= 0) {
     p.detour = Math.max(0, p.detour - dt)
     const reach = Math.min(AHEAD, size)
     if (!fits(town, p, x + dx * reach, z + dz * reach) && fits(town, p, x, z)) {
@@ -125,16 +174,16 @@ export const steer = (town: Town, p: Person, tx: number, tz: number, goal: numbe
   p.stuck = goal > 0.3 && p.speed < goal * 0.35 ? p.stuck + dt : Math.max(0, p.stuck - dt * 2)
   if (p.stuck > PATIENCE) {
     p.stuck = 0
-    p.ghost = GHOST
+    if (p.shown) p.jammed = true
+    else p.ghost = GHOST
   }
+  if (p.shown) p.ghost = 0
   const px = actor.x - Math.sin(actor.yaw) * p.speed * dt
   const pz = actor.z - Math.cos(actor.yaw) * p.speed * dt
-  if (p.ghost > 0 || fits(town, p, px, pz) || !fits(town, p, x, z)) {
+  if (p.ghost > 0 || goes(town, p, px, pz)) {
     actor.x = px
     actor.z = pz
-  } else if (fits(town, p, px, z)) actor.x = px
-  else if (fits(town, p, x, pz)) actor.z = pz
-  else p.speed *= 0.5
+  } else if (!slip(town, p, Math.atan2(-dx, -dz), Math.max(p.speed, 0.4) * dt)) p.speed *= 0.5
 }
 
 export const arrive = (p: Person, reach: number) => {

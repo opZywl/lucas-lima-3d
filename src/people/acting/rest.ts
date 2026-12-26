@@ -1,4 +1,4 @@
-import { ARM_L, ARM_R, BP, BR, HP, HX, HY, KNEE, LEG_L, LEG_R, LOOK_Y, LOOSE, NP, NR, PLANT, SQ, breathe, chance, chatter, clamp, during, ease, foot, glance, hipJoint, hold, lookAbout, mix, mood, seatedLegs, sway, swell, wave, type Act, type Stage } from './kit.ts'
+import { ARM, ARM_L, ARM_R, BP, BR, HP, HX, HY, KNEE, LEG_L, LEG_R, LOOK_Y, LOOSE, NP, NR, PLANT, SQ, act, breathe, chance, chatter, clamp, during, ease, foot, glance, hipJoint, hold, lookAbout, mix, mood, seatedLegs, sway, swell, wave, type Stage } from './kit.ts'
 import type { Pose } from '../body/pose.ts'
 
 const seat = (p: Pose, s: Stage, lean = 0) => {
@@ -21,7 +21,7 @@ const dangle = (p: Pose, s: Stage) => {
   }
 }
 
-export const sit: Act = {
+export const sit = act({
   gaze: 0.85,
   low: true,
   fade: 0.3,
@@ -35,7 +35,7 @@ export const sit: Act = {
       hold(p, ARM_L, 0.1, -0.21, 0.26, 1)
       p[NP] -= 0.12
     } else if (way > 0.33) {
-      for (const arm of [ARM_R, ARM_L]) {
+      for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
         sway(p, arm, -0.3, 0.5, 0.4, 0.2)
         hold(p, arm, 0.24, -0.27, -0.02, 1)
       }
@@ -48,9 +48,9 @@ export const sit: Act = {
     breathe(p, s, 1.2)
     mood(p, 0.65)
   }
-}
+})
 
-export const sitTalk: Act = {
+export const sitTalk = act({
   gaze: 1,
   low: true,
   write(p, s) {
@@ -68,9 +68,9 @@ export const sitTalk: Act = {
     breathe(p, s)
     mood(p, 0.7, chatter(s.clock, s.seed) * 0.75, 1, 0.5 * hit)
   }
-}
+})
 
-export const sitListen: Act = {
+export const sitListen = act({
   gaze: 1,
   low: true,
   write(p, s) {
@@ -84,12 +84,12 @@ export const sitListen: Act = {
     breathe(p, s)
     mood(p, 0.8, 0.5 * during((s.clock + s.seed * 6) % 7, 4, 5.2), 1, 0.25)
   }
-}
+})
 
-export const sitPhone: Act = {
+export const sitPhone = act({
   gaze: 0.15,
   low: true,
-  wear: ['item:phone'],
+  item: 'item:phone',
   grip: { hand: 'R', at: [-0.02, 0.085, -0.03], turn: [0.6, 0, 0], follow: 0, size: 1.6 },
   write(p, s) {
     const giggle = during((s.clock + s.seed * 9) % 7.5, 4.2, 5.6, 0.2)
@@ -103,12 +103,12 @@ export const sitPhone: Act = {
     breathe(p, s)
     mood(p, 0.3 + 0.7 * giggle, 0.6 * giggle, 0.8)
   }
-}
+})
 
-export const sitSip: Act = {
+export const sitSip = act({
   gaze: 0.8,
   low: true,
-  wear: ['item:cup'],
+  item: 'item:cup',
   grip: { hand: 'R', at: [0, 0.03, -0.03], turn: [0, 0, 0], follow: 0.35, size: 1.35 },
   write(p, s) {
     const t = (s.clock + s.seed * 7) % 5.6
@@ -122,12 +122,12 @@ export const sitSip: Act = {
     breathe(p, s)
     mood(p, 0.7 + 0.3 * during(t, 3.6, 4.6), 0, 1 - 0.85 * drink)
   }
-}
+})
 
-export const sitGuitar: Act = {
+export const sitGuitar = act({
   gaze: 0.4,
   low: true,
-  wear: ['item:guitar'],
+  item: 'item:guitar',
   grip: { hand: 'chest', at: [0.07, -0.1, -0.235], turn: [0, 0.12, 2.85], follow: 0, size: 0.92 },
   halo: 'note',
   write(p, s) {
@@ -143,12 +143,12 @@ export const sitGuitar: Act = {
     hold(p, ARM_L, 0.275 + 0.03 * glance(s.beat, 4, s.seed), 0.05, 0.2, 1)
     mood(p, 0.9, 0.55 * swell(s.beat / 4) * chatter(s.clock * 0.6, s.seed), 0.55, 0.6)
   }
-}
+})
 
-export const sitFish: Act = {
+export const sitFish = act({
   gaze: 0.3,
   low: true,
-  wear: ['item:rod'],
+  item: 'item:rod',
   grip: { hand: 'R', at: [0, 0, -0.05], turn: [0, 0, 0], follow: 0, size: 1 },
   write(p, s) {
     const tug = during((s.clock + s.seed * 6) % 9, 6, 8, 0.2)
@@ -160,11 +160,11 @@ export const sitFish: Act = {
     breathe(p, s)
     mood(p, 0.4 + 0.5 * tug, 0.7 * tug, 0.85 + 0.35 * tug, 0.8 * tug)
   }
-}
+})
 
-export const fish: Act = {
+export const fish = act({
   gaze: 0.3,
-  wear: ['item:rod'],
+  item: 'item:rod',
   grip: { hand: 'R', at: [0, 0, -0.05], turn: [0, 0, 0], follow: 0, size: 1 },
   write(p, s) {
     const tug = during((s.clock + s.seed * 6) % 9, 6, 8.2, 0.2)
@@ -179,12 +179,12 @@ export const fish: Act = {
     breathe(p, s)
     mood(p, 0.4 + 0.5 * tug, 0.8 * tug, 0.85 + 0.4 * tug, 0.9 * tug)
   }
-}
+})
 
-export const roast: Act = {
+export const roast = act({
   gaze: 0.5,
   low: true,
-  wear: ['item:stick'],
+  item: 'item:stick',
   grip: { hand: 'R', at: [0, 0, -0.1], turn: [-0.1, 0, 0], follow: 0, size: 0.95 },
   write(p, s) {
     seat(p, s, 0.14)
@@ -196,9 +196,9 @@ export const roast: Act = {
     breathe(p, s)
     mood(p, 0.8, 0, 0.9, 0.2)
   }
-}
+})
 
-export const sitGround: Act = {
+export const sitGround = act({
   gaze: 0.8,
   low: true,
   fade: 0.34,
@@ -213,7 +213,7 @@ export const sitGround: Act = {
       p[BP] = 0.02
       foot(p, LEG_R, 0.0, 0.0, 0.4 * s.shape.stride, -0.35 + 0.3 * bob, 0.1)
       foot(p, LEG_L, -0.09, 0.07, 0.4 * s.shape.stride, -0.35 - 0.2 * bob, 0.1)
-      for (const arm of [ARM_R, ARM_L]) {
+      for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
         sway(p, arm, -0.9, 0.35, 0.1)
         hold(p, arm, 0.21, -0.2, -0.25, 1)
       }
@@ -237,9 +237,9 @@ export const sitGround: Act = {
     breathe(p, s, 1.2)
     mood(p, 0.7)
   }
-}
+})
 
-export const lie: Act = {
+export const lie = act({
   gaze: 0,
   low: true,
   fade: 0.4,
@@ -255,16 +255,16 @@ export const lie: Act = {
     p[SQ] = 0
     foot(p, LEG_R, 0.02, 0.17, 0.14, -0.1, 0.1, 0.1)
     foot(p, LEG_L, 0.0, 0.03, 0.03, 0.5 + 0.22 * tap, 0.3)
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, -0.3, 2.2, 1.7, 0.2)
       hold(p, arm, 0.115, 0.27, -0.2, 1, 1)
     }
     p[BP] -= 0.03 * wave(s.clock * 0.24)
     mood(p, 0.8, 0, 0.06, 0.25)
   }
-}
+})
 
-export const nap: Act = {
+export const nap = act({
   gaze: 0,
   low: true,
   fade: 0.5,
@@ -280,5 +280,5 @@ export const nap: Act = {
     hold(p, ARM_L, 0.03, -0.12, 0.23, 1)
     mood(p, 0.2, 0.28 * clamp(air), 0, 0.1, 0, 0.6)
   }
-}
+})
 

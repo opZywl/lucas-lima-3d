@@ -1,17 +1,31 @@
 import { ACTS, type Act } from '../acting/index.ts'
 import { clamp, span } from './dice.ts'
-import { chats, type Scene } from './homes.ts'
+import type { Scene } from './homes.ts'
 import { ring, turnTo } from './moving.ts'
 import type { Person, Town } from './person.ts'
+import { mount, ride, rim } from './rides.ts'
 
-const FRONT = 0.5
 const SETTLE = 0.42
+const STRETCH = 0.75
+const NEAR = 0.36
+const STRAY = 1.6
+const SLIM = 0.05
+const ROOM = 0.22
+export const ELBOWS = 0.12
+const FRONTS = [0, 1.2, -1.2, Math.PI, 0]
 const { talk, listen, laugh, sitTalk, sitListen, sit, sitGround } = ACTS
 
-const heed = (p: Person) => {
-  const { home } = p
-  p.goalX = home!.x - (home!.seat >= 0 ? Math.sin(home!.yaw) * FRONT : 0)
-  p.goalZ = home!.z - (home!.seat >= 0 ? Math.cos(home!.yaw) * FRONT : 0)
+const heed = ({ solids }: Town, p: Person) => {
+  if (p.home!.ride) return rim(p)
+  const { x, y, z, yaw, seat, front } = p.home!
+  p.goalX = x
+  p.goalZ = z
+  if (seat < 0) return
+  for (const turn of FRONTS) {
+    p.goalX = x - Math.sin(yaw + turn) * front
+    p.goalZ = z - Math.cos(yaw + turn) * front
+    if (solids.roomy(p.goalX, y, p.goalZ, ROOM)) return
+  }
 }
 
 export const habit = (town: Town, p: Person, fade?: number) => {
@@ -22,11 +36,27 @@ export const habit = (town: Town, p: Person, fade?: number) => {
   p.actor.play(one.act, p.left, fade)
 }
 
-export const resume = (town: Town, p: Person) => {
+const homeward = (p: Person) => {
+  p.mode = 'back'
+  p.leg = -1
+  p.stroll()
+}
+
+const strays = ({ finder }: Town, p: Person, x: number, z: number, far: number) => {
+  const { actor, base } = p
+  if (span(x - actor.x, z - actor.z) < far && finder.clear(actor.x, base, actor.z, x, z, SLIM)) return false
+  p.goalX = x
+  p.goalZ = z
+  homeward(p)
+  return true
+}
+
+export const resume = (town: Town, p: Person, close = NEAR) => {
   const { home, actor } = p
-  p.script = null
+  p.script = p.trail = null
   p.rest = 0
   p.stuck = 0
+  p.jammed = false
   actor.steps.moving = false
   if (!home) return void (p.mode = 'off')
   if (home.pose === 'swim') {
@@ -41,26 +71,31 @@ export const resume = (town: Town, p: Person) => {
     ring(p)
     return
   }
-  if (home.route) {
+  const { route } = home
+  if (route) {
     const lead = home.lead?.person
     if (lead && lead.mode !== 'off' && span(lead.actor.x - actor.x, lead.actor.z - actor.z) < 12) {
-      p.mode = 'follow'
+      if (!strays(town, p, lead.actor.x, lead.actor.z, Infinity)) p.mode = 'follow'
       return
     }
+    p.s = route.nearest(actor.x, actor.z)
+    route.sample(p.s)
+    if (strays(town, p, route.px, route.pz, STRAY)) return
     p.mode = 'walk'
-    p.s = home.route.nearest(actor.x, actor.z)
+    p.tries = 0
     p.pause = Math.max(p.pause, 8)
     p.stroll()
     return
   }
-  heed(p)
+  heed(town, p)
   p.away = false
-  if (span(p.goalX - actor.x, p.goalZ - actor.z) > 0.36) {
-    p.mode = 'back'
-    p.stroll()
+  if (span(p.goalX - actor.x, p.goalZ - actor.z) > close || town.clutter?.covers(p.goalX, p.base, p.goalZ, ELBOWS)) {
+    homeward(p)
     return
   }
-  if (home.seat >= 0) {
+  p.tries = 0
+  if (home.ride) return mount(town, p)
+  if (home.seat >= 0 && !home.lost) {
     p.mode = 'perch'
     p.wind = -1
     actor.play(ACTS.look, 0, 0.2)
@@ -70,16 +105,25 @@ export const resume = (town: Town, p: Person) => {
 }
 
 const settleDown = (town: Town, p: Person) => {
-  if (!p.home!.scene?.game) {
+  const { home } = p
+  if (home!.lost) {
     p.mode = 'spot'
+    p.left = 6 + town.luck() * 8
+    p.actor.play(town.luck() < 0.5 ? ACTS.ponder : ACTS.look, p.left)
+    return
+  }
+  if (!home!.scene?.game) {
+    p.mode = 'spot'
+    p.goalX = home!.x
+    p.goalZ = home!.z
     habit(town, p)
     return
   }
   p.mode = 'play'
   p.away = p.aimed = false
   p.left = 0
-  p.goalX = p.home!.x
-  p.goalZ = p.home!.z
+  p.goalX = home!.x
+  p.goalZ = home!.z
   p.actor.play(ACTS.ready)
 }
 
@@ -91,40 +135,44 @@ export const perch = (town: Town, p: Person, dt: number) => {
     p.wind = 0
     p.fromX = actor.x
     p.fromZ = actor.z
+    p.far = Math.max(1, span(home!.x - actor.x, home!.z - actor.z) / STRETCH)
     actor.seat = home!.seat
     p.step++
     habit(town, p, 0.26)
   }
-  p.wind = Math.min(1, p.wind + dt / SETTLE)
+  p.wind = Math.min(1, p.wind + dt / (SETTLE * p.far))
   const e = p.wind * p.wind * (3 - 2 * p.wind)
   actor.x = p.fromX + (home!.x - p.fromX) * e
   actor.z = p.fromZ + (home!.z - p.fromZ) * e
-  p.lift = 0.13 * Math.sin(p.wind * Math.PI)
+  p.lift = 0.13 * p.far * Math.sin(p.wind * Math.PI)
   turnTo(p, home!.yaw, dt, 60, 7)
   if (p.wind < 1) return
   p.lift = 0
+  p.goalX = home!.x
+  p.goalZ = home!.z
   p.mode = 'spot'
 }
 
 export const spot = (town: Town, p: Person, dt: number) => {
   const { home, actor } = p
   const k = Math.min(1, dt * 4)
-  actor.x += (home!.x - actor.x) * k
-  actor.z += (home!.z - actor.z) * k
+  actor.x += (p.goalX - actor.x) * k
+  actor.z += (p.goalZ - actor.z) * k
   p.speed = 0
   p.left -= dt
-  if (p.left <= 0 && !(home!.scene?.chatty && chats(home!) && home!.scene.speaker)) {
+  if (p.left <= 0 && !(home!.scene?.chatty && home!.chatty && home!.scene.speaker)) {
     p.step++
-    habit(town, p)
+    if (home!.lost) settleDown(town, p)
+    else habit(town, p)
   }
   turnTo(p, home!.yaw, dt, 9, 2.2)
 }
 
-const present = (p: Person | null | undefined) => !!p && p.mode === 'spot'
+const present = (p: Person | null | undefined) => !!p && p.mode === 'spot' && !p.home!.lost
 
 export const converse = (town: Town, scene: Scene, dt: number) => {
   let ready = 0
-  for (const home of scene.homes) if (chats(home) && present(home.person)) ready++
+  for (const home of scene.homes) if (home.chatty && present(home.person)) ready++
   if (ready < 2) {
     scene.speaker = null
     return
@@ -136,7 +184,7 @@ export const converse = (town: Town, scene: Scene, dt: number) => {
     let pick = Math.floor(town.luck() * (ready - (scene.speaker && present(scene.speaker.person) ? 1 : 0)))
     const last = scene.speaker
     for (const home of scene.homes) {
-      if (home === last || !chats(home) || !present(home.person) || pick-- > 0) continue
+      if (home === last || !home.chatty || !present(home.person) || pick-- > 0) continue
       scene.speaker = home
       break
     }
@@ -145,7 +193,7 @@ export const converse = (town: Town, scene: Scene, dt: number) => {
   const speaker = scene.speaker!.person!
   for (const home of scene.homes) {
     const { person } = home
-    if (!chats(home) || !present(person)) continue
+    if (!home.chatty || !present(person)) continue
     const lead = person === speaker
     const seated = home.seat >= 0
     const fun = scene.laugh > 0
@@ -157,7 +205,7 @@ export const converse = (town: Town, scene: Scene, dt: number) => {
     if (lead) {
       let pick = Math.floor(scene.left / 1.7) % (ready - 1)
       for (const one of scene.homes) {
-        if (one === home || !chats(one) || !present(one.person)) continue
+        if (one === home || !one.chatty || !present(one.person)) continue
         other = one.person!
         if (pick-- <= 0) break
       }
@@ -172,13 +220,16 @@ export const begin = (town: Town, p: Person) => {
   const { home, actor } = p
   const { luck, solids } = town
   p.step = Math.floor(luck() * 5)
-  p.spin = p.speed = p.rest = p.lift = p.stuck = p.ghost = p.detour = 0
-  p.dirX = p.dirZ = p.air = p.vy = p.wind = 0
-  p.script = p.cue = null
+  p.spin = p.speed = p.rest = p.lift = p.stuck = p.ghost = p.detour = p.tries = 0
+  p.dirX = p.dirZ = p.air = p.vy = p.wind = p.rolled = 0
+  p.leg = p.idler = p.cueX = p.cueZ = 0
+  p.best = Infinity
+  p.script = p.cue = p.trail = null
+  p.jammed = p.cueAimed = false
   p.fresh = true
   p.alarm = -1
-  p.notice = p.peek = p.cueIn = p.dodge = p.hits = 0
-  p.fan = 3 + luck() * 20
+  p.notice = p.peek = p.cueIn = p.dodge = p.wary = p.numb = p.stiff = p.hits = p.skips = 0
+  p.fan = 1 + luck() * 14
   p.side = luck() < 0.5 ? -1 : 1
   actor.flip = actor.roll = 0
   if (home!.route) {
@@ -199,7 +250,13 @@ export const begin = (town: Town, p: Person) => {
     actor.x = route.px - route.dz * p.dir * side
     actor.z = route.pz + route.dx * p.dir * side
     actor.yaw = Math.atan2(-route.dx * p.dir, -route.dz * p.dir)
-    p.base = solids.floor(actor.x, actor.z, town.ground.height(actor.x, actor.z) + 0.4)
+    p.base = solids.floor(actor.x, actor.z, route.py || town.ground.height(actor.x, actor.z) + 0.4)
+    if (!solids.open(actor.x, p.base, actor.z)) {
+      actor.x = route.px
+      actor.z = route.pz
+      p.lane = p.laneTo = 0
+      p.base = solids.floor(actor.x, actor.z, route.py || town.ground.height(actor.x, actor.z) + 0.4)
+    }
     p.speed = home!.cruise
     p.mode = 'walk'
     if (home!.lead) {
@@ -218,10 +275,12 @@ export const begin = (town: Town, p: Person) => {
     ring(p)
     p.mode = home!.pose
     p.pause = 3 + luck() * 12
-    actor.play(home!.pose === 'skate' ? ACTS.skate : ACTS.swim)
-  } else {
-    actor.x = home!.x
-    actor.z = home!.z
+    actor.play(home!.pose === 'skate' ? ACTS.skate : p.afloat ? ACTS.paddle : ACTS.swim)
+  } else if (home!.ride) ride(town, p)
+  else {
+    heed(town, p)
+    actor.x = home!.lost ? p.goalX : home!.x
+    actor.z = home!.lost ? p.goalZ : home!.z
     actor.yaw = home!.yaw
     p.base = home!.y
     actor.seat = home!.seat >= 0 ? home!.seat : 0.46

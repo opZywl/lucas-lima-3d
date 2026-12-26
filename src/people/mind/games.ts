@@ -8,13 +8,18 @@ import { facing, turnTo } from './moving.ts'
 import type { Person, Town } from './person.ts'
 import { perform, SCRIPTS } from './scripts.ts'
 import { resume } from './stays.ts'
+import { REAL } from '../real.ts'
 
 const { ready, toss, kick, lob, pick } = ACTS
 const PULL = 13
 const BOUNCE = 0.6
 const BALL = 0.15
-const REACH = 0.62
+const REACH = 0.68
+const TALL = 1.1
 const PATIENCE = 9
+const TRIES = 3
+const SULK = 1.2
+const GLUE = 15
 const SCOOP = 0.62
 const CAST = 0.42
 
@@ -67,7 +72,7 @@ export const playing = (town: Town, p: Person, dt: number) => {
 
 export class Rally {
   readonly scene: Scene
-  readonly ball = { x: 0, y: -99, z: 0 }
+  readonly ball = { x: REAL, y: -99.5, z: REAL }
   phase: Phase = 'held'
   throws = 0
   #town: Town
@@ -77,21 +82,26 @@ export class Rally {
   #holder: Home | null = null
   #goal: Home | null = null
   #next: Home | null = null
-  #from = { x: 0, y: 0, z: 0 }
-  #to = { x: 0, y: 0, z: 0 }
-  #vx = 0
-  #vy = 0
-  #vz = 0
-  #t = 0
-  #span = 1
-  #high = 1
-  #wait = 0
-  #age = 0
+  #from = { x: REAL, y: REAL, z: REAL }
+  #to = { x: REAL, y: REAL, z: REAL }
+  #vx = REAL
+  #vy = REAL
+  #vz = REAL
+  #t = REAL
+  #span = REAL
+  #high = REAL
+  #wait = REAL
+  #age = REAL
+  #tries = 0
+  #new = true
+  readonly #hand = { x: REAL, y: REAL, z: REAL }
+  readonly #lag = { x: REAL, y: REAL, z: REAL }
   #fault = false
   #volley: boolean
-  #spin = 0
+  #spin = REAL
 
   constructor(scene: Scene, plan: GamePlan, town: Town) {
+    this.#span = this.#high = 1
     this.scene = scene
     this.#plan = plan
     this.#town = town
@@ -116,20 +126,36 @@ export class Rally {
     return null
   }
 
-  #grasp(p: Person) {
+  #grasp(p: Person, dt: number) {
     const { ball } = this
     const { actor } = p
+    const hand = this.#hand
+    const lag = this.#lag
     if (this.#rule.aim === 0) {
       const far = 0.34 * actor.look.shape.tall + 0.1
-      ball.x = actor.x - Math.sin(actor.yaw) * far
-      ball.y = p.base + BALL
-      ball.z = actor.z - Math.cos(actor.yaw) * far
-      return
+      hand.x = actor.x - Math.sin(actor.yaw) * far
+      hand.y = p.base + BALL
+      hand.z = actor.z - Math.cos(actor.yaw) * far
+    } else {
+      hand.x = actor.x
+      hand.y = actor.y + actor.look.heel
+      hand.z = actor.z
+      actor.puppet.reach(hand, true)
     }
-    ball.x = actor.x
-    ball.y = actor.y + actor.look.heel
-    ball.z = actor.z
-    actor.puppet.reach(ball, true)
+    if (this.#new) {
+      const near = ball.y > -50 ? 1 : 0
+      lag.x = (ball.x - hand.x) * near
+      lag.y = (ball.y - hand.y) * near
+      lag.z = (ball.z - hand.z) * near
+      this.#new = false
+    }
+    const keep = Math.exp(-dt * GLUE)
+    lag.x *= keep
+    lag.y *= keep
+    lag.z *= keep
+    ball.x = hand.x + lag.x
+    ball.y = hand.y + lag.y
+    ball.z = hand.z + lag.z
   }
 
   #follow(dt: number) {
@@ -193,6 +219,8 @@ export class Rally {
   #hold(home: Home, wait: number) {
     this.#holder = home
     this.#wait = wait
+    this.#tries = 0
+    this.#new = true
     this.phase = 'held'
   }
 
@@ -266,9 +294,31 @@ export class Rally {
     if (!best) return
     const p = best.person!
     this.#holder = best
-    this.phase = 'fetch'
     this.#age = 0
+    if (this.#near(p)) return this.#scoop(p)
+    if (this.#tries++ >= TRIES) return this.#lose()
+    this.phase = 'fetch'
     dash(p, ball.x, ball.z, p.small ? 'skip' : 'jog', PATIENCE, null)
+    p.leg = -1
+    p.tries = 0
+  }
+
+  #near({ actor, base }: Person) {
+    const { ball } = this
+    return span(actor.x - ball.x, actor.z - ball.z) < REACH && Math.abs(ball.y - base) < TALL
+  }
+
+  #scoop(p: Person) {
+    this.phase = 'pick'
+    this.#new = true
+    this.#wait = 0
+    this.#vx = this.#vz = 0
+    p.mode = 'play'
+    p.away = true
+    p.speed = 0
+    p.left = 9
+    p.trail = null
+    p.actor.play(this.#rule.aim ? pick : ready, SCOOP)
   }
 
   #advance(dt: number) {
@@ -283,7 +333,7 @@ export class Rally {
         if (first) this.#hold(first, 0.8 + luck())
         return
       }
-      this.#grasp(p)
+      this.#grasp(p, dt)
       if (this.phase === 'held') {
         this.#wait -= dt
         if (this.#wait > 0) return
@@ -312,8 +362,10 @@ export class Rally {
       if (this.#volley && !this.#fault && !this.#next && this.#span - this.#t < rule.release && able(this.#goal)) {
         this.#next = this.#mate(this.#goal, luck() < 0.68) ?? this.#mate(this.#goal)
         const r = this.#goal!.person!
-        r.actor.again(rule.act, 0.8)
-        r.left = 0.8
+        if (this.#next) {
+          r.actor.again(rule.act, 0.8)
+          r.left = 0.8
+        }
       }
       if (u >= 1) this.#land()
       return
@@ -322,30 +374,26 @@ export class Rally {
     this.#roll(dt)
     if (this.phase === 'loose') {
       this.#wait += dt
-      if (this.#wait > 0.7 && span(this.#vx, this.#vz) < 2.4) this.#seek()
+      if (this.#wait > 0.4 && span(this.#vx, this.#vz) < 2.4) this.#seek()
       if (this.#age > PATIENCE) this.#lose()
       return
     }
-    if (!p || (this.phase === 'fetch' && p.mode !== 'run') || this.#age > PATIENCE) {
-      if (this.#age > PATIENCE) return this.#lose()
-      return this.#drop(this.#vx, this.#vy, this.#vz)
-    }
+    if (this.#age > PATIENCE) return this.#lose()
+    if (!p) return this.#drop(this.#vx, this.#vy, this.#vz)
     if (this.phase === 'fetch') {
+      const { mode } = p
+      if ((mode === 'run' || mode === 'back' || mode === 'play') && this.#near(p)) return this.#scoop(p)
+      if (mode !== 'run') {
+        this.#drop(this.#vx, this.#vy, this.#vz)
+        this.#wait = -SULK
+        return
+      }
       p.goalX = ball.x
       p.goalZ = ball.z
-      if (span(p.actor.x - ball.x, p.actor.z - ball.z) > REACH) return
-      this.phase = 'pick'
-      this.#wait = 0
-      this.#vx = this.#vz = 0
-      p.mode = 'play'
-      p.away = true
-      p.speed = 0
-      p.left = 9
-      p.actor.play(rule.aim ? pick : ready, SCOOP)
       return
     }
     this.#wait += dt
-    if (rule.aim && this.#wait > 0.25) this.#grasp(p)
+    if (rule.aim && this.#wait > 0.25) this.#grasp(p, dt)
     if (this.#wait < (rule.aim ? SCOOP : 0.2)) return
     p.actor.play(ready)
     this.#hold(this.#holder!, 0.3 + luck() * 0.4)
@@ -354,6 +402,7 @@ export class Rally {
   #lose() {
     this.ball.y = -99
     this.#holder = null
+    this.#tries = 0
     this.phase = 'held'
     if (this.#owner) this.#owner.actor.own = ''
     this.#owner = null
@@ -404,12 +453,12 @@ export class SnowFight {
   hits = 0
   #town: Town
   #shots: Shot[]
-  #ball = { x: 0, y: 0, z: 0 }
+  #ball = { x: REAL, y: REAL, z: REAL }
 
   constructor(scene: Scene, town: Town) {
     this.scene = scene
     this.#town = town
-    this.#shots = scene.homes.map((_, i) => ({ phase: 'wait', t: 1 + i * 0.7, span: 1, goal: null, car: false, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, at: { x: 0, y: 0, z: 0 }, dodged: false }))
+    this.#shots = scene.homes.map((_, i) => ({ phase: 'wait', t: 1 + i * 0.7, span: 1, goal: null, car: false, from: { x: REAL, y: REAL, z: REAL }, to: { x: REAL, y: REAL, z: REAL }, at: { x: REAL, y: REAL, z: REAL }, dodged: false }))
   }
 
   #target(shot: Shot, p: Person) {

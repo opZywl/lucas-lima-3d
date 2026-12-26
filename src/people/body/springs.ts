@@ -1,4 +1,5 @@
 import { ARM_L, ARM_R, BROW, BP, BR, BW, CHANNELS, CURVE, FLIP, FP, FW, FX, FY, FZ, GAPE, GH, GRIP, GX, GY, GZ, HP, HR, HW, HX, HY, HZ, KNEE, LEG_L, LEG_R, LIFT, LOOK_X, LOOK_Y, LOOSE, NP, NR, NW, OPEN, PLANT, ROLL, SQ, TILT, TURN, WIDE, WRIST, type Pose } from './pose.ts'
+import { REAL } from '../real.ts'
 
 const PACE = new Float32Array(CHANNELS).fill(22)
 const CALM = new Float32Array(CHANNELS).fill(0.62)
@@ -32,10 +33,13 @@ for (const leg of [LEG_R, LEG_L]) {
 }
 
 const STEP = 1 / 90
+const REST = 1e-5
+const SLOW = 1e-3
 
 export class Springs {
   readonly now: Pose = new Float32Array(CHANNELS)
   readonly rate = new Float32Array(CHANNELS)
+  snap = REAL
   #fresh = true
 
   wake() {
@@ -51,23 +55,25 @@ export class Springs {
     this.rate[channel] += rate
   }
 
-  follow(goal: Pose, dt: number, snap: number) {
-    const { now, rate } = this
+  follow(goal: Pose, dt: number, most = 8) {
+    const { now, rate, snap } = this
     if (this.#fresh) {
       now.set(goal)
       rate.fill(0)
       this.#fresh = false
       return
     }
-    const steps = Math.min(8, Math.max(1, Math.ceil(dt / STEP)))
+    const steps = Math.min(most, Math.max(1, Math.ceil(dt / STEP)))
     const h = dt / steps
     for (let i = 0; i < CHANNELS; i++) {
-      const w = PACE[i] * snap
-      const c = 2 * CALM[i] * w
-      const k = w * w
       let x = now[i]
       let v = rate[i]
       const to = goal[i]
+      const off = to - x
+      if (off < REST && off > -REST && v < SLOW && v > -SLOW) continue
+      const w = PACE[i] * snap
+      const c = 2 * CALM[i] * w
+      const k = w * w
       const brake = 1 / (1 + c * h + k * h * h)
       for (let n = 0; n < steps; n++) {
         v = (v + k * h * (to - x)) * brake

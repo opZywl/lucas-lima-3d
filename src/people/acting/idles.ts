@@ -1,15 +1,15 @@
-import { ARM_L, ARM_R, BP, BR, BW, FP, HP, HR, HX, HY, LEG_L, LEG_R, LOOK_Y, NP, NR, NW, SQ, arc, breathe, chance, chatter, drift, during, glance, hold, lookAbout, mix, mood, ramp, shiftWeight, sway, swell, wave, type Act } from './kit.ts'
+import { ARM, ARM_L, ARM_R, BP, BR, BW, FP, HP, HR, HX, HY, LEG_L, LEG_R, LOOK_Y, NP, NR, NW, SQ, act, arc, breathe, chance, chatter, drift, during, foldArms, glance, hold, lookAbout, mix, mood, ramp, shiftWeight, sway, swell, wave } from './kit.ts'
 
 const PHONE_GRIP = { hand: 'R', at: [-0.02, 0.085, -0.03], turn: [0.62, 0, 0], follow: 0, size: 1.6 } as const
 
-export const look: Act = {
+export const look = act({
   gaze: 0.85,
   write(p, s) {
     const side = shiftWeight(p, s)
     lookAbout(p, s)
     const stance = chance(1, s.seed)
     if (stance > 0.7) {
-      for (const arm of [ARM_R, ARM_L]) {
+      for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
         sway(p, arm, -0.2, 0.75, 1.5, 0.5, -0.4)
         hold(p, arm, 0.225, -0.2, 0.0, 1)
       }
@@ -27,9 +27,9 @@ export const look: Act = {
     breathe(p, s)
     mood(p, 0.5 + 0.2 * drift(s.clock * 0.3, s.seed))
   }
-}
+})
 
-export const shift: Act = {
+export const shift = act({
   gaze: 0.8,
   write(p, s) {
     const rock = wave(s.clock * 0.42 + s.seed)
@@ -50,9 +50,9 @@ export const shift: Act = {
     breathe(p, s)
     mood(p, 0.55, 0, 1, 0.1)
   }
-}
+})
 
-export const stretch: Act = {
+export const stretch = act({
   gaze: 0.35,
   write(p, s) {
     const t = s.t % 6.5
@@ -65,18 +65,18 @@ export const stretch: Act = {
     p[BP] = -0.24 * up + 0.14 * dip + 0.2 * drop
     p[NP] = -0.34 * up + 0.2 * dip + 0.24 * drop
     p[BR] = 0.16 * up * wave(t * 0.4) + shake
-    for (const [arm, k] of [[ARM_R, 1], [ARM_L, -1]] as const) {
+    for (let arm = ARM_R, k = 1; arm <= ARM_L; arm += ARM, k = -1) {
       sway(p, arm, -0.12 * up - 0.4 * dip, mix(0.22, 2.78, up) + shake * k, mix(0.4, 0.35 + 0.5 * swell(t * 0.5), up) + 0.3 * drop, -0.12, mix(0.12, -0.4, up))
     }
     mood(p, 0.3 + 0.3 * drop, 0.95 * during(t, 0.6, 2.3, 0.4), 1 - 0.95 * during(t, 0.5, 2.6, 0.3), 0.6 * up, 0.3 * up, 0.7)
     if (t > 3.8) lookAbout(p, s, ramp(t, 3.8, 4.4), 1.6)
     breathe(p, s)
   }
-}
+})
 
-export const phone: Act = {
+export const phone = act({
   gaze: 0.12,
-  wear: ['item:phone'],
+  item: 'item:phone',
   grip: PHONE_GRIP as any,
   write(p, s) {
     const giggle = during((s.clock + s.seed * 9) % 8.5, 5.2, 6.6, 0.2)
@@ -96,11 +96,11 @@ export const phone: Act = {
     breathe(p, s)
     mood(p, 0.25 + 0.7 * giggle, 0.55 * giggle, 0.72 + 0.3 * peek, 0.3 * giggle)
   }
-}
+})
 
-export const call: Act = {
+export const call = act({
   gaze: 0.45,
-  wear: ['item:phone'],
+  item: 'item:phone',
   grip: { hand: 'R', at: [0.0, 0.03, 0.012], turn: [0.1, 1.35, 0.12], follow: 0, size: 1.5 },
   write(p, s) {
     const speak = (s.clock * 0.21 + s.seed) % 1 < 0.62 ? 1 : 0
@@ -115,13 +115,13 @@ export const call: Act = {
     breathe(p, s)
     mood(p, 0.4, speak * chatter(s.clock, s.seed) * 0.6, 1, 0.3 * beat)
   }
-}
+})
 
 const CAMERA = { hand: 'both', at: [0, 0.035, -0.035], turn: [0, 0, 0], follow: 0, size: 1.5 } as const
 
-export const photo: Act = {
+export const photo = act({
   gaze: 0,
-  wear: ['item:camera'],
+  item: 'item:camera',
   grip: CAMERA as any,
   write(p, s) {
     const t = (s.clock + s.seed * 6) % 6.2
@@ -136,7 +136,7 @@ export const photo: Act = {
     p[NP] = -(0.1 + 0.16 * bend) * aim + 0.42 * check
     p[HX] = 0.02 * wave(s.clock * 0.25)
     p[SQ] = -0.035 * snap
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, 1.0, 0.2, 1.8, 0.2)
       hold(p, arm, 0.165, mix(0.02, 0.17, aim), mix(0.25, 0.27, aim), 1, aim)
     }
@@ -144,28 +144,26 @@ export const photo: Act = {
     mood(p, 0.45 + 0.5 * check, 0.3 * during(t, 4.3, 5, 0.2), 1 - 0.45 * aim, 0.4 * aim, 0.2)
     p[LOOK_Y] = -0.6 * check
   }
-}
+})
 
-export const wait: Act = {
+export const wait = act({
   gaze: 0.8,
+  hands: ['fist', 'fist'],
   write(p, s) {
     shiftWeight(p, s, 1)
     lookAbout(p, s, 0.7, 2.6)
-    sway(p, ARM_R, 0.5, 0.2, 1.9, -0.6)
-    sway(p, ARM_L, 0.5, 0.2, 1.9, -0.6)
-    hold(p, ARM_R, -0.1, 0.03, 0.215, 1)
-    hold(p, ARM_L, -0.1, -0.02, 0.205, 1)
+    foldArms(p)
     p[BP] -= 0.05
     const tap = Math.max(0, wave(s.clock * 1.7)) * ((s.clock * 0.2 + s.seed) % 1 < 0.5 ? 1 : 0)
     p[LEG_L + FP] = 0.36 * tap
     breathe(p, s)
     mood(p, 0.25, 0, 0.85, -0.05, 0.05)
   }
-}
+})
 
-export const snack: Act = {
+export const snack = act({
   gaze: 0.6,
-  wear: ['item:icecream'],
+  item: 'item:icecream',
   grip: { hand: 'R', at: [0, 0.095, 0], turn: [-0.12, 0, 0], follow: 0, size: 1.35 },
   write(p, s) {
     const t = (s.clock + s.seed * 5) % 3.6
@@ -181,11 +179,11 @@ export const snack: Act = {
     breathe(p, s)
     mood(p, 0.8, 0.5 * lick * swell(t * 1.9), 1 - 0.7 * lick, 0.4 * lick)
   }
-}
+})
 
-export const sip: Act = {
+export const sip = act({
   gaze: 0.7,
-  wear: ['item:cup'],
+  item: 'item:cup',
   grip: { hand: 'R', at: [0, 0.03, -0.03], turn: [0, 0, 0], follow: 0.35, size: 1.35 },
   write(p, s) {
     const t = (s.clock + s.seed * 7) % 5.2
@@ -200,11 +198,11 @@ export const sip: Act = {
     breathe(p, s)
     mood(p, 0.55 + 0.3 * during(t, 3.5, 4.6), 0, 1 - 0.8 * drink, 0.2)
   }
-}
+})
 
-export const read: Act = {
+export const read = act({
   gaze: 0.05,
-  wear: ['item:sheet'],
+  item: 'item:sheet',
   grip: { hand: 'both', at: [0, 0.03, -0.01], turn: [0.55, 0, 0], follow: 0, size: 1 },
   write(p, s) {
     const puzzled = during((s.clock + s.seed * 7) % 7, 4, 6.3, 0.35)
@@ -213,7 +211,7 @@ export const read: Act = {
     p[NW] += 0.18 * glance(s.clock, 0.8, s.seed)
     p[NR] += 0.24 * puzzled
     p[BW] += 0.35 * puzzled * wave(s.clock * 0.35)
-    for (const arm of [ARM_R, ARM_L]) {
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
       sway(p, arm, 0.8, 0.2, 1.4)
       hold(p, arm, 0.17, 0.05 + 0.03 * puzzled, 0.255, 1)
     }
@@ -221,4 +219,4 @@ export const read: Act = {
     mood(p, 0.35 - 0.6 * puzzled, 0, 0.8, 0.45 * puzzled, 0.35 * puzzled, 0.8)
     p[LOOK_Y] = -0.6
   }
-}
+})

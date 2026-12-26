@@ -119,8 +119,18 @@ flag = group(
     item('pole', pill((0, -0.10, 0), (0, 0.42, 0), 0.010), ((-0.03, -0.13, -0.03), (0.03, 0.45, 0.03)), (50, 24, 10), 'white', voxel=0.005),
     item('flag', lambda p: slab((0.120, 0.33, 0), (0.115, 0.075, 0.014), 0.012)(p + np.stack([p[:, 0] * 0, p[:, 1] * 0, 0.018 * np.sin(p[:, 0] * 26)], 1)), ((-0.02, 0.23, -0.06), (0.26, 0.43, 0.06)), (140, 60, 20), 'item', voxel=0.005, symmetric=False)
 )
+
+
+def lather(p):
+    a = np.arctan2(p[:, 0], p[:, 2])
+    r = np.hypot(p[:, 0], p[:, 2])
+    big = 0.385 + 0.030 * np.sin(a * 7) + 0.018 * np.sin(a * 4 + 1)
+    return np.hypot(r - big, p[:, 1] * 2.6) - (0.056 + 0.016 * np.sin(a * 9 + 2))
+
+
+foam = item('foam', lather, ((-0.52, -0.04, -0.52), (0.52, 0.04, 0.52)), (256, 128, 64), 'white', voxel=0.010, symmetric=False)
 GEAR = {'scarf': scarf, 'backpack': backpack, 'satchel': satchel, 'float': float_ring}
-ITEMS = {'phone': phone, 'camera': camera, 'icecream': icecream, 'cup': cup, 'gift': gift, 'sheet': sheet, 'stick': stick, 'rod': rod, 'guitar': guitar, 'ball': ball, 'snowball': snowball, 'flag': flag}
+ITEMS = {'phone': phone, 'camera': camera, 'icecream': icecream, 'cup': cup, 'gift': gift, 'sheet': sheet, 'stick': stick, 'rod': rod, 'guitar': guitar, 'ball': ball, 'snowball': snowball, 'flag': flag, 'foam': foam}
 
 
 def star(points, spin):

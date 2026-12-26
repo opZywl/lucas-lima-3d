@@ -86,7 +86,6 @@ export class Crowd {
     this.#who.clearUpdateRanges()
     this.#who.addUpdateRange(0, this.chunks * 2)
     this.#who.needsUpdate = true
-    this.board.flush()
   }
 
   dispose() {

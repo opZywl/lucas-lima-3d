@@ -6,6 +6,12 @@ export const BIOMES: BiomeId[] = ['lucas', 'natal', 'praia', 'serra']
 export type Lang = 'en' | 'pt'
 export type Text = Record<Lang, string>
 
+export interface Vec3Like {
+  x: number
+  y: number
+  z: number
+}
+
 export type Tier = 'low' | 'medium' | 'high' | 'ultra'
 
 export interface Quality {
@@ -198,7 +204,7 @@ export interface GameEvents {
   boom: { position: THREE.Vector3; radius: number; source: string; car: boolean }
   topple: { set: string; down: number; total: number }
   place: { id: string; found: number; total: number }
-  happening: { id: string; state: 'soon' | 'start' | 'end' | 'won' | 'lost' }
+  happening: { id: string; state: 'soon' | 'start' | 'end' | 'won' | 'lost'; position: Vec3Like | null }
   unlock: { id: string }
   erase: void
   toast: { text: Text; detail?: Text }
