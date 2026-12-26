@@ -47,6 +47,8 @@ const fetched: Load = async (file) => {
   }
 }
 
+let device: BaseAudioContext | null = null
+
 const open = (): BaseAudioContext | null => {
   const Context = globalThis.AudioContext
   if (!Context) return null
@@ -56,6 +58,8 @@ const open = (): BaseAudioContext | null => {
     return null
   }
 }
+
+export const openEarly = () => void (device ??= open())
 
 const thrifty = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
@@ -72,6 +76,7 @@ export class GameAudio {
   #levels: Record<BiomeId, number> = { lucas: 0, natal: 0, praia: 0, serra: 0 }
   #muted = false
   #started = false
+  #wanted = false
   #silent = false
   #crank = -1
   #doze: ReturnType<typeof setTimeout> | undefined
@@ -111,12 +116,17 @@ export class GameAudio {
   }
 
   unlock(): Promise<void> {
+    this.#wanted = true
+    const job = this.prepare()
+    this.#wake()
+    return job
+  }
+
+  prepare(): Promise<void> {
     if (this.#silent) return Promise.resolve()
-    if (this.#job) {
-      this.#wake()
-      return this.#job
-    }
-    const context = this.#options.context ?? open()
+    if (this.#job) return this.#job
+    const context = this.#options.context ?? device ?? open()
+    device = null
     if (!context) {
       this.#silent = true
       return Promise.resolve()
@@ -133,7 +143,6 @@ export class GameAudio {
     if (this.#reactions.open) mixer.duck(true)
     if (this.#hollows.any) mixer.prepareTunnel()
     this.#watch(context)
-    this.#wake()
     this.#job = Promise.all([shelf.sprites(), car.load()]).then(
       () => undefined,
       (error) => console.warn(`[audio] ${error}`)
@@ -222,7 +231,7 @@ export class GameAudio {
 
   #wake() {
     const rig = this.#rig
-    if (!rig || rig.context === this.#options.context) return
+    if (!rig || !this.#wanted || rig.context === this.#options.context) return
     const context = rig.context as AudioContext
     const rest = this.#muted || (typeof document !== 'undefined' && document.hidden)
     clearTimeout(this.#doze)

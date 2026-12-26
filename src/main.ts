@@ -1,3 +1,4 @@
+import { openEarly } from './audio/audio'
 import { early } from './core/early'
 import { Events } from './core/events'
 import { again, steady } from './core/net'
@@ -17,6 +18,7 @@ const biome = query.get('biome') as BiomeId | null
 steady(globalThis, (url) => url.origin === location.origin && url.pathname.startsWith(assetUrl('')), location.href)
 const arriving = again(() => import('./world/world'))
 void early(biome ?? 'lucas')
+setTimeout(openEarly, 60)
 const portfolio = await loadPortfolio()
 const ui = new Ui({ root, events, portfolio, lang, touch })
 const input = new Input({ target: canvas, root: ui.element, events, touch, lang })
@@ -40,9 +42,9 @@ try {
   })
   world.run()
   ui.progress(1)
-  ui.ready()
-  if (query.has('go')) ui.start()
+  ui.ready(world.whole)
   Object.assign(window, { __world: world, __open: true })
+  if (query.has('go')) ui.start()
   await world.whole
   Object.assign(window, { __ready: true })
 } catch (error) {

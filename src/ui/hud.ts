@@ -1,18 +1,22 @@
 import './styles/hud.css'
+import { controls, hints, stuckHint, type Hint } from '../input/guide'
 import type { Device } from '../input/mapping'
 import type { BiomeId, CarState, Prompt, Text } from '../types'
 import { biomeIcons, type Chart } from './chart'
-import { glyphs } from './controls'
 import { drawing, h, setText } from './dom'
-import { drawGlyph, drawHints } from './glyphs'
+import { drawGlyph } from './glyphs'
 import { icon, type IconName } from './icons'
 import type { Locale } from './i18n'
 import { L, biomes, count, placeName, sections } from './labels'
 import { Minimap } from './minimap'
 
-const TOP_SPEED = 140
-const HINT_SECONDS = 14
+const TOP_SPEED = 200
+const HINT_SECONDS = 16
+const STUCK_SECONDS = 3
+const STUCK_SHOWS = 5
 const ARRIVAL = 2600
+
+const INTERACT = controls.find((control) => control.id === 'interact')!
 
 export const clock = (seconds: number) => {
   const total = Math.max(0, Math.round(seconds * 1000))
@@ -51,6 +55,8 @@ export class Hud {
   #hints = h('ul', { class: 'hints mono', hidden: true })
   #hintTime = HINT_SECONDS
   #hintMoved = 0
+  #stuck = 0
+  #stuckShown = 0
   #lap = h('div', { class: 'lap frame', hidden: true })
   #lapTime = h('b', { class: 'lap-time' })
   #lapNote = h('span', { class: 'mono' })
@@ -193,14 +199,27 @@ export class Hud {
     if (this.#hintTime > 0) {
       this.#hintTime -= dt
       if (kmh > 12) this.#hintMoved += dt
-      if (this.#hintTime <= 0 || this.#hintMoved > 6) {
+      if (this.#hintTime <= 0 || this.#hintMoved > 9) {
         this.#hintTime = 0
         this.#writeHints()
       }
     }
+    this.#watch(dt, kmh, car)
     if (this.#lapHold > 0) {
       this.#lapHold -= dt
       if (this.#lapHold <= 0 && this.#lapSeconds === null) this.#lap.hidden = true
+    }
+  }
+
+  #watch(dt: number, kmh: number, car: CarState) {
+    this.#stuck = kmh < 4 && car.throttle + car.brake > 0.5 ? this.#stuck + dt : 0
+    if (this.#stuck > STUCK_SECONDS && this.#stuckShown <= 0) {
+      this.#stuckShown = STUCK_SHOWS
+      this.#writeHints()
+    } else if (this.#stuckShown > 0) {
+      this.#stuckShown -= dt
+      if (kmh > 25) this.#stuckShown = 0
+      if (this.#stuckShown <= 0) this.#writeHints()
     }
   }
 
@@ -219,9 +238,13 @@ export class Hud {
   }
 
   #writeHints() {
-    const show = this.#hintTime > 0 && !this.#shown && this.#device !== 'touch'
+    const { t } = this.#locale
+    const stuck = this.#stuckShown > 0
+    const show = !this.#shown && (stuck || (this.#hintTime > 0 && this.#device !== 'touch'))
     this.#hints.hidden = !show
-    if (show) this.#hints.replaceChildren(...drawHints(this.#device, this.#locale.t))
+    if (!show) return
+    const list: Hint[] = stuck ? [stuckHint[this.#device]] : hints[this.#device]
+    this.#hints.replaceChildren(...list.map(({ keys, label }) => h('li', null, h('span', { class: 'keys' }, ...keys.map((glyph) => drawGlyph(glyph, t))), h('span', { text: t(label) }))))
   }
 
   #writePrompt() {
@@ -231,7 +254,7 @@ export class Hud {
     if (!prompt) return
     const { t } = this.#locale
     const touch = this.#device === 'touch'
-    const mark = touch ? drawing(icon('touch', { size: 20 })) : drawGlyph(glyphs('interact', this.#device)[0], t)
+    const mark = touch ? drawing(icon('touch', { size: 20 })) : drawGlyph(INTERACT[this.#device][0], t)
     this.#prompt.classList.toggle('is-touch', touch)
     this.#prompt.replaceChildren(mark, h('span', { class: 'prompt-text' }, h('b', { text: t(prompt.label) }), prompt.hint && h('span', { class: 'mono', text: t(prompt.hint) })))
     setText(this.#live, prompt.hint ? `${t(prompt.label)}, ${t(prompt.hint)}` : t(prompt.label))

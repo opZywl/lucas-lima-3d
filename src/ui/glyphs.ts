@@ -1,6 +1,6 @@
+import { hints, type Glyph } from '../input/guide'
 import type { Device } from '../input/mapping'
 import type { Text } from '../types'
-import { hints, type Glyph } from './controls'
 import { drawing, h } from './dom'
 import { icon } from './icons'
 

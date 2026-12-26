@@ -1,0 +1,47 @@
+.tally { display: grid; gap: 14px; margin-top: 20px; padding-right: 24px; }
+.tally-count { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+.tally-count b { font-size: 56px; line-height: 52px; font-weight: 700; letter-spacing: -0.04em; }
+.tally-count > span { font-size: 22px; line-height: 28px; font-weight: 700; color: var(--muted); }
+.tally-count > .mono { margin-left: auto; font: 400 12px/16px var(--mono); color: var(--meta); }
+.tally-line { position: relative; height: 4px; border-radius: 4px; overflow: hidden; background: var(--outer); }
+.tally-line::after { content: ''; position: absolute; inset: 0; background: var(--ink); transform: scaleX(var(--share)); transform-origin: 0 50%; }
+.tally-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--inner); }
+.tally-facts > div:first-child { border-top: 0; }
+.tally-facts dt { font-size: 14px; line-height: 20px; color: var(--muted); }
+.tally-facts dd { font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tally-buttons { display: grid; gap: 8px; }
+.tally-share { font: 400 12px/16px var(--mono); }
+.eraser.is-asking { border-color: var(--ink); }
+
+.goals + .goals { margin-top: 26px; }
+.goals h3 { position: sticky; top: -32px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 9px 0 10px; background: var(--canvas); font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: 0.01em; }
+.goals h3 .mono { margin-left: auto; font-weight: 400; }
+.goals h3 i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(var(--ink) 0 0) 0 / calc(var(--share) * 100%) 100% no-repeat var(--outer); }
+.goals ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.goal { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 70px; padding: 12px 14px 13px 12px; overflow: hidden; border: 1px solid var(--outer); border-radius: 10px; color: var(--muted); }
+.goal .goal-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--outer); border-radius: 8px; line-height: 0; }
+.goal-text { flex: 1; min-width: 0; }
+.goal-text b { display: block; font-size: 14px; line-height: 19px; font-weight: 700; letter-spacing: 0.02em; color: var(--meta); overflow-wrap: break-word; }
+.goal-text p { font-size: 13px; line-height: 18px; }
+.goal .goal-count { flex: none; padding-top: 2px; }
+.goal-check { flex: none; padding-top: 3px; line-height: 0; }
+.goal.is-done { border-color: #71717a; color: var(--meta); }
+.goal.is-done .goal-icon { border-color: var(--solid); background: var(--solid); color: var(--on-solid); }
+.goal.is-done .goal-text b, .goal.is-done .goal-check { color: var(--ink); }
+.goal.is-secret { border-style: dashed; }
+.goal-line { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ink); transform: scaleX(var(--share)); transform-origin: 0 50%; }
+
+@media (max-width: 1000px) {
+  .tally { padding-right: 12px; }
+  .goals h3 { top: -24px; }
+}
+@media (max-width: 860px) {
+  .goals ul { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .tally { padding: 0; }
+  .tally-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .tally-facts > div { display: grid; gap: 0; }
+  .tally-facts > div:nth-child(2) { border-top: 0; }
+  .goals h3 { top: 0; }
+}

@@ -7,7 +7,7 @@ import type { Locale } from './i18n'
 import type { SettingsStore } from './settings'
 import { sections, titles, type Section } from './labels'
 
-export type Request = PanelRequest | { kind: 'menu' } | { kind: 'map' } | { kind: 'settings' } | { kind: 'controls' } | { kind: 'achievements' }
+export type Request = PanelRequest | { kind: 'menu' } | { kind: 'map' } | { kind: 'settings' } | { kind: 'controls' } | { kind: 'achievements'; part?: 'wardrobe' }
 
 export interface Shell {
   readonly locale: Locale
@@ -30,7 +30,7 @@ export interface Shell {
 
 export interface View {
   node: HTMLElement
-  layout: 'menu' | 'split' | 'project' | 'projects' | 'map'
+  layout: 'menu' | 'split' | 'project' | 'projects' | 'map' | 'wardrobe'
   focus?: HTMLElement
   grid?: boolean
   mounted?(): void

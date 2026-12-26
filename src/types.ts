@@ -13,6 +13,7 @@ export interface Quality {
   webgpu: boolean
   mobile: boolean
   pixelRatio: number
+  samples: number
   shadowSize: number
   cascades: number
   viewDistance: number

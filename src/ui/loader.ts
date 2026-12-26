@@ -28,7 +28,7 @@ export class Loader {
   #locale: Locale
   #ratio = 0
   #label: Text = L.loading
-  #state: 'loading' | 'ready' | 'failed' = 'loading'
+  #state: 'loading' | 'ready' | 'held' | 'failed' = 'loading'
   #device: Device
   #percent = h('b', { text: '000%' })
   #what = h('span', null)
@@ -79,9 +79,14 @@ export class Loader {
   }
 
   progress(ratio: number, label?: Text) {
-    if (this.#state !== 'loading') return
+    if (this.#state === 'failed') return
     this.#ratio = Math.min(1, Math.max(this.#ratio, ratio))
     if (label) this.#label = label
+    if (this.#state === 'ready') return
+    this.#show()
+  }
+
+  #show() {
     this.#line.style.transform = `scaleX(${this.#ratio.toFixed(3)})`
     this.#bar.setAttribute('aria-valuenow', String(Math.floor(this.#ratio * 100)))
     this.#status()
@@ -91,11 +96,20 @@ export class Loader {
     if (this.#state !== 'loading') return
     this.progress(1)
     this.#state = 'ready'
+    this.#ratio = 0
     this.element.dataset.state = 'ready'
     this.#start.disabled = false
     this.write()
     const idle = !document.activeElement || document.activeElement === document.body
     if (idle && this.#device !== 'touch') this.#start.focus({ preventScroll: true })
+  }
+
+  hold() {
+    if (this.#state !== 'ready') return
+    this.#state = 'held'
+    this.element.dataset.state = 'held'
+    this.#start.disabled = true
+    this.#show()
   }
 
   fail() {
@@ -116,7 +130,8 @@ export class Loader {
   #status() {
     const { t } = this.#locale
     const failed = this.#state === 'failed'
-    setText(this.#percent, failed ? t(L.failed) : `${String(Math.floor(this.#ratio * 100)).padStart(3, '0')}%`)
-    setText(this.#what, failed ? t(L.failedLine) : t(this.#state === 'ready' ? L.ready : this.#label))
+    const ready = this.#state === 'ready'
+    setText(this.#percent, failed ? t(L.failed) : `${String(ready ? 100 : Math.floor(this.#ratio * 100)).padStart(3, '0')}%`)
+    setText(this.#what, failed ? t(L.failedLine) : t(ready ? L.ready : this.#label))
   }
 }

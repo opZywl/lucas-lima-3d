@@ -1,12 +1,12 @@
 import '../styles/map.css'
 import { clamp } from '../../input/mapping'
 import { BIOMES } from '../../types'
-import { biomeIcons } from '../chart'
 import { mapHints } from '../controls'
 import { drawing, h } from '../dom'
 import { icon } from '../icons'
 import { L, biomes, sections } from '../labels'
 import { heading, type Shell, type View } from '../shell'
+import { placeList, placeMarks } from './places'
 
 const MAX_ZOOM = 5
 
@@ -14,6 +14,7 @@ export function map(shell: Shell): View {
   const { locale, chart, spot } = shell
   const { t } = locale
   const world = chart!.world
+  let moved = false
   const place = (x: number, z: number) => `left:${((x / world.size + 0.5) * 100).toFixed(2)}%;top:${((z / world.size + 0.5) * 100).toFixed(2)}%`
 
   const sheet = h('div', { class: 'map-sheet' }, chart!.canvas)
@@ -29,6 +30,8 @@ export function map(shell: Shell): View {
       )
     )
   }
+  const list = placeList(shell)
+  sheet.append(...placeMarks(shell, place, (id) => !moved && list.reveal(id)))
   for (const id of BIOMES) sheet.append(h('span', { class: 'map-name', 'aria-hidden': 'true', style: place(world.biomes[id].x, world.biomes[id].z), text: `${t(biomes[id].name)}.` }))
   sheet.append(h('i', { class: 'map-car', 'aria-hidden': 'true', style: `${place(spot.x, spot.z)};--turn:${(-spot.yaw).toFixed(3)}rad` }))
 
@@ -36,7 +39,6 @@ export function map(shell: Shell): View {
   let zoom = 1
   let x = 0
   let y = 0
-  let moved = false
   const pointers = new Map<number, { x: number; y: number }>()
 
   const apply = () => {
@@ -104,31 +106,11 @@ export function map(shell: Shell): View {
 
   const tool = (name: 'plus' | 'minus' | 'locate', label: string, run: () => void) => h('button', { type: 'button', class: 'tile', 'aria-label': label, onclick: run }, drawing(icon(name, { size: 20 })))
 
-  const list = h(
-    'ul',
-    { class: 'map-list' },
-    ...BIOMES.map((id) => {
-      const here = spot.biome === id
-      return h(
-        'li',
-        null,
-        h(
-          'button',
-          { type: 'button', class: `map-place${here ? ' is-here' : ''}`, onclick: () => shell.travel(id) },
-          drawing(icon(biomeIcons[id], { size: 22 })),
-          h('b', { class: 'caps', text: `${t(biomes[id].name)}.` }),
-          h('span', { class: 'map-travel' }, h('span', { text: t(here ? L.here : L.travel) }), !here && drawing(icon('right', { size: 15, stroke: 2.4 }))),
-          h('span', { class: 'map-line', text: t(biomes[id].line) })
-        )
-      )
-    })
-  )
-
   const node = h(
     'div',
     { class: 'map', 'data-scroll': true },
     h('div', { class: 'map-stage' }, frame, h('div', { class: 'map-tools' }, tool('plus', t(L.zoomIn), () => zoomCenter(1.5)), tool('minus', t(L.zoomOut), () => zoomCenter(1 / 1.5)), tool('locate', t(L.locate), find))),
-    h('div', { class: 'map-side', 'data-scroll': true }, heading('map', locale), list, h('p', { class: 'mono map-hint', text: t(mapHints[shell.device]) }))
+    h('div', { class: 'map-side', 'data-scroll': true }, heading('map', locale), list.node, h('p', { class: 'mono map-hint', text: t(mapHints[shell.device]) }))
   )
   return { node, layout: 'map', mounted: apply }
 }

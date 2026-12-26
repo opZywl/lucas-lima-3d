@@ -2,12 +2,14 @@ import * as THREE from 'three/webgpu'
 import { smoothstep, texture } from 'three/tsl'
 import { GameAudio } from '../audio/audio'
 import { Blast } from '../blast/blast'
+import { ARRIVAL } from '../blast/regrow'
 import { CameraRig } from '../camera/rig'
 import { CarVisual } from '../car/visual'
 import { Content } from '../content/content'
 import { Engine } from '../core/engine'
 import type { Events } from '../core/events'
 import { tempo } from '../core/tempo'
+import { hush, rest, workDuring } from '../core/rest'
 import { saveTier } from '../core/quality'
 import { uTime } from '../core/uniforms'
 import { Game } from '../game/game'
@@ -56,11 +58,14 @@ const HOME: Record<BiomeId, Spot> = {
   praia: { x: 20, z: 276, yaw: Math.PI },
   serra: { x: -282, z: 8, yaw: Math.PI / 2 }
 }
-const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle', fish: 'idle' }
+const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle' }
 const STRETCH = { near: 0.82, normal: 1, far: 1.32 }
 const RESUME = 'lucas-lima-3d:resume'
-const TOUR_FOV = 42
-const TOUR_LIGHT = 0.62
+const TITLE = {
+  start: { x: 4.4, z: 45, yaw: 0.2 } as Spot,
+  wide: { eye: [-2, 16.6, 57], look: [0.2, 17.2, 22.5], fov: 42 },
+  tall: { eye: [-3, 18.5, 75], look: [0, 17.6, 22.5], fov: 48 }
+}
 
 export class World {
   readonly engine: Engine
@@ -83,15 +88,19 @@ export class World {
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
-  whole: Promise<void> = Promise.resolve()
   started = false
   paused = false
+  whole: Promise<void> = Promise.resolve()
   #trunks: Trunks | null = null
   #portfolio: Portfolio
-  #settled = false
   #busy = false
   #drowned = 0
   #tour = 0
+  #staged = false
+  #tourFov = 42
+  #first: BiomeId = 'lucas'
+  #tell: (share: number, label: Text) => void = () => {}
+  #full = false
   #veil = 0
   #view: CameraRig['view'] = 'chase'
   #tourEye = new THREE.Vector3()
@@ -102,30 +111,37 @@ export class World {
     const at = options.at ?? World.#resume()
     const first = at?.biome ?? 'lucas'
     const start: Spot = at ?? HOME[first]
-    progress(0.06, { en: 'raising the island', pt: 'erguendo a ilha' })
+    workDuring('loading')
+    progress(0.05, { en: 'raising the island', pt: 'erguendo a ilha' })
     const engine = await Engine.create({ canvas, events, start: [start.x, start.z], first, webgl, tier })
     const { ctx, ground } = engine
-    const land = engine.warm(ctx.scene).then(() => engine.step(1 / 60))
-    progress(0.4, { en: 'checking the tyres', pt: 'calibrando os pneus' })
-    const [physics, car] = await Promise.all([Physics.create({ ground, events }), CarVisual.create(ctx)])
-    const body = engine.enter(car.group)
+    progress(0.24, { en: 'checking the tyres', pt: 'calibrando os pneus' })
+    const solids = Physics.create({ ground, events })
+    const car = await CarVisual.create(ctx)
+    ctx.scene.add(car.group)
+    const land = engine.warm(ctx.scene, 0)
+    const physics = await solids
     const { heights, samples, size } = ground
     physics.setTerrain({ heights, columns: samples, rows: samples, sizeX: size, sizeZ: size })
     const regions = await Regions.create(engine, physics)
     const world = new World(engine, physics, regions, ui, input, car, portfolio)
-    const rules = engine.enter(world.game.group)
-    progress(0.6, { en: 'lighting the plaza', pt: 'acendendo a praça' })
-    const spawn = at ? start : world.spawn(first)
+    const spawn = at ? start : first === 'lucas' ? { ...TITLE.start, y: engine.ground.height(TITLE.start.x, TITLE.start.z) + 0.6 } : world.spawn(first)
+    world.#staged = !at && first === 'lucas'
     engine.climate.settle(spawn.x, spawn.z)
-    await Promise.all([regions.load(first), ...BIOMES.map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null))])
-    progress(0.86, { en: 'warming up', pt: 'aquecendo' })
+    world.#first = first
+    world.#tell = (share, label) => progress(0.4 + share * 0.56, label)
+    progress(0.36, { en: 'building the plaza', pt: 'montando a praça' })
+    await Promise.all([land, regions.load(first, 0)])
+    await world.#stage()
+    progress(0.97, { en: 'opening the gates', pt: 'abrindo os portões' })
     world.vehicle.respawn(spawn)
     physics.update(1 / 60)
     world.rig.snap(ctx.car)
     engine.focus.copy(ctx.car.position)
-    await Promise.all([land, body, rules])
-    await engine.settle()
+    if (world.#staged && !ui.settings.reduced) world.blast?.letters?.wait()
     ui.setWorld(worldFromLayout(engine.layout, world.game.landmarks))
+    await engine.settle()
+    world.#tell = progress
     return world
   }
 
@@ -171,17 +187,19 @@ export class World {
     const wild = await loadPlacements(ctx)
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...[...this.regions.data.values()].map((data) => data.plants))
     const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z), tone: (name, x, z, dice, warmth) => leafTone(engine.climate.lean(x, z, dice), name, (dice * 7.31) % 1, warmth) })
-    await engine.enter(plants.group)
+    await engine.enter(plants.group, 0)
     this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
     mow(ground, maps, layout.size, [...this.regions.data.values()].flatMap((data) => data.mown ?? []))
     const layer = (index: number, channel: 'r' | 'g' | 'b') => (xz: any) => maps.paint(xz, index).level(0)[channel]
-    this.grass = await Grass.create(ctx, {
+    const grass = await Grass.create(ctx, {
       heightTexture: maps.height,
       worldSize: layout.size,
       nodes: { color: (xz) => turfTone(maps.climate(xz), (texture as any)(maps.noise, xz.div(31)).level(0).r, (texture as any)(maps.noise, xz.div(217)).level(0).r), height: maps.heightAt, normal: (xz) => maps.normalAt(xz), density: layer(PAINT.c, 'b'), snow: layer(PAINT.sky, 'b'), beach: layer(PAINT.b, 'g'), dry: (xz) => smoothstep(0.42, 0.78, (texture as any)(maps.noise, xz.div(217)).level(0).g).mul(0.4) },
       occupied: (x, z) => ground.grass(x, z) > 0.04
     })
+    await engine.enter(grass.group, 0)
+    this.grass = grass
   }
 
   async #populate() {
@@ -197,45 +215,82 @@ export class World {
   }
 
   async #furnish() {
-    const { engine, physics, regions, ui, game, parts } = this
+    const { engine, physics, regions, ui } = this
     const { ctx } = engine
-    const weather = await Weather.create(ctx, engine)
+    const content = await Content.create({ ctx, engine, physics, portfolio: this.#portfolio, lang: ui.locale.lang })
+    this.content = content
+    this.parts.push(content)
+    this.#adopt()
+    await regions.invite((biome) => content.add(biome))
+  }
+
+  async #breathe() {
+    const { engine, regions, game, parts } = this
+    const weather = await Weather.create(engine.ctx, engine)
     this.weather = weather
     game.cheer = (at, kind) => weather.celebrate(at, kind)
     parts.push(weather)
     this.#adopt()
     await regions.invite((biome) => weather.add(biome))
-    const content = await Content.create({ ctx, engine, physics, portfolio: this.#portfolio, lang: ui.locale.lang })
-    this.content = content
-    parts.push(content)
-    this.#adopt()
-    await regions.invite((biome) => content.add(biome))
   }
 
-  async #join<T extends Part & { group: THREE.Object3D }>(part: Promise<T>) {
+  async #join<T extends Part & { group: THREE.Object3D }>(part: Promise<T>, rank?: number) {
     const made = await part
-    await this.engine.enter(made.group)
+    await this.engine.enter(made.group, rank)
     this.parts.push(made)
     return made
   }
 
+  async #blow() {
+    this.blast = await this.#join(Blast.create(this), 0)
+  }
+
   async #play() {
     this.progress = await this.#join(Progress.create(this))
-    this.blast = await this.#join(Blast.create(this))
     this.happenings = await this.#join(Happenings.create(this))
   }
 
+  #stage() {
+    return this.#share([
+      { label: { en: 'hanging the signs', pt: 'pendurando as placas' }, weight: 4, run: () => this.#furnish() },
+      { label: { en: 'planting the trees', pt: 'plantando as árvores' }, weight: 4, run: () => this.#plant() },
+      { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() }
+    ])
+  }
+
   async #finish() {
-    const steps = { weather: () => this.#furnish(), play: () => this.#play(), plants: () => this.#plant(), roads: () => this.regions.load('caminhos'), people: () => this.#populate() }
-    for (const [name, step] of Object.entries(steps)) {
-      try {
-        await step()
-      } catch (error) {
-        console.warn(name, error)
-      }
-    }
-    this.#settled = true
-    void this.#skies()
+    const { engine, regions, game, audio } = this
+    await this.#share([
+      { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) },
+      { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
+      { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
+      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
+      { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
+      { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
+      { label: { en: 'painting the sky', pt: 'pintando o céu' }, weight: 2, run: () => this.#skies(this.#first) },
+      { label: { en: 'tuning the engine', pt: 'afinando o motor' }, weight: 1, run: async () => (await rest(), audio.prepare()) }
+    ])
+    this.#full = true
+  }
+
+  async #share(jobs: { label: Text; weight: number; run: () => Promise<unknown> }[]) {
+    const total = jobs.reduce((sum, { weight }) => sum + weight, 0)
+    const open = new Set(jobs)
+    let done = 0
+    this.#tell(0, jobs[0].label)
+    await Promise.all(
+      jobs.map(async (job) => {
+        try {
+          await job.run()
+        } catch (error) {
+          console.warn(job.label.en, error)
+        }
+        open.delete(job)
+        done += job.weight
+        const [next = job] = open
+        this.#tell(done / total, next.label)
+      })
+    )
   }
 
   #adopt() {
@@ -247,6 +302,7 @@ export class World {
     audio.mute(muted)
     rig.stretch = STRETCH[camera]
     rig.still = settings.reduced
+    this.car.still = settings.reduced
     if (weather) weather.reduced = settings.reduced
     if (content) content.calm = settings.reduced
   }
@@ -262,10 +318,11 @@ export class World {
     const { ui, input, rig, vehicle, engine } = this
     events.on('start', () => {
       this.started = true
+      workDuring('driving')
       void this.#curtain(1, 0.9)
       rig.view = this.#view
       rig.snap(engine.ctx.car)
-      rig.glide(2.6, this.#tourEye, this.#tourLook, TOUR_FOV)
+      rig.glide(2.6, this.#tourEye, this.#tourLook, this.#tourFov)
     })
     events.on('pause', ({ open }) => (this.paused = open))
     events.on('travel', ({ biome }) => void this.travel(biome))
@@ -320,6 +377,8 @@ export class World {
     this.#busy = true
     const { engine, regions, vehicle, rig } = this
     await this.#curtain(0)
+    engine.blind = true
+    workDuring('loading')
     const patience = new Promise((done) => setTimeout(done, 12000))
     await Promise.race([Promise.all([regions.load(biome), engine.sky.load(biome)]), patience])
     const spot = this.spawn(biome)
@@ -327,7 +386,9 @@ export class World {
     this.physics.update(1 / 60)
     engine.climate.settle(spot.x, spot.z)
     rig.snap(engine.ctx.car)
-    await new Promise((done) => setTimeout(done, 120))
+    engine.blind = false
+    await new Promise((done) => setTimeout(done, 160))
+    workDuring('driving')
     await this.#curtain(1, 0.6)
     this.#busy = false
   }
@@ -358,18 +419,27 @@ export class World {
       return
     }
     this.#tour += frame.dt
-    const { position, forward } = car
     const wide = camera.aspect > 1.1
-    const angle = Math.atan2(-forward.x, -forward.z) + 0.52 + Math.sin(this.#tour * 0.16) * 0.34
-    const away = (wide ? 9.2 : 12.5) - Math.sin(this.#tour * 0.11) * 0.9
-    camera.position.set(position.x + Math.sin(angle) * away, position.y + 1.5 + Math.sin(this.#tour * 0.13) * 0.45, position.z + Math.cos(angle) * away)
+    if (this.#staged) {
+      const { eye, look, fov } = wide ? TITLE.wide : TITLE.tall
+      const sway = Math.sin(this.#tour * 0.21) * 0.5
+      camera.position.set(eye[0] + sway, eye[1] + Math.sin(this.#tour * 0.17) * 0.16, eye[2])
+      this.#tourLook.set(look[0] + sway * 0.3, look[1], look[2])
+      this.#tourFov = fov
+    } else {
+      const { position, forward } = car
+      const angle = Math.atan2(-forward.x, -forward.z) + 0.52 + Math.sin(this.#tour * 0.16) * 0.34
+      const away = (wide ? 9.2 : 12.5) - Math.sin(this.#tour * 0.11) * 0.9
+      camera.position.set(position.x + Math.sin(angle) * away, position.y + 1.5 + Math.sin(this.#tour * 0.13) * 0.45, position.z + Math.cos(angle) * away)
+      const aside = wide ? 3.1 : 0
+      this.#tourLook.set(position.x - Math.cos(angle) * aside, position.y + (wide ? 1.9 : 3.4), position.z + Math.sin(angle) * aside)
+      this.#tourFov = 42
+    }
     const floor = engine.ground.height(camera.position.x, camera.position.z) + 0.6
     if (camera.position.y < floor) camera.position.y = floor
-    camera.fov = TOUR_FOV
+    camera.fov = this.#tourFov
     camera.up.set(0, 1, 0)
     this.#tourEye.copy(camera.position)
-    const aside = wide ? 3.1 : 0
-    this.#tourLook.set(position.x - Math.cos(angle) * aside, position.y + (wide ? 1.9 : 3.4), position.z + Math.sin(angle) * aside)
     camera.lookAt(this.#tourLook)
     camera.updateProjectionMatrix()
   }
@@ -398,25 +468,24 @@ export class World {
     this.grass?.update(frame)
     for (const part of this.parts) part.update(frame)
     ui.update(frame, car)
-    if (this.started && this.#settled) {
-      regions.update(frame.dt, car.position.x, car.position.z)
-      this.pace.update(frame.dt)
-    }
+    if (this.#full) regions.update(frame.dt, car.position.x, car.position.z)
+    if (this.started) this.pace.update(frame.dt)
   }
 
-  async #skies() {
-    const { sky, layout, ctx } = this.engine
-    const away = (id: BiomeId) => Math.hypot(layout.biomes[id].center[0] - ctx.car.position.x, layout.biomes[id].center[2] - ctx.car.position.z)
-    for (const id of [...BIOMES].sort((a, b) => away(a) - away(b))) {
-      await sky.load(id)
-      await new Promise((done) => setTimeout(done, 400))
+  async #skies(first: BiomeId) {
+    for (const id of BIOMES) {
+      if (id === first) continue
+      await rest()
+      await this.engine.sky.load(id)
     }
   }
 
   run() {
     const { renderer } = this.engine.ctx
     this.engine.pipeline.fade.value = 0
-    void this.#curtain(TOUR_LIGHT, 1.6)
+    void this.#curtain(1, 0.9)
+    const falling = this.#staged && !this.ui.settings.reduced
+    if (falling) setTimeout(() => this.blast?.letters?.arrive(), 450)
     const timer = new THREE.Timer()
     timer.connect(document)
     renderer.setAnimationLoop(() => {
@@ -424,6 +493,9 @@ export class World {
       this.engine.step(tempo.step(Math.min(timer.getDelta(), 0.05)))
     })
     addEventListener('resize', () => this.engine.resize())
+    this.ui.onHold = () => workDuring('loading')
+    workDuring('title')
+    hush(falling ? 0.5 + ARRIVAL : 0.9)
     this.whole = this.#finish()
   }
 }

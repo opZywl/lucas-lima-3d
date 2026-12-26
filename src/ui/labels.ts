@@ -19,7 +19,8 @@ export const titles = {
   map: { en: ['WORLD', 'MAP.'], pt: ['MAPA', 'GERAL.'] },
   settings: { en: ['SET', 'TINGS.'], pt: ['AJUS', 'TES.'] },
   controls: { en: ['CON', 'TROLS.'], pt: ['CONTRO', 'LES.'] },
-  achievements: { en: ['ACHIEVE', 'MENTS.'], pt: ['CONQUIS', 'TAS.'] }
+  achievements: { en: ['ACHIEVE', 'MENTS.'], pt: ['CONQUIS', 'TAS.'] },
+  wardrobe: { en: ['WARD', 'ROBE.'], pt: ['GUARDA', 'ROUPA.'] }
 } satisfies Record<string, Title>
 
 export type Section = keyof typeof titles
@@ -37,7 +38,8 @@ export const sections: Record<Section, Text> = {
   map: { en: 'World map', pt: 'Mapa geral' },
   settings: { en: 'Settings', pt: 'Ajustes' },
   controls: { en: 'Controls', pt: 'Controles' },
-  achievements: { en: 'Achievements', pt: 'Conquistas' }
+  achievements: { en: 'Achievements', pt: 'Conquistas' },
+  wardrobe: { en: 'Wardrobe', pt: 'Guarda-roupa' }
 }
 
 export const biomes: Record<BiomeId, { name: Text; place?: Text; line: Text }> = {
@@ -138,8 +140,11 @@ export const L = {
   throttle: { en: 'Accelerate', pt: 'Acelerar' },
   brake: { en: 'Brake and reverse', pt: 'Frear e dar ré' },
   steer: { en: 'Steer', pt: 'Virar' },
-  handbrake: { en: 'Handbrake', pt: 'Freio de mão' },
+  hop: { en: 'Hop', pt: 'Pular' },
+  handbrake: { en: 'Brake and drift', pt: 'Frear e derrapar' },
   boost: { en: 'Boost', pt: 'Turbo' },
+  lowrider: { en: 'Raise the suspension', pt: 'Levantar a suspensão' },
+  flips: { en: 'Flip in the air', pt: 'Girar no ar' },
   horn: { en: 'Horn', pt: 'Buzina' },
   respawn: { en: 'Back to the road', pt: 'Voltar para a pista' },
   interact: { en: 'Interact', pt: 'Interagir' },
@@ -150,7 +155,9 @@ export const L = {
   touch: { en: 'Touch', pt: 'Toque' },
   driving: { en: 'Driving controls', pt: 'Controles de direção' },
   hintDrive: { en: 'drive', pt: 'dirigir' },
-  hintHandbrake: { en: 'handbrake', pt: 'freio de mão' },
+  hintHop: { en: 'hop', pt: 'pular' },
+  hintHandbrake: { en: 'drift', pt: 'derrapar' },
+  hintRespawn: { en: 'stuck? back to the road', pt: 'preso? voltar para a pista' },
   hintBoost: { en: 'boost', pt: 'turbo' },
   hintMenu: { en: 'menu', pt: 'menu' },
   hintMap: { en: 'map', pt: 'mapa' }

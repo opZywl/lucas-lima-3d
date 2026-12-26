@@ -3,11 +3,13 @@ import { drawing, focusables, h, neighbour, type Direction } from './dom'
 import { icon, type IconName } from './icons'
 import { L, sections, type Section } from './labels'
 import type { Request, Shell, View } from './shell'
+import { achievements } from './views/achievements'
 import { map } from './views/map'
 import { menu } from './views/menu'
-import { achievements, controls, settings } from './views/options'
+import { controls, settings } from './views/options'
 import { project, projects } from './views/projects'
 import { about, certificates, downloads, jobs, now, socials, stack } from './views/reading'
+import { wardrobe } from './views/wardrobe'
 
 const build = (shell: Shell, request: Request): View => {
   switch (request.kind) {
@@ -40,11 +42,16 @@ const build = (shell: Shell, request: Request): View => {
     case 'controls':
       return controls(shell)
     case 'achievements':
-      return achievements(shell)
+      return request.part === 'wardrobe' ? wardrobe(shell) : achievements(shell)
   }
 }
 
-const sectionOf = (request: Request): Section => (request.kind === 'project' ? 'projects' : request.kind === 'social' ? 'socials' : request.kind)
+const sectionOf = (request: Request): Section => {
+  if (request.kind === 'project') return 'projects'
+  if (request.kind === 'social') return 'socials'
+  if (request.kind === 'achievements' && request.part) return request.part
+  return request.kind
+}
 
 const ARROWS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 const SCROLL: Record<string, number> = { ArrowUp: -72, ArrowDown: 72, PageUp: -420, PageDown: 420, Home: -1e6, End: 1e6 }

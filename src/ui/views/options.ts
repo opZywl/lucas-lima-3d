@@ -1,13 +1,14 @@
 import '../styles/options.css'
 import type { Device } from '../../input/mapping'
 import type { Lang, Text } from '../../types'
-import { controls as table } from '../controls'
+import { controls as table } from '../../input/guide'
 import { drawing, h, type Child } from '../dom'
 import { drawGlyph } from '../glyphs'
 import { icon, type IconName } from '../icons'
 import { same } from '../i18n'
-import { L, count, distances, motions, tiers } from '../labels'
+import { L, distances, motions, tiers } from '../labels'
 import { split, type Shell, type View } from '../shell'
+import { eraser } from './eraser'
 
 let serial = 0
 
@@ -42,12 +43,6 @@ export function settings(shell: Shell): View {
   const { t } = locale
   const { values } = store
   const languages: Record<Lang, Text> = { en: same('English'), pt: same('Português') }
-  const erase = h('button', { type: 'button', class: 'button', text: t(L.erase), disabled: achievements.done === 0 && achievements.list.every((item) => item.value === 0) })
-  erase.addEventListener('click', () => {
-    achievements.reset()
-    erase.textContent = t(L.erased)
-    erase.disabled = true
-  })
   const body: Child[] = [
     line(t(L.language), choice(shell, t(L.language), languages, values.lang, (lang) => shell.setLang(lang))),
     line(t(L.audio), choice(shell, t(L.audio), { on: L.on, off: L.off }, values.muted ? 'off' : 'on', (value) => store.set('muted', value === 'off'))),
@@ -66,7 +61,7 @@ export function settings(shell: Shell): View {
     })
     body.push(line(t(L.screen), button))
   }
-  body.push(line(t(L.progress), erase, `${achievements.done}/${achievements.list.length}`))
+  body.push(line(t(L.progress), eraser(shell), `${achievements.done}/${achievements.list.length}`))
   return { node: split(shell, 'settings', null, [h('div', { class: 'options' }, ...body)]), layout: 'split' }
 }
 
@@ -83,20 +78,4 @@ export function controls(shell: Shell): View {
   show(shell.device)
   const labels = { keyboard: devices.keyboard.label, gamepad: devices.gamepad.label, touch: devices.touch.label }
   return { node: split(shell, 'controls', null, [h('div', { class: 'keys-choice' }, choice(shell, t(L.driving), labels, shell.device, show)), list]), layout: 'split' }
-}
-
-export function achievements(shell: Shell): View {
-  const { t } = shell.locale
-  const { list, done } = shell.achievements
-  const items = list.map((item) =>
-    h(
-      'li',
-      { class: item.done ? 'is-done' : '' },
-      drawing(icon(item.done ? 'check' : 'lock', { size: 18, stroke: 2.4 })),
-      h('div', { class: 'trophy-text' }, h('b', { text: t(item.title) }), h('p', { text: t(item.hint) })),
-      item.total > 1 && h('span', { class: 'mono', text: `${item.value}/${item.total}` }),
-      item.total > 1 && !item.done && h('i', { class: 'trophy-line', style: `--share:${(item.value / item.total).toFixed(3)}` })
-    )
-  )
-  return { node: split(shell, 'achievements', count.done(done, list.length), [h('ul', { class: 'trophies' }, ...items)]), layout: 'split' }
 }

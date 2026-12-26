@@ -1,3 +1,5 @@
+import type { PlaceBook, PlaceData } from '../progress/places'
+import { TONES } from '../progress/tones'
 import { BIOMES, type BiomeId } from '../types'
 import { biomeIcons, type Chart } from './chart'
 import { h } from './dom'
@@ -16,6 +18,8 @@ export class Minimap {
   #z = NaN
   #yaw = NaN
   #age = 0
+  #target: PlaceData | null = null
+  #found = 0
 
   constructor() {
     this.element = h('button', { type: 'button', class: 'minimap', tabindex: '-1' }, this.#canvas)
@@ -39,9 +43,12 @@ export class Minimap {
 
   update(dt: number, x: number, z: number, yaw: number) {
     this.#age += dt
-    if (!this.#chart || !this.#size || this.#age < 1 / 30) return
+    if (!this.#chart || !this.#size || this.#age < 1 / 20) return
+    const { places } = this.#chart
     const moved = !(Math.abs(x - this.#x) < 0.25 && Math.abs(z - this.#z) < 0.25 && Math.abs(yaw - this.#yaw) < 0.008)
-    if (!moved) return
+    if (!moved && (!places || (places.target === this.#target && places.found === this.#found))) return
+    this.#target = places?.target ?? null
+    this.#found = places?.found ?? 0
     this.#age = 0
     this.#x = x
     this.#z = z
@@ -79,8 +86,71 @@ export class Minimap {
       context.strokeStyle = '#110f10'
       context.stroke()
     }
+    if (chart.places) this.#places(chart.places, x, z, yaw, zoom)
     this.#compass(x, z, yaw, half, size)
+    if (this.#target) this.#goal(this.#target, x, z, yaw)
     this.#car(size)
+  }
+
+  #places(places: PlaceBook, x: number, z: number, yaw: number, zoom: number) {
+    const context = this.#context
+    const size = this.#size
+    const half = size / 2
+    context.font = `700 ${Math.round(size * 0.075)}px 'Space Grotesk', sans-serif`
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    for (const place of places.list) {
+      const dx = (place.x - x) * zoom
+      const dy = (place.z - z) * zoom
+      if (Math.hypot(dx, dy) > half * 0.94 || place === this.#target || places.known(place.id)) continue
+      const cos = Math.cos(yaw)
+      const sin = Math.sin(yaw)
+      context.setTransform(1, 0, 0, 1, half + dx * cos - dy * sin, half + dx * sin + dy * cos)
+      context.beginPath()
+      context.arc(0, 0, size * 0.043, 0, Math.PI * 2)
+      context.fillStyle = '#110f10'
+      context.fill()
+      context.fillStyle = '#fafafa'
+      context.fillText('?', 0, size * 0.006)
+    }
+  }
+
+  #goal(place: PlaceData, x: number, z: number, yaw: number) {
+    const context = this.#context
+    const size = this.#size
+    const half = size / 2
+    const gap = Math.hypot(place.x - x, place.z - z)
+    const rim = half - size * 0.075
+    const reach = Math.min(rim, (gap / RANGE) * half)
+    const angle = Math.atan2(place.z - z, place.x - x) + yaw
+    const px = Math.cos(angle) * reach
+    const py = Math.sin(angle) * reach
+    context.setTransform(1, 0, 0, 1, half, half)
+    context.beginPath()
+    context.moveTo(px * 0.2, py * 0.2)
+    context.lineTo(px * 0.86, py * 0.86)
+    context.setLineDash([size * 0.02, size * 0.026])
+    context.lineCap = 'round'
+    context.lineWidth = size * 0.014
+    context.strokeStyle = TONES[place.biome]
+    context.stroke()
+    context.setLineDash([])
+    context.beginPath()
+    context.arc(px, py, size * 0.046, 0, Math.PI * 2)
+    context.fillStyle = TONES[place.biome]
+    context.fill()
+    context.lineWidth = size * 0.02
+    context.strokeStyle = '#110f10'
+    context.stroke()
+    const text = gap < 950 ? `${Math.round(gap / 10) * 10} m` : `${(gap / 1000).toFixed(1)} km`
+    context.font = `700 ${Math.round(size * 0.07)}px 'Space Grotesk', sans-serif`
+    const wide = context.measureText(text).width / 2
+    const spotX = Math.min(half * 0.72 - wide, Math.max(-half * 0.72 + wide, px * 0.66))
+    const spotY = py * 0.66
+    context.lineWidth = size * 0.026
+    context.strokeText(text, spotX, spotY)
+    context.fillStyle = '#fafafa'
+    context.fillText(text, spotX, spotY)
   }
 
   #compass(x: number, z: number, yaw: number, half: number, size: number) {

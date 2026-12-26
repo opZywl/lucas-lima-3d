@@ -47,6 +47,7 @@ export class Ui implements Shell {
   started = false
   onCapture: (() => Promise<Blob | null> | Blob | null) | null = null
   onPhotoMode: (active: boolean) => void = () => {}
+  onHold: () => void = () => {}
   #touch: boolean
   #events: Events
   #input: Input | null = null
@@ -57,6 +58,7 @@ export class Ui implements Shell {
   #toasts: Toasts
   #shooting = false
   #paused = false
+  #awaited: Promise<unknown> | null = null
   #echo = false
   #shown: PanelRequest | null = null
   #offs: (() => void)[] = []
@@ -124,8 +126,13 @@ export class Ui implements Shell {
     this.#loader?.progress(ratio, label)
   }
 
-  ready() {
+  ready(whole?: Promise<unknown>) {
     this.#loader?.ready()
+    if (!whole) return
+    const awaited = whole.then(() => {
+      if (this.#awaited === awaited) this.#awaited = null
+    })
+    this.#awaited = awaited
   }
 
   fail() {
@@ -134,6 +141,15 @@ export class Ui implements Shell {
 
   start() {
     if (this.started || !this.#loader?.isReady) return
+    if (this.#awaited) {
+      this.#loader.hold()
+      this.onHold()
+      void this.#awaited.then(() => this.#begin())
+    } else this.#begin()
+  }
+
+  #begin() {
+    if (this.started || !this.#loader) return
     this.started = true
     this.#panel.close()
     const loader = this.#loader
@@ -153,6 +169,7 @@ export class Ui implements Shell {
   setWorld(world: WorldMap) {
     this.chart = new Chart(world, this.#touch)
     this.chart.onReady = () => this.#hud.minimap.redraw()
+    this.chart.places = this.achievements.places
     this.#hud.setChart(this.chart)
   }
 
@@ -182,6 +199,10 @@ export class Ui implements Shell {
 
   toast(text: Text, detail?: Text, icon: IconName = 'info') {
     this.#toasts.show({ text, detail, icon })
+  }
+
+  get notes() {
+    return this.#toasts
   }
 
   open(request: Request) {
@@ -267,6 +288,8 @@ export class Ui implements Shell {
     on('strike', ({ pins }) => this.#toasts.show({ text: pins >= PINS ? L.strike : counted.pins(pins), detail: pins >= PINS ? L.allDown : counted.standing(PINS - pins), icon: 'pins' }))
     on('toast', ({ text, detail }) => this.toast(text, detail))
     this.achievements.onUnlock = (item) => this.#toasts.show({ text: item.title, detail: { en: `${L.unlocked.en}: ${item.hint.en}`, pt: `${L.unlocked.pt}: ${item.hint.pt}` }, icon: 'trophy' })
+    this.#toasts.watch(this.achievements)
+    this.#toasts.onOpen = (request) => this.started && !this.modal && this.open(request)
     this.#offs.push(
       this.settings.on((values, changed) => {
         if (changed === 'muted') this.#hud.setMuted(values.muted)

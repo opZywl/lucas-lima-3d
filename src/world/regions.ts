@@ -37,11 +37,11 @@ export class Regions {
     return [...this.data.values()].flatMap((data) => data.points.filter((point) => !name || point.name === name).map((point) => ({ ...point, region: data.id })))
   }
 
-  load(id: string): Promise<Biome | null> {
+  load(id: string, rank?: number): Promise<Biome | null> {
     if (!this.data.has(id)) return Promise.resolve(null)
     let job = this.#jobs.get(id)
     if (!job) {
-      job = this.#enter(id).catch((error) => {
+      job = this.#enter(id, rank).catch((error) => {
         console.warn(`region ${id}`, error)
         this.#jobs.delete(id)
         return null
@@ -57,8 +57,8 @@ export class Regions {
     for (const biome of open) await guest(biome)
   }
 
-  async #enter(id: string) {
-    const biome = await this.#engine.addBiome(id)
+  async #enter(id: string, rank?: number) {
+    const biome = await this.#engine.addBiome(id, rank)
     this.#open.push(biome)
     for (const guest of [...this.#guests]) await guest(biome)
     this.ready.add(id)

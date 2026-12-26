@@ -27,16 +27,6 @@
 .keys-table dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; color: var(--meta); font: 400 12px/16px var(--mono); }
 .keys-table .key { min-width: 30px; height: 28px; }
 
-.trophies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.trophies li { position: relative; display: flex; align-items: flex-start; gap: 14px; overflow: hidden; min-height: 82px; padding: 15px 16px 17px; border: 1px solid var(--outer); border-radius: 12px; color: var(--muted); }
-.trophies li .icon { margin-top: 2px; }
-.trophies li.is-done { border-color: #71717a; color: var(--ink); }
-.trophy-text { flex: 1; min-width: 0; }
-.trophy-text b { display: block; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 0.025em; color: var(--ink); }
-.trophy-text p { margin-top: 2px; font-size: 14px; line-height: 20px; }
-.trophies .mono { flex: none; padding-top: 3px; }
-.trophy-line { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ink); transform: scaleX(var(--share)); transform-origin: 0 50%; }
-
 @media (max-width: 640px) {
   .option { flex-wrap: wrap; gap: 8px 16px; padding: 14px 0; }
   .option .choice { flex: 1 1 100%; }
@@ -45,5 +35,4 @@
   .option .slider { flex: 1 1 100%; }
   .slider input { flex: 1; width: auto; }
   .keys-choice .choice { display: flex; }
-  .trophies { grid-template-columns: 1fr; }
 }
