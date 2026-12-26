@@ -171,7 +171,7 @@ def roundel(c, art=0):
 
 
 def rigging(b, c, h):
-    foot = h.world(0.35, -0.2, h.length * 0.45)
+    foot = h.world(0.35, -0.2, h.length * 0.585)
     way = unit(np.array([0, 1, 0]) + h.basis[:, 0] * 0.13 + h.axis * 0.05)
     c.log(foot, foot + way * 9.8, 0.46, 0.35, TIMBER, 11, 4)
     c.log(foot + way * 9.0 + h.axis * 0.38, foot + way * 15.4 + h.axis * 0.38, 0.26, 0.13, TIMBER, 9, 2)
@@ -191,13 +191,13 @@ def rigging(b, c, h):
         c.lashing(yard + across * q + (0, 0.028 * q * q - 0.02, 0), across, 0.4, 0.42, 2, 0.04)
     c.lashing(yard - h.axis * 0.2, way, 0.8, 1.0, 5, 0.05, up=h.axis)
     turn = math.atan2(h.axis[0], h.axis[2])
-    b.point('flag', tuple(yard + h.axis * 0.24 - (0, 0.16, 0)), turn, width=9.2, height=7.6, color='#17161a', style='banner', emblem='dot')
+    b.point('flag', tuple(yard + h.axis * 0.24 - (0, 0.16, 0)), turn, width=9.2, height=5.4, color='#17161a', style='banner', emblem='dot')
     for s in (-1, 1):
-        for q in (0.30, 0.37, 0.44):
+        for q in (0.44, 0.51, 0.575):
             a = h.at(q, 1.12, s, 0.1)
             a[1] = max(a[1], b.ground(a[0], a[2]) + 0.2)
             c.tube([a, foot + way * 10.4], 0.034, ROPE, 4, skew=0.7)
-        a, d = h.at(0.30, 1.12, s, 0.1), h.at(0.44, 1.12, s, 0.1)
+        a, d = h.at(0.44, 1.12, s, 0.1), h.at(0.575, 1.12, s, 0.1)
         for t in np.linspace(0.08, 0.8, 8):
             c.tube([a + (foot + way * 10.4 - a) * t, d + (foot + way * 10.4 - d) * t], 0.022, ROPE, 4)
         end = foot + h.axis * s * 11.5 + across * 1.0
@@ -258,6 +258,6 @@ def ship(b):
     q = np.array([SHIP[0], 0, SHIP[1]]) + h.axis * 6 - h.side * 8.2
     b.spot((q[0], b.ground(q[0], q[2]), q[2]), heading(*h.side[[0, 2]]), 'photo')
     sand = b.clay('areia do navio', 104, shadow=False)
-    for s, t, rx, rz, k in ((-1, 0.8, 5.0, 2.4, 0.85), (1, 0.86, 4.2, 2.2, 0.7), (-1, 0.32, 4.6, 2.0, 0.6), (1, 0.14, 3.6, 1.9, 0.6), (0, 1.05, 3.4, 3.0, 0.8), (0, 0.5, 3.2, 2.0, 0.35)):
+    for s, t, rx, rz, k in ((-1, 0.8, 5.0, 2.4, 0.85), (1, 0.86, 4.2, 2.2, 0.7), (-1, 0.32, 4.6, 2.0, 0.6), (1, 0.14, 3.6, 1.9, 0.6), (0, 1.05, 3.4, 3.0, 0.8), (0, 0.6, 3.2, 2.0, 0.35)):
         p = h.world(s * (h.half(t) * 0.85), 0, h.length * t)
         mound(b, sand, p[0], p[2], rx, rz, k, math.atan2(-h.axis[2], h.axis[0]), int(t * 100) + s, 18, 0.1)

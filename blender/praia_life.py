@@ -8,7 +8,7 @@ GROUPS = [
     dict(at=(62.4, 328.8), n=2, shade='guarda_sol_c', bed='espreguica_a', wind=None, turn=0.2),
     dict(at=(84.0, 324.4), n=5, shade='guarda_sol_a', bed='espreguica_b', wind='quebra_vento_a', turn=0.1),
     dict(at=(95.4, 321.4), n=3, shade='palapa', bed='espreguica_c', wind=None, turn=-0.15),
-    dict(at=(-75.4, 321.4), n=3, shade='guarda_sol_c', bed='espreguica_c', wind='quebra_vento_c', turn=0.3),
+    dict(at=(-105.0, 313.0), n=3, shade='guarda_sol_c', bed='espreguica_c', wind='quebra_vento_c', turn=0.3),
     dict(at=(7.4, 345.4), n=3, shade='guarda_sol_b', bed='espreguica_a', wind=None, turn=0.06),
     dict(at=(62.0, 343.6), n=2, shade='guarda_sol_a', bed='espreguica_b', wind=None, turn=-0.1),
     dict(at=(-46.0, 346.6), n=4, shade='guarda_sol_d', bed='espreguica_a', wind=None, turn=0.0, flat=True),
@@ -92,7 +92,7 @@ def groups(b):
                 if not b.near(x, z, 1.6):
                     b.loose(g['wind'], level(b, x, z), yaw + lean, 1.0, r.uniform(0.95, 1.05))
     log(f'{count} guarda-sois')
-    for x, z, name, turn in ((9.6, 339.0, 'toalha_a', 0.2), (30.6, 334.6, 'toalha_b', -0.4), (55.4, 324.2, 'toalha_c', 0.5), (89.4, 332.0, 'toalha_a', 1.0), (13.8, 346.8, 'toalha_c', -0.1), (-66.6, 318.8, 'toalha_b', 0.3)):
+    for x, z, name, turn in ((9.6, 339.0, 'toalha_a', 0.2), (30.6, 334.6, 'toalha_b', -0.4), (55.4, 324.2, 'toalha_c', 0.5), (89.4, 332.0, 'toalha_a', 1.0), (13.8, 346.8, 'toalha_c', -0.1), (-97.4, 319.4, 'toalha_b', 0.3)):
         b.place(name, level(b, x, z, 0.012), turn, 1.05)
     b.spot(level(b, 9.6, 339.0, 0.03), 0.2 + math.pi, 'lie')
     b.spot(level(b, 30.6, 334.6, 0.03), -0.4 + math.pi, 'lie')
