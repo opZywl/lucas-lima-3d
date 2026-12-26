@@ -50,6 +50,9 @@ const SEAT = new Vector3(-0.3, 1.66, -0.05)
 const GAZE = new Vector3(0.6, -2.7, -20)
 const NOD = 0.5
 const NECK = 9
+const BROW = 0.12
+const UPWARD = 0.2
+const MINDFUL = 0.3
 
 const { clamp, damp, lerp, euclideanModulo, smootherstep } = MathUtils
 const turnOf = (angle: number) => euclideanModulo(angle + Math.PI, Math.PI * 2) - Math.PI
@@ -102,6 +105,9 @@ export class CameraRig {
   #swivel = 0
   #shake = 0
   #awe = 0
+  #minded = 0
+  #upward = 0
+  #notice = new Vector3()
   #roll = new Spring(400, 9)
   #dip = new Spring(150, 15)
   #fall = 0
@@ -151,6 +157,21 @@ export class CameraRig {
     this.#awe = Math.max(this.#awe, clamp((force - HARD) / 0.35, 0, 1))
   }
 
+  heed({ x, y, z }: { x: number; y: number; z: number }) {
+    this.#notice.set(x, y, z)
+    this.#minded = MINDFUL
+  }
+
+  #heeding(yaw: number) {
+    if (this.#minded <= 0 || this.still) return 0
+    const { x, y, z } = this.#notice
+    const dx = x - this.eye.x
+    const dz = z - this.eye.z
+    const flat = Math.hypot(dx, dz)
+    if (-Math.sin(yaw) * dx - Math.cos(yaw) * dz < flat * 0.7) return 0
+    return clamp((y - this.eye.y) / Math.max(flat, 1) - BROW, 0, UPWARD)
+  }
+
   lean(force: number) {
     this.#side = -this.#side
     this.#roll.speed += this.#side * force * 2.3
@@ -173,7 +194,7 @@ export class CameraRig {
 
   snap(car: CarState) {
     this.#yaw = Math.atan2(-car.forward.x, -car.forward.z)
-    this.#orbit = this.#tilt = this.#pace = this.#slow = this.#gap = this.#rise = this.#fall = this.#incline = this.#open = this.#shake = this.#awe = this.#watching = 0
+    this.#orbit = this.#tilt = this.#pace = this.#slow = this.#gap = this.#rise = this.#fall = this.#incline = this.#open = this.#shake = this.#awe = this.#watching = this.#minded = this.#upward = 0
     this.#height = car.position.y
     this.#spot.copy(car.position)
     this.#flying = false
@@ -214,6 +235,7 @@ export class CameraRig {
       this.#tilt = damp(this.#tilt, 0, 1.6, dt)
     }
     this.#watching = Math.max(0, this.#watching - dt)
+    this.#minded -= dt
     this.#shake = damp(this.#shake, 0, 7, dt)
     this.#place(car, dt)
     this.#apply(time, dt)
@@ -330,6 +352,8 @@ export class CameraRig {
       this.eye.y += this.#dip.value * 0.8
       this.target.y += this.#dip.value * 0.45
     }
+    this.#upward = photo ? 0 : damp(this.#upward, this.#heeding(angle), 2.4, dt)
+    this.target.y += this.#upward * distance
     this.#keepUp(this.eye, dt)
     this.#fov = shape.fov + calm * (pace * WIDEN + this.#open * RUSH)
   }

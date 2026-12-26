@@ -493,3 +493,25 @@ test('the picture shakes with the blows the car takes, not with those of loose t
   })
   assert.ok(jolt > 0.008, `a wall at 26 m/s is felt, ${jolt.toFixed(4)} radians in one frame`)
 })
+
+test('the camera glances up at something in the sky, keeps the car in view and comes back', async () => {
+  const stage = await film()
+  const way = new Vector3()
+  const pitch = () => Math.asin(stage.camera.getWorldDirection(way).y)
+  stage.shoot(1)
+  const flat = pitch()
+  const { position, forward } = stage.state
+  const above = { x: position.x + forward.x * 45, y: position.y + 16, z: position.z + forward.z * 45 }
+  let lowest = 1
+  stage.shoot(2, null, () => {
+    stage.rig.heed(above)
+    lowest = Math.min(lowest, new Vector3().copy(stage.state.position).project(stage.camera).y)
+  })
+  within(degrees(pitch() - flat), 4, 12, 'glance')
+  assert.ok(lowest > -0.92, `car at ${lowest.toFixed(2)}`)
+  assert.ok(Math.abs(new Vector3(above.x, above.y, above.z).project(stage.camera).y) < 0.9)
+  stage.shoot(3)
+  within(degrees(pitch() - flat), -0.6, 0.6, 'after')
+  stage.shoot(1.5, null, () => stage.rig.heed({ x: position.x - forward.x * 45, y: position.y + 16, z: position.z - forward.z * 45 }))
+  within(degrees(pitch() - flat), -0.6, 0.6, 'behind')
+})

@@ -1,4 +1,6 @@
+import { interleavedGradientNoise, positionView, screenCoordinate, smoothstep } from 'three/tsl'
 import { Mesh, Quaternion, Vector3 } from 'three/webgpu'
+import { painted } from '../../core/paint'
 import { tempo } from '../../core/tempo'
 import { clamp, damp, elastic, smooth } from '../ease'
 import type { Mark } from '../marks'
@@ -12,8 +14,16 @@ const RUN = 235
 const LEAD = 26
 const FALL = 0.95
 const START = 26
+const THIN = 3.2
+const THICK = 9
 const SIDE = new Vector3()
 const ROCK = tones('#a493dc', '#b9aaea', '#7ccf5a')
+
+function sheer() {
+  const skin: any = painted({ tinted: true, shaded: true, rough: 0.6 })
+  skin.maskNode = (interleavedGradientNoise as any)(screenCoordinate.xy).lessThan((smoothstep as any)(THIN, THICK, (positionView as any).length()))
+  return skin
+}
 
 export default class Boulder extends Play {
   #ball!: Mesh
@@ -48,6 +58,7 @@ export default class Boulder extends Play {
       return mesh
     }
     this.#ball = part('boulder')
+    this.#ball.material = sheer()
     this.#gate = part('finish')
     await Promise.all([kit.enter(group), kit.bits.prepare(['ball', 'chunk', 'star*', 'paper'])])
     group.visible = false
@@ -177,7 +188,7 @@ export default class Boulder extends Play {
     this.#hum -= dt
     if (this.#dust <= 0) {
       this.#dust = 0.09
-      this.#puff(1, 2.4)
+      if (this.#ball.position.distanceTo(kit.ctx.camera.position) > THICK) this.#puff(1, 2.4)
     }
     if (this.#push <= 0) {
       this.#push = 0.12

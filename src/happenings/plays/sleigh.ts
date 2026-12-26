@@ -11,15 +11,23 @@ import { semitone } from '../voice'
 const ROOM = 18
 const DEER = 4
 const SIZE = 1.9
-const HIGH = 19
+const HIGH = 12
+const OVER = 4.5
+const SWOOP = 7
+const AHEAD = [44, 32, 22]
+const TILTS = [-1, -0.5, 0, 0.5, 1]
+const TRIES = 8
+const DOWN = { x: 0, y: -1, z: 0 }
 const REACH = 92
 const PACE = 17
-const GAP = 0.62
+const GAP = 0.44
 const STAY = 24
 const FUSE = 7
 const GREEN = tone('#57e08c')
 const ALARM = tone('#ff4058')
 const KINDS = ['gift_a', 'gift_b', 'gift_bomb'] as const
+
+type Way = ReturnType<typeof pass>
 
 interface Gift extends Drop {
   state: 'gone' | 'fall' | 'rest'
@@ -35,7 +43,7 @@ export default class Sleigh extends Play {
   #boxes!: Crowd[]
   #chutes!: Crowd
   #gifts: Gift[] = Array.from({ length: ROOM }, () => ({ state: 'gone', kind: 0, yaw: 0, rest: 0, mark: null, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, age: 0, wait: 1 }))
-  #way = { from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, dx: 0, dz: 1 }
+  #way: Way = { from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, dx: 0, dz: 1 }
   #run = 0
   #flying = false
   #passes = 0
@@ -81,14 +89,62 @@ export default class Sleigh extends Play {
     gift.mark = null
   }
 
+  #top({ from, to }: Way) {
+    const { kit } = this
+    let top = -Infinity
+    for (let k = 0.2; k <= 0.8; k += 0.05) {
+      const x = from.x + (to.x - from.x) * k
+      const z = from.z + (to.z - from.z) * k
+      const earth = kit.ctx.ground.height(x, z)
+      top = Math.max(top, kit.world.physics.raycast({ x, y: earth + 50, z }, DOWN, 50, 'solid')?.point.y ?? earth)
+    }
+    return top
+  }
+
+  #seen({ from, to }: Way, height: number) {
+    const { kit } = this
+    const { position, forward } = kit.car
+    const eye = { x: position.x - forward.x * 7.7, y: position.y + 2.75, z: position.z - forward.z * 7.7 }
+    let seen = 0
+    for (let k = 0.1; k <= 0.9; k += 0.08) {
+      const dx = from.x + (to.x - from.x) * k - eye.x
+      const dy = height + (1 - Math.sin(k * Math.PI)) * SWOOP - eye.y
+      const dz = from.z + (to.z - from.z) * k - eye.z
+      const deep = dx * forward.x + dz * forward.z
+      const wide = Math.abs(dx * forward.z - dz * forward.x)
+      if (deep < 8 || wide > deep * 0.75 || dy > Math.hypot(deep, wide) * 0.4) continue
+      const long = Math.hypot(dx, dy, dz)
+      if (!kit.world.physics.raycast(eye, { x: dx / long, y: dy / long, z: dz / long }, long, 'solid')) seen++
+    }
+    return seen
+  }
+
+  #roomy(x: number, z: number) {
+    let free = 0
+    for (let i = 0; i < TRIES; i++) if (!Number.isNaN(this.kit.free(x + Math.cos((i / TRIES) * Math.PI * 2) * 7, z + Math.sin((i / TRIES) * Math.PI * 2) * 7, 1.2, 16))) free++
+    return free * 2 >= TRIES
+  }
+
   #depart() {
     const { kit } = this
     const { position, forward } = kit.car
-    const heading = Math.atan2(forward.x, forward.z)
-    const side = this.#passes % 2 ? 1 : -1
-    const angle = heading + (Math.PI / 2) * side + (Math.random() - 0.5) * 0.7
-    this.#way = pass(position.x + forward.x * 15, position.z + forward.z * 15, angle, REACH, 0)
-    this.#height = position.y + HIGH
+    const across = Math.atan2(forward.x, forward.z) + (Math.PI / 2) * (this.#passes % 2 ? 1 : -1)
+    const lead = Math.min(40, kit.pace * 3)
+    let most = -Infinity
+    for (const ahead of AHEAD) {
+      const x = position.x + forward.x * (ahead + lead)
+      const z = position.z + forward.z * (ahead + lead)
+      const roomy = this.#roomy(x, z) ? 5 : 0
+      for (const tilt of TILTS) {
+        const way = pass(x, z, across + tilt, REACH, 0)
+        const height = Math.max(position.y + HIGH, this.#top(way) + OVER)
+        const worth = this.#seen(way, height) + roomy + Math.random()
+        if (worth <= most) continue
+        most = worth
+        this.#way = way
+        this.#height = height
+      }
+    }
     this.#run = 0
     this.#flying = true
     this.#passes++
@@ -114,7 +170,7 @@ export default class Sleigh extends Play {
     const dip = Math.sin(clamp(k) * Math.PI)
     const x = from.x + (to.x - from.x) * k
     const z = from.z + (to.z - from.z) * k
-    const y = this.#height + (1 - dip) * 16 + Math.sin(this.#time * 2.2) * 0.8
+    const y = this.#height + (1 - dip) * SWOOP + Math.sin(this.#time * 2.2) * 0.8
     this.#team.position.set(x, y, z)
     this.#team.rotation.set((k - 0.5) * -0.34 + Math.sin(this.#time * 2.2) * 0.05, Math.atan2(-dx, -dz), Math.sin(this.#time * 1.7) * 0.08, 'YXZ')
     for (let i = 0; i < DEER; i++) {
@@ -124,13 +180,14 @@ export default class Sleigh extends Play {
       this.#deer.put(i, i % 2 ? 0.82 : -0.82, 0.1 + Math.abs(Math.sin(beat * 0.5)) * 0.55, -4.3 - row * 3.1, Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2), 1)
     }
     this.#deer.commit()
+    kit.world.rig.heed(this.#team.position)
     this.#bell -= dt
     if (this.#bell <= 0) {
       this.#bell = 0.34
       kit.voice.say('note', { position: this.#team.position, rate: 1.9 + (Math.round(this.#time * 3) % 2) * 0.24, volume: 0.55, near: 34 })
     }
     kit.bits.toss({ shape: 'star*', count: 1, x: x - dx * 4, y: y + 0.6, z: z - dz * 4, colors: GOLD, out: 1.4, up: 0.4, size: 0.55, life: 0.9, gravity: 2, spread: 1 })
-    if (live && k > 0.3 && k < 0.74) {
+    if (live && k > 0.37 && k < 0.66) {
       this.#next -= dt
       if (this.#next <= 0) {
         this.#next = GAP
