@@ -171,6 +171,8 @@ def stop(c, b, net, name, s, side, kind, deck):
         b.loose(proto, y.p(x, z, 0.05 + up), c.rng.uniform(0, 3), group=f'parada_{kind}')
     en, pt = {'lucas': ('REST STOP', 'PARADA'), 'natal': ('REST STOP', 'PARADA'), 'praia': ('REST STOP', 'PARADA'), 'serra': ('REST STOP', 'PARADA')}[kind]
     b.text(f'{en}||{pt}', y.p(-1.35, park + 0.66, 2.52), y.yaw(0), 0.2, CREAM, width=1.9)
+    middle = y.p(0, far / 2)
+    b.data.setdefault('mown', []).append(rounded((middle[0], middle[2], w + 0.2, far / 2 + 0.1, y.yaw())))
     center = y.p(0, 5.4)
     b.busy.append((center[0], center[2], 9.8))
     b.data['clear'].append(rounded((center[0], center[2], 11.5)))
@@ -341,4 +343,5 @@ def build(b, net, c):
     coast = net['coast']
     s, _ = coast.locate(352, 170)
     stop(c, b, net, 'coast', s, 1, 'praia', False)
-    stop(c, b, net, 'coast', coast.spans[0][0] - 15, -1, 'serra', True)
+    s, _ = net['east'].locate(214, 7)
+    stop(c, b, net, 'east', s, 1, 'serra', False)
