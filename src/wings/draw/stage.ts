@@ -2,13 +2,13 @@ import { Vector3, type Group, type Material } from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import type { Ctx } from '../../core/context.ts'
 import { Sight } from '../../core/sight.ts'
-import { Board, LOOKS_AT, PLACE_AT, SPIN_AT, TONES_AT } from '../../life/draw/board.ts'
 import { Flock } from '../../life/draw/flock.ts'
 import type { Beast, Zoo } from '../../life/draw/zoo.ts'
 import { Puppet } from '../../life/skin/puppet.ts'
 import { Rig } from '../../life/skin/rig.ts'
 import type { Tier } from '../../types.ts'
 import { attitude, clamp, rotate } from '../math.ts'
+import { LOOKS_AT, Loom, PLACE_AT, SPIN_AT, TONES_AT } from './board.ts'
 import type { Kin } from './coats.ts'
 import type { Extra, Pose } from './extra.ts'
 import { createSkin } from './hide.ts'
@@ -37,7 +37,8 @@ export class Stage {
   readonly flock: Flock
   readonly casts = new Map<Kin, Cast>()
   readonly sight = new Sight()
-  readonly board: Board
+  readonly board: Loom
+  readonly root: Group
   readonly zoo: Zoo<Kin>
   readonly veil = uniform(new Vector3(0, 0, -8))
   #ctx: Ctx
@@ -53,7 +54,8 @@ export class Stage {
     const { tier } = ctx.quality
     this.#ctx = ctx
     this.zoo = zoo
-    this.board = new Board(ROWS[tier])
+    this.root = parent
+    this.board = new Loom(ROWS[tier])
     this.flock = new Flock(zoo, this.board, parent, SHADE[tier] > 0, 5120)
     ;(this.flock.mesh.material as Material).dispose()
     this.flock.mesh.material = createSkin(this.board, zoo, this.veil)
@@ -92,7 +94,8 @@ export class Stage {
     const fade = clamp((reach - away) / (reach * 0.08), 0, 1)
     const shade = SHADE[tier] * (CAST[extra.kin] ?? 1)
     if (fade <= 0 || (!extra.force && !this.sight.sees(x, y, z, cast.girth * size + (away < shade ? 9 : 0.5)))) return false
-    if (extra.row < 0) {
+    if (extra.signs) extra.row = this.board.own
+    else if (extra.row < 0) {
       extra.row = this.board.take(extra.tones)
       if (extra.row < 0) return false
       this.#held.add(extra)
@@ -102,13 +105,16 @@ export class Stage {
     extra.near = away * this.#zoom < near * (extra.near ? 1.08 : 0.94)
     const { data } = this.board
     const start = this.board.start(extra.row)
-    if (extra.live) data.set(extra.tones, start + TONES_AT * 4)
+    if (extra.live && !extra.signs) data.set(extra.tones, start + TONES_AT * 4)
     const { puppet } = cast
     const { q } = puppet
     for (let i = 0; i < q.length; i++) q[i] = (i & 3) === 3 ? 1 : 0
     puppet.size.fill(1)
     pose(puppet)
-    puppet.solve(data, start)
+    if (extra.signs) {
+      puppet.solve(this.board.bones, 0)
+      this.board.lay(extra.tones, extra.signs)
+    } else puppet.solve(data, start)
     attitude(yaw, pitch, roll, spin)
     let at = start + PLACE_AT * 4
     data[at] = x

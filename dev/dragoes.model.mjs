@@ -12,6 +12,42 @@ const zoom = Number(flag('zoom', 1))
 const views = JSON.parse(flag('views', '[[-35,12,1],[-90,4,1],[180,20,1],[0,85,1],[-30,8,0.42],[-35,12,1,1]]'))
 const [width, height] = flag('size', '480x360').split('x').map(Number)
 const studio = await openStudio()
+const { NIGHT, FUSE, LOOK, RIM } = await import('../src/wings/draw/signs.ts')
+const { Face } = await import('../src/wings/beasts/breu/face.ts')
+const { twist } = await import('../src/wings/draw/turn.ts')
+const faces = JSON.parse(flag('faces', '[{}]'))
+const face = new Face()
+if (kins[0] === 'breu') face.bind((name) => studio.stage.bones('breu', [name])[name])
+const blank = { ...face }
+let turn = 0
+const dress = (extra) => {
+  if (!extra.signs) return
+  const s = extra.signs
+  const { gaze = [0, 0, -1], ...rest } = faces[turn++ % faces.length]
+  Object.assign(face, blank, rest)
+  face.gaze.splice(0, 3, ...gaze)
+  s.set([Number(flag('night', 0)), 1, 0, 0.3], NIGHT)
+  s.set([Number(flag('fuse', 1.3)), 0.05, 0, 1], FUSE)
+  s.set([1, 1, Number(flag('rim', 1)), 0], LOOK)
+  s.set([1, 1, 1, 1], RIM)
+  face.write(s)
+}
+const stand = JSON.parse(flag('bones', '{}'))
+const wings = JSON.parse(flag('wings', '[[]]'))
+let flap = 0
+const posed = (kin) => (puppet) => {
+  const wing = wings[flap++ % wings.length]
+  wing.forEach(([x, y, z], i) => {
+    for (const [side, s] of [['R', 1], ['L', -1]]) {
+      const bone = puppet.rig.index(`wing${i + 1}${side}`)
+      twist(puppet, bone, x, 0, 0)
+      twist(puppet, bone, 0, y * s, 0)
+      twist(puppet, bone, 0, 0, z * s)
+    }
+  })
+  for (const [name, [x, y, z]] of Object.entries(stand)) twist(puppet, puppet.rig.index(name), x, y, z)
+  if (kin === 'breu') face.pose(puppet)
+}
 const images = []
 for (const kin of kins) {
   const { box } = studio.stage.casts.get(kin)
@@ -30,15 +66,16 @@ for (const kin of kins) {
     studio.camera.position.set(...(far ? [0, 0, 9000] : eye))
     const extra = new Extra(kin, pick, flag('crown') !== undefined)
     extra.shut = shut
+    dress(extra)
     studio.stage.begin()
     studio.stage.sight.sees = () => true
     if (far) {
       const cast = studio.stage.casts.get(kin)
       studio.camera.position.set(...eye)
-      studio.stage.draw(extra, 0, 0, 0, 1, 0, 0, 0, () => {})
+      studio.stage.draw(extra, 0, 0, 0, 1, 0, 0, 0, posed(kin))
       studio.runs.length = 0
       studio.runs.push([extra.row, cast.parts.body[1]])
-    } else studio.stage.draw(extra, 0, 0, 0, 1, 0, 0, 0, () => {})
+    } else studio.stage.draw(extra, 0, 0, 0, 1, 0, 0, 0, posed(kin))
     const count = paintFlock(canvas, studio)
     if (far || images.length % views.length === 0) console.log(kin, far ? 'longe' : 'perto', count, 'triangulos')
     images.push(await canvas.image(0.5))
@@ -53,9 +90,11 @@ if (args.includes('--shots')) {
     canvas.look([ex, ey, ez], [tx, ty, tz], lens)
     studio.camera.position.set(ex, ey, ez)
     const extra = new Extra(kins[0], pick)
+    extra.shut = shut
+    dress(extra)
     studio.stage.begin()
     studio.stage.sight.sees = () => true
-    studio.stage.draw(extra, 0, 0, 0, scale, 0, 0, 0, () => {})
+    studio.stage.draw(extra, 0, 0, 0, scale, 0, 0, 0, posed(kins[0]))
     paintFlock(canvas, studio)
     images.push(await canvas.image(0.5))
   }

@@ -1,24 +1,29 @@
 import type { DataTexture } from 'three/webgpu'
 import { Fn, If, attribute, bool, cross, float, int, interleavedGradientNoise, ivec2, max, min, mix, normalLocal, normalView, normalWorld, positionGeometry, positionView, positionViewDirection, screenCoordinate, smoothstep, textureLoad, uint, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { painted } from '../../core/paint.ts'
-import { LOOKS_AT, PLACE_AT, SPIN_AT, TONES_AT, type Board } from '../../life/draw/board.ts'
 import type { Zoo } from '../../life/draw/zoo.ts'
 import { CHUNK, WIDE } from '../../people/draw/tailor.ts'
+import { BONES, LOOKS_AT, OWN_ZONES, PLACE_AT, SIGNS_AT, SPIN_AT, TONES_AT, type Loom } from './board.ts'
+import { nightSkin, ownGlow } from './night.ts'
 
 const THIN = 0.8
 const WHOLE = 2.6
 const spun = (q: any, v: any) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2))
 
-export function createSkin(board: Board, { meta, threads, seams }: Zoo<string>, veil: any) {
+export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, veil: any) {
   const lid: any = uniform(1 / meta.shut)
   const who: any = attribute('who', 'vec2')
   const corner: any = positionGeometry
   const read = (column: any) => (textureLoad as any)(board.texture, ivec2(column, int(who.x)))
+  const bone = (index: any, i: number) => (textureLoad as any)(board.texture, ivec2(index.mod(int(BONES)).mul(3).add(i), int(who.x).add(index.div(int(BONES)))))
+  const sign = (i: number) => (textureLoad as any)(board.texture, ivec2(int(SIGNS_AT + i), int(board.own + 1)))
   const pull = (texture: DataTexture, at: any) => (textureLoad as any)(texture, ivec2(at.mod(int(WIDE)), at.div(int(WIDE))))
   const byte = (word: any, n: number): any => float(word.shiftRight(uint(n * 8)).bitAnd(uint(255)))
   const half = (word: any, n: number): any => float(word.shiftRight(uint(n * 16)).bitAnd(uint(65535)))
   const tone: any = varyingProperty('vec4', 'v_tone')
   const bath: any = varyingProperty('vec3', 'v_bath')
+  const bare: any = varyingProperty('vec4', 'v_bare')
+  const own = nightSkin(bare, tone.w, sign, (meta.species.breu as any).tips.eye)
 
   const transform = (shadow: boolean) =>
     Fn(() => {
@@ -32,11 +37,11 @@ export function createSkin(board: Board, { meta, threads, seams }: Zoo<string>, 
         const still: any = vec3(half(a.x, 0), half(a.x, 1), half(a.y, 0)).sub(32768).div(meta.unit)
         const from = vec4(still.add(closing.mul(looks.x)), 1).toVar()
         const share = byte(a.z, 2).div(255).toVar()
-        const first = int(byte(a.y, 2)).mul(3).toVar()
-        const rows = [0, 1, 2].map((i) => read(first.add(i)).mul(share).toVar()) as any[]
+        const first = int(byte(a.y, 2)).toVar()
+        const rows = [0, 1, 2].map((i) => bone(first, i).mul(share).toVar()) as any[]
         If(share.lessThan(0.999), () => {
-          const second = int(byte(a.y, 3)).mul(3).toVar()
-          rows.forEach((r, i) => r.addAssign(read(second.add(i)).mul(share.oneMinus())))
+          const second = int(byte(a.y, 3)).toVar()
+          rows.forEach((r, i) => r.addAssign(bone(second, i).mul(share.oneMinus())))
         })
         const spin = read(int(SPIN_AT)).toVar()
         out.addAssign(spun(spin, vec3(rows[0].dot(from), rows[1].dot(from), rows[2].dot(from)).toVar()).mul(place.w))
@@ -46,8 +51,10 @@ export function createSkin(board: Board, { meta, threads, seams }: Zoo<string>, 
         const n = vec3(flat.x.sub(flat.x.sign().mul(fold)), up, flat.y.sub(flat.y.sign().mul(fold))).toVar()
         normalLocal.assign(spun(spin, vec3(rows[0].xyz.dot(n), rows[1].xyz.dot(n), rows[2].xyz.dot(n)).toVar()).normalize())
         if (shadow) return
-        const dye = read(int(byte(a.w, 0)).add(TONES_AT)).toVar()
+        const zone = int(byte(a.w, 0)).toVar()
+        const dye = read(zone.mod(int(OWN_ZONES)).add(TONES_AT)).toVar()
         tone.assign(vec4(dye.xyz, byte(a.z, 3).div(255)))
+        bare.assign(vec4(still, float(zone).sub(OWN_ZONES - 1)))
         bath.assign(vec3(looks.y.sub(out.y), looks.z, dye.w.sub(1)))
       }
       if (shadow) If(looks.w.greaterThan(0.5), draw)
@@ -60,10 +67,16 @@ export function createSkin(board: Board, { meta, threads, seams }: Zoo<string>, 
   ;(material as any).castShadowPositionNode = transform(true)
   material.colorNode = Fn(() => {
     const base = tone.xyz.mul(min(bath.y, 1).mul(0.2).oneMinus()).toVar()
+    ownGlow.assign(vec3(0))
+    If(bare.w.greaterThan(0.5).and(bare.w.lessThan(3.5).or(bare.w.greaterThan(6.5))), () => {
+      base.assign(vec3(0.0004))
+      own()
+    })
     const wide = max(bath.y.sub(1), 0.045).toVar()
     If(bath.x.greaterThan(wide.mul(-1.4)), () => {
       base.assign(mix(base, vec3(0.05, 0.44, 0.47), smoothstep(0, wide.mul(4.4), bath.x).mul(0.4).add(0.45)))
       base.assign(mix(base, vec3(0.9), smoothstep(wide, wide.mul(0.62), bath.x.abs())))
+      ownGlow.mulAssign(smoothstep(wide.mul(-1.4), wide.mul(1.4), bath.x).mul(0.6).oneMinus())
     })
     return vec4(base, 1)
   })() as any
@@ -79,7 +92,7 @@ export function createSkin(board: Board, { meta, threads, seams }: Zoo<string>, 
   material.emissiveNode = Fn(() => {
     const edge: any = (normalView as any).dot(positionViewDirection).clamp(0, 1).oneMinus()
     const sheen: any = smoothstep(0.42, 0.96, edge).mul((normalWorld as any).y.mul(0.3).add(0.7)).mul(max(bath.z.negate(), 0))
-    return tone.xyz.mul(max(bath.z, 0)).add(vec3(0.3, 0.2, 1).mul(sheen))
+    return tone.xyz.mul(max(bath.z, 0)).add(vec3(0.3, 0.2, 1).mul(sheen)).add(ownGlow)
   })() as any
   return material
 }

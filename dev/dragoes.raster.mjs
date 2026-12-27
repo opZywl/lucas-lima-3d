@@ -3,9 +3,15 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { Group, PerspectiveCamera } from 'three/webgpu'
 import { Stage } from '../src/wings/draw/stage.ts'
+import { COLUMNS, SIGNS_AT } from '../src/wings/draw/board.ts'
+import { ownSkin } from './dragoes.skin.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
-const file = (name) => fs.readFileSync(path.join(root, 'public/assets', name))
+const shelf = process.env.ZOO ? path.resolve(root, process.env.ZOO) : null
+const file = (name) => {
+  const own = shelf && path.join(shelf, name)
+  return fs.readFileSync(own && fs.existsSync(own) ? own : path.join(root, 'public/assets', name))
+}
 export const assets = {
   json: async (name) => JSON.parse(file(name)),
   binary: async (name) => {
@@ -92,7 +98,7 @@ export class Canvas {
     }
   }
 
-  triangle(p, n, tone, ao, glow, flat = 0) {
+  triangle(p, n, tone, ao, glow, flat = 0, own = null) {
     const { m, width, height, depth, color, mood } = this
     const s = screen
     for (let i = 0; i < 3; i++) {
@@ -139,6 +145,19 @@ export class Canvas {
         ny /= size
         nz /= size
         const open = ao[0] * ka + ao[1] * kb + ao[2] * kc
+        if (own) {
+          const { eye } = this
+          const { bare } = own
+          const vx = eye[0] - (p[0] * ka + p[3] * kb + p[6] * kc)
+          const vy = eye[1] - (p[1] * ka + p[4] * kb + p[7] * kc)
+          const vz = eye[2] - (p[2] * ka + p[5] * kb + p[8] * kc)
+          const long = Math.hypot(vx, vy, vz) || 1
+          for (let k = 0; k < 3; k++) seat[k] = bare[k] * ka + bare[3 + k] * kb + bare[6 + k] * kc
+          ownSkin(own.kind, seat, [nx, ny, nz], [vx / long, vy / long, vz / long], open, own.signs, mood, own.eye, w, shade3)
+          const far = 1 - Math.exp(-w * thin)
+          for (let k = 0; k < 3; k++) color[at * 3 + k] = shade3[k] * (1 - far) + haze[k] * far
+          continue
+        }
         const lit = smooth(-0.06, 0.42, nx * sun[0] + ny * sun[1] + nz * sun[2])
         const up = (ny * 0.5 + 0.5) ** 2
         const grey = tone[0] * 0.2126 + tone[1] * 0.7152 + tone[2] * 0.0722
@@ -175,6 +194,10 @@ export class Canvas {
 }
 
 const screen = new Float64Array(9)
+const seat = [0, 0, 0]
+const shade3 = [0, 0, 0]
+const bare = new Float32Array(9)
+const LIT_KINDS = new Set([4, 5, 6])
 const SHEEN = [0.3, 0.2, 1]
 const enliven = (r, g, b) => {
   const grey = Math.max(0.0004, r * 0.2126 + g * 0.7152 + b * 0.0722)
@@ -185,7 +208,7 @@ const enliven = (r, g, b) => {
 export async function openStudio({ tier = 'high', ctx = {} } = {}) {
   const camera = new PerspectiveCamera(45, 16 / 9, 0.1, 6000)
   const parent = new Group()
-  const full = { assets, camera, quality: { tier }, ...ctx }
+  const full = { assets, camera, quality: { tier }, car: { position: { x: 0, y: -900, z: 0 } }, ...ctx }
   const stage = await Stage.open(full, parent)
   const runs = []
   const push = stage.flock.push.bind(stage.flock)
@@ -243,8 +266,10 @@ export function paintFlock(canvas, { stage, runs }) {
         const sy = ((w0 >>> 16) - 32768) / scale + (((w3 >>> 16) & 255) - 128) * closing
         const sz = ((w1 & 65535) - 32768) / scale + ((w3 >>> 24) - 128) * closing
         const share = ((w2 >>> 16) & 255) / 255
-        const a = start + ((w1 >>> 16) & 255) * 12
-        const b = start + (w1 >>> 24) * 12
+        bare[c * 3] = ((w0 & 65535) - 32768) / scale
+        bare[c * 3 + 1] = ((w0 >>> 16) - 32768) / scale
+        bare[c * 3 + 2] = ((w1 & 65535) - 32768) / scale
+        const [a, b] = [(w1 >>> 16) & 255, w1 >>> 24].map((bone) => start + (bone & 31) * 12 + (bone >> 5) * COLUMNS * 4)
         let fx = (w2 & 255) / 127.5 - 1
         let fz = ((w2 >>> 8) & 255) / 127.5 - 1
         const fy = 1 - Math.abs(fx) - Math.abs(fz)
@@ -268,6 +293,13 @@ export function paintFlock(canvas, { stage, runs }) {
         ao[c] = (w2 >>> 24) / 255
         zone = w3 & 255
       }
+      const kind = zone - 15
+      if (kind > 0 && !LIT_KINDS.has(kind)) {
+        const signs = start + (COLUMNS + SIGNS_AT) * 4
+        canvas.triangle(p, n, null, ao, 0, 0, { kind, bare, signs: data.subarray(signs, signs + 52), eye: zoo.meta.species.breu.tips.eye })
+        continue
+      }
+      zone &= 15
       const c = start + (96 + zone) * 4
       let tone = [data[c], data[c + 1], data[c + 2]]
       const mid = (p[1] + p[4] + p[7]) / 3

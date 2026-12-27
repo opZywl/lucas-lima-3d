@@ -35,7 +35,7 @@ export const COATS: Record<Kin, readonly Coat[]> = {
     { fur: '#c94a3a', soft: '#ffe7cf', dark: '#6d2b5c', gear: '#ffd27a', bell: '#ffc02e', mark: '#ff8f5c', horn: '#ffe9c4', blush: '#ff8d8d' },
     { fur: '#f08d34', soft: '#fff3cf', dark: '#8a3d3a', gear: '#ff8f74', bell: '#ff9d1f', mark: '#ffd257', horn: '#fff4dc', blush: '#ff9d7a' }
   ],
-  breu: [{ fur: '#0c0d19', soft: '#17132a', dark: '#100f1e', gear: '#5e1f30', bell: '#fff1cf', white: '#cfc6f2', mark: '#ff7a2e', horn: '#a89a86', ink: '#07070e', blush: '#6e2436' }],
+  breu: [{ fur: '#0d0c14', soft: '#160f3a', dark: '#14121f', gear: '#4fd2ff', bell: '#4fd2ff', white: '#eef4ff', mark: '#0d0c14', horn: '#1a1c33', ink: '#120a24', blush: '#7a68f0' }],
   ilheu: [{ fur: '#5d6d86', soft: '#8ecb62', dark: '#3f9d68', ink: '#23264a', white: '#ffffff', blush: '#ff8ba0', gear: '#d9a873', bell: '#ffe08a', mark: '#4fd9cd', horn: '#f0dfc0' }],
   marulho: [{ fur: '#3f8a68', soft: '#f3b968', dark: '#235a57', gear: '#d0588f', bell: '#ffd046', mark: '#9fd04c', white: '#f6ecd4', horn: '#f0e2bd', blush: '#ff6d4a', ink: '#14263a' }],
   fossa: [{ fur: '#1f1b30', soft: '#6a5f92', dark: '#3a3455', gear: '#2a3f5a', bell: '#a9f4ff', mark: '#a24cff', white: '#d8ccff', horn: '#6f6690', blush: '#ff5fb0', ink: '#07060d' }],
@@ -46,7 +46,7 @@ export const COATS: Record<Kin, readonly Coat[]> = {
 
 export const GLOWS: Partial<Record<Kin, Partial<Record<keyof Coat, number>>>> = {
   brasa: { bell: 0.35 },
-  breu: { fur: -0.42, soft: -0.3, dark: -0.36, bell: 0.9, mark: 1.6, white: 0.42, horn: 0.12 },
+  breu: { blush: 0.12, white: 0.1 },
   marulho: { bell: 0.7 },
   fossa: { bell: 2.4, mark: 1.5, white: 1.2 },
   coal: { bell: 2.6, mark: 2, gear: 2.4 },
