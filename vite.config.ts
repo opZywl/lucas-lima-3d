@@ -1,5 +1,8 @@
-import { defineConfig, type Plugin } from 'vite'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { defineConfig, type Plugin } from 'vite'
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const PACKED = /\{module_or_path:\w+\.toByteArray\("[A-Za-z0-9+/=]+"\)\.buffer\}/
@@ -42,8 +45,16 @@ const ahead = (): Plugin => ({
   }
 })
 
-export default defineConfig({
+const marks = () => {
+  const root = path('./public/assets')
+  const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map(({ parentPath, name }) => join(parentPath, name))
+  const mark = (file: string) => createHash('sha1').update(readFileSync(file)).digest('base64url').slice(0, 6)
+  return Object.fromEntries(files.map((file) => [relative(root, file).replaceAll('\\', '/'), file] as const).filter(([name]) => !/^(fonts|data|audio)\//.test(name)).map(([name, file]) => [name, mark(file)]))
+}
+
+export default defineConfig(({ command }) => ({
   base: './',
+  define: command === 'build' ? { 'import.meta.env.VITE_MARKS': JSON.stringify(marks()) } : {},
   plugins: [rapier(), ahead()],
   resolve: { alias: { '@': path('./src'), '@shared': path('./shared') } },
   build: {
@@ -59,4 +70,4 @@ export default defineConfig({
     watch: { ignored: ['**/assets-src/**', '**/blender/**', '**/notes/**', '**/dist/**', '**/tools/**'] }
   },
   preview: { port: 5198, strictPort: true }
-})
+}))
