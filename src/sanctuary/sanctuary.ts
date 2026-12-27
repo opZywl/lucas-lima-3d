@@ -107,6 +107,7 @@ export class Sanctuary {
   #begun = false
   #told = false
   #owed = ''
+  #growl = 0
   #patience = 0
 
   static async create(world: World): Promise<Sanctuary> {
@@ -252,7 +253,7 @@ export class Sanctuary {
     this.#was.set(giant.spine.rows)
     giant.step(step)
     if (body.ready && this.#far < 190) {
-      body.carry(own, giant.aboard, sim)
+      body.carry(own, giant.aboard, sim, this.car.throttle < 0.05 && this.car.brake < 0.05)
       body.follow()
     }
     tide.step(step, giant, own, sense.afloat, this.state === 'ready' && this.#far < 90)
@@ -488,17 +489,28 @@ export class Sanctuary {
       this.#say('splash', CENTRE.x + 52, 6, CENTRE.z - 14, 1, 0.45, 70)
       this.#creaks(3)
     } else if (cue === 'roar') {
-      this.#organ([0.105, 0.14, 0.158, 0.21, 0.28], 1.4, 260, 2400)
-      this.#say('thump', CENTRE.x + 40, 8, CENTRE.z, 1.3, 0.24, 220)
+      this.#creaks(3)
+      this.#say('thump', CENTRE.x + 40, 8, CENTRE.z, 0.6, 0.24, 220)
+      this.#organ([0.105, 0.14, 0.158, 0.21], 0.72, 260, 2400)
+      this.#growl = 0
       this.#excited = 45
       if (!calm && this.#far < 320) rig.kick(0.55 * (1 - this.#far / 400))
-      this.#creaks(6)
     } else if (cue === 'rise') {
       this.#organ([0.158, 0.236], 0.7, 60, 700)
       this.#say('splash', CENTRE.x + 50, 6, CENTRE.z - 24, 0.8, 0.5, 60)
       this.#toast(LOFT)
     } else if (cue === 'down') this.#organ([0.14], 0.5, 60, 400)
     else if (cue === 'rest') this.#say('thump', CENTRE.x + 52, 8, CENTRE.z, 0.7, 0.3, 50)
+  }
+
+  #rumble(dt: number) {
+    const { act, clock } = this.giant
+    if (act !== 'roar' || clock < 2.6 || clock > 6.3) return
+    this.#growl -= dt
+    if (this.#growl > 0) return
+    this.#growl = 0.55 + this.#random() * 0.35
+    const bend = this.#random() * 0.09
+    this.#organ([0.297 + bend, 0.42 + bend, 0.59 + bend], 0.62, 240, 5200)
   }
 
   #creaks(count: number) {
@@ -558,7 +570,7 @@ export class Sanctuary {
     if (this.#watched < 0) {
       this.#watched = 1.2
       for (const ship of list) {
-        if (!ship.sound) continue
+        if (!ship.sound && (ship.y < -2.2 || Math.hypot(ship.vx, ship.vz) < 0.4)) continue
         const far = Math.hypot(ship.x - CENTRE.x, ship.z - CENTRE.z)
         if (far < 200 && (giant.act === 'sleep' || giant.act === 'peek') && giant.wait < 255) {
           giant.roar(ship.x - CENTRE.x, ship.z - CENTRE.z)
@@ -595,7 +607,8 @@ export class Sanctuary {
     const near = 1 - smooth(REACH.dark, REACH.silent, r)
     const lofty = r < 80 ? 1 : 1 - smooth(18, 60, position.y)
     const weight = near * this.#sea * lofty
-    gloom.weight += (weight - gloom.weight) * damp(1.6, dt)
+    const called = 0.9 * this.giant.storm * (1 - smooth(250, 360, r))
+    gloom.weight += (Math.max(weight, called) - gloom.weight) * damp(1.6, dt)
     if (Math.abs(this.inside - gloom.inside) > 0.002) gloom.settle(this.inside)
     dials.inside.value = this.inside
     const hollow = Math.max(0.74 * smooth(0.04, 0.9, this.inside), 0.72 * smooth(0.55, 0.95, gloom.weight))
@@ -699,6 +712,7 @@ export class Sanctuary {
     this.#weather(dt, r)
     this.#hunters(dt)
     this.#regard(r)
+    this.#rumble(dt)
     giant.sense.sees = this.#sees(r, camera)
     this.#settleDebts(dt)
     const ringing = giant.rings[0].live || giant.rings[1].live
