@@ -47,6 +47,13 @@ export class Assets {
     return job
   }
 
+  async #picture(path: string) {
+    const answer = await fetch(assetUrl(path))
+    if (!answer.ok) throw new Error(`${answer.status} ${path}`)
+    const link = URL.createObjectURL(await answer.blob())
+    return this.#image.loadAsync(link).finally(() => URL.revokeObjectURL(link))
+  }
+
   forget(path: string) {
     this.#cache.delete(path)
   }
@@ -70,7 +77,7 @@ export class Assets {
   texture(path: string, options: TextureOptions = {}): Promise<Texture> {
     const { srgb = false, repeat = true, anisotropy = 8 } = options
     return this.#once(`${path}|${srgb}|${repeat}`, async () => {
-      const texture: Texture = await again(() => this.#image.loadAsync(assetUrl(path)))
+      const texture: Texture = await again(() => this.#picture(path))
       texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
       if (repeat) texture.wrapS = texture.wrapT = RepeatWrapping
       texture.anisotropy = anisotropy

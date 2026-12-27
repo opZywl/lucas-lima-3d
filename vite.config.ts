@@ -35,10 +35,12 @@ const ahead = (): Plugin => ({
         return [...names.map((name) => hint({ rel: 'modulepreload', crossorigin: true, href: `./${name}`, ...more })), ...styles.map((name) => hint({ rel: 'preload', as: 'style', crossorigin: true, href: `./${name}` }))]
       }
       const wasm = files.find((file) => file.fileName.includes('rapier') && file.fileName.endsWith('.wasm'))?.fileName
+      if (!wasm) this.error('o wasm da fisica sumiu: rever a lista de adiantados em vite.config.ts')
+      const asked = JSON.stringify(['./assets/data/portfolio.json', `./${wasm}`])
       return [
+        { tag: 'script', children: `window.__ahead=Object.fromEntries(${asked}.map(n=>{const u=new URL(n,document.baseURI).href,a=fetch(u);a.catch(()=>{});return[u,a]}))`, injectTo: 'head-prepend' as const },
         ...chunk('boot'),
         ...chunk('world'),
-        ...(wasm ? [hint({ rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `./${wasm}` })] : []),
         ...['solids', 'veils', 'weather', 'life', 'wings', 'progress', 'happenings', 'shores'].flatMap((name) => chunk(name, { fetchpriority: 'low' }))
       ]
     }

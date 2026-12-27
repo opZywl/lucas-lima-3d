@@ -1,7 +1,7 @@
 import { openEarly } from './audio/audio'
 import { early } from './core/early'
 import { Events } from './core/events'
-import { again, steady, within } from './core/net'
+import { again, shelve, steady, tidy, within } from './core/net'
 import { LIGHT, PLAIN, offer, onTrouble, rescue, step } from './core/rescue'
 import { Input } from './input/input'
 import type { Sketch } from './opening/sketch'
@@ -16,6 +16,12 @@ const MADE = 0.36
 const SHOWN = 0.22
 const PAINTED = 420
 
+declare global {
+  interface Window {
+    __ahead?: Record<string, Promise<Response>>
+  }
+}
+
 export interface BootOptions {
   canvas: HTMLCanvasElement
   query: URLSearchParams
@@ -29,6 +35,7 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
   const lang = detectLang()
   const biome = query.get('biome') as BiomeId | null
   steady(globalThis, within(import.meta.env.BASE_URL, location.href), location.href)
+  for (const [url, answer] of Object.entries(window.__ahead ?? {})) shelve(url, answer)
   const arriving = again(() => import('./world/world'))
   let tell = (_: number) => {}
   void early(biome ?? 'lucas', (share) => {
@@ -90,6 +97,7 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
     }
     await world.whole
     settled = true
+    tidy()
     Object.assign(window, { __ready: true })
   } catch (error) {
     console.error(error)

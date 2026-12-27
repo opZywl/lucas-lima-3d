@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { needs } from '../src/core/early.ts'
-import { again, steady, within } from '../src/core/net.ts'
+import { again, shelve, steady, tidy, within } from '../src/core/net.ts'
 
 const HOME = 'https://ilha.test/mundo/'
 const quick = [1, 1, 1]
@@ -66,6 +66,32 @@ test('com o site respondendo ele tenta uma ultima vez e desiste', async () => {
   let count = 0
   await assert.rejects(again(async () => { count++; throw new TypeError('sumiu') }, quick, async () => true, 1), /sumiu/)
   assert.equal(count, 5)
+})
+
+test('o que chegou adiantado e entregue uma vez, sem baixar de novo', async () => {
+  const net = scope([200])
+  steady(net, mine, HOME, quick)
+  const early = new Response('ilha', { headers: { 'content-type': 'application/wasm' } })
+  shelve(`${HOME}assets/a.wasm?x1`, Promise.resolve(early))
+  const first = await net.fetch('/mundo/assets/a.wasm?x1')
+  assert.equal(first.headers.get('content-type'), 'application/wasm')
+  assert.equal(await first.text(), 'ilha')
+  assert.deepEqual(net.calls, [])
+  assert.equal((await net.fetch('/mundo/assets/a.wasm?x1')).status, 200)
+  assert.equal(net.calls.length, 1)
+})
+
+test('se o adiantado falhou, ou ja foi arrumado, o pedido vai para a rede', async () => {
+  const net = scope([200, 200, 200])
+  steady(net, mine, HOME, quick)
+  shelve(`${HOME}assets/a.glb`, Promise.reject(new TypeError('rede')))
+  shelve(`${HOME}assets/b.glb`, Promise.resolve({ ok: false, status: 503 }))
+  shelve(`${HOME}assets/c.glb`, Promise.resolve(new Response('c')))
+  assert.equal((await net.fetch('/mundo/assets/a.glb')).status, 200)
+  assert.equal((await net.fetch('/mundo/assets/b.glb')).status, 200)
+  tidy()
+  assert.equal((await net.fetch('/mundo/assets/c.glb')).status, 200)
+  assert.equal(net.calls.length, 3)
 })
 
 test('um cancelamento para na hora', async () => {

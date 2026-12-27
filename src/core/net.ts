@@ -2,6 +2,28 @@ const PAUSES = [350, 1100, 2800, 6000, 12000]
 const LULL = 5000
 const PATIENCE = 60
 
+const shelf = new Map<string, Promise<Response | null>>()
+
+const place = (url: string) => new URL(url, globalThis.location?.href).href
+
+export function shelve(url: string, answer: Promise<Response | null>) {
+  shelf.set(
+    place(url),
+    answer.then(
+      (here) => (here?.ok ? here : null),
+      () => null
+    )
+  )
+}
+
+export const tidy = () => shelf.clear()
+
+const taken = (href: string) => {
+  const ready = shelf.get(href)
+  shelf.delete(href)
+  return ready
+}
+
 const rest = (ms: number) =>
   new Promise<void>((done) => {
     const wake = () => {
@@ -45,7 +67,10 @@ export function steady(scope: Pick<typeof globalThis, 'fetch'>, mine: (url: URL)
   scope.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = typeof input === 'object' && 'url' in input ? input : null
     const method = init?.method ?? request?.method ?? 'GET'
-    if (method !== 'GET' || !mine(new URL(request ? request.url : String(input), home))) return plain(input, init)
+    const url = new URL(request ? request.url : String(input), home)
+    if (method !== 'GET' || !mine(url)) return plain(input, init)
+    const ready = await taken(url.href)
+    if (ready) return ready
     const send = () => plain(request ? request.clone() : input, init)
     let answer: Response | null = null
     return again(async () => {
