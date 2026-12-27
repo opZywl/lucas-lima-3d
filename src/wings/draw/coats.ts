@@ -1,7 +1,7 @@
 import { TONES } from '../../life/draw/board.ts'
 import { tone } from '../../people/draw/tone.ts'
 
-export const KINS = ['gull', 'dove', 'toucan', 'macaw', 'owl', 'goose', 'penguin', 'dolphin', 'whale', 'turtle', 'dragon'] as const
+export const KINS = ['gull', 'dove', 'toucan', 'macaw', 'owl', 'goose', 'penguin', 'dolphin', 'whale', 'turtle', 'dragon', 'brasa', 'breu', 'ilheu', 'marulho', 'fossa', 'coal', 'net', 'crag'] as const
 export type Kin = (typeof KINS)[number]
 
 const ZONES = ['fur', 'soft', 'dark', 'ink', 'white', 'blush', 'gear', 'bell', 'mark', 'horn'] as const
@@ -23,8 +23,34 @@ export const COATS: Record<Kin, readonly Coat[]> = {
   dragon: [
     { fur: '#7a55e8', soft: '#ffe9cf', dark: '#3a2a78', gear: '#ff7f9e', bell: '#fff27a', mark: '#ffb84d', horn: '#fff4dc' },
     { fur: '#33c5a4', soft: '#fff3cf', dark: '#1f6f68', gear: '#ffd257', bell: '#ffffff', mark: '#ff8f5a', horn: '#fff4dc' },
-    { fur: '#ff8a4a', soft: '#fff0d2', dark: '#a2453a', gear: '#7fd4ff', bell: '#ffffff', mark: '#ffd257', horn: '#fff4dc' }
-  ]
+    { fur: '#ff8a4a', soft: '#fff0d2', dark: '#a2453a', gear: '#7fd4ff', bell: '#ffffff', mark: '#ffd257', horn: '#fff4dc' },
+    { fur: '#8f6cf0', soft: '#fff0d8', dark: '#46318c', gear: '#ff9ab2', bell: '#fff27a', mark: '#ffc25e', horn: '#fff4dc' },
+    { fur: '#3fb9e8', soft: '#eefbff', dark: '#23608f', gear: '#ffb27a', bell: '#ffffff', mark: '#ffe066', horn: '#fff4dc' },
+    { fur: '#f06a9c', soft: '#fff0e6', dark: '#8f3260', gear: '#ffd98a', bell: '#ffffff', mark: '#8fe0d0', horn: '#fff4dc' },
+    { fur: '#7cc24a', soft: '#fffbd6', dark: '#3f7440', gear: '#ff9f6b', bell: '#ffffff', mark: '#ffd84f', horn: '#fff4dc' },
+    { fur: '#f2c14a', soft: '#fff8e0', dark: '#a8682c', gear: '#8fc8ff', bell: '#ffffff', mark: '#ff8f6b', horn: '#fff4dc' }
+  ],
+  brasa: [
+    { fur: '#d96a3a', soft: '#ffecc6', dark: '#8f3a4c', gear: '#ffbe4a', bell: '#ffae1a', mark: '#ff6b57', horn: '#fff0d0', blush: '#ff8d7a' },
+    { fur: '#c94a3a', soft: '#ffe7cf', dark: '#6d2b5c', gear: '#ffd27a', bell: '#ffc02e', mark: '#ff8f5c', horn: '#ffe9c4', blush: '#ff8d8d' },
+    { fur: '#f08d34', soft: '#fff3cf', dark: '#8a3d3a', gear: '#ff8f74', bell: '#ff9d1f', mark: '#ffd257', horn: '#fff4dc', blush: '#ff9d7a' }
+  ],
+  breu: [{ fur: '#0c0d19', soft: '#17132a', dark: '#100f1e', gear: '#5e1f30', bell: '#fff1cf', white: '#cfc6f2', mark: '#ff7a2e', horn: '#a89a86', ink: '#07070e', blush: '#6e2436' }],
+  ilheu: [{ fur: '#5d6d86', soft: '#8ecb62', dark: '#3f9d68', ink: '#23264a', white: '#ffffff', blush: '#ff8ba0', gear: '#d9a873', bell: '#ffe08a', mark: '#4fd9cd', horn: '#f0dfc0' }],
+  marulho: [{ fur: '#3f8a68', soft: '#f3b968', dark: '#235a57', gear: '#d0588f', bell: '#ffd046', mark: '#9fd04c', white: '#f6ecd4', horn: '#f0e2bd', blush: '#ff6d4a', ink: '#14263a' }],
+  fossa: [{ fur: '#1f1b30', soft: '#6a5f92', dark: '#3a3455', gear: '#2a3f5a', bell: '#a9f4ff', mark: '#a24cff', white: '#d8ccff', horn: '#6f6690', blush: '#ff5fb0', ink: '#07060d' }],
+  coal: [{ bell: '#ffb02e', dark: '#4a2338', mark: '#ff6a1f', gear: '#ffd25a' }],
+  net: [{ horn: '#c9a873', gear: '#e0553a', white: '#f2e8d2' }],
+  crag: [{ fur: '#5d6780', dark: '#8f9ab0', mark: '#8fc24a' }]
+}
+
+export const GLOWS: Partial<Record<Kin, Partial<Record<keyof Coat, number>>>> = {
+  brasa: { bell: 0.35 },
+  breu: { fur: -0.42, soft: -0.3, dark: -0.36, bell: 0.9, mark: 1.6, white: 0.42, horn: 0.12 },
+  marulho: { bell: 0.7 },
+  fossa: { bell: 2.4, mark: 1.5, white: 1.2 },
+  coal: { bell: 2.6, mark: 2, gear: 2.4 },
+  ilheu: { bell: 1.6, mark: 0.25, white: 0.1 }
 }
 
 export function coat(kin: Kin, pick: number): Float32Array {
@@ -32,7 +58,7 @@ export function coat(kin: Kin, pick: number): Float32Array {
   const out = new Float32Array(TONES * 4)
   ZONES.forEach((zone, i) => {
     tone(own[zone]).forEach((c, k) => (out[i * 4 + k] = c))
-    out[i * 4 + 3] = 1
+    out[i * 4 + 3] = 1 + (GLOWS[kin]?.[zone] ?? 0)
   })
   return out
 }

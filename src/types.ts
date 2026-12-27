@@ -206,6 +206,10 @@ export interface GameEvents {
   topple: { set: string; down: number; total: number }
   place: { id: string; found: number; total: number }
   happening: { id: string; state: 'soon' | 'start' | 'end' | 'won' | 'lost'; position: Vec3Like | null }
+  dragon: { kin: string; act: string; position: Vec3Like }
+  rescue: { id: string; kin: string; found: number; total: number; position: Vec3Like }
+  sunk: { id: string; by: 'ram' | 'fire' | 'bomb' | 'wave'; position: Vec3Like }
+  netted: { seconds: number }
   unlock: { id: string }
   erase: void
   toast: { text: Text; detail?: Text }

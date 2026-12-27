@@ -245,6 +245,7 @@ export class World {
     const { Wings } = await import('../wings/wings')
     const wings = await Wings.create({ ctx: engine.ctx, engine, water: () => this.weather })
     this.wings = wings
+    wings.join(this)
     parts.push(wings)
     await regions.invite((biome) => wings.add(biome))
   }

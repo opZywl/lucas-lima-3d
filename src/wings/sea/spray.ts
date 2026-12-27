@@ -2,7 +2,7 @@ import type { Ctx } from '../../core/context'
 import type { Tier } from '../../types'
 import { blankShot, type Burst } from '../../weather/burst'
 import type { Crowns } from '../../weather/crown'
-import { FOAM, WATER, type Tone } from '../../weather/kits'
+import { FOAM, WATER, tone, type Tone } from '../../weather/kits'
 import type { Ripples } from '../../weather/ripples'
 import { SHAPE } from '../../weather/shapes'
 import { TAU, seeded } from '../math'
@@ -16,6 +16,9 @@ export interface Water {
 
 const SHARE: Record<Tier, number> = { low: 0.4, medium: 0.7, high: 1, ultra: 1.2 }
 const FINE = 95
+const SPARKS = [tone('#ffd25a'), tone('#ff9a2e'), tone('#ff6a1f'), tone('#fff0b0')]
+const ASH = [tone('#4b3a6e'), tone('#3a3464'), tone('#6a4a78')]
+const GLITTER = [tone('#d5cdf4'), tone('#a99cf0'), tone('#8fa0ff')]
 
 export class Spray implements Splash {
   readonly share: number
@@ -67,12 +70,48 @@ export class Spray implements Splash {
     water.burst.puff(shot, this.time)
   }
 
+  spark(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, wait = 0, fall = 6) {
+    if (!this.near(x, z, 420)) return
+    const shot = this.#aim(x, y, z, vx, vy, vz, SPARKS, life, wait)
+    shot.from = size
+    shot.to = size * 0.2
+    shot.drag = 1.3
+    shot.fall = fall
+    shot.cell = this.#random() < 0.5 ? SHAPE.spark : SHAPE.dot
+    shot.glow = 7
+    this.#water()!.burst.bit(shot, this.time)
+  }
+
+  dust(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, wait = 0) {
+    if (!this.near(x, z, 160)) return
+    const shot = this.#aim(x, y, z, vx, vy, vz, GLITTER, life, wait)
+    shot.from = size
+    shot.to = size * 0.3
+    shot.drag = 1.6
+    shot.fall = 0.5
+    shot.cell = SHAPE.spark
+    shot.glow = 2.2
+    this.#water()!.burst.bit(shot, this.time)
+  }
+
+  ash(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, wait = 0, hot = false) {
+    const water = this.#water()
+    if (!water) return
+    const shot = this.#aim(x, y, z, vx, vy, vz, hot ? SPARKS : ASH, life, wait)
+    shot.from = size * 0.35
+    shot.to = size
+    shot.drag = 1.9
+    shot.fall = -0.5
+    shot.glow = hot ? 1.6 : 0
+    water.burst.puff(shot, this.time)
+  }
+
   crown(x: number, y: number, z: number, radius: number, height: number, life: number, wait = 0) {
     this.#water()?.crowns.add(x, y, z, radius, height, life, this.#random(), this.time + wait)
   }
 
   ring(x: number, y: number, z: number, from: number, to: number, life: number, wait = 0) {
-    this.#water()?.ripples.add(x, y, z, from, to, life, 0.12 + to * 0.035, this.time + wait)
+    this.#water()?.ripples.add(x, y, z, from, to, life, Math.min(2.2, 0.12 + to * 0.035), this.time + wait)
   }
 
   burst(x: number, y: number, z: number, power: number, vx = 0, vz = 0) {

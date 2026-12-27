@@ -10,6 +10,10 @@ export class Extra {
   shut = 0
   wet = 0
   line = DRY
+  live = false
+  force = false
+  reach = 0
+  close = 1
   readonly kin: Kin
   readonly tones: Float32Array
   readonly crowned: boolean

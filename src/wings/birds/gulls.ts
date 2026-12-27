@@ -126,6 +126,15 @@ export class Gulls {
     })
   }
 
+  leave(x: number, z: number, reach: number) {
+    this.#birds.forEach((bird, i) => {
+      const life = this.#lives[i]
+      if (bird.mode !== Mode.Perched || life.alarm >= 0) return
+      const away = Math.hypot(bird.x - x, bird.z - z)
+      if (away < reach) life.alarm = away * 0.011 + bird.random() * 0.6
+    })
+  }
+
   #scare(index: number, delay: number) {
     const one = this.#birds[index]
     this.#lives[index].alarm = delay

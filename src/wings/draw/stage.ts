@@ -1,20 +1,26 @@
-import type { Group } from 'three/webgpu'
+import { Vector3, type Group, type Material } from 'three/webgpu'
+import { uniform } from 'three/tsl'
 import type { Ctx } from '../../core/context.ts'
 import { Sight } from '../../core/sight.ts'
-import { Board, LOOKS_AT, PLACE_AT, SPIN_AT } from '../../life/draw/board.ts'
+import { Board, LOOKS_AT, PLACE_AT, SPIN_AT, TONES_AT } from '../../life/draw/board.ts'
 import { Flock } from '../../life/draw/flock.ts'
-import { openZoo, type Beast, type Zoo } from '../../life/draw/zoo.ts'
+import type { Beast, Zoo } from '../../life/draw/zoo.ts'
 import { Puppet } from '../../life/skin/puppet.ts'
 import { Rig } from '../../life/skin/rig.ts'
 import type { Tier } from '../../types.ts'
 import { attitude, clamp, rotate } from '../math.ts'
 import type { Kin } from './coats.ts'
 import type { Extra, Pose } from './extra.ts'
+import { createSkin } from './hide.ts'
+import { openFlock } from './packs.ts'
 
-const ROWS: Record<Tier, number> = { low: 26, medium: 44, high: 60, ultra: 80 }
+const ROWS: Record<Tier, number> = { low: 46, medium: 64, high: 80, ultra: 100 }
 const CLOSE: Record<Tier, number> = { low: 0.45, medium: 0.75, high: 1, ultra: 1.4 }
 const SHADE: Record<Tier, number> = { low: 0, medium: 40, high: 65, ultra: 90 }
-const REACH: Record<Kin, number> = { gull: 330, dove: 170, toucan: 220, macaw: 300, owl: 190, goose: 620, penguin: 190, dolphin: 420, whale: 760, turtle: 130, dragon: 1500 }
+const REACH: Record<Kin, number> = { gull: 330, dove: 170, toucan: 220, macaw: 300, owl: 190, goose: 620, penguin: 190, dolphin: 420, whale: 760, turtle: 130, dragon: 1500, brasa: 900, breu: 900, ilheu: 1500, marulho: 1500, fossa: 1500, coal: 700, net: 260, crag: 900 }
+const CAST: Partial<Record<Kin, number>> = { dragon: 3.4, brasa: 2, breu: 3, ilheu: 4.5, marulho: 4.5, fossa: 4.5 }
+const CLOSER: Partial<Record<Kin, number>> = { ilheu: 230, breu: 95, marulho: 190, fossa: 190 }
+const NEVER: Partial<Record<Kin, number>> = { ilheu: 125 }
 const REST = 24
 
 interface Cast extends Beast {
@@ -31,21 +37,26 @@ export class Stage {
   readonly flock: Flock
   readonly casts = new Map<Kin, Cast>()
   readonly sight = new Sight()
-  #board: Board
+  readonly board: Board
+  readonly zoo: Zoo<Kin>
+  readonly veil = uniform(new Vector3(0, 0, -8))
   #ctx: Ctx
   #tick = 0
   #zoom = 1
   #held = new Set<Extra>()
 
   static async open(ctx: Ctx, parent: Group) {
-    return new Stage(ctx, await openZoo<Kin>(ctx.assets, 'sky'), parent)
+    return new Stage(ctx, await openFlock(ctx.assets), parent)
   }
 
   private constructor(ctx: Ctx, zoo: Zoo<Kin>, parent: Group) {
     const { tier } = ctx.quality
     this.#ctx = ctx
-    this.#board = new Board(ROWS[tier])
-    this.flock = new Flock(zoo, this.#board, parent, SHADE[tier] > 0, 5120)
+    this.zoo = zoo
+    this.board = new Board(ROWS[tier])
+    this.flock = new Flock(zoo, this.board, parent, SHADE[tier] > 0, 5120)
+    ;(this.flock.mesh.material as Material).dispose()
+    this.flock.mesh.material = createSkin(this.board, zoo, this.veil)
     this.flock.mesh.name = 'wings'
     for (const [kin, beast] of Object.entries(zoo.meta.species) as [Kin, Beast][]) {
       const { box } = beast
@@ -63,6 +74,12 @@ export class Stage {
     this.#tick++
     this.#zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.4142
     this.sight.aim(camera)
+    const { position } = this.#ctx.car
+    const e = camera.matrixWorld.elements
+    const x = position.x - e[12]
+    const y = position.y - e[13]
+    const z = position.z - e[14]
+    this.veil.value.set(x * e[0] + y * e[1] + z * e[2], x * e[4] + y * e[5] + z * e[6], x * e[8] + y * e[9] + z * e[10])
     this.flock.begin()
   }
 
@@ -71,20 +88,21 @@ export class Stage {
     const { position } = this.#ctx.camera
     const { tier } = this.#ctx.quality
     const away = Math.hypot(x - position.x, y - position.y, z - position.z)
-    const reach = REACH[extra.kin]
+    const reach = extra.reach || REACH[extra.kin]
     const fade = clamp((reach - away) / (reach * 0.08), 0, 1)
-    const shade = extra.kin === 'dragon' ? SHADE[tier] * 3.4 : SHADE[tier]
-    if (fade <= 0 || !this.sight.sees(x, y, z, cast.girth * size + (away < shade ? 9 : 0.5))) return false
+    const shade = SHADE[tier] * (CAST[extra.kin] ?? 1)
+    if (fade <= 0 || (!extra.force && !this.sight.sees(x, y, z, cast.girth * size + (away < shade ? 9 : 0.5)))) return false
     if (extra.row < 0) {
-      extra.row = this.#board.take(extra.tones)
+      extra.row = this.board.take(extra.tones)
       if (extra.row < 0) return false
       this.#held.add(extra)
     }
     extra.seen = this.#tick
-    const near = (8 + cast.long * size * 11) * CLOSE[tier]
+    const near = Math.max(NEVER[extra.kin] ?? 0, (CLOSER[extra.kin] ?? 8 + cast.long * size * 11) * CLOSE[tier] * extra.close)
     extra.near = away * this.#zoom < near * (extra.near ? 1.08 : 0.94)
-    const { data } = this.#board
-    const start = this.#board.start(extra.row)
+    const { data } = this.board
+    const start = this.board.start(extra.row)
+    if (extra.live) data.set(extra.tones, start + TONES_AT * 4)
     const { puppet } = cast
     const { q } = puppet
     for (let i = 0; i < q.length; i++) q[i] = (i & 3) === 3 ? 1 : 0
@@ -127,17 +145,17 @@ export class Stage {
     if (this.#tick % REST === 0) {
       for (const extra of this.#held) {
         if (this.#tick - extra.seen < REST) continue
-        this.#board.release(extra.row)
+        this.board.release(extra.row)
         extra.row = -1
         this.#held.delete(extra)
       }
     }
     this.flock.end()
-    if (this.flock.chunks) this.#board.flush()
+    if (this.flock.chunks) this.board.flush()
   }
 
   dispose() {
     this.flock.dispose()
-    this.#board.dispose()
+    this.board.dispose()
   }
 }
