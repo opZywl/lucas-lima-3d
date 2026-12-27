@@ -135,16 +135,16 @@ def scatter(b):
     G = (('beach_grass', -0.6, 0.3, 1.1), ('fern', 0.9, -0.2, 1.1), ('agave', 1.6, 0.3, 0.8), ('beach_grass', 0.2, -0.6, 1.0))
     T = (('beach_grass', -1.5, 0.5, 1.2), ('fern', 1.5, 0.8, 1.0))
     sites = [
-        ('rocha_alta', -112.0, 332.0, 0.4, 1.0, True), ('rocha_longa', -108.4, 335.6, 1.9, 0.8, True), ('rocha_baixa', -108.6, 330.4, 0.6, 1.2, False),
-        ('rocha_longa', -67.0, 345.5, 0.5, 0.95, True), ('rocha_baixa', -62.8, 347.6, 2.2, 1.3, False),
-        ('rocha_longa', -4.5, 335.0, 2.7, 1.05, True), ('rocha_alta', -8.6, 338.4, 1.2, 0.72, True), ('rocha_baixa', -0.6, 337.8, 0.4, 1.3, False),
-        ('rocha_longa', 58.6, 347.2, 2.4, 0.95, True), ('rocha_baixa', 55.0, 348.4, 1.0, 1.25, False),
-        ('rocha_longa', 103.0, 343.2, 0.2, 0.9, True), ('rocha_baixa', 100.4, 345.6, 1.7, 1.0, False),
-        ('rocha_alta', 190.0, 334.0, 0.9, 1.35, True), ('rocha_longa', 191.0, 325.0, 2.0, 1.4, True), ('rocha_baixa', 187.5, 338.5, 0.0, 1.5, False),
+        ('rocha_alta', -112.0, 332.0, 0.4, 1.0, True), ('rocha_longa', -108.4, 335.6, 1.9, 0.8, True), ('rocha_baixa', -108.6, 330.4, 0.6, 1.2, True),
+        ('rocha_longa', -67.0, 345.5, 0.5, 0.95, True), ('rocha_baixa', -62.8, 347.6, 2.2, 1.3, True),
+        ('rocha_longa', -4.5, 335.0, 2.7, 1.05, True), ('rocha_alta', -8.6, 338.4, 1.2, 0.72, True), ('rocha_baixa', -0.6, 337.8, 0.4, 1.3, True),
+        ('rocha_longa', 58.6, 347.2, 2.4, 0.95, True), ('rocha_baixa', 55.0, 348.4, 1.0, 1.25, True),
+        ('rocha_longa', 103.0, 343.2, 0.2, 0.9, True), ('rocha_baixa', 100.4, 345.6, 1.7, 1.0, True),
+        ('rocha_alta', 190.0, 334.0, 0.9, 1.35, True), ('rocha_longa', 191.0, 325.0, 2.0, 1.4, True), ('rocha_baixa', 187.5, 338.5, 0.0, 1.5, True),
         ('rocha_longa', 97.0, 368.0, 0.7, 1.25, False), ('rocha_alta', -44.0, 371.0, 2.1, 1.1, False), ('rocha_baixa', 102.0, 364.0, 1.2, 1.6, False),
     ]
     for name, x, z, yaw, size, solid in sites:
-        if solid:
+        if solid and name != 'rocha_baixa':
             b.free(name, x, z, 2.2 * size)
         rock(b, name, x, z, yaw, size, 0.28, (T if name == 'rocha_alta' else G) if name != 'rocha_baixa' and z < 350 else (), solid)
         if z < 350 and name != 'rocha_baixa':

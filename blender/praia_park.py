@@ -91,7 +91,7 @@ class Park:
             c.beam((x + s, y0 - 0.26, z0 + 2), (x + s, y0 - 0.26, z1 + 0.2), 0.24, 0.34, TIMBER, 0.03)
         b.collider('box', (x, y0 - 0.2, (z0 + z1) / 2), half=(half + 0.2, 0.2, (z1 - z0) / 2), surface='wood')
         for s in (-1, 1):
-            rock(b, 'rocha_longa', x + s * (half + 2.3), 290.6, math.pi / 2 + s * 0.3, 1.0, 0.3, (('fern', 0.9, -0.2, 1.1), ('agave', -1.4, 0.2, 0.8)), False)
+            rock(b, 'rocha_longa', x + s * (half + 2.3), 290.6, math.pi / 2 + s * 0.3, 1.0, 0.3, (('fern', 0.9, -0.2, 1.1), ('agave', -1.4, 0.2, 0.8)), True)
             rock(b, 'rocha_baixa', x + s * (half + 0.6), z1 + 0.5, s * 0.8, 1.5, 0.1, (), False)
         portal(c, (x, y0 - 0.4, 292.2), 0.0, 2 * half + 0.7, 5.4, 0.6, 0.55, 1.1, BLUE)
         portal(c, (x, y1 - 0.4, 326.2), 0.0, 2 * half + 0.7, 5.6, 0.6, 0.55, 1.1, RED)
@@ -157,7 +157,7 @@ class Park:
             c.beam((x + sx * 3.0, g + 0.4, z0 + 0.5), (x + sx * 2.85, y - 0.6, z1 - 0.5), 0.14, 0.24, CLEAN, 0.0)
             c.beam((x + sx * 3.0, g + 0.4, z1 - 0.5), (x + sx * 2.85, y - 0.6, z0 + 0.5), 0.14, 0.24, CLEAN, 0.0)
             rock(b, 'rocha_alta', x + sx * 4.4, z0 + 2.6, 0.6 + sx, 0.92, 0.3, (('fern', 0.2, 0.1, 1.2),), False)
-            rock(b, 'rocha_longa', x + sx * 4.7, z1 - 0.8, math.pi / 2 + sx * 0.4, 0.8, 0.25, (), False)
+            rock(b, 'rocha_longa', x + sx * 4.7, z1 - 0.8, math.pi / 2 + sx * 0.4, 0.8, 0.25, (), True)
             b.collider('box', (x + sx * 4.1, (b.ground(x + sx * 4.6, z0 + 3) + y) / 2 - 0.4, z0 + 3.4), half=(1.8, (y - 1) / 2 + 0.2, 3.2), surface='stone')
             for k in range(4):
                 z = z0 + 0.35 + k * (z1 - z0 - 0.7) / 3
