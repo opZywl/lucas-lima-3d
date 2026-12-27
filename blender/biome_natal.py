@@ -42,7 +42,7 @@ def build():
     firs(v, room)
     life(v, room, tip, slope.yaw + math.pi)
     drifts(v, room)
-    v.point('spawn', (0, 36, -278), yaw=0)
+    v.point('spawn', (7.1, v.ground(7.1, -277.1), -277.1), yaw=0.36)
     for s in SITES:
         s.done()
     print(v.count, sum(v.count.values()), flush=True)
