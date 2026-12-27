@@ -1,5 +1,6 @@
 import type { ScreenData } from '../../biomes/data'
-import type { Lang, Portfolio, Social, Text } from '../../types'
+import type { BiomeId, Lang, Portfolio, Social, Text } from '../../types'
+import { CRESTS, NAMES } from '../../ui/map/sites.ts'
 import { gist, hostOf, localDate, pick, shout, twoDigits } from '../texts/words.ts'
 
 export type Kind = 'project' | 'now' | 'job' | 'stack' | 'certificate' | 'download' | 'social' | 'map' | 'photo' | 'section' | 'name'
@@ -21,8 +22,8 @@ export interface Panel {
   groups: { label: string; lines: string[] }[]
   items: string[]
   steps: { at: number; labels: string[] } | null
-  here: [number, number] | null
-  places: { text: string; x: number; z: number }[]
+  here: [number, number, number] | null
+  places: { text: string; x: number; z: number; top: number }[]
   dot: boolean
   purple: boolean
 }
@@ -142,8 +143,9 @@ export function panelOf(data: ScreenData, portfolio: Portfolio, lang: Lang, word
     }
     case 'map': {
       const lines = words.titles.map[lang].filter((line): line is string => !!line)
-      const places = words.places.map(({ id, x, z }) => ({ text: say(words.biomes[id]?.name), x, z }))
-      return { ...blank('map', lang), title: lines.join(' '), lines, here: [data.at[0], data.at[2]], text: say(words.L.here), places, icon: 'map' }
+      const [temple] = CRESTS
+      const places = [...words.places.map(({ id }) => ({ text: `${say(words.biomes[id]?.name)}.`, ...NAMES[id as BiomeId] })), { text: temple.name[lang], x: temple.x, z: temple.z, top: temple.top }]
+      return { ...blank('map', lang), title: lines.join(' '), lines, here: [data.at[0], data.at[1], data.at[2]], text: say(words.L.here), places, icon: 'map' }
     }
     case 'photo':
     case 'image': {

@@ -16,8 +16,7 @@ async function sheet() {
   const absolute = (path: string) => new URL(dataUrl(path), document.baseURI).href
   const near: [number, number] = [1024, 640]
   const far: [number, number] = [256, 160]
-  const roads = Object.values((layout.default as any).roads as Record<string, any>).map((road) => ({ width: road.width, dirt: road.surface !== 'asphalt', points: road.points.flatMap((p: number[]) => [p[0], p[2]]) }))
-  const studio = await Studio.create({ font: absolute('fonts/space-grotesk.woff2'), near, far, map: { image: absolute('terrain/map.webp'), size: (layout.default as any).size, roads } }, !query.has('local'))
+  const studio = await Studio.create({ font: absolute('fonts/space-grotesk.woff2'), near, far, map: { image: absolute('terrain/map_board.webp') } }, !query.has('local'))
   const page = document.createElement('div')
   page.id = 'sheet'
   document.body.append(page)

@@ -1,10 +1,10 @@
+import { BOARD, Projection } from '../../ui/map/projection.ts'
 import { Ink, type Picture, type Rect } from './ink'
 import { isPaint, type Panel } from './panels'
 
 export interface Art {
   picture: Picture | null
   map: Picture | null
-  mapSize: number
 }
 
 type Form = 'strip' | 'wide' | 'square' | 'tall'
@@ -301,41 +301,36 @@ function social(ink: Ink, panel: Panel): Rect | null {
 function map(ink: Ink, panel: Panel, art: Art): Rect | null {
   const { w, h, theme, pen } = ink
   const by = ink.style === 'paper' ? 34 : 0
-  const side = Math.max(w, h) - by * 2
-  const half = art.mapSize / 2
+  const sheet = new Projection(BOARD)
+  const across = Math.max(w - by * 2, (h - by * 2) * sheet.aspect)
+  const x0 = (w - across) / 2
+  const y0 = (h - across / sheet.aspect) / 2
   pen.save()
   ink.round(by, by, w - by * 2, h - by * 2, ink.style === 'paper' ? 4 : 0)
   pen.clip()
-  const zoom = 1.0
-  const x0 = (w - side * zoom) / 2
-  const y0 = (h - side * zoom) / 2
-  if (art.map) pen.drawImage(art.map, x0, y0, side * zoom, side * zoom)
-  else {
-    pen.fillStyle = theme.fill
-    pen.fillRect(0, 0, w, h)
-  }
+  pen.fillStyle = theme.fill
+  pen.fillRect(0, 0, w, h)
+  if (art.map) pen.drawImage(art.map, x0, y0, across, across / sheet.aspect)
   pen.restore()
-  const spot = (x: number, z: number): [number, number] => [x0 + ((x + half) / (half * 2)) * side * zoom, y0 + ((z + half) / (half * 2)) * side * zoom]
-  const printed = ink.style === 'paper'
-  const halo = printed ? 'rgba(238,228,206,0.95)' : 'rgba(13,11,12,0.92)'
-  const label = (text: string, x: number, y: number, size: number, color: string, track = 0.05) => {
+  const spot = (x: number, y: number, z: number): [number, number] => [x0 + sheet.u(x) * across, y0 + (sheet.v(y, z) * across) / sheet.aspect]
+  const halo = '#110f10'
+  const label = (text: string, x: number, y: number, size: number, track = 0.02) => {
     ink.width(text, { size, weight: 700, track })
     pen.save()
     pen.textAlign = 'center'
     pen.strokeStyle = halo
-    pen.lineWidth = size * 0.26
+    pen.lineWidth = Math.min(15, size * 0.3)
     pen.strokeText(text, x, y)
     pen.restore()
-    ink.put(text, x, y, { size, weight: 700, align: 'center', color, track })
+    ink.put(text, x, y, { size, weight: 700, align: 'center', color: '#ffffff', track })
   }
-  const pin = panel.here && spot(panel.here[0], panel.here[1])
-  for (const place of panel.places) {
-    const [x, y] = spot(place.x, place.z)
-    const size = 37
-    const reach = ink.width(place.text, { size, weight: 700, track: 0.05 }) / 2
+  const pin = panel.here && spot(...panel.here)
+  for (const { text, x: east, top, z } of panel.places) {
+    const [x, y] = spot(east, top, z)
+    const size = 40
+    const reach = ink.width(text, { size, weight: 700, track: 0.02 }) / 2
     const crossed = pin && Math.abs(pin[0] - x) < reach + 34 && Math.abs(pin[1] - y) < 96
-    const lift = crossed ? (pin[1] - y > 40 ? -40 : 116 + pin[1] - y) : 12
-    label(place.text, x, y + lift, size, theme.ink)
+    label(text, Math.max(by + reach + 18, x), y + (crossed ? (pin[1] - y > 40 ? -40 : 116 + pin[1] - y) : 12), size)
   }
   if (pin) {
     const [x, y] = pin
@@ -350,15 +345,15 @@ function map(ink: Ink, panel: Panel, art: Art): Rect | null {
     pen.strokeStyle = halo
     pen.lineWidth = 12
     pen.stroke()
-    pen.fillStyle = theme.step
+    pen.fillStyle = '#ffffff'
     pen.fill()
     pen.restore()
-    ink.disc(x, y - 54, 10.5, theme.markInk)
+    ink.disc(x, y - 54, 10.5, halo)
     const reach = ink.width(panel.text, { size: 33, weight: 700, track: 0.01 }) / 2 + by + 26
-    label(panel.text, Math.min(w - reach, Math.max(reach, x)), y > h * 0.9 ? y - 96 : y + 40, 33, printed ? theme.mark : theme.ink, 0.01)
+    label(panel.text, Math.min(w - reach, Math.max(reach, x)), y > h * 0.9 ? y - 96 : y + 40, 33, 0.01)
   }
   const { rows, size } = ink.fit(panel.title, w * 0.52, 62, { most: 86 })
-  label(rows[0], by + 36 + ink.width(rows[0], { size, track: -0.01 }) / 2, by + 38 + size * 0.7, size, theme.ink, -0.01)
+  label(rows[0], by + 36 + ink.width(rows[0], { size, track: -0.01 }) / 2, by + 38 + size * 0.7, size, -0.01)
   const cx = w - by - 92
   const cy = h - by - 96
   const point = (angle: number, long: number, wide: number, color: string) => {
@@ -372,13 +367,15 @@ function map(ink: Ink, panel: Panel, art: Art): Rect | null {
     pen.lineTo(0, 0)
     pen.lineTo(-wide, -wide)
     pen.closePath()
+    pen.strokeStyle = halo
+    pen.lineWidth = 7
+    pen.stroke()
     pen.fill()
     pen.restore()
   }
-  for (let i = 0; i < 4; i++) point((i + 0.5) * (Math.PI / 2), 34, 7, theme.muted)
-  for (let i = 0; i < 4; i++) point(i * (Math.PI / 2), i ? 50 : 60, 10, i ? theme.soft : theme.ink)
-  label('N', cx, cy - 68, 30, theme.ink, 0)
-  if (printed) ink.box(by, by, w - by * 2, h - by * 2, 4, null, theme.line, 4)
+  for (let i = 0; i < 4; i++) point(i * (Math.PI / 2), i ? 46 : 60, 11, '#ffffff')
+  label('N', cx, cy - 70, 30, 0)
+  if (ink.style === 'paper') ink.box(by, by, w - by * 2, h - by * 2, 4, null, theme.line, 4)
   return null
 }
 

@@ -5,7 +5,7 @@ import type { Engine } from '../core/engine'
 import { PATCHES } from '../core/assets'
 import { rest } from '../core/rest'
 import type { Physics } from '../physics/world'
-import { dataUrl } from '../portfolio/data'
+import { assetUrl } from '../core/url'
 import type { BiomeId, Frame, Lang, Portfolio, Text } from '../types'
 import { L, biomes, count, sections, titles } from '../ui/labels'
 import { Shelter } from '../weather/shelter'
@@ -34,7 +34,7 @@ const PROBING = 0.7
 const SNOWY = new Set(['natal'])
 const TOTALS = { projects: 'projects', certificates: 'certificates', downloads: 'downloads', links: 'socials', jobs: 'jobs' } as const
 
-const absolute = (path: string) => new URL(dataUrl(path), document.baseURI).href
+const absolute = (path: string) => new URL(assetUrl(path), document.baseURI).href
 
 export class Content {
   readonly texts: Texts
@@ -53,9 +53,8 @@ export class Content {
   static async create(options: ContentOptions): Promise<Content> {
     const { ctx, engine } = options
     const { layout } = engine
-    const roads = Object.values(layout.roads).map(({ width, surface, points }) => ({ width, dirt: surface !== 'asphalt', points: points.flatMap((point) => [point[0], point[2]]) }))
     const { tier } = ctx.quality
-    const setup = { font: absolute('fonts/space-grotesk.woff2'), near: NEAR[tier], far: FAR[tier], map: { image: absolute('terrain/map.webp'), size: layout.size, roads } }
+    const setup = { font: absolute('fonts/space-grotesk.woff2'), near: NEAR[tier], far: FAR[tier], map: { image: absolute('terrain/map_board.webp') } }
     const [noise, glyphs, studio] = await Promise.all([
       ctx.assets.planes(...PATCHES),
       Glyphs.create(),
