@@ -38,10 +38,20 @@ The world opens at `http://localhost:5199`.
 | `shared/` | Data that both sides read: roads, regions, suns, materials and plants |
 | `public/assets/` | What the browser downloads. The scripts write it, nobody edits it by hand |
 | `tests/` | Automated tests for the physics, the game, the controls and the data |
+| `dev/` | Tools that film the game, measure it and rebuild what depends on a region |
 
 You only need Blender and Python to change a model, a texture or the terrain.
 To work on the code, Node.js is enough: the generated files are in the
 repository.
+
+After rebuilding a region, rebuild its collision shapes too, so the car hits
+what people see and nothing else. The second command drops cars all over the map
+and lists anything that stops them without being drawn:
+
+```sh
+node --experimental-strip-types dev/fisica.solids.mjs praia --write
+node --experimental-strip-types dev/fisica.blind.mjs
+```
 
 ## Send a change
 

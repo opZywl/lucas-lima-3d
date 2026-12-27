@@ -38,10 +38,20 @@ O mundo abre em `http://localhost:5199`.
 | `shared/` | Dados que os dois lados leem: estradas, regiões, sóis, materiais e plantas |
 | `public/assets/` | O que o navegador baixa. Os scripts escrevem, ninguém edita à mão |
 | `tests/` | Testes automáticos da física, do jogo, dos controles e dos dados |
+| `dev/` | Ferramentas que filmam o jogo, medem e refazem o que depende de uma região |
 
 Blender e Python só são necessários para mudar um modelo, uma textura ou o
 terreno. Para mexer no código, basta o Node.js: os arquivos gerados já estão no
 repositório.
+
+Depois de refazer uma região, refaça também as formas de colisão dela, para o
+carro bater no que se vê e em mais nada. O segundo comando larga carros pelo
+mapa todo e lista o que segura algum deles sem estar desenhado:
+
+```sh
+node --experimental-strip-types dev/fisica.solids.mjs praia --write
+node --experimental-strip-types dev/fisica.blind.mjs
+```
 
 ## Enviar uma mudança
 
