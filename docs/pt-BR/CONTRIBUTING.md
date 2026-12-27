@@ -63,6 +63,14 @@ node --experimental-strip-types tools/floors.mjs
 node --experimental-strip-types dev/fisica.pierced.mjs
 ```
 
+O mapa e o minimapa são fotos tiradas dentro do mundo. Se algo grande mudou de
+lugar, apareceu ou sumiu, tire as fotos de novo com o `npm run dev` ligado. O
+mesmo comando refaz as rotas e os pontos onde a viagem rápida deixa o carro:
+
+```sh
+node --experimental-strip-types dev/mapa.mjs
+```
+
 ## Enviar uma mudança
 
 1. Faça um fork e comece da `main`.

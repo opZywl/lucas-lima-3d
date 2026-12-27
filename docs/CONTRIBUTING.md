@@ -62,6 +62,14 @@ node --experimental-strip-types tools/floors.mjs
 node --experimental-strip-types dev/fisica.pierced.mjs
 ```
 
+The map and the minimap are pictures taken inside the world. If something big
+moved, appeared or vanished, take them again with `npm run dev` running. The same
+command redoes the routes and the spots where fast travel leaves the car:
+
+```sh
+node --experimental-strip-types dev/mapa.mjs
+```
+
 ## Send a change
 
 1. Fork the repository and start from `main`.
