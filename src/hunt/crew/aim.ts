@@ -38,7 +38,7 @@ export interface Boat extends Readonly<Point> {
 
 export const REACH = 130
 export const SHY = 78
-const BEATS = [0, 0.24, 0.48, 1, 1.24, 1.48, 2, 2.24, 2.48]
+const PEAL = 3.2
 
 export function spy(prey: readonly Prey[], x: number, y: number, z: number, out: Sighting, reach = REACH): Threat | null {
   let best: Prey | null = null
@@ -132,21 +132,16 @@ export function drill(hand: Hand, sling: Sling, close: boolean, alert: boolean) 
 }
 
 export class Bell {
-  #age = 9
+  #until = -9
   readonly #fx: Fx
 
   constructor(fx: Fx) {
     this.#fx = fx
   }
 
-  ring() {
-    if (this.#age > 3) this.#age = 0
-  }
-
-  step(dt: number, x: number, y: number, z: number) {
-    if (this.#age > 3) return
-    const last = this.#age
-    this.#age += dt
-    for (const beat of BEATS) if (last <= beat && this.#age > beat) this.#fx.sound('metal', x, y, z, 0.5, 2.3, 34)
+  ring(x: number, y: number, z: number) {
+    if (this.#fx.time < this.#until) return
+    this.#until = this.#fx.time + PEAL
+    this.#fx.sound('bell', x, y, z, 0.7, 1, 34)
   }
 }

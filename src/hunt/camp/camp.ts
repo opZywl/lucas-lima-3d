@@ -227,7 +227,7 @@ export class Camp {
     if (alert && !this.#called) {
       this.#called = true
       const { fx } = this.#gear
-      for (let i = 0; i < 3; i++) fx.sound('metal', at.x, at.y, at.z, 0.5, 2.2 + i * 0.12, 30)
+      fx.sound('bugle', at.x, at.y, at.z, 0.8, 1, 34)
       fx.grumble(at.x, at.y, at.z, 1)
     } else if (!alert) this.#called = false
   }
@@ -276,7 +276,7 @@ export class Camp {
         this.tower.hidden = true
         fx.planks(this.tower.x - az * k, this.tower.y + 0.8, this.tower.z + ax * k, 14, 1.1, car.vx * 0.3, car.vz * 0.3)
         fx.pop(this.tower.x - az * k, this.tower.y + 1, this.tower.z + ax * k, 2)
-        fx.sound('wood', this.tower.x, this.tower.y, this.tower.z, 1, 0.8)
+        fx.sound('hull', this.tower.x, this.tower.y, this.tower.z, 0.8, 1.2)
         brake(0.9)
         break
       }
@@ -289,7 +289,7 @@ export class Camp {
     world.physics.removeStatics(wall.solid)
     wall.solid = []
     fx.planks(wall.x, wall.y + 1, wall.z, 6, 0.9, car.vx * 0.35, car.vz * 0.35)
-    fx.sound('wood', wall.x, wall.y, wall.z, 1, 0.8 + this.#gear.random() * 0.2)
+    fx.sound('hull', wall.x, wall.y, wall.z, 0.8, 1.15)
     fx.shake(wall.x, wall.z, 0.3, 14)
   }
 
@@ -300,7 +300,8 @@ export class Camp {
     world.physics.removeStatics(this.#legs)
     this.#legs = []
     fx.planks(tower.x, tower.y + 0.8, tower.z, 7, 0.9, vx * 0.3, vz * 0.3)
-    fx.sound('wood', tower.x, tower.y, tower.z, 1, 0.55, 30)
+    fx.sound('hull', tower.x, tower.y, tower.z, 0.7, 1, 30)
+    fx.sound('creak', tower.x, tower.y + 4, tower.z, 1, 0.75, 34)
     fx.shake(tower.x, tower.z, 0.4, 20)
   }
 
@@ -367,7 +368,7 @@ export class Camp {
       fx.planks(x, tower.y + 0.6, z, 2, 0.9)
     }
     fx.sound('thump', tower.x - az * 5, tower.y, tower.z + ax * 5, 1, 0.6, 40)
-    fx.sound('wood', tower.x - az * 5, tower.y, tower.z + ax * 5, 1, 0.7, 40)
+    fx.sound('hull', tower.x - az * 5, tower.y, tower.z + ax * 5, 1, 0.8, 40)
     fx.shake(tower.x, tower.z, 0.6, 30)
   }
 

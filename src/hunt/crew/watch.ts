@@ -10,6 +10,8 @@ import type { Crew, Hand } from './hand.ts'
 import { Bell, Chase, Follow, SHY, drill, sighting, spy, type Boat, type Threat } from './aim.ts'
 import { Sling, type Mark } from './sling.ts'
 
+const local = { x: 0, z: 0 }
+
 export class Watch {
   readonly vessel: Vessel
   readonly sling: Sling | null
@@ -79,13 +81,32 @@ export class Watch {
     if (clumsy) this.#overboard(clumsy, scar)
   }
 
+  zapped(power: number, at: { x: number; y: number; z: number }) {
+    const { hands, captain, lookout } = this
+    const { ship } = this.vessel
+    this.#bell.ring(ship.x, ship.y + 4, ship.z)
+    this.sling?.stop()
+    for (const hand of hands) {
+      if (hand.stay !== 'aboard') continue
+      hand.force('jolt', 0.9 + power * 0.5 + this.#random() * 0.5)
+      if (hand.away > 130) continue
+      this.#fx.stars(hand.x, hand.y + 1.9, hand.z, 3, 3.4, 0.22)
+      if (this.#random() < 0.5) this.#fx.sound('metal', hand.x, hand.y + 1.7, hand.z, 0.34, 2.6 + this.#random() * 0.9, 18)
+    }
+    if (power < 0.5 || ship.mode !== 'sail') return
+    const clumsy = hands.find((hand) => hand.stay === 'aboard' && hand !== captain && hand !== lookout)
+    if (!clumsy) return
+    const side = Math.sign(ship.local(clumsy.x, clumsy.z, local).x) || (this.#random() < 0.5 ? -1 : 1)
+    this.#overboard(clumsy, { side: ship.local(at.x, at.z, local).x > 1 ? -1 : side, y: 1, z: 0 })
+  }
+
   #overboard(hand: Hand, { side, z }: Scar) {
     const { x, y, z: at } = hand
     hand.locked = null
     hand.hatless = true
     this.#crew.leap(hand, side, 1.2, { act: 'panic', along: z < 0 ? -4 : 4 })
     this.#fx.bits?.toss('bucket', x, y + 1.7, at, hand.vx * 0.4, 8.5, hand.vz * 0.4, 1, 16)
-    this.#fx.sound('leap', x, y, at, 0.6, 1.35, 20)
+    this.#fx.sound('shout', x, y, at, 0.8, 1.15, 20)
     this.#crew.float(x + hand.vx * 1.9, at + hand.vz * 1.9)
   }
 
@@ -100,7 +121,7 @@ export class Watch {
     const { ship } = this.vessel
     hand.locked = null
     this.#crew.leap(hand, -ship.lean * (index % 2 ? 1 : -1), hand === this.lookout ? 1.7 : 1)
-    this.#fx.sound('leap', hand.x, hand.y, hand.z, 0.35, 1.3 + this.#random() * 0.4, 14)
+    this.#fx.sound('shout', hand.x, hand.y, hand.z, 0.6, 1.12, 16, 0.3)
   }
 
   rescue() {
@@ -142,9 +163,11 @@ export class Watch {
     this.alarm = Math.max(0, this.alarm + (seen ? dt : -dt * 0.6))
     if (seen) {
       this.#left = 1.4
-      if (before === 0) this.#bell.ring()
+      if (before === 0) {
+        this.#bell.ring(ship.x, ship.y + 4, ship.z)
+        if (danger) this.#fx.sound('bugle', ship.x, ship.y + 5, ship.z, 0.7, 1, 34, 14)
+      }
     } else this.#left -= dt
-    this.#bell.step(dt, ship.x, ship.y + 4, ship.z)
     const gaze = this.#gaze
     if (seen) {
       gaze.x = seen.x

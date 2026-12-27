@@ -216,7 +216,7 @@ export class Vessels {
     vessel.creak -= dt
     if (vessel.creak < 0) {
       vessel.creak = 5 + random() * 8
-      if (away < 60) this.#fx.sound('wood', ship.x, ship.y, ship.z, 0.16, 0.45, 12)
+      if (away < 60) this.#fx.sound(random() < 0.3 ? 'sail' : 'creak', ship.x, ship.y + 3, ship.z, 0.7, 0.95, 12)
     }
   }
 
@@ -323,6 +323,7 @@ export class Vessels {
 
   #lamps(vessel: Vessel, time: number, away: number, power: number) {
     const { ship, player } = vessel
+    power *= 1 + ship.volts * 1.5
     const glow = this.#glow
     const { marks } = player.model
     const spot = this.#spot

@@ -78,8 +78,8 @@ export class Traps {
           this.#go(trap, 'fall')
           this.dropped++
           trap.vy = -3
-          this.#fx.sound('metal', x, y, z, 0.6, 1.9, 24)
-          this.#fx.sound('leap', x, y, z, 0.5, 0.7, 20)
+          this.#fx.sound('chain', x, y, z, 0.9, 1.1, 24)
+          this.#fx.sound('net', x, y, z, 0.8, 0.9, 20)
         }
       } else if (trap.state === 'fall') {
         trap.vy -= FALL * dt
@@ -96,7 +96,7 @@ export class Traps {
         net.y = trap.ground + 0.2
         this.#go(trap, 'flat')
         for (let i = 0; i < 6; i++) this.#fx.puff('steam', x + Math.cos(i) * 2.4, trap.ground + 0.3, z + Math.sin(i) * 2.4, 0.8, 0.7, Math.cos(i) * 2, 0.8, Math.sin(i) * 2)
-        this.#fx.sound('snow', x, net.y, z, 0.9, 1, 20)
+        this.#fx.sound('snare', x, net.y, z, 0.8, 0.9, 20)
       } else if (trap.state === 'held') {
         if (net.state === 'idle' && player.hidden) this.#go(trap, 'gone')
       } else if (trap.state === 'flat') {

@@ -191,7 +191,7 @@ export class Nets {
         net.state = 'wrap'
         net.age = 0
         this.#fx.pop(net.x, net.y + prey.size * 0.5, net.z, 1)
-        this.#fx.sound('snow', net.x, net.y, net.z, 0.9, 1.4, 40)
+        this.#fx.sound('snare', net.x, net.y, net.z, 1, 1, 40)
         return
       }
     }
@@ -267,7 +267,7 @@ export class Nets {
     }
     this.#fx.pop(x, y + 2.6, z, 0.7)
     this.#fx.stars(x, y + 1.6, z, 6, 6, 0.32)
-    this.#fx.sound('leap', x, y, z, 0.5, 1.5, 24)
+    this.#fx.sound('net', x, y, z, 0.7, 1.25, 24)
     this.free(net)
   }
 

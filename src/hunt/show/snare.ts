@@ -44,8 +44,8 @@ export class Snare {
     this.#net = net
     this.#side = 0
     this.#fx.slap(position.x, position.y, position.z)
-    this.#fx.sound('snow', position.x, position.y, position.z, 1, 1.3)
-    this.#fx.sound('metal', position.x, position.y, position.z, 0.4, 1.6)
+    this.#fx.sound('snare', position.x, position.y, position.z, 1)
+    this.#fx.sound('chain', position.x, position.y, position.z, 0.8, 1.1)
     this.#world.engine.ctx.events.emit('netted', { seconds: HELD })
     if (this.#told++ < TELL) this.#world.engine.ctx.events.emit('toast', { text: { en: 'Netted!', pt: 'Caiu na rede!' }, detail: { en: 'Steer left and right to shake it off.', pt: 'Vire para os lados para se soltar.' } })
     return true

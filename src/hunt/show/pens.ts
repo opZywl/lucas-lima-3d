@@ -167,8 +167,9 @@ export class Pens {
     for (let i = 0; i < 4; i++) fx.bits?.toss('bar', x, y + 1.3, z, (random() - 0.5) * 9 + vx * 0.5, 4 + random() * 5, (random() - 0.5) * 9 + vz * 0.5, size)
     fx.pop(x, y + 1.3 * size, z, 2.1 * size)
     fx.stars(x, y + 1.6 * size, z, 9, 6)
-    fx.sound('metal', x, y, z, 0.9, 1.25, 26)
-    fx.sound('wood', x, y, z, 1, 0.85, 26)
+    fx.sound('cage', x, y, z, 1, 1, 26)
+    fx.sound('chain', x, y, z, 0.9, 1, 26)
+    fx.sound('wood', x, y, z, 0.6, 0.85, 26)
     if (pen.captive) {
       const turn = random() * TAU
       pen.captive.release(vx * 0.4 + Math.cos(turn) * 2, 6.5 + vy, vz * 0.4 + Math.sin(turn) * 2)

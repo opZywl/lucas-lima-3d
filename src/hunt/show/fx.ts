@@ -1,4 +1,5 @@
 import type { ClipName } from '../../audio/audio.ts'
+import VOICE from '../voice.json' with { type: 'json' }
 import type { World } from '../../world/world.ts'
 import type { Tone } from '../../weather/kits.ts'
 import { toneOf } from '../../blast/fx/ink.ts'
@@ -14,6 +15,8 @@ const STEAM = toneOf('#cfd6ff')
 const WOOD: BitPart[] = ['plank', 'splinter', 'board', 'splinter', 'plank', 'board', 'splinter', 'plate']
 
 export type Puff = 'smoke' | 'soot' | 'steam'
+export type Cue = ClipName | keyof typeof VOICE.clips
+const FAINT = 0.06
 const TONES: Record<Puff, Tone> = { smoke: SMOKE, soot: SOOT, steam: STEAM }
 
 export class Fx {
@@ -34,6 +37,7 @@ export class Fx {
     this.#random = random
     this.spray = new Spray(world.engine.ctx, () => (world.weather as any) ?? null)
     this.reduced = () => world.ui.settings.reduced
+    world.audio.learn?.({ ...VOICE, file: `../sky/${VOICE.file}` })
   }
 
   begin(time: number) {
@@ -118,19 +122,18 @@ export class Fx {
     }
   }
 
-  sound(name: ClipName, x: number, y: number, z: number, volume: number, rate = 1, near = 14, gap = 0) {
+  sound(name: Cue, x: number, y: number, z: number, volume: number, rate = 1, near = 14, gap = 0) {
+    if (volume * near < FAINT * this.away(x, z)) return
     const last = this.#quiet.get(name) ?? -9
     if (gap && this.time - last < gap) return
     this.#quiet.set(name, this.time)
-    this.#world.audio.play(name, { position: this.#spot.set(x, y, z), volume, rate: rate * (0.94 + this.#random() * 0.12), near })
+    this.#world.audio.play(name as ClipName, { position: this.#spot.set(x, y, z), volume, rate: rate * (0.94 + Math.random() * 0.12), near })
   }
 
   grumble(x: number, y: number, z: number, volume = 0.8) {
     if (this.time - this.#growl < 1.4) return
     this.#growl = this.time
-    const deep = 0.42 + this.#random() * 0.14
-    this.sound('horn', x, y, z, 0.12 * volume, deep * 1.6, 12)
-    this.sound('ball', x, y, z, 0.5 * volume, deep, 14)
+    this.sound('shout', x, y, z, 0.8 * volume, 0.94, 16)
   }
 
   shake(x: number, z: number, force: number, reach = 60) {

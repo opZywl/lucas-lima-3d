@@ -127,7 +127,7 @@ export class Sling {
         const off = Math.abs(wrap(goal - this.turn))
         if (this.state === 'swing' && off < 0.12 && this.age > 0.5) {
           this.#go('pull')
-          this.#fx.sound('wood', at.x, at.y, at.z, 0.35, 1.7, 22)
+          this.#fx.sound('creak', at.x, at.y, at.z, 0.9, 1.3, 22)
         } else if (this.state === 'swing' && this.age > 4) this.stop()
         else if (this.state === 'pull' && this.age > PULL) this.#go('hold')
         else if (this.state === 'hold' && this.age > HOLD) this.#fire(mark, lead)
@@ -179,8 +179,8 @@ export class Sling {
     this.shots++
     mark.prey?.threatened(from)
     this.#mark = null
-    this.#fx.sound('leap', from.x, from.y, from.z, 0.9, 0.8, 34)
-    this.#fx.sound('thump', from.x, from.y, from.z, 0.4, 1.8, 24)
+    this.#fx.sound('shot', from.x, from.y, from.z, 0.9, 1, 34)
+    this.#fx.sound('net', from.x, from.y, from.z, 0.7, 1.1, 24)
     this.#go('loose')
   }
 }

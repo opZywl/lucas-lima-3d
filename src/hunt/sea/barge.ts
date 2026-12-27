@@ -167,7 +167,7 @@ export class Barge {
       const deck = car.y > 0.9 && car.y < 9 && Math.abs(at.x) < BEAMY && Math.abs(at.z) < HALF + 1
       if (deck && !this.boarded) {
         this.visits++
-        this.#bell.ring()
+        this.#bell.ring(MOORED.x, 6, MOORED.z)
       }
       this.boarded = deck
       if (deck) this.#smash(car)
@@ -266,9 +266,8 @@ export class Barge {
     this.#alarm = Math.max(0, this.#alarm + (target ? dt : -dt * 0.6))
     if (target) {
       this.#left = 1.4
-      if (before === 0) this.#bell.ring()
+      if (before === 0) this.#bell.ring(MOORED.x, 6, MOORED.z)
     } else this.#left -= dt
-    this.#bell.step(dt, MOORED.x, 6, MOORED.z)
     this.#grudge -= dt
     this.slings.forEach((sling, i) => {
       const hand = this.#shooters[i]
@@ -320,7 +319,7 @@ export class Barge {
         hand.locked = null
         hand.gaze = null
         hand.play('run')
-        this.#gear.fx.sound('leap', hand.x, hand.y, hand.z, 0.4, 1.5, 14)
+        this.#gear.fx.sound('shout', hand.x, hand.y, hand.z, 0.6, 1.15, 14, 0.3)
       } else if (hand.stay === 'land') this.#flee(hand, dt, away, car)
     }
   }
@@ -347,7 +346,7 @@ export class Barge {
     if (random() < 0.7) crew.float(hand.x + side * c * (6 + random() * 5), hand.z - side * s * (6 + random() * 5))
     crew.leap(hand, side, power)
     hand.vy = 8.2 + random()
-    fx.sound('leap', hand.x, hand.y, hand.z, 0.5, 1.3 + random() * 0.4, 16)
+    fx.sound('shout', hand.x, hand.y, hand.z, 0.7, 1.12, 16, 0.3)
   }
 
   #mend(dt: number, far: number) {
