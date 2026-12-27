@@ -10,7 +10,7 @@
     "A pile of side projects that never really end."
   ],
   "learning": [
-    "Information Systems · graduated",
+    "Information Systems · graduated in December 2026",
     "Rust, WebGL and 3D graphics",
     "Cybersecurity: just getting into it and loving it"
   ],
@@ -49,6 +49,14 @@
       "githubUrl": "https://github.com/opZywl/capybara"
     },
     {
+      "id": "22",
+      "title": "Swimsuit",
+      "description": "Drop any video on one file and it comes back as sand, melting columns, gray threads and tiny letters, cut to short beeps. Written in Python with NumPy, OpenCV and FFmpeg, it finds skin or outlines by itself and lets a song set the strength.",
+      "image": "data/projects/22.webp",
+      "liveUrl": "https://github.com/opZywl/swimsuit",
+      "githubUrl": "https://github.com/opZywl/swimsuit"
+    },
+    {
       "id": "21",
       "title": "Boo-christmas",
       "description": "Browser game about a ghost in a Santa hat who strings fairy lights around a planet the size of a snow globe. Made with Three.js and GLSL: loops closed on a sphere, five worlds drawn from a seed, music written in code, and a daily challenge with online ranking.",
@@ -75,7 +83,7 @@
     {
       "id": "18",
       "title": "Julia",
-      "description": "Client-side mod that changes how Minecraft Java 1.8.9 looks, not how it plays: 35 animated skies, 36 3D weapons, trails, hit and kill effects, and a HUD of your own. Built with Kotlin and GLSL shaders, it runs on Forge and on Lunar Client.",
+      "description": "Client-side mod that changes how Minecraft Java 1.8.9 looks, not how it plays: 35 animated skies, 36 3D weapons, wings and capes, trails, hit and kill effects, and a HUD of your own that also shows the song playing on Spotify. Built with Kotlin and GLSL shaders, it runs on Forge and on Lunar Client.",
       "image": "data/projects/18.webp",
       "liveUrl": "https://lucas-lima.xyz/archives/julia-visuals",
       "githubUrl": "https://github.com/opZywl/JuliaVisuals"
@@ -83,7 +91,7 @@
     {
       "id": "2",
       "title": "FDP WEBSITE",
-      "description": "Official website of FDP Client that works like the client itself: the ClickGUI on the page switches on 36 of its modules, a wheel repaints everything in 67 themes, and 15 capes can be tried on your own skin. Covers FDP Client, Julia, and ZAVZ in five languages, with downloads, file checks, and changelogs. Built with Next.js 15, React 19, TypeScript, and WebGL as a static export.",
+      "description": "Official website of FDP Client that works like the client itself: the ClickGUI on the page switches on 37 of its modules, a wheel repaints everything in 67 themes, and the HUD Designer lets you drag each element into place. Try 15 capes on your own skin, change Julia’s live skies, and click through a demo of ZAVZ. In five languages, with downloads, file checks, and changelogs. Built with Next.js 15, React 19, TypeScript, and WebGL as a static export.",
       "image": "data/projects/2.webp",
       "liveUrl": "https://fdpinfo.github.io/",
       "githubUrl": "https://github.com/FdpInfo/FdpInfo.github.io"
@@ -123,7 +131,7 @@
     {
       "id": "10",
       "title": "Flow Builder",
-      "description": "Visual workflow editor built with React Flow.",
+      "description": "Visual builder for customer service flows: drag and wire 62 components, try the conversation in a built-in preview, and export the JSON. An AI copilot drafts and edits the flow with you. Built with Next.js 15, React 19, TypeScript, React Flow, and Radix UI.",
       "image": "data/projects/10.webp",
       "liveUrl": "https://flow-yzy.vercel.app/",
       "githubUrl": "https://github.com/opZywl/flow"
@@ -131,7 +139,7 @@
     {
       "id": "9",
       "title": "QR Code Generator",
-      "description": "Free QR code generator and scanner with 16 kinds of content, from links and Wi-Fi to contacts and Pix. Change the colors, add a logo, a photo, or a frame, and it reads the code back before you download it. Built with Next.js 16, React 19, TypeScript, Tailwind CSS, and Radix UI, with no sign-up and no database.",
+      "description": "Free QR code generator and scanner with 16 kinds of content, from links and Wi-Fi to contacts and Pix. Change the colors, add a logo, a photo, or a frame, and it reads the code back before you download it. It installs like an app and keeps working offline. Built with Next.js 16, React 19, TypeScript, Tailwind CSS, Radix UI, and a WebAssembly reader, with no sign-up and no database.",
       "image": "data/projects/9.webp",
       "liveUrl": "https://qrcode-yzy.vercel.app/",
       "githubUrl": "https://github.com/opZywl/qrcode"
