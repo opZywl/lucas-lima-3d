@@ -551,6 +551,8 @@ export class World {
       timer.update()
       this.engine.step(tempo.step(Math.min(timer.getDelta(), 0.05)))
     })
-    addEventListener('resize', () => this.engine.resize())
+    const fit = () => this.engine.resize()
+    addEventListener('resize', fit)
+    fit()
   }
 }
