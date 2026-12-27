@@ -36,7 +36,7 @@ class Bus {
 }
 
 test('the catalogue is complete, bilingual and dry', () => {
-  assert.ok(goals.length >= 60 && goals.length <= 100, String(goals.length))
+  assert.ok(goals.length >= 60 && goals.length <= 110, String(goals.length))
   assert.equal(new Set(goals.map((goal) => goal.id)).size, goals.length)
   const ids = new Set(groups.map((group) => group.id))
   for (const goal of goals) {

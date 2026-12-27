@@ -41,7 +41,7 @@ Os dragões também moram aqui. Eles voam por aí, fogem dos caçadores e afunda
 - Pular, acelerar e bater. O carro amassa, pega fogo e explode, depois volta inteiro.
 - Procurar as bombas escondidas, e correr.
 - Esperar as surpresas: uma tempestade, uma chuva de meteoros, um trenó, ovelhas atravessando a estrada.
-- Ir atrás das 98 conquistas e ganhar chapéus e pinturas para o carro.
+- Ir atrás das 104 conquistas e ganhar chapéus e pinturas para o carro.
 
 ## Controles
 | Tecla | O que faz |

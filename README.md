@@ -41,7 +41,7 @@ The dragons live here too. They fly around, run from the hunters and sink their 
 - Jump, boost and crash. The car gets dents, catches fire and explodes, then comes back whole.
 - Look for the hidden bombs, and run.
 - Wait for the surprises: a storm, a meteor shower, a sleigh, sheep crossing the road.
-- Go after 98 achievements and earn hats and paint jobs for the car.
+- Go after 104 achievements and earn hats and paint jobs for the car.
 
 ## Controls
 | Key | What it does |
