@@ -23,6 +23,9 @@ import { Vehicle, type Spot } from '../physics/vehicle'
 import { Opening } from '../opening/opening'
 import { Physics } from '../physics/world'
 import type { Progress } from '../progress/progress'
+import { CLEARINGS as GLADE, LAWNS as YARD } from '../hunt/camp/site'
+import type { Hunt } from '../hunt/hunt'
+import type { Sanctuary } from '../sanctuary/sanctuary'
 import { CLEARINGS, LAWNS } from '../shores/rules/lawns'
 import type { Shores } from '../shores/shores'
 import { BIOMES, type BiomeId, type Frame, type Portfolio, type Text, type Tier } from '../types'
@@ -98,12 +101,15 @@ export class World {
   weather: Weather | null = null
   wings: Wings | null = null
   shores: Shores | null = null
+  hunt: Hunt | null = null
+  sanctuary: Sanctuary | null = null
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
   started = false
   paused = false
   whole: Promise<void> = Promise.resolve()
+  sea: Promise<void> = Promise.resolve()
   #trunks: Trunks | null = null
   #portfolio: Portfolio
   #busy = false
@@ -111,6 +117,7 @@ export class World {
   #first: BiomeId = 'lucas'
   #tell: (share: number, label: Text) => void = () => {}
   #full = false
+  #calm: Promise<void> = Promise.resolve()
   #view: CameraRig['view'] = 'chase'
 
   static async create(options: WorldOptions) {
@@ -197,7 +204,7 @@ export class World {
     const { ctx, ground, maps, layout } = engine
     const packs = [...this.regions.data.values()]
     const ramps = this.regions.points('ramp')
-    const open = runways(ramps, [...packs.flatMap((data) => data.clear ?? []), ...CLEARINGS])
+    const open = runways(ramps, [...packs.flatMap((data) => data.clear ?? []), ...CLEARINGS, ...GLADE])
     const wild = await loadPlacements(ctx, undefined, (name, x, z) => SPECIES[name].kind === 'plant' || !open(x, z, 0.5))
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...packs.map((data) => data.plants))
     clearVerge(placed, SPECIES, layout, (x, z) => ground.height(x, z))
@@ -206,7 +213,7 @@ export class World {
     await engine.enter(plants.group, 0)
     this.plants = plants
     this.#trunks = new Trunks(this.physics, placed)
-    mow(ground, maps, layout.size, [...packs.flatMap((data) => data.mown ?? []), ...LAWNS])
+    mow(ground, maps, layout.size, [...packs.flatMap((data) => data.mown ?? []), ...LAWNS, ...YARD])
     const layer = (index: number, channel: 'r' | 'g' | 'b') => (xz: any) => maps.paint(xz, index).level(0)[channel]
     const grass = await Grass.create(ctx, {
       heightTexture: maps.height,
@@ -290,6 +297,23 @@ export class World {
     this.shores = await this.#join(Shores.create(this))
   }
 
+  async #sail() {
+    const { Hunt } = await import('../hunt/hunt')
+    this.hunt = await this.#join(Hunt.create(this))
+  }
+
+  async #shelter() {
+    const { Sanctuary } = await import('../sanctuary/sanctuary')
+    this.sanctuary = await this.#join(Sanctuary.create(this))
+  }
+
+  async #voyage() {
+    for (const run of [() => this.#sail(), () => this.#shelter()]) {
+      if (this.started) await this.#calm
+      await run().catch((error) => console.warn('sea', error))
+    }
+  }
+
   async #play() {
     const [{ Progress }, { Happenings }] = await Promise.all([import('../progress/progress'), import('../happenings/happenings')])
     this.progress = await this.#join(Progress.create(this))
@@ -330,6 +354,7 @@ export class World {
     await engine.pipeline.rehearse()
     this.audio.music = true
     opening.ready()
+    this.sea = this.#voyage()
   }
 
   async #share(from: number, upTo: number, jobs: { label: Text; weight: number; run: () => Promise<unknown> }[]) {
@@ -385,7 +410,7 @@ export class World {
       hush(3)
       const { opening } = this
       if (this.#staged) opening.at(LETTERS, () => this.#name())
-      opening.release()
+      this.#calm = opening.release()
       rig.view = this.#view
       rig.snap(engine.ctx.car)
       rig.glide(GLIDE, opening.eye, opening.look, opening.fov, true)
