@@ -87,7 +87,7 @@ export class Biome {
       const [kind, key, name] = pathOf(mesh)
       if (kind === 'static') {
         const cell = `${key}|${shadow ? 1 : 0}|${detail ? 1 : 0}`
-        const slab = { geometry: mesh.geometry, name, matrix: mesh.matrixWorld, baked: lit && !floor }
+        const slab = { geometry: mesh.geometry, name, matrix: mesh.matrixWorld, baked: lit && !floor, wide: true }
         const list = cells.get(cell)
         if (list) list.push(slab)
         else cells.set(cell, [slab])

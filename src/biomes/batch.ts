@@ -57,7 +57,7 @@ export class Batch extends (THREE.BatchedMesh as any) {
   #open: number
   #edition = 0
 
-  constructor(name: string, { geometry, shapes }: Fused, seats: Seat[], material: THREE.Material) {
+  constructor(name: string, { geometry, shapes }: Omit<Fused, 'spans'>, seats: Seat[], material: THREE.Material) {
     super(Math.max(1, seats.length), 0, 0, material)
     this.name = name
     this.geometry = geometry
@@ -262,10 +262,16 @@ export class Batch extends (THREE.BatchedMesh as any) {
           continue
       }
       const shape = this.#shape[seat]
+      const { start, count, tail } = this.shapes[shape]
+      if (tail && shape === last + 1) {
+        counts[run] += count
+        last = shape
+        continue
+      }
       if (!Batch.joined || shape !== last) {
         run++
-        starts[run] = this.shapes[shape].start * 4
-        counts[run] = this.shapes[shape].count
+        starts[run] = start * 4
+        counts[run] = count
         runs[run] = 1
         last = shape
       } else runs[run]++

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import type { Rest } from '../core/rest'
 import { FULL, RULE, notch, onRule } from './ruler.ts'
+import { WORTH, slice } from './slice.ts'
 import { TILE } from './tile.ts'
 
 export interface Chunk {
@@ -9,6 +10,7 @@ export interface Chunk {
   row: number
   span: number
   baked: boolean
+  wide?: boolean
 }
 
 export interface Shape {
@@ -18,11 +20,13 @@ export interface Shape {
   center: THREE.Vector3
   radius: number
   foot: number
+  tail: boolean
 }
 
 export interface Fused {
   geometry: THREE.BufferGeometry
   shapes: Shape[]
+  spans: number[]
 }
 
 export interface Raw {
@@ -71,6 +75,7 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
   const index = new Uint32Array(corners)
   const step = fine ? 3 : 4
   const shapes: Shape[] = []
+  const spans = [0]
   const extent = fine ? new THREE.Box3() : new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1))
   let vertex = 0
   let corner = 0
@@ -164,14 +169,12 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
       const pause = rest()
       if (pause) await pause
     }
-    shapes.push({
-      start,
-      count: corner - start,
-      matrix: fine ? new THREE.Matrix4() : new THREE.Matrix4().makeTranslation(center.x, center.y, center.z).scale(size.setScalar(half)),
-      center,
-      radius,
-      foot
-    })
+    const matrix = fine ? new THREE.Matrix4() : new THREE.Matrix4().makeTranslation(center.x, center.y, center.z).scale(size.setScalar(half))
+    if (!fine && mold[0]?.wide && corner - start > WORTH * 3) {
+      const cuts = await slice({ index, start, end: corner, points: positions, step, unit: half / FULL, middle: center, box: whole.clone() }, rest)
+      cuts.forEach((cut, i) => shapes.push({ ...cut, center: new THREE.Vector3(...cut.center), matrix, foot, tail: i > 0 }))
+    } else shapes.push({ start, count: corner - start, matrix, center, radius, foot, tail: false })
+    spans.push(shapes.length)
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, step, !fine))
@@ -182,5 +185,5 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
   geometry.setIndex(new THREE.BufferAttribute(index, 1))
   geometry.boundingBox = extent
   geometry.boundingSphere = extent.getBoundingSphere(new THREE.Sphere())
-  return { geometry, shapes }
+  return { geometry, shapes, spans }
 }

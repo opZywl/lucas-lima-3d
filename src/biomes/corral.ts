@@ -9,6 +9,7 @@ export interface Slab {
   name: string
   matrix?: THREE.Matrix4 | null
   baked?: boolean
+  wide?: boolean
 }
 
 interface Coat {
@@ -32,13 +33,13 @@ export class Corral {
     const materials = this.#materials
     const met = new Set<string>()
     const fresh = new Map<string, Chunk[]>()
-    for (const { geometry, name, matrix = null, baked = false } of slabs) {
+    for (const { geometry, name, matrix = null, baked = false, wide = false } of slabs) {
       const coat = materials.special(name) ? name : ''
       met.add(coat)
       const { keys } = this.#open(coat)
       if (keys.has(key)) continue
       const mold = fresh.get(coat) ?? []
-      mold.push({ geometry, matrix, row: materials.row(name, this.#place), span: materials.span(name), baked })
+      mold.push({ geometry, matrix, row: materials.row(name, this.#place), span: materials.span(name), baked, wide })
       fresh.set(coat, mold)
     }
     for (const [coat, mold] of fresh) {
@@ -68,10 +69,17 @@ export class Corral {
     for (const [coat, { molds, seats }] of this.#coats) {
       if (!seats.length) continue
       const material = coat ? this.#materials.get(coat) : this.#materials.matter.material(snowy)
-      const batch = new Batch(`${name} ${coat || 'matter'}`, await fuse(molds, fine, rest), seats, material)
+      const { spans, ...fused } = await fuse(molds, fine, rest)
+      const firsts: number[] = []
+      const whole: Seat[] = []
+      for (const seat of seats) {
+        firsts.push(whole.length)
+        for (let shape = spans[seat.shape]; shape < spans[seat.shape + 1]; shape++) whole.push({ ...seat, shape })
+      }
+      const batch = new Batch(`${name} ${coat || 'matter'}`, fused, whole, material)
       if (material.transparent) batch.castShadow = false
       batches.push(batch)
-      for (const { coat: own, first, done } of this.#bound) if (own === coat) done(batch, first)
+      for (const { coat: own, first, done } of this.#bound) if (own === coat) done(batch, firsts[first])
     }
     this.#coats.clear()
     this.#bound.length = 0
