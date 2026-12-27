@@ -183,7 +183,7 @@ export interface GameEvents {
   pause: { open: boolean }
   panel: { request: PanelRequest | null }
   turn: void
-  travel: { biome: BiomeId }
+  travel: { biome: BiomeId; to?: string }
   wave: { open: boolean }
   respawn: void
   horn: void

@@ -34,7 +34,7 @@ import { leafTone } from '../core/palette'
 import { PAINT } from '../terrain/maps'
 import { mow } from '../terrain/mow'
 import { turfTone } from '../terrain/terrain'
-import { worldFromLayout, type Ui } from '../ui/ui'
+import type { Ui } from '../ui/ui'
 import { Grass } from '../vegetation/grass'
 import { loadPlacements, mergePlacements } from '../vegetation/placements'
 import { SPECIES } from '../vegetation/species'
@@ -45,6 +45,9 @@ import type { Weather } from '../weather/weather'
 import type { Wings } from '../wings/wings'
 import { Pace } from './pace'
 import { Regions } from './regions'
+import { arrival } from './travel/arrivals'
+import { chartOf, stopsOf } from './travel/chart'
+import { Souls } from './travel/souls'
 import { Trunks } from './trunks'
 
 export interface WorldOptions {
@@ -352,12 +355,15 @@ export class World {
   async #build(first: BiomeId) {
     const { engine, regions, ui, opening } = this
     await Promise.all([regions.load(first, 0), this.#stage()])
-    ui.setWorld(worldFromLayout(engine.layout, this.game.landmarks))
+    ui.setWorld(chartOf(this))
+    engine.ctx.events.on('turn', () => this.#remark())
     await this.#finish()
     await engine.pipeline.rehearse()
     this.audio.music = true
     regions.veil()
     opening.ready()
+    void ui.chart?.pictures.load('top')
+    this.parts.push(new Souls(this))
     this.sea = this.#voyage()
     void this.sea.then(() => this.happenings?.ahead())
   }
@@ -405,6 +411,11 @@ export class World {
     this.ui.setPortfolio(portfolio)
     this.game.setPortfolio(portfolio)
     this.content?.setPortfolio(portfolio)
+    this.#remark()
+  }
+
+  #remark() {
+    this.ui.chart?.setPoints(this.game.landmarks, stopsOf(this))
   }
 
   #listen(events: Events) {
@@ -421,7 +432,7 @@ export class World {
       rig.glide(GLIDE, opening.eye, opening.look, opening.fov, true)
     })
     events.on('pause', ({ open }) => (this.paused = open))
-    events.on('travel', ({ biome }) => void this.travel(biome))
+    events.on('travel', ({ biome, to }) => void this.travel(biome, to))
     events.on('impact', ({ force }) => rig.kick(Math.min(0.8, force * 0.7)))
     events.on('respawn', () => {
       vehicle.respawn(vehicle.safe)
@@ -464,16 +475,24 @@ export class World {
     setTimeout(() => location.reload(), 400)
   }
 
-  async travel(biome: BiomeId) {
+  #land(biome: BiomeId, to?: string): Spot {
+    const spot = arrival(to)
+    if (!spot) return this.spawn(biome)
+    const { x, z, yaw, afloat } = spot
+    return { x, z, yaw, afloat, y: (spot.y ?? (afloat ? 0 : this.engine.ground.height(x, z))) + 0.3 }
+  }
+
+  async travel(biome: BiomeId, to?: string) {
     if (this.#busy) return
     this.#busy = true
     const { engine, regions, vehicle, rig, opening } = this
+    const spot = this.#land(biome, to)
     await opening.fold()
     engine.blind = true
     workDuring('loading')
     const patience = new Promise((done) => setTimeout(done, 12000))
-    await Promise.race([Promise.all([regions.load(biome), engine.sky.load(biome)]), patience])
-    const spot = this.spawn(biome)
+    const near = [...regions.data.values()].filter(({ center, half }) => Math.max(Math.abs(spot.x - center[0]), Math.abs(spot.z - center[2])) < half + 70)
+    await Promise.race([Promise.all([regions.load(biome), engine.sky.load(biome), ...near.map(({ id }) => regions.load(id))]), patience])
     vehicle.respawn(spot)
     this.physics.update(1 / 60)
     opening.settle()
