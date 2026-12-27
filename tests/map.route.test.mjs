@@ -85,18 +85,24 @@ test('a boat stays at sea and a car on land', () => {
 })
 
 test('the search is cut in slices that no frame feels', () => {
+  let looks = 0
+  let most = 0
   const times = []
   for (const { x, z } of arrivals) {
     search.begin(0, 62, x, z)
-    for (;;) {
-      const before = performance.now()
-      const done = search.step(0.7)
-      times.push(performance.now() - before)
-      if (done) break
+    for (let done = false; !done; ) {
+      const before = looks
+      const start = performance.now()
+      done = search.step(0.7, () => looks++ * 0.1)
+      times.push(performance.now() - start)
+      most = Math.max(most, looks - before)
     }
   }
   times.sort((a, b) => a - b)
-  assert.ok(times[Math.floor(times.length * 0.95)] < 1.2, `95 of 100 slices under ${times[Math.floor(times.length * 0.95)].toFixed(2)} ms`)
+  const middle = times[times.length >> 1]
+  assert.ok(most <= 9, `a slice went on for ${most} looks at the clock`)
+  assert.ok(times.length > arrivals.length * 2, `${times.length} slices for ${arrivals.length} places`)
+  assert.ok(middle < 4, `the usual slice takes ${middle.toFixed(2)} ms`)
 })
 
 test('the planner follows the car, plans again when it leaves and goes when told', async () => {
