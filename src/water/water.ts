@@ -35,6 +35,7 @@ export class Water {
   readonly group = new THREE.Group()
   readonly center = shared(new THREE.Vector2())
   readonly wake: Wake
+  readonly lee = shared(new THREE.Vector4(0, 0, -2, -1)) as any
   #ctx: Ctx
   #maps: WorldMaps
   #sky: Sky
@@ -79,7 +80,9 @@ export class Water {
   height(x: number, z: number, time: number) {
     const level = this.#ctx.ground.water(x, z)
     if (level > 0.05 || level < -1e5) return level
-    return level + waveHeight(x, z, time, calmness(level - this.#ctx.ground.height(x, z))) + this.#breakers.height(x, z, time)
+    const { x: cx, y: cz, z: from, w: to } = this.lee.value
+    const share = Math.min(1, Math.max(0, (Math.hypot(x - cx, z - cz) - from) / (to - from)))
+    return level + (waveHeight(x, z, time, calmness(level - this.#ctx.ground.height(x, z))) + this.#breakers.height(x, z, time)) * share * share * (3 - 2 * share)
   }
 
   #coast(xz: any) {
@@ -234,7 +237,7 @@ export class Water {
       const half = maps.size / 2
       const kept = (clamp as any)(xz, -half + 1, half - 1)
       const depth = maps.heightAt(kept).negate().add(length(xz.sub(kept)).mul(0.3)).toVar()
-      const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08)
+      const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08).mul(smoothstep(this.lee.z, this.lee.w, length(xz.sub(this.lee.xy))))
       const waves = this.#waves(xz, reach, calm)
       const surf = this.#surf(xz, coast).toVar()
       const rise = waves.push.y.add(surf.x.mul(SURF_RISE)).add(this.#swash(xz, coast)).toVar()
@@ -249,7 +252,7 @@ export class Water {
       const half = maps.size / 2
       const kept = (clamp as any)(xz, -half + 1, half - 1)
       const depth = lift.sub(maps.heightAt(kept)).add(length(xz.sub(kept)).mul(0.3)).toVar()
-      const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08).toVar()
+      const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08).mul(smoothstep(this.lee.z, this.lee.w, length(xz.sub(this.lee.xy)))).toVar()
       const waves = this.#waves(xz, foot, calm)
       const surf = this.#surf(xz, coast).toVar()
       const near = 1.4
