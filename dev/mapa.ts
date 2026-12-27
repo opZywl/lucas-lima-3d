@@ -6,6 +6,7 @@ import { release } from '../src/core/held'
 import { uNight, uWet } from '../src/core/uniforms'
 import { MOODS, tone, type Mood } from '../src/sky/moods'
 import { Projection, TOP, VIEW, type Sheet } from '../src/ui/map/projection'
+import { Balloon } from '../src/shores/balloon'
 import { WorldMaps } from '../src/terrain/maps'
 import type { World } from '../src/world/world'
 import { SPECIES } from '../src/vegetation/species'
@@ -22,14 +23,22 @@ const HIDDEN = ['weather', 'progress', 'people', 'life', 'happenings', 'grass', 
 const STANDING = ['barge', 'camp', 'watch', 'cage']
 const HARBOURS = [[-545, -189], [-97, -272]]
 const HARBOUR = 46
-const HORIZON = 700
+const EAST = 690
+const SOUTH = 664
 const FLOOR = 0.3
 const CRUMB = 130
 const BUOYS = 600
 const PIER = [[71.3, 274], [71.3, 392]]
 const GAP = 15
+const TICK = { dt: 1 / 30, time: 0 }
+const MOORED = 420
+const CALM = 20
+const SWELL = 0.3
+const BAY = [40, 440]
+const NOON = { lucas: 0, natal: 0, praia: 1, serra: 0 }
 
 Object.defineProperty(Batch, 'thrift', { get: () => THRIFT, set: () => {} })
+Balloon.prototype.pop = () => {}
 
 const maker = WorldMaps as any
 const make = maker.create.bind(maker)
@@ -89,6 +98,8 @@ export interface Cut {
   tall: number
   lift?: number
 }
+
+const beyond = (x: number, z: number) => Math.abs(x) > EAST || Math.abs(z) > SOUTH
 
 const paint = (hex: string) => vec3(...(new THREE.Color(hex).toArray() as [number, number, number]))
 
@@ -259,6 +270,7 @@ class Studio {
   #lens: THREE.RenderPipeline
   #sea: THREE.Mesh | null = null
   #river: THREE.Mesh
+  readonly #gear: { visible: boolean }
   readonly #bare = new THREE.RenderTarget(64, 64, { type: THREE.FloatType, format: THREE.RedFormat, depthBuffer: false })
   #depths: THREE.RenderPipeline
   #stencil: THREE.RenderPipeline
@@ -296,16 +308,19 @@ class Studio {
     const dawn = sky.update.bind(sky)
     sky.update = (state, eye) => {
       sky.spells.splice(0, sky.spells.length, { mood: MOOD, weight: 1 })
-      dawn(state, eye)
+      dawn(Object.create(state, { weights: { value: NOON } }), eye)
     }
     world.car.group.visible = false
     engine.clouds.mesh.visible = sky.dome.visible = false
     for (const child of scene.children) if (HIDDEN.includes(child.name)) child.visible = false
     const [ocean, river, wake] = engine.water.group.children as THREE.Mesh[]
     ocean.visible = wake.visible = false
+    world.physics.water.waves = () => SWELL
     this.#river = river
     river.material = stream()
     river.receiveShadow = true
+    const gear = scene.getObjectsByProperty('name', 'shores').find((one) => (one as THREE.Mesh).isMesh) as THREE.Mesh | undefined
+    this.#gear = gear ? (gear.material as THREE.Material) : { visible: true }
     this.#quiet()
     this.#clear()
     scene.add(pave(engine.layout))
@@ -321,7 +336,18 @@ class Studio {
   }
 
   #quiet() {
-    const { wings, sanctuary, hunt, blast } = this.world
+    const { wings, sanctuary, hunt, blast, shores, engine } = this.world
+    const { position } = engine.ctx.car
+    for (const part of shores ? [shores.park, shores.leaps, shores.slalom] : []) {
+      const play = part.update.bind(part)
+      part.update = (dt) => {
+        const { x, z } = position
+        ;[position.x, position.z] = BAY
+        play(dt)
+        position.x = x
+        position.z = z
+      }
+    }
     const { stage, beasts } = wings!
     wings!.update = ({ dt }) => {
       stage.begin()
@@ -354,12 +380,12 @@ class Studio {
       for (const batch of biome.batches) {
         batch.seats.forEach((_, seat) => {
           const { center, radius } = batch.sphereAt(seat, ball)
-          if (radius < 140 && Math.hypot(center.x, center.z) > HORIZON) batch.show(seat, 1, false)
+          if (radius < 140 && beyond(center.x, center.z)) batch.show(seat, 1, false)
         })
       }
     }
     for (const data of plants?.planted.data ?? []) {
-      for (let i = 0; i < data.length; i += 8) if (Math.hypot(data[i], data[i + 2]) > HORIZON - 14) data[i + 3] = 0
+      for (let i = 0; i < data.length; i += 8) if (beyond(data[i], data[i + 2])) data[i + 3] = 0
     }
   }
 
@@ -487,9 +513,21 @@ class Studio {
     if (size.x !== plate.columns || size.y !== plate.rows) renderer.setSize(plate.columns, plate.rows, false)
   }
 
+  #moor() {
+    const { world } = this
+    const { shores } = world
+    if (!shores) return
+    this.#aim()
+    world.paused = false
+    for (let i = 0; i < MOORED; i++) shores.winch.update(TICK)
+    world.paused = true
+    for (let i = 0; i < CALM; i++) shores.update(TICK)
+  }
+
   async #settle(frames: number) {
     const { engine, sanctuary } = this.world
     engine.shadows.refresh()
+    this.#moor()
     const near = Math.hypot(this.#at.x + 606, this.#at.z + 40) < 420
     for (let i = 0; i < frames || (near && sanctuary?.state !== 'ready' && i < 400); i++) {
       engine.step(1 / 60)
@@ -580,6 +618,7 @@ class Studio {
     const heights = new Float32Array(wide * wide)
     if (this.#sea) this.#sea.visible = false
     this.#river.visible = false
+    this.#gear.visible = false
     this.#lens = this.#survey
     for (let row = 0; row < parts; row++) {
       for (let column = 0; column < parts; column++) {
@@ -590,7 +629,7 @@ class Studio {
         for (let z = 0; z < side; z++) for (let x = 0; x < side; x++) heights[(row * side + z) * wide + column * side + x] = ((data[(z * side + x) * 4] + data[(z * side + x) * 4 + 1] / 255) / 256) * TALLER - HIGHER
       }
     }
-    this.#river.visible = true
+    this.#river.visible = this.#gear.visible = true
     if (this.#sea) this.#sea.visible = true
     return heights
   }
@@ -669,6 +708,7 @@ const open = async () => {
   await world.sea
   await Promise.all([...world.regions.data.keys()].map((id) => world.regions.load(id)))
   await until(() => world.regions.ready.size >= world.regions.data.size)
+  await world.engine.sky.load('praia')
   const studio = new Studio(world)
   await studio.survey()
   Object.assign(window, { __studio: studio })

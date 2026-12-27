@@ -22,12 +22,16 @@ const start = Date.now()
 const lap = (name) => console.log(`${((Date.now() - start) / 1000).toFixed(1)}s ${name}`)
 
 const PLANS = {
-  top: { sheet: TOP, pixels: draft ? 1440 : 2160, columns: 4, rows: 4 },
-  view: { sheet: VIEW, pixels: draft ? 1440 : 3072, columns: 4, rows: 3 }
+  top: { sheet: TOP, pixels: draft ? 1440 : 2160, columns: 6, rows: 6 },
+  view: { sheet: VIEW, pixels: draft ? 1440 : 3072, columns: 6, rows: 5 }
 }
 const FINE = draft ? 1 : 2
 const LOOK = { top: { ink: 0.7, twig: 0.18 }, view: { ink: 0.8, twig: 0.22 } }
 const MARGIN = 8
+const BLOCK = 8
+const ODD = 30
+const CELL = 48
+const OTHER = 120
 const LANDMARKS = {
   view: [
     { name: 'arvore', x: 0, z: -330, reach: 11, tall: 40, times: 2 },
@@ -83,6 +87,54 @@ async function enlarged(tab, name, { times, ...cut }, scale, width, height) {
   return { input, left: Math.round(shot.base[0] * width - shot.foot[0] * density), top: Math.round(shot.base[1] * height - shot.foot[1] * density) }
 }
 
+const listed = (spots, near) => {
+  const apart = spots.filter(([x, z], i) => !spots.slice(0, i).some(([u, v]) => Math.hypot(u - x, v - z) < near))
+  return apart.slice(0, 14).map((spot) => spot.join(',')).join(' ')
+}
+
+const spotter = ({ sheet: { west, north }, sin }, scale) => (x, y) => [Math.round(x / scale + west), Math.round((y / scale + north) / sin)]
+
+async function changes(file, fresh, spot) {
+  if (!fs.existsSync(file)) return 'primeira vez'
+  const [old, now] = await Promise.all([file, fresh].map((source) => sharp(source).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  const { width, height } = now.info
+  if (old.info.width !== width || old.info.height !== height) return 'outro tamanho'
+  const spots = []
+  for (let y = 0; y + CELL <= height; y += CELL) {
+    for (let x = 0; x + CELL <= width; x += CELL) {
+      let many = 0
+      for (let n = 0; n < CELL * CELL; n++) {
+        const at = ((y + Math.floor(n / CELL)) * width + x + (n % CELL)) * 3
+        if (Math.abs(old.data[at] - now.data[at]) + Math.abs(old.data[at + 1] - now.data[at + 1]) + Math.abs(old.data[at + 2] - now.data[at + 2]) > OTHER) many++
+      }
+      if (many > CELL * CELL * 0.15) spots.push(spot(x + CELL / 2, y + CELL / 2))
+    }
+  }
+  return spots.length ? `mudou perto de ${listed(spots, 40)}` : 'igual a ultima vez'
+}
+
+function seams(plates, spot) {
+  const spots = []
+  plates.forEach((a, i) => {
+    for (const b of plates.slice(i + 1)) {
+      const right = Math.min(a.left + a.wide, b.left + b.wide)
+      const bottom = Math.min(a.top + a.high, b.top + b.high)
+      for (let y = Math.max(a.top, b.top); y + BLOCK <= bottom; y += BLOCK) {
+        for (let x = Math.max(a.left, b.left); x + BLOCK <= right; x += BLOCK) {
+          let sum = 0
+          for (let n = 0; n < BLOCK * BLOCK * 3; n++) {
+            const row = y + Math.floor(n / (BLOCK * 3))
+            const own = n % (BLOCK * 3)
+            sum += Math.abs(a.data[((row - a.top) * a.wide + x - a.left) * 3 + own] - b.data[((row - b.top) * b.wide + x - b.left) * 3 + own])
+          }
+          if (sum / (BLOCK * BLOCK * 3) > ODD) spots.push(spot(x, y))
+        }
+      }
+    }
+  })
+  return `${spots.length} blocos desiguais nas emendas${spots.length ? ` (${listed(spots, 14)})` : ''}`
+}
+
 async function picture(tab, name) {
   const { sheet, pixels, columns, rows } = PLANS[name]
   const flat = new Projection(sheet)
@@ -90,6 +142,7 @@ async function picture(tab, name) {
   const width = pixels
   const height = Math.round(flat.high * scale)
   const parts = []
+  const plates = []
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const left = Math.round((column * width) / columns)
@@ -100,14 +153,19 @@ async function picture(tab, name) {
       const high = bottom - top + MARGIN * 2
       const plate = { sheet: name, u: (left - MARGIN) / scale, v: (top - MARGIN) / scale, wide: wide / scale, high: high / scale, columns: wide * FINE, rows: high * FINE }
       const data = Buffer.from(await tab.evaluate(([plate, look]) => window.__studio.shoot(plate, look), [plate, { ...LOOK[name], reach: FINE }]), 'base64')
-      const input = await sharp(await sharp(data).removeAlpha().resize(wide, high, { kernel: 'lanczos3' }).toBuffer()).extract({ left: MARGIN, top: MARGIN, width: right - left, height: bottom - top }).toBuffer()
+      const small = await sharp(data).removeAlpha().resize(wide, high, { kernel: 'lanczos3' }).raw().toBuffer()
+      const input = await sharp(small, { raw: { width: wide, height: high, channels: 3 } }).extract({ left: MARGIN, top: MARGIN, width: right - left, height: bottom - top }).png({ compressionLevel: 1 }).toBuffer()
+      plates.push({ data: small, left: left - MARGIN, top: top - MARGIN, wide, high })
       parts.push({ input, left, top })
     }
   }
   for (const mark of LANDMARKS[name]) parts.push(await enlarged(tab, name, mark, scale, width, height))
   const file = path.join(out, `${name}.png`)
-  await sharp({ create: { width, height, channels: 3, background: '#3a94cf' } }).composite(parts).png({ compressionLevel: 3 }).toFile(file)
-  lap(`${name} ${width}x${height}`)
+  const fresh = await sharp({ create: { width, height, channels: 3, background: '#3a94cf' } }).composite(parts).png({ compressionLevel: 3 }).toBuffer()
+  const spot = spotter(flat, scale)
+  const news = await changes(file, fresh, spot)
+  fs.writeFileSync(file, fresh)
+  lap(`${name} ${width}x${height}, ${seams(plates, spot)}, ${news}`)
 }
 
 async function encoded(source, width, weight) {
