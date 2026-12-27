@@ -246,7 +246,8 @@ export class Hud {
       this.#step = step
       this.#dash.style.transform = `scaleX(${step / BAR_STEPS})`
     }
-    this.minimap.update(dt, car.position.x, car.position.z, Math.atan2(-car.forward.x, -car.forward.z))
+    this.minimap.still = this.#reduced()
+    this.minimap.update(dt, car.position.x, car.position.z, Math.atan2(-car.forward.x, -car.forward.z), car.speed, car.afloat)
     if (this.#hintTime > 0) {
       this.#hintTime -= dt
       if (kmh > 12) this.#hintMoved += dt
