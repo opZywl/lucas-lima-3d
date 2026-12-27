@@ -4,6 +4,12 @@ import { lateness, weld } from './weld.ts'
 export type Load = (file: string) => Promise<ArrayBuffer>
 export type ClipName = keyof typeof bank.clips.world.clips | keyof typeof bank.clips.signal.clips
 
+export interface Sheet {
+  file: string
+  mark: number
+  clips: Record<string, number[][]>
+}
+
 export interface Reel {
   buffer: AudioBuffer
   start: number
@@ -46,10 +52,10 @@ export class Shelf {
   }
 
   async sprites() {
-    await Promise.all([this.#sprite(bank.clips.signal), this.#sprite(bank.clips.world)])
+    await Promise.all([this.sheet(bank.clips.signal), this.sheet(bank.clips.world)])
   }
 
-  async #sprite(sheet: { file: string; mark: number; clips: Record<string, number[][]> }) {
+  async sheet(sheet: Sheet) {
     try {
       const buffer = await this.#decode(sheet.file, false)
       const late = lateness(buffer.getChannelData(0), buffer.sampleRate, sheet.mark)

@@ -4,8 +4,8 @@ import subprocess
 import numpy as np
 from scipy import signal
 
-from audio_dsp import SR, frames, load, loudness, save, to_db, true_peak
-from audio_effects import FOLDER
+from audio_dsp import SR, db, fade, frames, high, limit, load, loudness, save, to_db, true_peak
+from audio_effects import FOLDER, trim
 from audio_score import ROOT, STEMS
 
 OUT = ROOT / 'public' / 'assets' / 'audio'
@@ -99,6 +99,26 @@ def sprite(group, book, channels):
     drift = to_db(np.sqrt(np.mean((back[:, late:late + size] - sheet[:, :size]) ** 2)) / np.sqrt(np.mean(sheet ** 2)))
     print(f'{group:10s} {target.stat().st_size / 1000:7.1f} kB  {at:5.1f}s  marca em {found / SR * 1000:.2f} ms (atraso {late} amostras)  erro {float(drift):.1f} dB')
     return dict(file=f'{group}.m4a', mark=MARK, clips=clips)
+
+
+def bundle(name, voice, book, recipe):
+    global OUT
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    lengths = {}
+    for clip, (make, count, level) in voice.items():
+        lengths[clip] = []
+        for index in range(count):
+            x = high(np.asarray(make(np.random.default_rng(sum(map(ord, clip)) * 131 + index), index), dtype=float), 30, 2)
+            x = fade(trim(x, -52), 0.0003, 0.02)
+            x *= db(level - loudness(x, gated=False))
+            x = limit(np.atleast_2d(np.pad(x, (0, 480))), -1.6, 0.0015, 0.04)
+            save(FOLDER / f'{clip}-{index}.wav', x)
+            lengths[clip].append(round(x.shape[1] / SR, 3))
+            print(f'{clip}-{index}: {x.shape[1] / SR:.2f}s  max {loudness(x, gated=False):.1f} LUFS  pico {true_peak(x):.1f}')
+    OUT = ROOT / 'public' / 'assets' / 'sky'
+    RECIPES[name] = recipe
+    sheet = sprite(name, {clip: dict(group=name, lengths=spots) for clip, spots in lengths.items()}, 1)
+    book.write_text(json.dumps(sheet, separators=(',', ':')) + '\n', encoding='utf8', newline='\n')
 
 
 def main(names):

@@ -8,10 +8,10 @@ import { type Channel, Mixer } from './mixer.ts'
 import { type Hollow, Hollows } from './hollow.ts'
 import { face } from './place.ts'
 import { Reactions } from './reactions.ts'
-import { type ClipName, type Load, Shelf } from './shelf.ts'
+import { type ClipName, type Load, type Sheet, Shelf } from './shelf.ts'
 import { type PlayOptions, Voices } from './voices.ts'
 
-export type { Channel, ClipName, Hollow, PlayOptions }
+export type { Channel, ClipName, Hollow, PlayOptions, Sheet }
 
 export interface GameAudioOptions {
   events: Events
@@ -75,6 +75,7 @@ export class GameAudio {
   #crank = -1
   #doze: ReturnType<typeof setTimeout> | undefined
   #offs: (() => void)[] = []
+  #sheets = new Set<Sheet>()
 
   constructor(options: GameAudioOptions) {
     this.#options = options
@@ -138,10 +139,15 @@ export class GameAudio {
     if (this.#hollows.any) mixer.prepareTunnel()
     this.#watch(context)
     this.#job = Promise.all([shelf.sprites(), car.load()]).then(
-      () => undefined,
+      () => this.#teach(),
       (error) => console.warn(`[audio] ${error}`)
     )
     return this.#job
+  }
+
+  learn(sheet: Sheet) {
+    this.#sheets.add(sheet)
+    if (this.#job) void this.#job.then(() => this.#teach())
   }
 
   update(frame: Frame, car: CarState, climate: Climate) {
@@ -193,6 +199,12 @@ export class GameAudio {
   }
 
   #play = (name: ClipName, options?: PlayOptions) => this.play(name, options)
+
+  #teach() {
+    if (!this.#rig) return
+    for (const sheet of this.#sheets) void this.#rig.shelf.sheet(sheet)
+    this.#sheets.clear()
+  }
 
   #awake({ context }: Rig) {
     return context.state === 'running' || context === this.#options.context
