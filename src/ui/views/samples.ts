@@ -1,3 +1,4 @@
+import { assetUrl } from '../../core/url'
 import type { Reward } from '../../progress/rewards'
 import { h } from '../dom'
 
@@ -34,7 +35,7 @@ export function drawPaint(reward: Reward, open: boolean) {
 
 export function drawHat(reward: Reward, open: boolean) {
   const node = h('span', { class: `sample is-hat${open ? '' : ' is-shadow'}`, 'aria-hidden': 'true' })
-  if (reward.need) node.append(h('img', { src: `/assets/progress/${reward.id}.webp`, alt: '', width: 96, height: 72, loading: 'lazy', decoding: 'async' }))
+  if (reward.need) node.append(h('img', { src: assetUrl(`progress/${reward.id}.webp`), alt: '', width: 96, height: 72, loading: 'lazy', decoding: 'async' }))
   else node.classList.add('is-empty')
   return node
 }
