@@ -71,7 +71,7 @@ export function createSkin(board: Board, { meta, threads, seams }: Zoo<string>, 
     const seen: any = positionView
     const share = seen.z.div(min(veil.z, -0.5)).max(0.05).toVar()
     const off = seen.xy.div(share).sub(veil.xy).toVar()
-    const window = smoothstep(2.3, 4.2, vec2(off.x, max(off.y, off.y.mul(-3.2))).length()).oneMinus().mul(smoothstep(0.5, 0.74, share).oneMinus())
+    const window = smoothstep(2.3, 4.2, vec2(off.x, max(off.y, off.y.mul(-3.2))).length()).oneMinus().mul(smoothstep(0.5, 0.74, share).oneMinus()).mul(smoothstep(-46, -26, veil.z))
     return (interleavedGradientNoise as any)((screenCoordinate as any).xy).lessThan(smoothstep(THIN, WHOLE, seen.length()).mul(window.mul(0.9).oneMinus()))
   })()
   ;(material as any).maskShadowNode = bool(true)

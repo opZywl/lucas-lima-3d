@@ -3,13 +3,14 @@ import LEDGES from '../data/ledges.json' with { type: 'json' }
 import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../math.ts'
 import { BREU_BONES, BreuBody, LOW } from './breu-body.ts'
 import type { Coals } from './coals.ts'
+import { HEART } from './crown.ts'
 import { Foresight } from './foresight.ts'
 import type { Realm } from './realm.ts'
 import { Snare } from './snare.ts'
 
 export { BREU_BONES }
 
-export type BreuAct = 'away' | 'rest' | 'creep' | 'alight' | 'watch' | 'pour' | 'leap' | 'pass' | 'climb' | 'hush' | 'fall' | 'open' | 'part' | 'escort' | 'fade' | 'snared' | 'rise'
+export type BreuAct = 'away' | 'rest' | 'creep' | 'alight' | 'watch' | 'pour' | 'leap' | 'pass' | 'climb' | 'hush' | 'fall' | 'open' | 'part' | 'escort' | 'fade' | 'snared' | 'rise' | 'soar' | 'dive'
 type Scene = 'prowl' | 'pass' | 'strike' | 'escort'
 
 const EVERY = [34, 40]
@@ -27,12 +28,17 @@ const GLIDE = 3.4
 const SPARE = 11
 const HIDE = 2.3
 const GONE = 420
+const COURT = 440
+const RIM = 84
+const EAST = -Math.PI / 2
 
 export interface Roost {
   x: number
   y: number
   z: number
   yaw: number
+  floor?(x: number, z: number): number
+  update?(): void
 }
 
 const track = new Float32Array(3)
@@ -54,6 +60,10 @@ export class Breu implements Prey {
   #soon: Foresight
   #ledge = -1
   #home = false
+  #nx = 0
+  #ny = 0
+  #nz = 0
+  #span = 4
   #before = -1
   #last: Scene | null = null
   #tries = 0
@@ -131,6 +141,10 @@ export class Breu implements Prey {
     return this.flyer.velocity[2]
   }
 
+  get #throne(): Roost | null {
+    return this.roost ?? this.#realm.crown
+  }
+
   get about() {
     return this.act !== 'away' && this.body.fade < 0.5
   }
@@ -184,12 +198,14 @@ export class Breu implements Prey {
     this.act = 'away'
     this.wait = wait
     this.#target = null
+    this.#home = this.flyer.trusted = false
     this.body.fade = 1
     this.flyer.spot[1] = -1e4
   }
 
   #startle() {
     const { position } = this.#realm.ctx.car
+    if (this.act === 'rest' && Math.hypot(this.x - position.x, this.z - position.z) < 260) this.#seen += 1.6
     if (!this.about || Math.hypot(this.x - position.x, this.z - position.z) > 85) return
     if (this.act === 'watch' && this.clock > 0.6) {
       this.body.spring(4)
@@ -200,6 +216,7 @@ export class Breu implements Prey {
   }
 
   alarm(x: number, z: number, reach: number) {
+    if (this.act === 'rest' && this.clock > 2 && this.about && Math.hypot(this.x - x, this.z - z) < Math.max(110, reach)) return this.#drop()
     if (!this.about || Math.hypot(this.x - x, this.z - z) > reach) return
     this.#startle()
   }
@@ -336,7 +353,8 @@ export class Breu implements Prey {
   }
 
   #ground(x: number, z: number) {
-    if (this.#home && this.roost) return this.roost.y - Math.max(0, Math.hypot(x - this.roost.x, z - this.roost.z) - 1.4) * 0.5
+    const throne = this.#home ? this.#throne : null
+    if (throne) return throne.floor ? throne.floor(x, z) : throne.y - Math.max(0, Math.hypot(x - throne.x, z - throne.z) - 1.4) * 0.5
     const [ox, oy, oz, yaw, fr, fl, hr, hl, pour] = LEDGES[Math.max(0, this.#ledge)]
     const s = Math.sin(yaw)
     const c = Math.cos(yaw)
@@ -586,6 +604,7 @@ export class Breu implements Prey {
   #part() {
     this.#target = null
     this.#short = this.act === 'escort' && this.clock < 6
+    this.#home = this.flyer.trusted = false
     this.flyer.release()
     this.#enter('part')
     this.#scout()
@@ -655,10 +674,14 @@ export class Breu implements Prey {
     this.#age += dt
     this.#wary = Math.max(0, this.#wary - dt)
     if (this.act === 'away') {
-      if (dark > 0.5) {
-        this.wait -= dt
-        if (this.wait < 0) this.#choose()
-      } else if (this.roost && Math.hypot(this.roost.x - car.position.x, this.roost.z - car.position.z) < 640) this.#doze()
+      const throne = this.#throne
+      const off = throne ? Math.hypot(throne.x - car.position.x, throne.z - car.position.z) : 1e9
+      const near = off < (dark > 0.5 ? COURT : 640)
+      if (dark > 0.5 || near) this.wait -= dt
+      if (this.wait < 0) {
+        if (near && this.#called(throne!, off, dark)) this.#doze(throne!)
+        else if (dark > 0.5) this.#choose()
+      }
       if (this.act === 'away') return
     }
     body.easy()
@@ -677,7 +700,7 @@ export class Breu implements Prey {
     if (this.act !== 'snared') this.snare.update(flyer, dt)
     this.#play(dt, gap)
     if ((this.act as BreuAct) === 'away') return
-    if (gap < 90 && this.act !== 'rest' && this.act !== 'part') this.#realm.heed(spot[0], spot[1] + 2.4, spot[2])
+    if (this.act === 'rest' ? (dark > 0.5 || car.afloat) && gap > 130 && gap < 400 && this.#seen < 9 : gap < (this.#home || this.act === 'dive' ? 400 : 90) && this.act !== 'part') this.#realm.heed(spot[0], spot[1] + 2.4, spot[2])
     body.update(dt)
     if (body.beat && gap < 130 && this.act !== 'hush') this.#realm.sound('soft', spot[0], spot[1], spot[2], 0.75 * body.beat, 0.34, 22)
   }
@@ -691,12 +714,25 @@ export class Breu implements Prey {
     const { spot } = flyer
     switch (this.act) {
       case 'rest': {
-        Object.assign(wish, { stand: 1, power: 0, crouch: 1.18, droop: 1.15, lids: gap < 150 ? 0.35 : 1 })
-        if (gap < 150) body.look(position.x, position.y, position.z, dt, 1.6)
+        const bold = car.afloat || this.#realm.dark > 0.5
+        if (!this.#throne || (gap > COURT + 60 && this.#realm.dark > 0.5)) return this.#leave(1 + body.random() * 2)
+        this.#sway()
+        const awake = gap < 390
+        const flat = Math.hypot(spot[0] - position.x, spot[2] - position.z) || 1
+        const coming = (velocity.x * (spot[0] - position.x) + velocity.z * (spot[2] - position.z)) / flat
+        const mark = 176 + 7.4 * coming
+        const due = coming > 3 ? flat < mark : this.#seen > 5.4
+        if (awake && !this.#realm.hidden(spot[0], spot[1], spot[2], 2)) {
+          if (this.#seen < 1 && this.#seen + dt >= 1) this.#realm.tell('breu', 'crown', spot[0], spot[1], spot[2])
+          this.#seen += dt
+        }
+        const keen = !bold ? 0 : coming > 3 ? ease(mark + 14 + coming * 3, mark + 6 + coming, flat) : ease(2.4, 4.6, this.#seen)
+        Object.assign(wish, { stand: 1, power: 0, crouch: awake ? lerp(0.96, 1.16, keen) : 1.22, droop: awake ? lerp(0.6, 0.95, keen) : 1.15, lids: awake ? 0.06 : 1, tilt: awake ? Math.sin(clock * 0.5) * 0.22 * (1 - keen) : 0, hunt: keen, heat: keen * 0.55 })
+        if (awake) body.look(position.x, position.y, position.z, dt, 1.8)
         else body.ahead(dt, 0.5, -0.5, 1)
         body.fade = Math.max(0, body.fade - dt * 1.4)
         body.walk(dt, this.#floor)
-        if (this.#realm.dark > 0.5 && clock > 3 && gap < 330) this.#leap()
+        if (bold && clock > 3 && due && this.#seen > 1.2) this.#drop()
         break
       }
       case 'creep': {
@@ -764,6 +800,7 @@ export class Breu implements Prey {
       }
       case 'leap': {
         if (clock < 0.5) {
+          if (this.#home) this.#sway()
           const swing = clamp(wrapAngle(this.#out - flyer.yaw) * 5, -1.6, 1.6)
           flyer.turning += (swing - flyer.turning) * damp(9, dt)
           flyer.yaw = wrapAngle(flyer.yaw + flyer.turning * dt)
@@ -782,7 +819,51 @@ export class Breu implements Prey {
         flyer.join(spot[0] - s * out * 0.4, spot[1] + lift * 0.4, spot[2] - c * out * 0.4, -s * out, lift, -c * out, flyer.yaw, dt, 1.2)
         Object.assign(wish, { stand: 0, power: 1.15, hunt: 1 })
         body.ahead(dt)
-        if (t > 1.3) this.#part()
+        if (t > 1.3) {
+          flyer.release()
+          if (this.#home) this.#enter('soar')
+          else this.#part()
+        }
+        break
+      }
+      case 'soar': {
+        const throne = this.#throne
+        const out = throne ? Math.hypot(spot[0] - throne.x, spot[2] - throne.z) : RIM
+        flyer.trusted = out < RIM && clock < 12
+        if (!flyer.trusted) {
+          this.#home = false
+          if (!this.#dive()) this.#part()
+          break
+        }
+        flyer.steer(spot[0] - Math.sin(this.#out) * 40, throne!.y + lerp(2, -this.#low, ease(18, RIM, out)), spot[2] - Math.cos(this.#out) * 40, 28, dt)
+        Object.assign(wish, { stand: 0, power: 0.22, hunt: 1, heat: 0.55, lids: 0.05 })
+        body.look(position.x, position.y, position.z, dt, 5, 0.9)
+        break
+      }
+      case 'dive': {
+        this.#left -= dt
+        const left = this.#left
+        if (left <= 0) {
+          this.#wash()
+          this.#part()
+          break
+        }
+        const lean = this.#side * lerp(0.8, 5, ease(0, 1.8, left))
+        const tx = position.x + velocity.x * left - this.#uz * lean
+        const tz = position.z + velocity.z * left + this.#ux * lean
+        const ty = position.y + this.#high + Math.max(0, velocity.y) * left
+        this.#probe -= dt
+        if (this.#probe < 0) {
+          this.#probe = 0.2
+          if (Math.hypot(tx - HEART.x, tz - HEART.z) < 92 || !this.#clear(tx, ty, tz, this.#ux * this.#rush, 0.4, this.#uz * this.#rush, left, 4.6, 1, 2.6)) {
+            this.#part()
+            break
+          }
+        }
+        flyer.swoop(tx, ty, tz, this.#ux * this.#rush, 0.4, this.#uz * this.#rush, left, dt, 60)
+        const wide = ease(1.15, 0.4, left)
+        Object.assign(wish, { stand: 0, power: lerp(0.05, 0.3, wide), tuck: lerp(ease(0, 0.7, clock) * 0.85, 0, wide), flare: wide * 0.2, hunt: 1, heat: 0.55 + wide * 0.45, lids: 0.05 })
+        body.look(position.x, position.y + 0.8, position.z, dt, 7, 0.9)
         break
       }
       case 'pass': {
@@ -916,7 +997,7 @@ export class Breu implements Prey {
         Object.assign(wish, { power: 1.05, hunt: ease(4, 1, clock), heat: 0.3 })
         body.ahead(dt)
         if (clock > 4.2 || (clock > 2.4 && gap > 130)) {
-          if (this.roost && gap > 380) this.#leave()
+          if (this.#throne && gap > 380) this.#leave()
           else this.#enter('fade')
         }
         break
@@ -1056,11 +1137,23 @@ export class Breu implements Prey {
     }
   }
 
-  #doze() {
-    const roost = this.roost!
+  #called(throne: Roost, off: number, dark: number) {
+    if (off < 240 && !this.#realm.hidden(throne.x, throne.y + 2, throne.z, 9)) return false
+    if (dark < 0.5) return true
+    const { position, velocity } = this.#realm.ctx.car
+    return (velocity.x * (throne.x - position.x) + velocity.z * (throne.z - position.z)) / Math.max(off, 1) > -4
+  }
+
+  #doze(throne: Roost) {
     const { flyer } = this.body
+    throne.update?.()
     this.#home = true
-    flyer.place(roost.x, roost.y + LOW, roost.z, roost.yaw)
+    this.#seen = 0
+    this.#nx = throne.x
+    this.#ny = throne.y
+    this.#nz = throne.z
+    flyer.trusted = false
+    flyer.place(throne.x, throne.y + LOW, throne.z, throne.yaw)
     flyer.speed = 0
     flyer.velocity.fill(0)
     this.body.settle(1)
@@ -1070,10 +1163,59 @@ export class Breu implements Prey {
     this.body.fade = 1
   }
 
-  #leap() {
-    this.#out = this.flyer.yaw
+  #sway() {
+    const throne = this.#throne!
+    throne.update?.()
+    this.body.carry(throne.x - this.#nx, throne.y - this.#ny, throne.z - this.#nz)
+    this.#nx = throne.x
+    this.#ny = throne.y
+    this.#nz = throne.z
+  }
+
+  #drop() {
+    const { position } = this.#realm.ctx.car
+    const lean = clamp(wrapAngle(Math.atan2(this.x - position.x, this.z - position.z) - EAST), -1.3, 0.87)
+    this.#out = wrapAngle(EAST + lean)
+    this.#low = lean > -0.85 ? 30 : 14
     this.flyer.release()
     this.#enter('leap')
+  }
+
+  #dive() {
+    const { field, ctx } = this.#realm
+    const { position } = ctx.car
+    const { spot } = this.flyer
+    const soon = this.#soon
+    let least = 30
+    soon.look()
+    for (let t = 2.6; t <= 6.2; t += 0.4) {
+      soon.at(t)
+      const { x, z } = soon
+      const dx = x - spot[0]
+      const dz = z - spot[2]
+      const flat = Math.hypot(dx, dz)
+      const fall = spot[1] - position.y
+      const cost = Math.abs(Math.hypot(flat, fall) / t - 34) + Math.max(0, fall / flat - 0.6) * 20
+      if (cost > least || flat < 20 * t || fall > flat * 1.15 || Math.hypot(x - HEART.x, z - HEART.z) < 100) continue
+      const ux = dx / flat
+      const uz = dz / flat
+      let high = 8.6
+      for (let d = -16; d <= 32; d += 8) high = Math.max(high, field.lowest(x + ux * d, z + uz * d, 5.4, 3) - position.y - Math.max(0, Math.abs(d) - 12) * 0.25)
+      const rush = clamp((flat / t) * 1.1, 26, 40)
+      if (high > 15 || !this.#clear(x, position.y + high, z, ux * rush, 0.4, uz * rush, t, 6, 1, 4)) continue
+      least = cost
+      this.#ux = ux
+      this.#uz = uz
+      this.#high = high
+      this.#rush = rush
+      this.#left = this.#span = t
+    }
+    if (least >= 30) return false
+    this.#side = this.body.random() < 0.5 ? -1 : 1
+    this.#probe = 0.2
+    this.#enter('dive')
+    this.#realm.tell('breu', 'dive', spot[0], spot[1], spot[2])
+    return true
   }
 
   show() {

@@ -210,6 +210,26 @@ export class BreuBody {
     this.#z = spot[2]
   }
 
+  carry(x: number, y: number, z: number) {
+    const { spot } = this.flyer
+    spot[0] += x
+    spot[1] += y
+    spot[2] += z
+    this.#x += x
+    this.#z += z
+    for (const foot of this.feet) {
+      foot.x += x
+      foot.y += y
+      foot.z += z
+      foot.ax += x
+      foot.ay += y
+      foot.az += z
+      foot.bx += x
+      foot.by += y
+      foot.bz += z
+    }
+  }
+
   walk(dt: number, floor: (x: number, z: number) => number, hurry = 1) {
     const { feet, flyer } = this
     const { spot, yaw } = flyer

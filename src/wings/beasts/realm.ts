@@ -2,6 +2,7 @@ import type { Ctx } from '../../core/context.ts'
 import type { Fleet } from '../../hunt/pact.ts'
 import type { Stage } from '../draw/stage.ts'
 import { damp, ease } from '../math.ts'
+import { Crown } from './crown.ts'
 import type { Field } from './field.ts'
 import type { Rover } from './flyer.ts'
 import { Lanes } from './lanes.ts'
@@ -51,6 +52,7 @@ export class Realm {
   aboard = false
   #raging = false
   #train: Traffic | null = null
+  #crown: Crown | null = null
   #off: () => void
 
   constructor(ctx: Ctx, stage: Stage, mist: Mist, field: Field, roads: Record<string, { points: number[][]; width: number }>) {
@@ -79,6 +81,13 @@ export class Realm {
     const movers = packs?.get('natal')?.movers
     if (movers) this.#train = new Traffic(movers, ({ name }) => name === 'trem')
     return this.#train
+  }
+
+  get crown() {
+    if (this.#crown) return this.#crown
+    const giant = (this.joined as any)?.sanctuary?.giant
+    if (giant?.root && giant.blades) this.#crown = new Crown(giant)
+    return this.#crown
   }
 
   get dark() {
