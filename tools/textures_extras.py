@@ -30,7 +30,7 @@ def patches():
     soft = fbm(size, 4, 6, 301, 0.52)
     ridged = fbm(size, 4, 6, 341, 0.5, ridged=True)
     planes = [np.clip(0.5 + soft / soft.std() * 0.185, 0, 1), normalized(worley(size, 6, 4, 321)), 0.25 + 0.75 * normalized(ridged)]
-    store(os.path.join(TARGET, 'patches.webp'), [[plane[::-1]] for plane in planes], 92)
+    store(os.path.join(TARGET, 'patches.webp'), [[plane[::-1]] for plane in planes], 80)
 
 
 def even(field, reach):

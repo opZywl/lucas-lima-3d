@@ -508,7 +508,7 @@ def picture(name, r, g, b, size=SIZE):
 
 
 def soil(name, *planes):
-    store(os.path.join(DATA, name), [[cv2.resize(plane.clip(0, 1).astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_AREA)] for plane in planes], 92)
+    store(os.path.join(DATA, name), [[cv2.resize(plane.clip(0, 1).astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_AREA)] for plane in planes], 80)
 
 
 soil('soil_a.webp', layers[0], layers[1], layers[2])
