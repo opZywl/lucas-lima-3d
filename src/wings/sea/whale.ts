@@ -21,6 +21,11 @@ const LONG = 3.25
 const HALF = 7
 const SPOUT = [0, 0.72, -0.92]
 const FLUKE = [0, 0.08, 2]
+const SHY = 36
+const CLOSE = 18
+const UNDER = 7
+const LEAP = 48
+const LANDED = 4.2
 
 const rad = Math.PI / 180
 const angles = (keys: number[]) => keys.map((v, i) => (i % 2 ? v * rad : v))
@@ -98,6 +103,7 @@ export class Whale {
   #met = false
   #drip = 0
   #marks = 0
+  #deep = 0
 
   constructor(ctx: Ctx, body: Swimmer, home: number[], splash: Splash, level: Level) {
     this.#ctx = ctx
@@ -116,12 +122,19 @@ export class Whale {
     if (act !== 'breach') return
     const { body } = this
     const [x, z] = this.#home
-    const { camera } = this.#ctx
+    const { camera, car } = this.#ctx
     this.#way = this.#random() < 0.5 ? 1 : -1
     const toward = Math.atan2(camera.position.x - x, camera.position.z - z)
     body.x = x + (this.#random() - 0.5) * 24 - this.#way * Math.cos(toward) * 10
     body.z = z - 8 + this.#random() * 10 + this.#way * Math.sin(toward) * 10
     body.yaw = toward - (Math.PI / 2) * this.#way + 0.3 * this.#way
+    const dx = body.x - car.position.x
+    const dz = body.z - car.position.z
+    const gap = Math.hypot(dx, dz)
+    if (gap >= LEAP) return
+    const [ux, uz] = gap > 1 ? [dx / gap, dz / gap] : [-Math.sin(toward), -Math.cos(toward)]
+    body.x = car.position.x + ux * LEAP
+    body.z = car.position.z + uz * LEAP
   }
 
   #place() {
@@ -175,7 +188,11 @@ export class Whale {
     body.z -= Math.cos(body.yaw) * this.#pace * dt
     const level = this.#level(body.x, body.z)
     this.#base += (level - this.#base) * damp(this.act === 'breach' ? 0.5 : 1.2, dt)
-    body.y = this.#base + curve(act.y, t)
+    const { position } = this.#ctx.car
+    const leaping = this.act === 'breach' && t < LANDED
+    const shy = leaping ? 0 : clamp((SHY - Math.hypot(position.x - body.x, position.z - body.z)) / (SHY - CLOSE), 0, 1)
+    this.#deep += (shy * UNDER - this.#deep) * damp(leaping ? 3 : 1.4, dt)
+    body.y = this.#base + curve(act.y, t) - this.#deep
     body.pitch = curve(act.pitch, t)
     body.roll = act.roll ? curve(act.roll, t) * this.#way : 0
     body.arch = curve(act.arch, t)
@@ -189,7 +206,7 @@ export class Whale {
     body.flex = 0.05 - joy * 0.3
     body.jaw = joy * 0.42
     body.blink(dt)
-    if (this.#splash.near(body.x, body.z, 420)) this.#wash(level, t, dt)
+    if (this.#deep < 1.6 && this.#splash.near(body.x, body.z, 420)) this.#wash(level, t, dt)
   }
 
   #cue(bit: number, when: number, t: number) {
