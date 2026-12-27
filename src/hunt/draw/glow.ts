@@ -8,7 +8,8 @@ export const HALO = 1
 export const POOL = 2
 
 const ROUND = 18
-const VEIL = 0.72
+const VEIL = 0.96
+const THIN = 1 / 64
 const RINGS = 5
 const FAR = 640
 const FADE = 130
@@ -96,13 +97,17 @@ export class Glow {
         isHalo.select(along.oneMinus().pow(2.4).mul(0.85), (smoothstep(1, 0.15, along) as any).pow(1.6).mul(0.42))
       )
       const flicker = sin((uTime as any).mul(9.4).add(attribute('glowAt', 'vec4').x as any)).mul(0.05).add(0.97)
-      return vec4(dye.xyz.mul(body).mul(flicker).mul(max(uNight as any, uLamp as any).mul(0.86).add(0.14)), 1)
+      return vec4(dye.xyz.mul(body).mul(flicker).mul(max(uNight as any, uLamp as any).mul(0.86).add(0.14)).div(THIN), THIN)
     })() as any
     this.mesh = new Mesh(geometry, material)
     this.mesh.name = 'hunters glow'
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
     this.mesh.renderOrder = 5
+  }
+
+  get eye() {
+    return this.#eye
   }
 
   begin(eye: { readonly x: number; readonly y: number; readonly z: number } = this.#eye, sight: Watcher | null = null) {

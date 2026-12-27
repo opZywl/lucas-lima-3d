@@ -2,9 +2,9 @@ import { tone, type Mood } from '../../sky/moods.ts'
 import { ease, settle } from '../maths.ts'
 
 export const PITCH: Partial<Mood> = {
-  sun: tone('#c6b8f2', 1.3),
-  shadeLow: tone('#2a2468', 0.56),
-  shadeHigh: tone('#6f68b8', 0.56),
+  sun: tone('#cbbcf4', 1.45),
+  shadeLow: tone('#322a74', 0.62),
+  shadeHigh: tone('#7a72c0', 0.62),
   crease: tone('#4a2f92'),
   rim: tone('#ffb08a', 0.34),
   zenith: tone('#0f0e2a'),
@@ -30,7 +30,7 @@ export const PITCH: Partial<Mood> = {
 
 const SHORE = 398
 const OPEN = 46
-const RATE = 0.85
+const RATE = 0.55
 
 interface Canopy {
   readonly spells: { mood: Partial<Mood>; weight: number }[]
