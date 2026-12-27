@@ -15,6 +15,7 @@ export function map(shell: Shell): View {
   const { locale, chart, spot } = shell
   const { t } = locale
   const world = chart!.world
+  const whole = world.size / world.land
   let moved = false
   const place = (x: number, z: number) => `left:${((x / world.size + 0.5) * 100).toFixed(2)}%;top:${((z / world.size + 0.5) * 100).toFixed(2)}%`
 
@@ -35,14 +36,14 @@ export function map(shell: Shell): View {
   sheet.append(...placeMarks(shell, place, (id) => !moved && list.reveal(id)))
   for (const exit of chart!.exits) {
     const flag = drawing(pennant(exit.color, 19), '')
-    flag.style.cssText = `position:absolute;left:-3px;top:${exit.z / world.size < -0.46 ? -6 : -18}px;line-height:0`
+    flag.style.cssText = `position:absolute;left:-3px;top:${exit.z / world.land < -0.46 ? -6 : -18}px;line-height:0`
     sheet.append(h('button', { type: 'button', class: 'map-point', style: place(exit.x, exit.z), tabindex: '-1', 'aria-hidden': 'true' }, flag, h('span', { class: 'tip', style: 'bottom:22px' }, h('b', { text: t(exit.label) }))))
   }
   for (const id of BIOMES) sheet.append(h('span', { class: 'map-name', 'aria-hidden': 'true', style: place(world.biomes[id].x, world.biomes[id].z), text: `${t(biomes[id].name)}.` }))
   sheet.append(h('i', { class: 'map-car', 'aria-hidden': 'true', style: `${place(spot.x, spot.z)};--turn:${(-spot.yaw).toFixed(3)}rad` }))
 
   const frame = h('div', { class: 'map-frame', role: 'img', 'aria-label': t(sections.map) }, sheet)
-  let zoom = 1
+  let zoom = Math.max(Math.abs(spot.x), Math.abs(spot.z)) * 2 < world.land ? whole : 1
   let x = 0
   let y = 0
   const pointers = new Map<number, { x: number; y: number }>()
@@ -55,10 +56,10 @@ export function map(shell: Shell): View {
     y = clamp(y, -spareY, spareY)
     sheet.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${zoom.toFixed(3)})`
     sheet.style.setProperty('--shrink', (1 / zoom).toFixed(3))
-    frame.dataset.zoomed = String(zoom > 1.6)
+    frame.dataset.zoomed = String(zoom > whole * 1.6)
   }
   const zoomAt = (factor: number, clientX: number, clientY: number) => {
-    const next = clamp(zoom * factor, 1, MAX_ZOOM)
+    const next = clamp(zoom * factor, 1, whole * MAX_ZOOM)
     const box = frame.getBoundingClientRect()
     const px = clientX - box.left - box.width / 2
     const py = clientY - box.top - box.height / 2
@@ -73,7 +74,7 @@ export function map(shell: Shell): View {
   }
   const find = () => {
     const side = sheet.offsetWidth
-    zoom = Math.max(zoom, 2.6)
+    zoom = Math.max(zoom, whole * 2.6)
     x = -(spot.x / world.size) * side * zoom
     y = -(spot.z / world.size) * side * zoom
     apply()

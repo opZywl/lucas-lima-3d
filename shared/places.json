@@ -836,5 +836,24 @@
    "en": "on the road to the highlands",
    "pt": "na estrada para a serra"
   }
+ },
+ {
+  "id": "sanctuary",
+  "biome": "serra",
+  "x": -606,
+  "z": -40,
+  "r": 40,
+  "name": {
+   "en": "THE SANCTUARY.",
+   "pt": "O SANTUÁRIO."
+  },
+  "line": {
+   "en": "it is only a mouth if you look at it",
+   "pt": "só é uma boca se você reparar"
+  },
+  "hint": {
+   "en": "in the fog, out at sea to the west",
+   "pt": "na neblina, mar adentro a oeste"
+  }
  }
 ]
