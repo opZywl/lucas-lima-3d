@@ -4,6 +4,7 @@ import type { StaticSpec } from './shapes.ts'
 
 export interface SolidPack {
   stamp: number
+  cut?: number[]
   rows: number[][]
 }
 
@@ -38,13 +39,15 @@ const mix = (seed: number, value: unknown): number => {
 
 export const stampOf = ({ instances, colliders, movers, loose, points, light }: BiomeData) => mix(7, [instances, colliders, movers, loose, points, light])
 
-export const solidsFor = (regions: BiomeData[], packs: Record<string, SolidPack>): StaticSpec[] =>
-  regions.flatMap((data) => {
-    const pack = packs[data.id]
-    if (!pack) return []
-    if (pack.stamp === stampOf(data)) return pack.rows.map(unpackSolid)
-    console.warn(`solids of ${data.id} are older than the region: node --experimental-strip-types dev/fisica.solids.mjs ${data.id} --write`)
-    return []
-  })
+const packOf = (data: BiomeData, packs: Record<string, SolidPack>) => {
+  const pack = packs[data.id]
+  if (!pack || pack.stamp === stampOf(data)) return pack
+  console.warn(`solids of ${data.id} are older than the region: node --experimental-strip-types dev/fisica.solids.mjs ${data.id} --write`)
+}
 
-export const loadSolids = async (regions: BiomeData[]) => solidsFor(regions, ((await import('./solids.json')) as unknown as { default: Record<string, SolidPack> }).default)
+export const bodiesOf = (data: BiomeData, packs: Record<string, SolidPack>): StaticSpec[] => {
+  const { cut = [], rows = [] } = packOf(data, packs) ?? {}
+  return [...data.colliders.filter((_, i) => !cut.includes(i)), ...rows.map(unpackSolid)]
+}
+
+export const loadSolids = async () => ((await import('./solids.json')) as unknown as { default: Record<string, SolidPack> }).default

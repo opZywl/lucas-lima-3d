@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Quaternion, Vector3 } from 'three'
-import { createIsland } from '../dev/fisica.island.ts'
+import { createIsland, layout } from '../dev/fisica.island.ts'
 import { createRig } from '../dev/fisica.rig.ts'
 import { runways } from '../src/physics/runway.ts'
 import { rotationOf } from '../src/physics/shapes.ts'
-import { solidsFor, stampOf, unpackSolid } from '../src/physics/solids.ts'
+import { bodiesOf, stampOf, unpackSolid } from '../src/physics/solids.ts'
 
 const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url))
 const REGIONS = ['lucas', 'praia', 'natal', 'serra', 'caminhos', 'costa']
@@ -44,29 +44,65 @@ test('every solid is a real body with some thickness, inside the island or among
   assert.equal(physics.world.colliders.len() - before, solids.length, 'one collider each')
 })
 
-test('a region that changed after its solids were made goes without them, never with invisible walls', (t) => {
+test('a region that changed after its solids were made keeps its own bodies and nothing else', (t) => {
   const quiet = t.mock.method(console, 'warn', () => {})
-  const [pack] = packs
-  const region = structuredClone(pack)
-  const one = { [region.id]: { stamp: stampOf(region), rows: made[region.id].rows } }
-  assert.equal(solidsFor([region], one).length, one[region.id].rows.length, 'the same region keeps all of them')
+  const region = structuredClone(packs[0])
+  const { rows, cut } = made[region.id]
+  const own = region.colliders.length
+  const one = { [region.id]: { stamp: stampOf(region), cut, rows } }
+  assert.equal(bodiesOf(region, one).length, own - cut.length + rows.length, 'the same region trades the loose ones for the fitted ones')
   assert.equal(quiet.mock.callCount(), 0)
-  assert.equal(solidsFor([{ ...region, id: 'elsewhere' }], one).length, 0, 'an unknown region has none')
+  assert.equal(bodiesOf({ ...region, id: 'elsewhere' }, one).length, own, 'an unknown region has only its own')
   region.colliders.find(({ at }) => at).at[0] += 0.5
-  assert.equal(solidsFor([region], one).length, 0, 'half a metre is enough')
+  assert.equal(bodiesOf(region, one).length, own, 'half a metre is enough')
   assert.equal(quiet.mock.callCount(), 1, 'and it is told')
   const old = REGIONS.filter((id, i) => made[id]?.stamp !== stampOf(packs[i]))
   if (old.length) t.diagnostic(`solids to make again: node --experimental-strip-types dev/fisica.solids.mjs ${old.join(',')} --write`)
 })
 
-test('no solid stands in the lane of a ramp', (t) => {
-  t.mock.method(console, 'warn', () => {})
+test('every solid cut from a region is one it has', () => {
+  for (const [i, id] of REGIONS.entries()) {
+    const { cut } = made[id]
+    assert.equal(new Set(cut).size, cut.length, id)
+    for (const index of cut) assert.ok(packs[i].colliders[index], `${id} ${index}`)
+  }
+})
+
+test('nothing stands across a road, seen or unseen', async () => {
+  const { physics, ground } = await createIsland()
+  const { world, R } = physics
+  world.colliders.forEach((collider) => collider.setEnabled(true))
+  world.step()
+  const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  const bumps = []
+  for (const [name, { points, width }] of Object.entries(layout.roads))
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay, az] = points[i - 1]
+      const [bx, by, bz] = points[i]
+      const long = Math.hypot(bx - ax, bz - az)
+      const half = Math.max(0, width / 2 - 1.6)
+      for (let s = 0; s < long; s += 0.4)
+        for (let side = -half; side <= half + 0.01; side += Math.max(0.5, half / 4)) {
+          const t = s / long
+          const x = ax + (bx - ax) * t - ((bz - az) / long) * side
+          const z = az + (bz - az) * t + ((bx - ax) / long) * side
+          const y = ay + (by - ay) * t
+          ray.origin = { x, y: y + 3.4, z }
+          const hit = world.castRay(ray, 6, true, undefined, ((0x0100 << 16) | 0x0203) >>> 0)
+          if (hit && y + 3.4 - hit.timeOfImpact - Math.max(y, ground.height(x, z)) > 0.3) bumps.push(`${name} ${x.toFixed(1)},${z.toFixed(1)}`)
+        }
+    }
+  assert.deepEqual(bumps, [])
+})
+
+test('no new solid stands in the lane of a ramp', () => {
+  const was = REGIONS.flatMap((id, i) => made[id].cut.map((index) => packs[i].colliders[index])).map(({ at, half, radius }) => ({ x: at[0], z: at[2], reach: radius ?? Math.hypot(half[0], half[2]) }))
   const ramps = packs.flatMap(({ points }) => points.filter(({ name }) => name === 'ramp'))
   const lane = runways(ramps)
-  const inside = solidsFor(packs, made).flatMap((spec, i) => {
+  const inside = solids.flatMap((spec, i) => {
     const corners = cornersOf(spec)
     const middle = corners.reduce((sum, corner) => sum.add(corner), new Vector3()).divideScalar(corners.length)
-    return lane(middle.x, middle.z) ? [i] : []
+    return lane(middle.x, middle.z) && !was.some(({ x, z, reach }) => Math.hypot(x - middle.x, z - middle.z) < reach + 0.3) ? [i] : []
   })
   assert.deepEqual(inside, [], 'solids in ramp lanes')
 })
