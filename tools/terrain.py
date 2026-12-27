@@ -6,7 +6,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
-import map_ink
 import numpy as np
 from planes import store
 from scipy import ndimage as ndi
@@ -546,8 +545,6 @@ sea = np.array([34, 96, 122], np.float32) * (1 - deep) + np.array([92, 190, 190]
 picture_map = np.where((water > -500)[..., None], picture_map * 0.25 + sea * 0.75, picture_map)
 picture_map = np.where(road_mask[..., None] > 0.5, [58, 58, 60], picture_map)
 picture_map = picture_map.clip(0, 255).astype(np.uint8)[..., ::-1]
-cv2.imwrite(os.path.join(DATA, 'map.webp'), cv2.resize(picture_map, (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 86])
-map_ink.ink()
 big = cv2.resize(picture_map, (1600, 1600), interpolation=cv2.INTER_CUBIC)
 k = 1600 / SIZE
 for v in range(-500, 501, 50):
