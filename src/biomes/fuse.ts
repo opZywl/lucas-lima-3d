@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import type { Rest } from '../core/rest'
-import type { Bolt } from './grind.ts'
+import type { Bolt, Cut } from './grind.ts'
 import { mill, wake } from './mill.ts'
 import { FULL, RULE, notch, onRule } from './ruler.ts'
 import { WORTH } from './slice.ts'
@@ -13,6 +13,7 @@ export interface Chunk {
   span: number
   baked: boolean
   wide?: boolean
+  crisp?: boolean
 }
 
 export interface Shape {
@@ -23,6 +24,7 @@ export interface Shape {
   radius: number
   foot: number
   tail: boolean
+  far?: Cut['far']
 }
 
 export interface Fused {
@@ -106,6 +108,7 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
     const radius = arm.length()
     const foot = fine || bare ? 0 : center.y - whole.min.y
     const start = corner
+    const first = vertex
     for (const { geometry, matrix, row, span, baked } of mold) {
       const { position, normal, uv, color } = geometry.attributes as Record<string, THREE.BufferAttribute>
       const { count } = position
@@ -181,7 +184,7 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
     const matrix = fine ? new THREE.Matrix4() : new THREE.Matrix4().makeTranslation(center.x, center.y, center.z).scale(size.setScalar(half))
     if (!fine && mold[0]?.wide && corner - start > WORTH * 3) {
       const [middle, low, high] = [center, whole.min, whole.max].map(({ x, y, z }) => ({ x, y, z }))
-      pieces.push({ bolt: bolts.push({ start, end: corner, unit: half / FULL, middle, low, high }) - 1, matrix, foot })
+      pieces.push({ bolt: bolts.push({ start, end: corner, first, last: vertex, unit: half / FULL, middle, low, high, crisp: !!mold[0].crisp }) - 1, matrix, foot })
     } else pieces.push({ start, count: corner - start, matrix, center, radius, foot, tail: false })
   }
   const own = { positions, normals, marks, paints, codes, index }

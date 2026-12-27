@@ -27,6 +27,7 @@ import { Swift } from './swift'
 import { uCar, uCarVelocity, uDelta, uEye, uFocus, uTime } from './uniforms'
 import layoutData from '@shared/layout.json'
 
+const HAZE = { low: 110, medium: 170, high: 240, ultra: 420 }
 const RINGS: Record<Tier, { reach: number[]; every: number[] }> = {
   low: { reach: [46], every: [1] },
   medium: { reach: [28, 130], every: [1, 3] },
@@ -108,6 +109,7 @@ export class Engine {
     scene.matrixWorldAutoUpdate = false
     Batch.joined = webgpu
     Batch.thrift = quality.tier === 'low' ? 0.6 : 1
+    Batch.haze = HAZE[quality.tier]
     scene.onBeforeRender = (_renderer, _scene, lens) => {
       Batch.camera = lens
     }

@@ -38,6 +38,7 @@ const BAY = [40, 440]
 const NOON = { lucas: 0, natal: 0, praia: 1, serra: 0 }
 
 Object.defineProperty(Batch, 'thrift', { get: () => THRIFT, set: () => {} })
+Object.defineProperty(Batch, 'haze', { get: () => Infinity, set: () => {} })
 Balloon.prototype.pop = () => {}
 
 const maker = WorldMaps as any

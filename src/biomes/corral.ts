@@ -39,7 +39,7 @@ export class Corral {
       const { keys } = this.#open(coat)
       if (keys.has(key)) continue
       const mold = fresh.get(coat) ?? []
-      mold.push({ geometry, matrix, row: materials.row(name, this.#place), span: materials.span(name), baked, wide })
+      mold.push({ geometry, matrix, row: materials.row(name, this.#place), span: materials.span(name), baked, wide, crisp: !!coat })
       fresh.set(coat, mold)
     }
     for (const [coat, mold] of fresh) {

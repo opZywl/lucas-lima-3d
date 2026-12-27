@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { BufferAttribute, BufferGeometry, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Frustum, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
+import { Batch } from '../src/biomes/batch.ts'
+import { GRAIN } from '../src/biomes/coarse.ts'
 import { fuse } from '../src/biomes/fuse.ts'
 import { FULL } from '../src/biomes/ruler.ts'
 import { SIDE } from '../src/biomes/slice.ts'
@@ -49,6 +51,88 @@ test('every square knows how far its own triangles go', async () => {
     let most = 0
     for (let i = start; i < start + count; i++) most = Math.max(most, new Vector3().fromArray(array, geometry.index.array[i] * 4).divideScalar(FULL).applyMatrix4(matrix).distanceTo(center))
     assert.ok(Math.abs(most - radius) < 1e-3, `${most} for ${radius}`)
+  }
+})
+
+const HAZE = 30
+const hall = () => slab(new BoxGeometry(60, 4, 24, 300, 20, 120), true)
+const spotsOf = ({ geometry, shapes }) => (at) => new Vector3().fromArray(geometry.attributes.position.array, at * 4).divideScalar(FULL).applyMatrix4(shapes[0].matrix)
+
+test('from far away a wide piece is light, closed and in the same place', async () => {
+  const pole = slab(new CylinderGeometry(0.12, 0.12, 6, 10).translate(20.25, 9, 5.25), true)
+  const { geometry, shapes } = await fuse([[hall(), pole]], false)
+  const { array } = geometry.index
+  const spot = spotsOf({ geometry, shapes })
+  const near = shapes.reduce((sum, { count }) => sum + count, 0)
+  const far = shapes.reduce((sum, { far }) => sum + far.count, 0)
+  assert.ok(far < near * 0.35, `${far} of ${near}`)
+  let next = near
+  const known = new Set(Array.from({ length: near }, (_, i) => spot(array[i]).toArray().map((v) => v.toFixed(3)).join()))
+  const edges = new Map()
+  const low = new Vector3(Infinity, Infinity, Infinity)
+  const high = low.clone().negate()
+  let sides = 0
+  for (const { far: { start, count } } of shapes) {
+    assert.equal(start, next)
+    next += count
+    for (let i = start; i < start + count; i += 3) {
+      const points = [0, 1, 2].map((k) => spot(array[i + k]))
+      const names = points.map((point) => point.toArray().map((v) => v.toFixed(3)).join())
+      for (const name of names) assert.ok(known.has(name), 'a point that the full piece does not have')
+      if (Math.hypot(points[0].x - 20.25, points[0].z - 5.25) < 0.2 && points[0].y > 5.9) {
+        sides++
+        continue
+      }
+      for (const point of points) low.min(point), high.max(point)
+      names.forEach((name, k) => {
+        const edge = [name, names[(k + 1) % 3]].sort().join(' ')
+        edges.set(edge, (edges.get(edge) ?? 0) + 1)
+      })
+    }
+  }
+  assert.equal(next, array.length)
+  assert.equal(sides, 20)
+  assert.ok([...edges.values()].every((times) => times === 2), 'a hole in the light version')
+  assert.ok(low.distanceTo(new Vector3(-30, -2, -12)) < GRAIN && high.distanceTo(new Vector3(30, 2, 12)) < GRAIN, `${low.toArray()} to ${high.toArray()}`)
+})
+
+test('near squares are drawn whole and the far ones light', async () => {
+  const fused = await fuse([[hall()]], false)
+  const batch = new Batch('hall', fused, fused.shapes.map((_, shape) => ({ shape, matrix: new Matrix4() })), null)
+  const camera = new PerspectiveCamera(60, 1, 0.1, 2000)
+  camera.position.set(-50, 12, 0)
+  camera.lookAt(0, 0, 0)
+  camera.updateMatrixWorld()
+  Batch.camera = camera
+  Batch.eye.copy(camera.position)
+  const drawn = (haze, joined) => {
+    Batch.haze = haze
+    Batch.joined = joined
+    batch.show(0, 1, false)
+    batch.show(0, 1, true)
+    batch.intersectsFrustum(new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)))
+    batch.onBeforeRender(null, null, camera)
+    const many = joined ? batch._mergedDrawCount : batch._multiDrawCount
+    return Array.from({ length: many }, (_, i) => [batch._multiDrawStarts[i] / 4, batch._multiDrawCounts[i]])
+  }
+  const covers = (runs, { start, count }) => runs.some(([from, size]) => from <= start && start + count <= from + size)
+  try {
+    for (const joined of [true, false]) {
+      const whole = drawn(Infinity, joined)
+      assert.deepEqual(whole, [[0, fused.shapes.reduce((sum, { count }) => sum + count, 0)]])
+      const mixed = drawn(HAZE, joined)
+      let light = 0
+      for (const shape of fused.shapes) {
+        const away = shape.center.distanceTo(camera.position) - shape.radius
+        light += away > HAZE ? 1 : 0
+        assert.equal(covers(mixed, shape.far), away > HAZE)
+        assert.equal(covers(mixed, shape), away <= HAZE)
+      }
+      assert.ok(light > 0 && light < fused.shapes.length)
+      assert.equal(mixed.reduce((sum, [, count]) => sum + count, 0), fused.shapes.reduce((sum, shape) => sum + (shape.center.distanceTo(camera.position) - shape.radius > HAZE ? shape.far.count : shape.count), 0))
+    }
+  } finally {
+    Object.assign(Batch, { haze: Infinity, joined: true, camera: null })
   }
 })
 

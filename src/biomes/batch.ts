@@ -31,6 +31,7 @@ const LEAN = 0.034
 export class Batch extends (THREE.BatchedMesh as any) {
   static readonly eye = new THREE.Vector3()
   static thrift = 1
+  static haze = Infinity
   static camera: THREE.Camera | null = null
   static joined = true
   declare name: string
@@ -238,16 +239,18 @@ export class Batch extends (THREE.BatchedMesh as any) {
     let drawn = 0
     let run = -1
     let last = -1
+    let faint = false
     let changed = false
     for (const seat of this.#order) {
       const at = seat * 4
       const radius = sphere[at + 3]
+      let away = 0
       if (culled) {
         if (this.#hidden[seat] || (shade && this.#flat[seat]) || radius < least) continue
         const x = sphere[at]
         const y = sphere[at + 1]
         const z = sphere[at + 2]
-        const away = Math.sqrt((x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2)
+        away = Math.sqrt((x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2)
         const reach = this.#reach[seat]
         if (reach && away > reach + radius) continue
         const room = -radius - away * lean
@@ -262,18 +265,20 @@ export class Batch extends (THREE.BatchedMesh as any) {
           continue
       }
       const shape = this.#shape[seat]
-      const { start, count, tail } = this.shapes[shape]
-      if (tail && shape === last + 1) {
-        counts[run] += count
+      const { start, count, tail, far } = this.shapes[shape]
+      const dim = !!far && away - radius > Batch.haze
+      if (tail && shape === last + 1 && dim === faint) {
+        counts[run] += dim ? far.count : count
         last = shape
         continue
       }
-      if (!Batch.joined || shape !== last) {
+      if (!Batch.joined || shape !== last || dim !== faint) {
         run++
-        starts[run] = start * 4
-        counts[run] = count
+        starts[run] = (dim ? far.start : start) * 4
+        counts[run] = dim ? far.count : count
         runs[run] = 1
         last = shape
+        faint = dim
       } else runs[run]++
       if (list[drawn] !== seat) {
         list[drawn] = seat
