@@ -1,4 +1,5 @@
-import { Ink, type Pen, type Picture, type Rect } from './ink'
+import { canvasOf, penOf, type Canvas, type Pen } from '../../core/canvas'
+import { Ink, type Picture, type Rect } from './ink'
 import { compose } from './layouts'
 import { isPaint, type Panel, type Style } from './panels'
 
@@ -37,20 +38,8 @@ export interface Painted {
 
 export const isTurned = (aspect: number) => aspect < 0.8
 
-type Sheet = OffscreenCanvas | HTMLCanvasElement
-
 const FACE = 'World Grotesk'
 const KEPT = 8
-
-const sheetOf = (w: number, h: number): Sheet => {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h)
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  return canvas
-}
-
-const penOf = (sheet: Sheet) => sheet.getContext('2d', { willReadFrequently: true }) as Pen
 
 const INKS: Record<Style, [number, number, number]> = { led: [0, 0, 0], black: [17, 15, 16], paper: [20, 14, 10], wood: [244, 233, 210], stain: [36, 25, 18] }
 
@@ -102,9 +91,9 @@ function blurred(source: Float32Array, px: number, reach: number) {
   return out
 }
 
-function chartOf(image: ImageBitmap, { size, roads }: MapSource, dark: boolean): Sheet {
+function chartOf(image: ImageBitmap, { size, roads }: MapSource, dark: boolean): Canvas {
   const px = 1024
-  const sheet = sheetOf(px, px)
+  const sheet = canvasOf(px, px)
   const pen = penOf(sheet)
   pen.drawImage(image, 0, 0, px, px)
   const picture = pen.getImageData(0, 0, px, px)
@@ -177,16 +166,16 @@ function chartOf(image: ImageBitmap, { size, roads }: MapSource, dark: boolean):
 
 export class Painter {
   readonly #setup: Setup
-  readonly #near: Sheet
-  readonly #far: Sheet
+  readonly #near: Canvas
+  readonly #far: Canvas
   readonly #pictures = new Map<string, Promise<ImageBitmap | null>>()
-  readonly #maps = new Map<boolean, Promise<Sheet | null>>()
+  readonly #maps = new Map<boolean, Promise<Canvas | null>>()
   readonly #fonts: Promise<unknown>
 
   constructor(setup: Setup) {
     this.#setup = setup
-    this.#near = sheetOf(...setup.near)
-    this.#far = sheetOf(...setup.far)
+    this.#near = canvasOf(...setup.near)
+    this.#far = canvasOf(...setup.far)
     const holder = (typeof document === 'undefined' ? (globalThis as unknown as { fonts?: FontFaceSet }).fonts : document.fonts) ?? null
     const face = new FontFace(FACE, `url(${setup.font})`, { weight: '300 700' })
     this.#fonts = holder && ![...holder].some((known) => known.family.replace(/"/g, '') === FACE) ? face.load().then((loaded) => holder.add(loaded)).catch(() => null) : Promise.resolve()

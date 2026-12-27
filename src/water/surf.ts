@@ -1,5 +1,6 @@
 import type { Texture } from 'three/webgpu'
 import { ramp } from '../content/random.ts'
+import { canvasOf, penOf } from '../core/canvas.ts'
 import { SURF_LENGTH, SURF_PERIOD, SURF_RISE, SWASH } from './waves.ts'
 
 export interface Pixels {
@@ -13,7 +14,7 @@ export function pixelsOf(texture: Texture): Pixels {
   const image = texture.image as HTMLImageElement & { data?: ArrayLike<number> }
   const { width, height, data } = image
   if (data) return { width, height, data, flipped: texture.flipY }
-  const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+  const pen = penOf(canvasOf(width, height))
   pen.drawImage(image, 0, 0)
   return { width, height, data: pen.getImageData(0, 0, width, height).data, flipped: texture.flipY }
 }

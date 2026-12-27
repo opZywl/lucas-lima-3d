@@ -1,9 +1,9 @@
 import { icon, iconNames, type IconName } from '../../ui/icons'
+import type { Pen } from '../../core/canvas'
 import { balance } from '../texts/words'
 import { mash } from '../random'
 import { isPaint, type Style } from './panels'
 
-export type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type Picture = ImageBitmap | HTMLCanvasElement | OffscreenCanvas
 export type Rect = [number, number, number, number]
 
