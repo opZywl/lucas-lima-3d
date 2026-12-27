@@ -20,6 +20,9 @@ const HEIGHT = 1.35
 const FAT = 1.42
 const TAU = Math.PI * 2
 const ROUND = 2.9
+const CLOSE = 34
+const FAR = 240
+const STRIDE = 3
 
 const tint = (hex: string) => {
   const { r, g, b } = new THREE.Color(hex)
@@ -27,40 +30,83 @@ const tint = (hex: string) => {
 }
 const GOLD = '#ffc21f'
 
+interface Troop {
+  mesh: THREE.InstancedMesh
+  seat: THREE.InstancedBufferAttribute
+  pick: THREE.InstancedBufferAttribute
+}
+
 export class Sparks {
   readonly group = new THREE.Group()
   readonly spots: SparkSpot[]
   readonly taken = new Set<string>()
-  #picks: THREE.InstancedBufferAttribute
+  #seats: Float32Array
+  #picks: Float32Array
+  #near: Troop | null = null
+  #far: Troop | null = null
+  #beams: Troop | null = null
+  #eye = new THREE.Vector3(Infinity, 0, 0)
 
   constructor(ctx: Ctx, spots: SparkSpot[], taken: Iterable<string>) {
     this.spots = spots
     this.group.name = 'sparks'
     const known = new Set(spots.map((spot) => spot.id))
     for (const id of taken) if (known.has(id)) this.taken.add(id)
-    const seats = new Float32Array(spots.length * 4)
-    const picks = new Float32Array(spots.length)
+    const seats = (this.#seats = new Float32Array(spots.length * 4))
+    const picks = (this.#picks = new Float32Array(spots.length))
     spots.forEach((spot, i) => {
       seats.set([spot.x, Math.max(spot.y, ctx.ground.height(spot.x, spot.z) - 0.1) + LIFT, spot.z, (i * 0.618) % 1], i * 4)
       picks[i] = this.taken.has(spot.id) ? LONG_AGO : NEVER
     })
-    const seat = new THREE.InstancedBufferAttribute(seats, 4)
-    this.#picks = new THREE.InstancedBufferAttribute(picks, 1)
-    this.#picks.setUsage(THREE.DynamicDrawUsage)
     if (!spots.length) return
-    this.#add(glyphGeometry(HEIGHT, FAT), this.#glyph(), seat, 'glyphs')
-    this.#add(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), this.#beam(), seat, 'beams')
+    const gold = this.#glyph()
+    this.#near = this.#add(glyphGeometry(HEIGHT, FAT), gold, 'glyphs')
+    this.#far = this.#add(glyphGeometry(HEIGHT, FAT, true), gold, 'glyphs far')
+    this.#beams = this.#add(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), this.#beam(), 'beams')
   }
 
-  #add(geometry: THREE.BufferGeometry, material: THREE.Material, seat: THREE.InstancedBufferAttribute, name: string) {
-    geometry.setAttribute('sparkSeat', seat)
-    geometry.setAttribute('sparkPick', this.#picks)
-    const mesh = new THREE.InstancedMesh(geometry, material, this.spots.length)
+  #add(geometry: THREE.BufferGeometry, material: THREE.Material, name: string): Troop {
+    const count = this.spots.length
+    const seat = new THREE.InstancedBufferAttribute(this.#seats.slice(), 4)
+    const pick = new THREE.InstancedBufferAttribute(this.#picks.slice(), 1)
+    geometry.setAttribute('sparkSeat', seat.setUsage(THREE.DynamicDrawUsage))
+    geometry.setAttribute('sparkPick', pick.setUsage(THREE.DynamicDrawUsage))
+    const mesh = new THREE.InstancedMesh(geometry, material, count)
     const still = new THREE.Matrix4()
-    for (let i = 0; i < this.spots.length; i++) mesh.setMatrixAt(i, still)
+    for (let i = 0; i < count; i++) mesh.setMatrixAt(i, still)
     mesh.name = name
     mesh.frustumCulled = false
     this.group.add(mesh)
+    return { mesh, seat, pick }
+  }
+
+  #enlist(troop: Troop | null, from: number, to: number) {
+    if (!troop) return
+    const { mesh, seat, pick } = troop
+    const { x, y, z } = this.#eye
+    let count = 0
+    for (let i = 0; i < this.spots.length; i++) {
+      const at = i * 4
+      const away = Math.hypot(this.#seats[at] - x, this.#seats[at + 1] - y, this.#seats[at + 2] - z)
+      if (away < from || away >= to) continue
+      for (let k = 0; k < 4; k++) seat.array[count * 4 + k] = this.#seats[at + k]
+      pick.array[count++] = this.#picks[i]
+    }
+    mesh.count = count
+    mesh.visible = count > 0
+    seat.needsUpdate = pick.needsUpdate = true
+  }
+
+  update(eye: THREE.Vector3) {
+    if (this.#eye.distanceToSquared(eye) < STRIDE * STRIDE) return
+    this.#eye.copy(eye)
+    this.#muster()
+  }
+
+  #muster() {
+    this.#enlist(this.#near, 0, CLOSE)
+    this.#enlist(this.#far, CLOSE, FAR + STRIDE)
+    this.#enlist(this.#beams, 0, 90)
   }
 
   #glyph() {
@@ -81,7 +127,7 @@ export class Sparks {
       const leap = abs(sin(time.mul(2.5).add(seat.w.mul(19)))).toVar()
       const flat = pow(max(float(1).sub(leap.div(0.3)), 0), 2).toVar()
       const taken = step(0, age).toVar()
-      const swell = mix(float(1), smoothstep(0, 0.17, age).mul(0.7).add(1).mul(smoothstep(0.17, 0.46, age).oneMinus()), taken)
+      const swell = mix(float(1), smoothstep(0, 0.17, age).mul(0.7).add(1).mul(smoothstep(0.17, 0.46, age).oneMinus()), taken).mul(smoothstep(FAR, FAR * 0.8, length(away)))
       const crouch = smoothstep(0, 0.05, age).mul(smoothstep(0.12, 0.05, age)).mul(0.4).mul(taken)
       const wide = swell.mul(flat.mul(0.12).add(1).add(crouch))
       const tall = swell.mul(flat.mul(-0.2).add(1).sub(crouch))
@@ -152,13 +198,13 @@ export class Sparks {
   take(spot: SparkSpot) {
     this.taken.add(spot.id)
     const index = this.spots.indexOf(spot)
-    ;(this.#picks.array as Float32Array)[index] = now.value
-    this.#picks.needsUpdate = true
+    this.#picks[index] = now.value
+    this.#muster()
   }
 
   forget() {
     this.taken.clear()
-    ;(this.#picks.array as Float32Array).fill(NEVER)
-    this.#picks.needsUpdate = true
+    this.#picks.fill(NEVER)
+    this.#muster()
   }
 }

@@ -178,6 +178,7 @@ export class Game {
       ui.prompt(near < 0 ? null : this.guide.places[near].prompt)
     }
     this.#rings.update(dt)
+    this.sparks.update(ctx.camera.position)
   }
 
   #collect() {
@@ -249,7 +250,7 @@ export class Game {
     if (!balls) return
     const { physics, ctx } = this.#options
     const { position } = ctx.car
-    balls.update()
+    balls.update(ctx.camera.position)
     balls.ids.forEach((id, i) => {
       if (this.#away[i] > 0) {
         this.#away[i] -= dt

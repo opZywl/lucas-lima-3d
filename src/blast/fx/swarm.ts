@@ -89,6 +89,7 @@ export const tumble = (Fn as any)(([point, axis, angle]: [any, any, any]) => {
 
 export class Swarm {
   readonly mesh: THREE.Mesh
+  readonly #geometry: THREE.InstancedBufferGeometry
   #ring: Ring
   #until = -1
 
@@ -98,7 +99,7 @@ export class Swarm {
       ring.data[i * STRIDE + 3] = -1e4
       ring.data[i * STRIDE + 7] = 1
     }
-    const geometry = new THREE.InstancedBufferGeometry()
+    const geometry = (this.#geometry = new THREE.InstancedBufferGeometry())
     geometry.setIndex(base.index)
     for (const key of ['position', 'normal', 'color'] as const) if (base.attributes[key]) geometry.setAttribute(key, base.attributes[key])
     geometry.setAttribute('birth', ring.part(4, 0))
@@ -114,8 +115,12 @@ export class Swarm {
   }
 
   spawn(bit: Bit, time: number) {
-    const { data } = this.#ring
-    const at = this.#ring.next()
+    const ring = this.#ring
+    const { data } = ring
+    const old = time >= this.#until
+    if (old) ring.rewind()
+    const at = ring.next()
+    this.#geometry.instanceCount = Math.max(old ? 0 : this.#geometry.instanceCount, at / STRIDE + 1)
     data[at] = bit.x
     data[at + 1] = bit.y
     data[at + 2] = bit.z

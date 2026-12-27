@@ -29,6 +29,10 @@ export class Ring {
     return slot * this.stride
   }
 
+  rewind() {
+    if (!this.#written) this.#head = 0
+  }
+
   flush() {
     if (!this.#written) return false
     const { stride, count, buffer } = this

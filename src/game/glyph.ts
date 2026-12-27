@@ -19,16 +19,16 @@ function brace(side: 1 | -1) {
   return points.map((p) => new THREE.Vector3((p.x - 12) * side, 12 - p.y, 0))
 }
 
-export function glyphGeometry(height: number, thickness = 1.05) {
+export function glyphGeometry(height: number, thickness = 1.05, light = false) {
   const scale = height / 16
   const parts: THREE.BufferGeometry[] = []
   for (const side of [1, -1] as const) {
     const points = brace(side)
     const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal')
-    parts.push(new THREE.TubeGeometry(curve, 44, thickness, 8, false))
-    for (const end of [points[0], points[points.length - 1]]) parts.push(new THREE.SphereGeometry(thickness, 8, 6).translate(end.x, end.y, end.z))
+    parts.push(new THREE.TubeGeometry(curve, light ? 15 : 44, thickness, light ? 5 : 8, false))
+    if (!light) for (const end of [points[0], points[points.length - 1]]) parts.push(new THREE.SphereGeometry(thickness, 8, 6).translate(end.x, end.y, end.z))
   }
-  parts.push(new THREE.IcosahedronGeometry(1.9, 3).deleteAttribute('uv'))
+  parts.push(new THREE.IcosahedronGeometry(1.9, light ? 1 : 3).deleteAttribute('uv'))
   for (const part of parts) part.deleteAttribute('uv')
   const flat = parts.map((part) => (part.index ? part.toNonIndexed() : part))
   const merged = mergeVertices(mergeGeometries(flat)!, 1e-4)

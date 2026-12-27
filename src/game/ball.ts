@@ -53,6 +53,7 @@ export interface BallSpot {
 }
 
 const HOP = 8.4
+const SEEN = 220
 const DROP = 1.9
 
 export class Balls {
@@ -70,7 +71,7 @@ export class Balls {
     this.ids = physics.addDynamics(
       spots.map((spot, i) => ({ id: `football ${i} ${Math.round(spot.x)} ${Math.round(spot.z)}`, shape: 'ball' as const, radius: spot.radius, mass: 9 * spot.radius ** 2 * 1.6, at: [spot.x, spot.y + spot.radius, spot.z] as [number, number, number], impact: 'ball' as const, restitution: 0.72, friction: 0.7, damping: 0.42 }))
     )
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 12), ballMaterial(), spots.length)
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 6), ballMaterial(), spots.length)
     this.mesh.name = 'footballs'
     this.mesh.castShadow = true
     this.mesh.receiveShadow = true
@@ -80,8 +81,12 @@ export class Balls {
     this.#target = { handles: this.ids, matrices: this.mesh.instanceMatrix.array as Float32Array, scales: spots.map((spot) => spot.radius) }
   }
 
-  update() {
-    if (this.#physics.sync(this.#target)) this.mesh.instanceMatrix.needsUpdate = true
+  update(eye: THREE.Vector3) {
+    const { mesh } = this
+    if (this.#physics.sync(this.#target)) mesh.instanceMatrix.needsUpdate = true
+    const { array } = mesh.instanceMatrix
+    mesh.visible = false
+    for (let i = 0; i < this.ids.length && !mesh.visible; i++) mesh.visible = Math.hypot(array[i * 16 + 12] - eye.x, array[i * 16 + 14] - eye.z) < SEEN
   }
 
   hop(index: number, strength = 1) {
