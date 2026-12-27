@@ -8,6 +8,7 @@ import { Beat } from '../src/car/beat.ts'
 import { Chassis } from '../src/car/chassis.ts'
 import { HOME, fitTo } from '../src/car/fit.ts'
 import { Rig } from '../src/car/rig.ts'
+import { waveHeight } from '../src/water/waves.ts'
 
 const within = (value, low, high, label) => assert.ok(value >= low && value <= high, `${label} ${value.toFixed(4)} is outside ${low}..${high}`)
 const degrees = (radians) => (radians * 180) / Math.PI
@@ -492,6 +493,25 @@ test('the picture shakes with the blows the car takes, not with those of loose t
     last.copy(camera.quaternion)
   })
   assert.ok(jolt > 0.008, `a wall at 26 m/s is felt, ${jolt.toFixed(4)} radians in one frame`)
+})
+
+test('a crest never covers the camera, even when the player looks from right above the water', async () => {
+  for (const view of ['chase', 'photo']) {
+    const stage = await film({ size: 1600, height: () => -20, water: () => 0 })
+    let now = 0
+    stage.physics.setWaves((x, z) => waveHeight(x, z, now, 1))
+    stage.rig.tide = (x, z) => stage.physics.water.height(x, z)
+    stage.rig.view = view
+    let least = Infinity
+    stage.shoot(40, (_, time) => ({ throttle: time % 20 < 10 ? 1 : 0.2, steer: Math.sin(time * 0.7) * 0.6 }), (spent, dt) => {
+      now += dt
+      stage.rig.look(0.004, 0.02, 0, spent)
+      const { x, y, z } = stage.camera.position
+      if (spent > 1) least = Math.min(least, y - stage.physics.water.height(x, z))
+    })
+    assert.ok(stage.state.afloat, 'afloat')
+    assert.ok(least > 0.2, `${view}: camera ${least.toFixed(2)} m above the water at the worst moment`)
+  }
 })
 
 test('the camera glances up at something in the sky, keeps the car in view and comes back', async () => {

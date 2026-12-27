@@ -62,6 +62,7 @@ export class CameraRig {
   still = false
   stretch = 1
   cabin: Matrix4 | null = null
+  tide: (x: number, z: number) => number
   readonly eye = new Vector3()
   readonly target = new Vector3()
   readonly veils = new Veils()
@@ -124,6 +125,7 @@ export class CameraRig {
   constructor(camera: PerspectiveCamera, ground: Ground) {
     this.#camera = camera
     this.#ground = ground
+    this.tide = (x, z) => ground.water(x, z)
     if (typeof document === 'object') void loadVeils(this.veils, rest)
   }
 
@@ -453,7 +455,7 @@ export class CameraRig {
   }
 
   #floor(x: number, y: number, z: number) {
-    const water = this.#ground.water(x, z)
+    const water = this.tide(x, z)
     return Math.max(this.#ground.height(x, z), water < y + CASCADE ? water : -Infinity)
   }
 
