@@ -46,6 +46,7 @@ export class Lanes {
   readonly count: number
   low: Uint8Array
   high: Uint8Array
+  base: Uint8Array
   #grid = new Map<number, number[]>()
 
   constructor(roads: Record<string, Road>, table?: Uint8Array) {
@@ -60,6 +61,8 @@ export class Lanes {
     this.last = new Int32Array(count)
     this.low = table ? table.slice(0, count * BINS) : new Uint8Array(count * BINS)
     this.high = table ? table.slice(count * BINS, count * BINS * 2) : new Uint8Array(count * BINS).fill(SHUT)
+    this.base = new Uint8Array(count * BINS)
+    if (table) this.base.set(table.subarray(count * BINS * 2, count * BINS * 3))
     let at = 0
     for (const line of lines) {
       const from = at
@@ -124,6 +127,14 @@ export class Lanes {
     out[0] = fits ? low * RISE : Infinity
     out[1] = high === SHUT ? Infinity : high * RISE
     return fits
+  }
+
+  stands(at: number, lat: number, half: number) {
+    const from = clamp(Math.floor(lat - half + BINS / 2), 0, BINS - 1)
+    const to = clamp(Math.floor(lat + half + BINS / 2), 0, BINS - 1)
+    let most = 0
+    for (let k = from; k <= to; k++) most = Math.max(most, this.base[at * BINS + k])
+    return most * RISE
   }
 
   need(at: number, lat: number, half: number) {

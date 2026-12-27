@@ -1,4 +1,4 @@
-export type Blow = 'fire' | 'ram' | 'bomb' | 'wave'
+export type Blow = 'fire' | 'ram' | 'bomb' | 'wave' | 'bolt'
 
 export interface Spot {
   readonly x: number

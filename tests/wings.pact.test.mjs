@@ -11,7 +11,7 @@ const { Route } = await import('../src/wings/sky/route.ts')
 
 const DT = 1 / 60
 const kit = await openWorld()
-const { realm, car, studio, field } = kit
+const { realm, car, studio, field, events } = kit
 const SEA = [[-60, 0, -500], [-150, 0, -520], [-260, 0, -500], [-360, 0, -450]]
 const SOUTH = [[-10, 0, 660], [90, 0, 650], [200, 0, 610], [300, 0, 560]]
 const line = (points) => {
@@ -22,7 +22,7 @@ const line = (points) => {
 const cast = () => {
   const coals = new Coals(realm)
   const trio = new Trio(realm, realm.rovers, coals)
-  const breu = new Breu(realm, coals)
+  const breu = new Breu(realm)
   breu.wait = 1e9
   const pack = new Pack(realm, trio, breu)
   return { coals, trio, breu, pack }
@@ -70,44 +70,156 @@ const sail = (points, speed, all, seconds, each) => {
   return seconds
 }
 
-test('the dark one strikes a ship that sails at six metres a second', () => {
+const attack = ({ place = [-185, -556, -5.2, 3], radius = 9, mast = 13, sinks = 2, seconds = 30, each = null } = {}) => {
   const all = cast()
-  const target = ship(-185, -556, -5.2, 3)
-  let who
-  let closest = Infinity
+  const target = ship(...place, radius, mast)
+  const real = target.hit
+  target.hit = (...args) => {
+    real(...args)
+    if (target.hits.filter(({ power }) => power > 0.5).length >= sinks) target.sound = false
+  }
+  const tales = []
+  const off = events.on('dragon', ({ kin, act }) => kin === 'breu' && tales.push(act))
+  const found = { all, target, tales, closest: Infinity, away: 0, folds: 0, began: false, inside: 0, done: false }
   let look = null
-  sail(line(SEA), 9, { ...all, trio: null }, 22, (t) => {
+  let folded = false
+  sail(line(SEA), 9, { ...all, trio: null }, seconds, (t) => {
     target.x += target.vx * DT
     target.z += target.vz * DT
-    if (t > 0.5 && who === undefined) {
-      who = all.pack.assault(target)
-      look = watch('breu', all.breu.flyer)
+    const { breu } = all
+    if (t > 0.5 && !found.began) {
+      found.began = breu.assault(target)
+      look = watch('breu', breu.flyer, { step: 78 })
     }
-    if (!look || all.breu.act === 'away') return
-    look()
-    closest = Math.min(closest, Math.hypot(all.breu.x - car.position.x, all.breu.y - car.position.y, all.breu.z - car.position.z))
+    if (!look) return
+    if (breu.act === 'away') {
+      found.done = true
+      return
+    }
+    look(breu.folding || folded)
+    if (folded && !breu.folding) {
+      found.folds++
+      const gap = Math.hypot(breu.x - target.x, breu.z - target.z)
+      if (gap < target.radius + 1 && breu.y < 9) found.inside++
+    }
+    folded = breu.folding
+    if (breu.about) found.closest = Math.min(found.closest, Math.hypot(breu.x - car.position.x, breu.y - car.position.y, breu.z - car.position.z))
+    each?.(found, t)
   })
-  assert.equal(who, 'breu')
-  assert.ok(target.hits.length >= 2, `only ${target.hits.length} coals landed`)
-  assert.ok(target.hits.every(({ blow, power, gap }) => blow === 'fire' && power > 0 && gap <= target.radius), JSON.stringify(target.hits))
+  off?.()
+  all.breu.dispose()
+  all.trio.dispose()
+  return found
+}
+
+test('his lightning strikes a ship that sails at six metres a second', () => {
+  const { target, tales, closest, folds, began, inside, done } = attack()
+  assert.equal(began, true)
+  assert.ok(target.hits.length >= 2, `only ${target.hits.length} bolts landed`)
+  assert.ok(target.hits.every(({ blow, power, gap }) => blow === 'bolt' && power > 0 && gap <= target.radius), JSON.stringify(target.hits))
+  assert.ok(tales.includes('strike') && tales.includes('bolt'), tales.join())
+  assert.ok(folds >= 2, `only ${folds} folds`)
+  assert.equal(inside, 0, 'opened inside the ship')
   assert.ok(closest > 5, `came ${closest.toFixed(1)} m near the player`)
+  assert.ok(done, 'the raid never ended')
+})
+
+test('he lands in the nest of a falling mast, roars and jumps off', () => {
+  let high = 0
+  const { tales, done } = attack({ seconds: 40, each: ({ all, target }) => {
+    const { breu } = all
+    if (breu.me.act === 'raid' && breu.body.standing > 0.7 && Math.hypot(breu.x - target.x, breu.z - target.z) < 6) high = Math.max(high, breu.y)
+  } })
+  assert.ok(tales.includes('crow'), tales.join())
+  assert.ok(high > 9 && high < 15, `sat at ${high.toFixed(1)} m`)
+  assert.ok(done, 'never left the ship')
+})
+
+test('a net in the air finds only stars', () => {
+  let thrown = 0
+  const { target, tales } = attack({ sinks: 3, seconds: 34, each: ({ all }) => {
+    const { breu } = all
+    if (!breu.free || breu.me.clock < 4 || thrown > 1 || breu.flyer.spot[1] > 20) return
+    thrown++
+    breu.threatened({ x: 0, y: 0, z: 0 })
+  } })
+  assert.ok(thrown > 0, 'nobody threw')
+  assert.ok(tales.includes('dodge'), tales.join())
+  assert.ok(target.hits.length >= 2, `only ${target.hits.length} bolts landed`)
+})
+
+test('a net that catches him bursts in a shower of sparks', () => {
+  const all = cast()
+  const tales = []
+  const off = events.on('dragon', ({ kin, act }) => kin === 'breu' && tales.push(act))
+  let caught = 0
+  let lowest = 99
+  let free = false
+  const look = watch('breu', all.breu.flyer, { step: 78 })
+  let folded = false
+  sail(line(SEA), 9, { breu: all.breu, pack: all.pack }, 40, (t) => {
+    const { breu } = all
+    if (t > 0.5 && !caught && breu.act === 'away') ['escort', 'skim', 'pass'].some((name) => breu.perform(name))
+    if (breu.act === 'away') return
+    look(breu.folding || folded || breu.act === 'snared')
+    folded = breu.folding
+    if (!caught && breu.free && breu.y < 14) {
+      caught = t
+      breu.netted(3)
+      assert.equal(breu.free, false)
+      assert.ok(breu.bound > 2)
+    }
+    if (caught) lowest = Math.min(lowest, breu.y)
+    if (caught && breu.act === 'rise') free = true
+  })
+  off?.()
+  assert.ok(caught, 'nobody caught him')
+  assert.ok(tales.includes('netted') && tales.includes('loose'), tales.join())
+  assert.ok(lowest < 2, `never came down, ${lowest.toFixed(1)}`)
+  assert.ok(free, 'never flew again')
   all.breu.dispose()
   all.trio.dispose()
 })
 
-test('by day a Brasa strikes the ship instead', () => {
+test('by day both of them raid, and one attack keeps one attacker', () => {
+  const count = { breu: 0, brasa: 0 }
+  for (let k = 0; k < 24; k++) {
+    const all = cast()
+    for (let i = 0; i < k; i++) all.breu.body.random()
+    const target = ship(-20, 560, 5, -1.5)
+    target.id = `fake${k}`
+    let who = null
+    let again = null
+    sail(line(SOUTH), 8, all, 9, (t) => {
+      target.x += target.vx * DT
+      target.z += target.vz * DT
+      if (t > 6 && !who) who = all.pack.assault(target)
+      else if (t > 7 && !again) again = all.pack.assault(target)
+    })
+    if (who) count[who]++
+    if (again) assert.equal(again, who, 'the attacker changed')
+    all.breu.dispose()
+    all.trio.dispose()
+  }
+  console.log('atacantes de dia', JSON.stringify(count))
+  assert.ok(count.breu >= 8, `the dark one came ${count.breu} times`)
+  assert.ok(count.brasa >= 1, `a Brasa came ${count.brasa} times`)
+})
+
+test('a Brasa still spits her coals at a ship by day', () => {
   const all = cast()
   const target = ship(-20, 560, 5, -1.5)
-  let who = null
   const looks = all.trio.riders.map((rider, i) => watch(`brasa ${i}`, rider.body.flyer))
+  let began = false
   sail(line(SOUTH), 8, all, 48, (t) => {
     target.x += target.vx * DT
     target.z += target.vz * DT
-    if (t > 6 && !who) who = all.pack.assault(target)
+    if (t > 6 && !began) began = all.trio.raid(target)
     if (t > 0.1) looks.forEach((look, i) => look(all.trio.riders[i].body.flyer.busy))
   })
-  assert.equal(who, 'brasa')
+  assert.ok(began, 'nobody went')
   assert.ok(target.hits.length >= 1, 'no coal landed')
+  assert.ok(target.hits.every(({ blow }) => blow === 'fire'))
   assert.ok(all.trio.riders.every(({ act }) => act !== 'raid'), 'a raid never ended')
   all.breu.dispose()
   all.trio.dispose()

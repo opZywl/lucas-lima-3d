@@ -2,6 +2,7 @@ import type { Ctx } from '../../core/context.ts'
 import { rest } from '../../core/rest.ts'
 import type { Fleet, Flock } from '../../hunt/pact.ts'
 import type { Frame } from '../../types.ts'
+import VOICE from '../data/voice.json' with { type: 'json' }
 import type { Stage } from '../draw/stage.ts'
 import type { Dragons } from '../sky/dragons.ts'
 import { Breu } from './breu.ts'
@@ -52,7 +53,7 @@ export class Beasts {
     this.#hulls = Array.from({ length: HULLS }, () => this.realm.rover(0))
     this.coals = new Coals(this.realm)
     this.trio = new Trio(this.realm, this.realm.rovers, this.coals)
-    this.breu = new Breu(this.realm, this.coals)
+    this.breu = new Breu(this.realm)
     this.ilheu = new Ilheu(this.realm)
     this.pack = new Pack(this.realm, this.trio, this.breu)
     this.clash = new Clash(this.realm)
@@ -69,6 +70,7 @@ export class Beasts {
 
   join(world: Joined) {
     this.realm.joined = world
+    world.audio.learn?.({ ...VOICE, file: `../sky/${VOICE.file}` })
   }
 
   meet(fleet: Fleet) {

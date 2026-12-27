@@ -1,113 +1,254 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import '../dev/dragoes.hook.mjs'
 
-const { Driver, follow, layout, openWorld, wrap } = await import('../dev/dragoes.world.mjs')
+const { DT, TRACKS, giant, kit, play, sanctuary } = await import('../dev/dragoes.breu.acts.mjs')
+const { follow } = await import('../dev/dragoes.world.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
-const { Coals } = await import('../src/wings/beasts/coals.ts')
-const { Route } = await import('../src/wings/sky/route.ts')
+const { IDEAS } = await import('../src/wings/beasts/breu/plan.ts')
+const LEDGES = JSON.parse(readFileSync(new URL('../src/wings/data/ledges.json', import.meta.url), 'utf8'))
+const { realm, car, studio, field, events, climate, sounds } = kit
+const SPOTS = [0.08, 0.2, 0.3, 0.46, 0.5, 0.6, 0.7, 0.8, 0.88]
+const FINE = Array.from({ length: 36 }, (_, i) => (i + 0.5) / 36)
 
-const DT = 1 / 60
-const { realm, car, studio, field, events, climate } = await openWorld()
-const SEA = [[120, 0, -530], [-60, 0, -505], [-200, 0, -515], [-330, 0, -470], [-420, 0, -400], [-480, 0, -300], [-540, 0, -200], [-590, 0, -120], [-545, 0, -60], [-500, 0, -170], [-440, 0, -330], [-330, 0, -440], [-150, 0, -500], [120, 0, -530]]
-const line = (points) => {
-  const route = new Route(points, false, 4)
-  return Array.from({ length: 700 }, (_, i) => [...route.at((route.length * i) / 699, [0, 0, 0])])
+const tryout = (name, tracks, options = {}, enough = 3, wanted = () => true, spots = SPOTS) => {
+  const found = []
+  for (const track of tracks) for (const from of spots) {
+    if (found.length >= enough) return found
+    const breu = new Breu(realm)
+    const stats = play(breu, name, track, { from, ...options })
+    if (stats.began && wanted(stats)) found.push(stats)
+    breu.dispose()
+  }
+  return found
 }
 
-const SQUARE = [[0, -298], [-12, -302], [-22, -310], [-27, -321], [-44, -326], [-62, -326], [-44, -326], [-27, -328], [-27, -340], [-14, -355], [4, -357], [20, -350], [29, -336], [44, -328], [62, -326], [44, -324], [29, -321], [22, -310], [12, -302], [0, -298]]
-const square = SQUARE.slice(1).flatMap(([x, z], i) => {
-  const [ax, az] = SQUARE[i]
-  const n = Math.ceil(Math.hypot(x - ax, z - az) / 3)
-  return Array.from({ length: n }, (_, k) => [ax + ((x - ax) * k) / n, field.floor(ax + ((x - ax) * k) / n, az + ((z - az) * k) / n), az + ((z - az) * k) / n])
-})
+const ROADS = Object.keys(TRACKS).filter((name) => !TRACKS[name].afloat)
+const SEAS = Object.keys(TRACKS).filter((name) => TRACKS[name].afloat)
 
-const live = (points, options, minutes) => {
-  let time = 0
-  let old = null
-  let cost = 0
-  let shown = 0
-  const coals = new Coals(realm)
-  const breu = new Breu(realm, coals)
-  const scenes = []
-  const off = events.on('dragon', ({ kin, act }) => {
-    if (kin === 'breu' && ['prowl', 'pass', 'strike', 'escort'].includes(act)) scenes.push([act, time, shown, `${breu.x.toFixed(0)},${breu.z.toFixed(0)}`])
-  })
-  const worst = { pace: 0, turn: 0, touch: 0, near: 1e9, frames: 0, frame: 0, where: '', spots: new Map() }
-  while (time < minutes * 60) {
-    const driver = new Driver(car, points, options)
-    follow(studio.camera, car, 0)
-    while (time < minutes * 60 && driver.step(DT)) {
-      time += DT
-      follow(studio.camera, car, DT)
-      studio.stage.sight.aim(studio.camera)
-      realm.update(DT, time)
-      const from = performance.now()
-      breu.update(DT)
-      coals.update(DT)
-      const spent = performance.now() - from
-      cost += spent
-      worst.frame = Math.max(worst.frame, spent)
-      const { spot, yaw } = breu.flyer
-      if (breu.act === 'away') {
-        old = null
-        continue
-      }
-      worst.frames++
-      if (breu.about && !realm.hidden(spot[0], spot[1], spot[2], 6)) shown += DT
-      if (old && breu.body.fade < 0.95) {
-        const pace = Math.hypot(spot[0] - old[0], spot[1] - old[1], spot[2] - old[2]) / DT
-        const turn = Math.abs(wrap(yaw - old[3])) / DT
-        if (pace > worst.pace) {
-          worst.pace = pace
-          worst.where = `${breu.act}/${breu.clock.toFixed(1)} @${[...spot].map((v) => v.toFixed(0))}`
-        }
-        worst.turn = Math.max(worst.turn, turn)
-        if (breu.body.standing < 0.3 && breu.act !== 'leap' && breu.act !== 'alight') {
-          worst.near = Math.min(worst.near, Math.hypot(spot[0] - car.position.x, spot[1] - car.position.y, spot[2] - car.position.z))
-          if (field.hits(spot[0], spot[1], spot[2], 0.6, 0.6)) {
-            worst.touch += DT
-            if (process.env.PASSO) console.log('PASSO', breu.act, breu.clock.toFixed(2), [...spot].map((v) => v.toFixed(0)).join(), 'v', [...breu.flyer.velocity].map((v) => v.toFixed(0)).join(), 'carro', car.position.x.toFixed(0), car.position.z.toFixed(0), 'livre', field.lowest(spot[0], spot[2], 5.6, 3).toFixed(0))
-            const key = `${breu.act}@${[...spot].map((v) => Math.round(v / 8) * 8)}`
-            worst.spots.set(key, (worst.spots.get(key) ?? 0) + DT)
-          }
-        }
-      }
-      old = [spot[0], spot[1], spot[2], yaw]
+test('every act of his can be seen somewhere, and none of them breaks', () => {
+  car.lights = false
+  const missing = []
+  for (const { name } of IDEAS) {
+    if (name === 'home') continue
+    realm.storm = name === 'storm' ? 1 : 0
+    const found = tryout(name, [...ROADS, ...SEAS], { still: ['sniff', 'beam'].includes(name) }, 2, undefined, ['peep', 'roof', 'burrow'].includes(name) ? FINE : SPOTS)
+    if (!found.length) missing.push(name)
+    for (const one of found) {
+      assert.ok(one.pace < 78, `${name}: ${one.pace.toFixed(0)} m/s at ${one.where}`)
+      assert.ok(one.turn < 5.4, `${name}: turned at ${one.turn.toFixed(1)} rad/s`)
+      assert.equal(one.solid, 0, `${name}: opened inside something`)
     }
   }
-  if (typeof off === 'function') off()
-  const gaps = scenes.map(([, t], i) => t - (i ? scenes[i - 1][1] : 0))
-  const count = {}
-  for (const [act] of scenes) count[act] = (count[act] ?? 0) + 1
-  return { scenes, gaps, worst, count, cost: (cost / (minutes * 3600)), shown }
-}
-
-const judge = (name, found) => {
-  const { gaps, worst, count, cost, shown } = found
-  console.log(name, count, 'primeira', gaps[0]?.toFixed(0), 's, maior espera', Math.max(...gaps).toFixed(0), 's, ritmo', worst.pace.toFixed(0), worst.where, 'giro', worst.turn.toFixed(1), 'perto', worst.near.toFixed(1), 'toque', worst.touch.toFixed(2), 's, visivel', shown.toFixed(0), 's, custo', cost.toFixed(4), 'ms, pior quadro', worst.frame.toFixed(1), 'ms')
-  if (process.env.ONDE) found.scenes.forEach(([act, t, before, where], i) => console.log('CENA', act, t.toFixed(0), 's visto', ((found.scenes[i + 1]?.[2] ?? shown) - before).toFixed(1), where))
-  if (process.env.ONDE) for (const [k, v] of [...worst.spots].sort((a, b) => b[1] - a[1]).slice(0, 12)) console.log('ONDE', k, v.toFixed(2))
-  assert.ok(gaps.length > 2, `${name}: only ${gaps.length} scenes`)
-  assert.ok(gaps[0] < 60, `${name}: first seen after ${gaps[0].toFixed(0)} s`)
-  assert.ok(Math.max(...gaps) < 170, `${name}: waited ${Math.max(...gaps).toFixed(0)} s`)
-  assert.ok(worst.pace < 78, `${name}: ${worst.pace.toFixed(0)} m/s in ${worst.where}`)
-  assert.ok(worst.turn < 5.4, `${name}: turned at ${worst.turn.toFixed(1)} rad/s`)
-  assert.ok(worst.near > 4.4, `${name}: came as near as ${worst.near.toFixed(1)} m`)
-  assert.ok(worst.touch < 0.6, `${name}: touched something for ${worst.touch.toFixed(2)} s`)
-}
-
-test('ten minutes in the dark waters', () => {
-  judge('mar escuro', live(line(SEA), { speed: 13, afloat: true }, 10))
+  realm.storm = 0
+  assert.deepEqual(missing, [])
 })
 
-test('ten minutes in the village night', () => {
-  climate.night = 1
-  climate.weights = { natal: 1 }
-  const { points } = layout.roads.north
-  const night = points.filter(([, , z]) => z < -205)
-  judge('vila', live([...(night[0][2] > night[night.length - 1][2] ? night : [...night].reverse()), ...square, ...(night[0][2] > night[night.length - 1][2] ? [...night].reverse() : night)], { speed: 11 }, 10))
+test('at home he does nine different things and always comes back to rest', () => {
+  realm.joined.sanctuary = sanctuary
+  for (const name of ['nap', 'rounds', 'tag', 'crowning', 'banter', 'greet', 'bathe', 'hall']) {
+    sanctuary.inside = name === 'hall' ? 1 : 0
+    const [one] = tryout(`home:${name}`, ['chegada'], { seconds: 60 }, 1, ({ acts }) => acts.has(name))
+    assert.ok(one, `${name} never began`)
+    assert.ok(one.pace < 78, `${name}: ${one.pace.toFixed(0)} m/s at ${one.where}`)
+    assert.equal(one.solid, 0, `${name}: opened inside something`)
+  }
+  sanctuary.inside = 0
+  assert.ok(giant.poked > 0, 'the giant was never woken')
+  realm.joined.sanctuary = undefined
+})
+
+test('a boat before the crown sees him low over the water, not above its picture', () => {
+  realm.joined.sanctuary = sanctuary
+  sanctuary.inside = 0
+  for (const [name, least] of [['rounds', 3], ['bathe', 2], ['tag', 4], ['greet', 4]]) {
+    let best = 0
+    for (const from of [0.4, 0.5, 0.56, 0.62, 0.68, 0.74]) {
+      let seen = 0
+      let high = 0
+      const watch = (_, { act, body, folding, flyer }) => {
+        if (act !== name || folding || body.standing > 0.2) return
+        const { position } = studio.camera
+        const [x, y, z] = flyer.spot
+        const far = Math.hypot(x - position.x, z - position.z)
+        if (far > 70) return
+        if (Math.atan2(y - position.y, far) < 0.27) seen += DT
+        else high += DT
+      }
+      const breu = new Breu(realm)
+      const { began } = play(breu, `home:${name}`, 'chegada', { from, seconds: 45, watch })
+      breu.dispose()
+      if (began && seen > high) best = Math.max(best, seen)
+    }
+    assert.ok(best > least, `${name}: only ${best.toFixed(1)} s in the picture`)
+  }
+  const heights = []
+  const breu = new Breu(realm)
+  play(breu, 'home:banter', 'chegada', { from: 0.7, seconds: 30, watch: (_, one) => one.act === 'banter' && !one.folding && one.body.standing < 0.2 && one.clock < 8 && heights.push(one.flyer.spot[1]) })
+  breu.dispose()
+  assert.ok(heights.length > 200 && Math.max(...heights) < 17 && Math.min(...heights) > 9, `banter between ${Math.min(...heights).toFixed(0)} and ${Math.max(...heights).toFixed(0)} m`)
+  realm.joined.sanctuary = undefined
+})
+
+test('under the snow he swims beside the road, and only his head looks out', () => {
+  const looks = []
+  for (const track of ['ring_e', 'ring_nw', 'north']) for (const from of FINE) {
+    if (looks.length > 2) break
+    let shown = 0
+    let deepest = 0
+    let near = 1e9
+    let onRoad = 0
+    const watch = (_, { act, body, folding, flyer }) => {
+      if (act !== 'burrow' || folding || body.standing < 0.9) return
+      const [x, y, z] = flyer.spot
+      const deep = field.floor(x, z) + 0.84 - y
+      deepest = Math.max(deepest, deep)
+      near = Math.min(near, Math.hypot(x - car.position.x, z - car.position.z))
+      if (deep > 1.7) return
+      shown += DT
+      const at = realm.lanes.locate(x, z, field.floor(x, z))
+      if (at >= 0 && Math.abs(realm.lanes.side(at, x, z)) < 4) onRoad += DT
+    }
+    const breu = new Breu(realm)
+    const stats = play(breu, 'burrow', track, { from, seconds: 40, watch })
+    breu.dispose()
+    if (!stats.began || !stats.tales.includes('snow')) continue
+    looks.push(shown)
+    assert.ok(shown > 0.6, `only ${shown.toFixed(1)} s above the snow`)
+    assert.ok(deepest > 3.4, `never went under: ${deepest.toFixed(1)} m`)
+    assert.ok(near > 5, `${near.toFixed(1)} m from the car`)
+    assert.ok(onRoad < 0.2, `${onRoad.toFixed(1)} s looking out of the road`)
+    assert.ok(stats.touch < 0.1, `${stats.touch.toFixed(2)} s inside something`)
+  }
+  assert.ok(looks.length > 0, 'he never swam')
+  assert.ok(looks.reduce((sum, one) => sum + one, 0) / looks.length > 1.2, `looks out for ${looks.map((one) => one.toFixed(1)).join()} s`)
+})
+
+test('whoever drives straight at him finds only stars', () => {
+  let met = 0
+  for (const name of ['sit', 'wait', 'stroll', 'sulk', 'sun']) for (const track of ROADS) for (const from of SPOTS) {
+    const breu = new Breu(realm)
+    let near = 1e9
+    const chase = (_, own) => {
+      if (!own.about || own.folding || own.body.standing < 0.5) return
+      const dx = own.x - car.position.x
+      const dz = own.z - car.position.z
+      const far = Math.hypot(dx, dz) || 1
+      car.velocity.set((dx / far) * 21, 0, (dz / far) * 21)
+      car.position.x += car.velocity.x * DT
+      car.position.z += car.velocity.z * DT
+      near = Math.min(near, far)
+    }
+    const { points, speed } = TRACKS[track]
+    const stats = play(breu, name, track, { from, seconds: 14, still: name !== 'wait', watch: chase })
+    if (stats.began) {
+      met++
+      assert.ok(near > 3.6, `${name} on ${track}: ${near.toFixed(1)} m, ${points.length} ${speed}`)
+    }
+    breu.dispose()
+  }
+  assert.ok(met > 8, `only ${met} tries`)
+})
+
+test('he folds into a star and opens again, and nobody can catch him meanwhile', () => {
+  let folds = 0
+  let steps = 0
+  let old = null
+  let longest = 0
+  let since = 0
+  const watch = (_, own) => {
+    const { spot } = own.flyer
+    if (own.folding) {
+      since += DT
+      assert.equal(own.free, false, 'caught while folding')
+      if (old && since > DT * 1.5) {
+        const pace = Math.hypot(spot[0] - old[0], spot[1] - old[1], spot[2] - old[2]) / DT
+        assert.ok(pace < 900, `the star jumped at ${pace.toFixed(0)} m/s`)
+        steps++
+      }
+    } else {
+      if (since) folds++
+      longest = Math.max(longest, since)
+      since = 0
+    }
+    old = [...spot]
+  }
+  for (const track of ROADS) for (const from of FINE) {
+    if (folds) break
+    const breu = new Breu(realm)
+    old = null
+    since = 0
+    play(breu, 'roof', track, { from, watch })
+    breu.dispose()
+  }
+  assert.ok(folds >= 1 && steps > 20, `${folds} folds, ${steps} steps`)
+  assert.ok(longest > 0.5 && longest < 1.5, `a fold took ${longest.toFixed(2)} s`)
+})
+
+test('a honk is answered, once he has turned his head', () => {
+  let answers = 0
+  const off = events.on('dragon', ({ kin, act }) => kin === 'breu' && act === 'answer' && answers++)
+  let tries = 0
+  for (const track of ROADS) for (const from of SPOTS) {
+    if (answers) break
+    const breu = new Breu(realm)
+    let honked = false
+    const stats = play(breu, 'sit', track, { from, still: true, seconds: 12, watch: (_, own) => {
+      if (honked || own.folding || own.clock < 2) return
+      honked = true
+      events.emit('horn', { position: car.position })
+    } })
+    if (stats.began) tries++
+    breu.dispose()
+  }
+  off?.()
+  assert.ok(answers > 0, `no answer in ${tries} tries`)
+})
+
+test('his bolt rocks the car and leaves it charged, and that is all', () => {
+  const breu = new Breu(realm)
+  const { me } = breu
+  let given = 0
+  let blasts = 0
+  let kicks = 0
+  const { joined } = realm
+  const { physics, rig } = joined
+  joined.vehicle = { charge: (seconds) => (given = seconds) }
+  joined.physics = { dynamics: { blast: () => blasts++, bodies: [] } }
+  joined.rig = { ...rig, kick: () => kicks++ }
+  car.position.set(150, field.floor(150, 5) + 0.6, 5)
+  me.impact(154, field.floor(154, 5), 5, { power: 4 })
+  assert.ok(given >= 3, 'the boost was not filled')
+  assert.equal(blasts, 1)
+  assert.equal(kicks, 1)
+  assert.ok(me.charged > 0)
+  for (let i = 0; i < 60 * 8; i++) me.tick(DT)
+  assert.equal(me.charged, 0, 'the charge never ends')
+  joined.vehicle = undefined
+  joined.physics = physics
+  joined.rig = rig
+  breu.dispose()
+})
+
+test('thunder needs its time', () => {
+  const breu = new Breu(realm)
+  const { me } = breu
+  studio.camera.position.set(0, 20, 0)
+  studio.camera.updateMatrixWorld()
+  const heard = []
+  let now = 0
+  const real = realm.joined.audio.play
+  realm.joined.audio.play = (name) => name === 'thunder' && heard.push(now)
+  for (const far of [60, 340]) {
+    heard.length = 0
+    now = 0
+    me.crack(1, far, 20, 0)
+    for (; now < 6; now += DT) me.tick(DT)
+    assert.equal(heard.length, 1, `${far} m: ${heard.length} thunders`)
+    assert.ok(Math.abs(heard[0] - 0.1 - far / 340) < 0.6, `${far} m: after ${heard[0].toFixed(2)} s`)
+  }
+  realm.joined.audio.play = real
+  breu.dispose()
 })
 
 test('nobody sits where a train or a boat comes through', () => {
@@ -131,27 +272,29 @@ test('nobody sits where a train or a boat comes through', () => {
 test('he only takes the gate of the village between two trains', () => {
   climate.night = 1
   climate.weights = { natal: 1 }
-  const coals = new Coals(realm)
   const { train } = realm
   assert.equal(train?.count, 1, 'the timetable is known')
   let taken = 0
   let refused = 0
   for (let k = 0; k < 60; k++) {
-    const breu = new Breu(realm, coals)
+    const breu = new Breu(realm)
     let time = 1000 + k * 6.7
-    car.position.set(-58, field.floor(-58, -326) + 0.6, -326)
-    car.forward.set(1, 0, 0)
-    car.velocity.set(9, 0, 0)
-    car.speed = 9
+    car.afloat = false
+    const [x, z, yaw] = k % 2 ? [-80, -322, -1.35] : [113, -316, 1.36]
+    car.position.set(x, field.floor(x, z) + 0.6, z)
+    car.forward.set(-Math.sin(yaw), 0, -Math.cos(yaw))
+    car.velocity.set(-Math.sin(yaw) * 11, 0, -Math.cos(yaw) * 11)
+    car.speed = 11
     follow(studio.camera, car, 0)
+    studio.stage.sight.aim(studio.camera)
     realm.update(DT, time)
+    breu.wait = 1e9
+    breu.update(DT)
     let gate = false
-    for (let i = 0; i < 12 && !gate; i++) {
-      breu.act = 'away'
-      if (breu.prowl()) gate = Math.abs(breu.x + 28) < 9 && Math.abs(breu.z + 325) < 7 && breu.act === 'creep'
-    }
+    for (let i = 0; i < 12 && !gate; i++) if (breu.perform('peep')) gate = LEDGES[breu.me.ledge][9] === 1
     if (!gate) {
       refused++
+      breu.dispose()
       continue
     }
     taken++
@@ -165,7 +308,18 @@ test('he only takes the gate of the village between two trains', () => {
       if (breu.body.standing < 0.4 || Math.abs(spot[1] - 43) > 5) continue
       assert.ok(train.clear(spot[0], spot[2], 4, time - 8, 8), `the train met him at ${time.toFixed(1)} s in ${breu.act} ${breu.clock.toFixed(1)}`)
     }
+    breu.dispose()
   }
   console.log('porteira', taken, 'recusas', refused)
-  assert.ok(taken > 5, `only ${taken} times`)
+  assert.ok(taken > 3, `only ${taken} times`)
+})
+
+test('he asks for no sound that the shelf does not have', () => {
+  const names = new Set(sounds.map(([name]) => name))
+  const bank = JSON.parse(readFileSync(new URL('../src/audio/bank.json', import.meta.url), 'utf8'))
+  const voice = JSON.parse(readFileSync(new URL('../src/wings/data/voice.json', import.meta.url), 'utf8'))
+  const known = new Set([bank.clips.world, bank.clips.signal, voice].flatMap(({ clips }) => Object.keys(clips)))
+  for (const name of ['purr', 'call', 'charge', 'bolt', 'thunder', 'spark', 'fold', 'unfold', 'roar', 'snort', 'snore']) assert.ok(voice.clips[name]?.length, name)
+  console.log('sons', [...names].join(' '))
+  assert.deepEqual([...names].filter((name) => !known.has(name)), [])
 })

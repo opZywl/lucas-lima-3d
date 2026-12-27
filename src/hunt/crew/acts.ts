@@ -1,7 +1,7 @@
 import type { Player } from '../draw/troupe.ts'
 import { TAU, clamp, ease } from '../maths.ts'
 
-export type Act = 'idle' | 'watch' | 'steer' | 'pull' | 'aim' | 'point' | 'shout' | 'fist' | 'panic' | 'run' | 'jump' | 'swim' | 'cling' | 'row' | 'chase' | 'trip' | 'rise' | 'haul' | 'stir' | 'surrender' | 'bow'
+export type Act = 'idle' | 'watch' | 'steer' | 'pull' | 'aim' | 'point' | 'shout' | 'fist' | 'panic' | 'run' | 'jump' | 'swim' | 'cling' | 'row' | 'chase' | 'trip' | 'rise' | 'haul' | 'stir' | 'surrender' | 'bow' | 'jolt'
 
 export interface Limbs {
   hips: number
@@ -65,6 +65,7 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
   let hem = 0
   let hop = 0
   let hat = sin(t * 3.3) * 0.02
+  let bristle = 0
   let flap = 0.15 + sin(t * 2.6) * 0.12
 
   const stride = (beat: number, wide: number) => {
@@ -295,6 +296,25 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
       lR = -lL
       headX = 0.12
       break
+    case 'jolt': {
+      const buzz = sin(t * 71)
+      const beat = sin(t * 47)
+      aLx = 0.35 + buzz * 0.12
+      aRx = 0.35 - beat * 0.12
+      aLz = -1.42 + beat * 0.14
+      aRz = 1.42 + buzz * 0.14
+      hLx = hRx = 0.12
+      lL = 0.16 + beat * 0.08
+      lR = -0.16 + buzz * 0.08
+      hop = 0.12 + Math.abs(beat) * 0.07
+      headX = 0.34 + buzz * 0.07
+      headZ = beat * 0.1
+      chestZ = buzz * 0.05
+      hat = 0.16 + beat * 0.12
+      bristle = 1
+      flap = 2.1 + buzz * 0.2
+      break
+    }
     case 'bow': {
       const deep = sin(clamp(age / 1.6) * PI)
       chestX = -0.7 * deep
@@ -309,7 +329,9 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
   player.turn(b.chest, chestX, chestY, chestZ)
   player.turn(b.head, headX, headY * (1 - Math.min(0.8, Math.abs(hipX) * 0.4)), headZ)
   player.turn(b.hat, hat, 0, hat * 0.6)
-  player.turn(b.stache, sin(t * 6) * 0.05 + flap * 0.08, 0, 0)
+  player.shift(b.hat, 0, bristle * (0.2 + sin(t * 53) * 0.05), 0)
+  player.turn(b.stache, sin(t * 6) * 0.05 + flap * 0.08 + bristle * 0.9, 0, 0)
+  player.swell(b.stache, 1 + bristle * 0.45)
   player.turn(b.scarfA, -flap * 0.6, sin(t * 2.2) * 0.2, 0)
   player.turn(b.scarfB, -flap * 0.7 + sin(t * 4.1) * 0.12, sin(t * 2.2 - 0.8) * 0.25, 0)
   player.turn(b.armL, aLx, aLy, aLz)

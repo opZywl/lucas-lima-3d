@@ -7,6 +7,7 @@ import type { Trio } from './trio.ts'
 
 const CAPTIVES = 8
 const FUGITIVES = 3
+const LEAD = 14
 
 export class Pack implements Flock {
   readonly prey: Prey[]
@@ -15,6 +16,7 @@ export class Pack implements Flock {
   #trio: Trio
   #breu: Breu
   #runs = 0
+  #lead = { id: '', kin: '', until: 0 }
 
   constructor(realm: Realm, trio: Trio, breu: Breu) {
     this.#realm = realm
@@ -41,8 +43,17 @@ export class Pack implements Flock {
 
   assault(target: Quarry) {
     if (!target.sound) return null
-    if (this.#realm.dark > 0.5 && this.#breu.assault(target)) return 'breu'
-    return this.#trio.raid(target) ? 'brasa' : null
+    const { time } = this.#realm
+    const lead = this.#lead
+    const same = lead.id === target.id && time < lead.until
+    const dark = same ? lead.kin !== 'brasa' : this.#breu.body.random() < (this.#realm.dark > 0.5 ? 0.9 : 0.7)
+    const goes = (kin: 'breu' | 'brasa') => ((kin === 'breu' ? this.#breu.assault(target) : this.#trio.raid(target)) ? kin : null)
+    const kin = goes(dark ? 'breu' : 'brasa') ?? (same ? null : goes(dark ? 'brasa' : 'breu'))
+    if (!kin) return null
+    lead.id = target.id
+    lead.kin = kin
+    lead.until = time + LEAD
+    return kin
   }
 
   alarm(x: number, z: number, reach: number) {

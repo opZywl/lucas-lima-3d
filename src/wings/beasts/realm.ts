@@ -22,7 +22,7 @@ export interface Mist {
 export interface Joined {
   physics: any
   rig: { kick(force: number): void; heed?(at: { x: number; y: number; z: number }): void }
-  audio: { play(name: any, options?: any): unknown }
+  audio: { play(name: any, options?: any): unknown; learn?(sheet: { file: string; mark: number; clips: Record<string, number[][]> }): void }
   ui: { settings: { reduced: boolean } }
 }
 

@@ -21,7 +21,7 @@ export interface ShipSpec {
 }
 
 export interface Omen {
-  readonly kind: 'ram' | 'burst' | 'fire' | 'crack' | 'fall' | 'splash' | 'jump' | 'under' | 'gone' | 'back'
+  readonly kind: 'ram' | 'burst' | 'bolt' | 'fire' | 'crack' | 'fall' | 'splash' | 'jump' | 'under' | 'gone' | 'back'
   readonly power: number
   readonly x: number
   readonly y: number
@@ -54,6 +54,8 @@ const FOLLOW = 30
 const SCORCH = 26
 const HOTTEST = 0.7
 const TWIN = 1.3
+const SPARKING = 1.7
+const SINGED = 0.1
 const RISE = 15
 
 export class Ship implements Quarry {
@@ -90,6 +92,7 @@ export class Ship implements Quarry {
   rams = 0
   burn = 0
   heat = 0
+  volts = 0
   crack = 0
   lean = 1
   rock = 0
@@ -159,6 +162,17 @@ export class Ship implements Quarry {
       if (this.mode !== 'wreck') {
         const twin = this.#twin > 0
         this.heat += Math.min(force, HOTTEST) * (twin ? 0.05 : 1)
+        if (!twin) this.#twin = TWIN
+        this.#scorch = SCORCH
+        if (this.heat >= SIZES[this.kind].tough) this.sink('fire', at)
+      }
+    } else if (blow === 'bolt') {
+      this.#tell('bolt', force, at)
+      this.volts = 1
+      if (this.mode !== 'wreck') {
+        const twin = this.#twin > 0
+        this.heat += Math.min(force, HOTTEST) * (twin ? 0.05 : 1)
+        this.burn = Math.max(this.burn, SINGED * clamp(force * 1.4, 0.4, 1))
         if (!twin) this.#twin = TWIN
         this.#scorch = SCORCH
         if (this.heat >= SIZES[this.kind].tough) this.sink('fire', at)
@@ -255,6 +269,7 @@ export class Ship implements Quarry {
     this.rams = 0
     this.burn = 0
     this.heat = 0
+    this.volts = 0
     this.crack = 0
     this.fire = 0
     this.hurt = this.#tilt = this.#trim = 0
@@ -289,6 +304,7 @@ export class Ship implements Quarry {
 
   step(dt: number, sea: Sea, near = true) {
     this.age += dt
+    this.volts = Math.max(0, this.volts - dt / SPARKING)
     if (this.mode === 'away') return
     if (this.mode === 'wreck') this.#wreck(dt)
     else this.#douse(dt)

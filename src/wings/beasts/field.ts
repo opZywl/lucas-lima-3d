@@ -85,6 +85,10 @@ export class Field {
     return most === 255 ? FAR : most * LOW_STEP
   }
 
+  shuts(x: number, y: number, z: number) {
+    return this.hits(x, y, z, 0.3, 0.3) && y - this.floor(x, z) < this.cover(x, z, 0.3)
+  }
+
   lowest(x: number, z: number, radius: number, room: number, from = 0) {
     let y = Math.max(this.floor(x, z) + room, from)
     while (y < 150 && this.hits(x, y, z, radius, room)) y += CELL / 2

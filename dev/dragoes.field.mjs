@@ -174,9 +174,23 @@ for (let i = 0; i < lanes.count * BINS; i++) {
   }
   highRow[i] = Math.max(low, high)
 }
-const raw = Buffer.concat([...planes, roof, lowRow, highRow].map((plane) => Buffer.from(plane.buffer)))
+const baseRow = new Uint8Array(lanes.count * BINS)
+for (let i = 0; i < lanes.count * BINS; i++) {
+  const at = Math.floor(i / BINS)
+  const s = Math.sin(lanes.yaw[at])
+  const c = Math.cos(lanes.yaw[at])
+  const lat = (i % BINS) + 0.5 - BINS / 2
+  const land = Math.max(0, ground.height(lanes.x[at] + c * lat, lanes.z[at] - s * lat)) - lanes.y[at]
+  for (let h = 1; h < 14; h++) {
+    if (!shelf[i * TALL + h]) continue
+    const over = Math.round(((h + 1) * RISE - Math.max(0, land)) / RISE)
+    if (over > 1) baseRow[i] = Math.max(baseRow[i], over)
+  }
+}
+const raw = Buffer.concat([...planes, roof, lowRow, highRow, baseRow].map((plane) => Buffer.from(plane.buffer)))
 const packed = gzipSync(raw, { level: 9 })
-writeFileSync(bare < 0 ? new URL('public/assets/sky/zoo.air.bin', root) : process.argv[bare + 1], packed)
+const aside = process.argv.indexOf('--out')
+writeFileSync(aside > 0 ? process.argv[aside + 1] : bare < 0 ? new URL('public/assets/sky/zoo.air.bin', root) : process.argv[bare + 1], packed)
 let full = 0
 for (const plane of planes) for (const byte of plane) for (let b = byte; b; b &= b - 1) full++
 lanes.low = lowRow
