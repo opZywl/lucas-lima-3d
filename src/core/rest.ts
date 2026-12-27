@@ -1,6 +1,7 @@
 export type Rest = () => Promise<void> | null
 
 const BUDGET = { loading: 24, hold: 17, title: 7, driving: 3 }
+const STUCK = 250
 const world = globalThis as any
 
 export type Tempo = keyof typeof BUDGET
@@ -12,8 +13,10 @@ let turn: Promise<void> | null = null
 
 const breathe = () =>
   new Promise<void>((done) => {
-    if (tempo !== 'loading' && world.requestAnimationFrame && !world.document?.hidden) world.requestAnimationFrame(() => setTimeout(done, 0))
-    else if (world.scheduler?.yield) void world.scheduler.yield().then(done)
+    if (tempo !== 'loading' && world.requestAnimationFrame && !world.document?.hidden) {
+      world.requestAnimationFrame(() => setTimeout(done, 0))
+      setTimeout(done, STUCK)
+    } else if (world.scheduler?.yield) void world.scheduler.yield().then(done)
     else setTimeout(done, 0)
   })
 
