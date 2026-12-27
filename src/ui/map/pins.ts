@@ -1,4 +1,5 @@
 import { iconImage, type IconName } from '../icons'
+import { figure, type Look as Shape } from './figures'
 import type { Kind } from './marks'
 
 export interface Look {
@@ -73,6 +74,22 @@ export class Pins {
     void this.#icon(icon, ink).then((image) => {
       const wide = side * (bare ? 1 : 0.68)
       pen.drawImage(image, (side - wide) / 2, (side - wide) / 2, wide, wide)
+      this.onReady()
+    }, () => {})
+    return canvas
+  }
+
+  drawn(shape: Shape, tone: string, size: number): HTMLCanvasElement {
+    const key = `${shape} ${tone} ${size}`
+    let canvas = this.#made.get(key)
+    if (canvas) return canvas
+    canvas = document.createElement('canvas')
+    this.#made.set(key, canvas)
+    const side = (canvas.width = canvas.height = Math.round(size * this.#unit))
+    const image = new Image(side, side)
+    image.src = `data:image/svg+xml,${encodeURIComponent(figure(shape, tone, side * 2))}`
+    void image.decode().then(() => {
+      canvas.getContext('2d')!.drawImage(image, 0, 0, side, side)
       this.onReady()
     }, () => {})
     return canvas

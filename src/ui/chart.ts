@@ -1,8 +1,10 @@
+import { carousel } from '../portfolio/carousel'
 import type { PlaceBook, PlaceData } from '../progress/places'
 import type { BiomeId, PanelRequest, Text } from '../types'
 import type { Arrival } from '../world/travel/arrivals'
 import type { IconName } from './icons'
-import { marksOf, type Kind, type Mark } from './map/marks'
+import type { Look } from './map/figures'
+import { isStand, marksOf, type Kind, type Mark } from './map/marks'
 import { Pictures } from './map/pictures'
 import { Planner } from './map/planner'
 import { Projection, TOP, VIEW, type Height } from './map/projection'
@@ -46,6 +48,9 @@ export interface Soul {
   kin: string
   order: number
   icon: IconName
+  look: Look
+  size: number
+  rank: number
   name: Text
   line: Text
   tone: string
@@ -67,6 +72,7 @@ export interface Goal {
   biome: BiomeId
   place: PlaceData | null
   soul: Soul | null
+  stand: boolean
 }
 
 interface LayoutLike {
@@ -101,6 +107,7 @@ export class Chart {
   exits: readonly MapExit[] = []
   beacon: MapExit | null = null
   souls: readonly Soul[] = []
+  duel = false
   goal: Goal | null = null
   marks: readonly Mark[] = []
   edition = 0
@@ -119,6 +126,14 @@ export class Chart {
 
   get route() {
     return this.planner.route
+  }
+
+  get left() {
+    const { route } = this
+    if (!route) return 0
+    let sum = 0
+    for (let i = Math.max(1, route.first + 1); i < route.count; i++) sum += Math.hypot(route.points[i * 2] - route.points[i * 2 - 2], route.points[i * 2 + 1] - route.points[i * 2 - 1])
+    return sum
   }
 
   ahead(x: number, z: number, reach = 24) {
@@ -172,7 +187,7 @@ export class Chart {
     if (mark) {
       const { id, x, y, z, reach: r, name, tone, biome } = mark
       const known = mark.place ? (places?.get(mark.place) ?? null) : null
-      this.goal = { id, x, y, z, r, name, tone, biome, place: known, soul: this.soulOf(id) }
+      this.goal = { id, x, y, z, r, name, tone, biome, place: known, soul: this.soulOf(id), stand: isStand(id, mark.kind) }
       if (known) places!.follow(known.id)
       else this.#guide(this.goal)
       this.#target = known
@@ -191,6 +206,7 @@ export class Chart {
     this.planner.update(dt, x, z, slice)
     this.#chase()
     const { goal, places } = this
+    if (goal?.stand) carousel.held = true
     if (!goal || goal.place || (goal.x - x) ** 2 + (goal.z - z) ** 2 > goal.r ** 2) return
     const { id, biome, r, name } = goal
     this.goal = null
@@ -229,7 +245,7 @@ export class Chart {
 
   #goalOf(place: PlaceData): Goal {
     const mark = this.marks.find((one) => one.place === place.id)
-    return { soul: null, id: mark?.id ?? `place:${place.id}`, x: place.x, y: mark?.y ?? 0, z: place.z, r: place.r, name: place.name, tone: mark?.tone ?? '#fafafa', biome: place.biome, place }
+    return { soul: null, stand: false, id: mark?.id ?? `place:${place.id}`, x: place.x, y: mark?.y ?? 0, z: place.z, r: place.r, name: place.name, tone: mark?.tone ?? '#fafafa', biome: place.biome, place }
   }
 
   #gather() {

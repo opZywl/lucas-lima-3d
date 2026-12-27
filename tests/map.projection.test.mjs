@@ -55,3 +55,15 @@ test('a point of the slanted picture finds the ground it shows, hills in front h
   const behind = view.ground(view.u(-300), view.v(0, -150), tower)
   assert.ok(behind.z > -121 && behind.z < -79, `the tower covers it: ${behind.z}`)
 })
+
+test('a mark behind a mountain is lifted to the ridge that hides it, others keep their place', () => {
+  const view = new Projection(VIEW)
+  const wall = (x, z) => (Math.abs(z + 420) < 24 ? 180 : 0)
+  const hidden = view.peek(-109, 0, -513, wall)
+  close(hidden, view.v(180, -443), 0.006)
+  assert.ok(hidden < view.v(0, -513), 'it moves up the picture')
+  close(view.peek(-109, 0, -300, wall), view.v(0, -300))
+  close(view.peek(-109, 180, -441, wall), view.v(180, -441), 0.001)
+  const top = new Projection(TOP)
+  close(top.peek(-109, 0, -513, wall), top.v(0, -513))
+})

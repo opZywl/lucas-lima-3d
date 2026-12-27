@@ -6,7 +6,16 @@ export interface Tag {
   high: number
   rank: number
   gap?: number
+  foot?: number
   firm?: boolean
+  loose?: boolean
+}
+
+export interface Frame {
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
 export interface Box {
@@ -28,15 +37,17 @@ export interface Icon extends Box {
 }
 
 const AIR = 3
+const EDGE = 3
 const BREATH = 14
-const LETTER = 56
+const LETTER = 24
 const ORDER = 0.12
 const COVER = 7
 const RINGS = 7
-const FAR = 0.5
+const FAR = 0.62
+const LEANS = [0.2, 0.4, 0.62, 1]
 const DRIFT = 0.014
 
-const overlap = (a: Box, b: Box, air = 0, breath = 0) => {
+export const overlap = (a: Box, b: Box, air = 0, breath = 0) => {
   const x = Math.min(a.x + a.wide / 2, b.x + b.wide / 2) - Math.max(a.x - a.wide / 2, b.x - b.wide / 2) + breath
   const y = Math.min(a.y + a.high / 2, b.y + b.high / 2) - Math.max(a.y - a.high / 2, b.y - b.high / 2) + air
   return x > 0 && y > 0 ? x * y : 0
@@ -46,17 +57,21 @@ type Seat = readonly [x: number, y: number, cost: number]
 
 const NUDGES: Seat[] = [0, -8, 8, -16, 16, -24, 24].flatMap((x) => [0, -7, 7, -14, 14].map((y): Seat => [x, y, Math.hypot(x, y) * DRIFT]))
 
-const seats = ({ wide, high, gap = 0 }: Tag, ring: number): readonly Seat[] => {
+const seats = ({ wide, high, gap = 0, foot = 0 }: Tag, ring: number): readonly Seat[] => {
   if (!gap && !ring) return NUDGES
   const up = gap + high / 2 + ring * (high * 0.8 + 4)
+  const down = up + foot
   const side = gap + wide / 2 + ring * 10
-  return [[0, -up], [0, up], [side, 0], [-side, 0], [side * 0.62, -up], [-side * 0.62, -up], [side * 0.62, up], [-side * 0.62, up]].map(([x, y], order): Seat => [x, y, ring * FAR + order * ORDER])
+  const lean = gap + wide / 2
+  const above: Seat[] = [[0, -up, 0], [side, 0, 1], [-side, 0, 1.6], ...LEANS.flatMap((x): Seat[] => [[x * lean, -up, x * 4], [-x * lean, -up, x * 4]])]
+  const below: Seat[] = [[0, down, foot ? 3.4 : 0.8], ...LEANS.slice(2).flatMap((x): Seat[] => [[x * lean, down, 3 + x * 2], [-x * lean, down, 3 + x * 2]])]
+  return [...above, ...below].map(([x, y, cost]): Seat => [x, y, ring * FAR + cost * ORDER])
 }
 
-export function settle(tags: readonly Tag[], blocks: readonly Box[] = [], frame?: { wide: number; high: number }): Map<string, Place> {
+export function settle(tags: readonly Tag[], blocks: readonly Box[] = [], frame?: Frame): Map<string, Place> {
   const placed: Box[] = []
   const out = new Map<string, Place>()
-  const inside = ({ x, y, wide, high }: Box) => !frame || (x - wide / 2 >= 2 && x + wide / 2 <= frame.wide - 2 && y - high / 2 >= 2 && y + high / 2 <= frame.high - 2)
+  const inside = ({ x, y, wide, high }: Box) => !frame || (x - wide / 2 >= frame.left + EDGE && x + wide / 2 <= frame.right - EDGE && y - high / 2 >= frame.top + EDGE && y + high / 2 <= frame.bottom - EDGE)
   for (const tag of [...tags].sort((a, b) => a.rank - b.rank)) {
     let best: Box | null = null
     let lowest = Infinity
@@ -64,7 +79,7 @@ export function settle(tags: readonly Tag[], blocks: readonly Box[] = [], frame?
       if (ring * FAR >= lowest) break
       for (const [dx, dy, away] of seats(tag, ring)) {
         const box = { x: tag.x + dx, y: tag.y + dy, wide: tag.wide, high: tag.high }
-        if (placed.some((other) => overlap(box, other, AIR, BREATH) > 0) || !inside(box)) continue
+        if (placed.some((other) => overlap(box, other, AIR, BREATH) > 0) || !(tag.loose || inside(box))) continue
         let hidden = 0
         let price = 0
         for (const block of blocks) {

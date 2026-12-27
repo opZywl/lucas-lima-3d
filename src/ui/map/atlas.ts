@@ -1,18 +1,21 @@
 import { clamp } from '../../input/mapping'
 import { heading as compass } from '../../progress/places'
 import { BIOMES, type Text } from '../../types'
-import type { Chart, Soul } from '../chart'
+import type { Chart } from '../chart'
 import { drawing, h } from '../dom'
 import { icon } from '../icons'
-import { L, biomes, count } from '../labels'
+import { L, biomes } from '../labels'
 import type { Shell } from '../shell'
 import { W, winds } from '../words'
-import { settle, thin, type Box, type Icon, type Tag } from './labels'
+import type { Box } from './labels'
+import { ARROW, arrange, growOf, isFar, isSmall, mannerOf, type Badge, type Naming } from './layout'
+import { Livings } from './livings'
 import { KINDS, kindOf, legend, type Kind, type Mark } from './marks'
-import { DEEP_SEA } from './pictures'
+import { TEMPLE, liftOf, riseOf, sideOf, tailed } from './pose'
 import type { Route } from './search'
-import { CRESTS, NAMES } from './sites'
-import { M, way } from './words'
+import { paintLine, paintSheet, type Window } from './sheet'
+import { NAMES } from './sites'
+import { M, tally, way } from './words'
 
 const MAX_ZOOM = 7
 const GLIDE = 11
@@ -21,39 +24,28 @@ const FADE = 320
 const RELAY = 0.14
 const TAP = 5
 const DOUBLE = 320
-const DASH = [11, 9]
-const BARE = 2.6
-const AFAR = 1.6
-const SMALL = 620
 const BAR = 46
 const MARCH = 14
 const SHEET = 0.7
 const SHADE = 20
 const CLEAR = 30
-const BADGE = 44
-const ARROW = 26
+const CROWN = 30
+const CHIP = 58
 const LONG = 28
-const SIZES: Record<Kind | 'crest', number> = { crest: 28, project: 24, contact: 24, found: 20, unknown: 16, balloon: 21, ramp: 18, alive: 24 }
+const REST = 110
+const CLOSER = 4.4
+const CLOSE = 2.6
 
 const near = (meters: number) => Math.max(5, Math.round(meters / 5) * 5)
 
-interface Pin {
+interface Pin extends Badge {
   mark: Mark
-  kind: Kind | 'crest'
   node: HTMLElement
-  u: number
-  v: number
   shown: boolean
 }
 
-interface Name {
-  tag: Tag
+interface Name extends Naming {
   node: HTMLElement
-  u: number
-  v: number
-  from: number
-  until: number
-  kind: Kind | null
   shown: boolean
   dx: number
   dy: number
@@ -64,6 +56,8 @@ const brief = (name: string) => (name.length > LONG ? name.split(/ \(|, /)[0] : 
 export class Atlas {
   readonly node: HTMLElement
   onPick: (mark: Mark | null) => void = () => {}
+  onAim: () => void = () => {}
+  onGo: (mark: Mark) => void = () => {}
   #shell: Shell
   #chart: Chart
   #canvas = h('canvas', { 'aria-hidden': 'true' })
@@ -72,16 +66,21 @@ export class Atlas {
   #frame: HTMLElement
   #card = h('div', { class: 'map-card frame', hidden: true })
   #legend: HTMLElement
-  #car = h('i', { class: 'map-car', 'aria-hidden': 'true' })
+  #trip = h('div', { class: 'map-trip frame', hidden: true })
+  #car = h('i', { class: 'map-car', 'aria-hidden': 'true' }, h('i', { class: 'map-ping' }), h('b', null))
+  #at = { u: 0, v: 0, yaw: NaN }
   #pins: Pin[] = []
   #nodes = new Map<string, HTMLElement>()
   #names: Name[] = []
-  #souls = new Map<string, HTMLElement>()
+  #boxes: Box[] = []
+  #livings: Livings
+  #duel: HTMLElement | null = null
   #picked: Pin | null = null
   #wide = 0
   #high = 0
   #over = 0
   #under = 0
+  #bar = BAR
   #ratio = 1
   #base = 1
   #zoom = 1
@@ -91,6 +90,9 @@ export class Atlas {
   #nextU = 0.5
   #nextV = 0.5
   #laid = 0
+  #laidU = NaN
+  #laidV = NaN
+  #still = 0
   #dirty = true
   #placed = false
   #moved = false
@@ -132,9 +134,16 @@ export class Atlas {
       { class: 'map-stage' },
       this.#frame,
       this.#legend,
+      this.#trip,
       h('div', { class: 'map-tools' }, tool('plus', L.zoomIn, () => this.#step(1.6)), tool('minus', L.zoomOut, () => this.#step(1 / 1.6)), tool('locate', L.locate, () => this.#find())),
       this.#card
     )
+    this.#livings = new Livings(this.#layer, this.#chart, shell.locale, { place: (u, v) => this.#onto(u, v), names: () => this.#boxes, still: shell.settings.reduced })
+    this.#livings.onPick = (id) => {
+      if (this.#moved) return
+      const pin = this.#pinOf(id)
+      this.pick(pin && this.#picked?.mark.id !== pin.mark.id ? pin.mark : null)
+    }
     this.#build()
     this.#touch()
   }
@@ -142,7 +151,9 @@ export class Atlas {
   open() {
     this.#fit()
     this.#watch.observe(this.#frame)
-    void this.#chart.pictures.load('view')
+    const { pictures } = this.#chart
+    void pictures.load('view')
+    pictures.closer.onChange = () => (this.#dirty = true)
     let before = performance.now()
     const run = (now: number) => {
       this.#loop = requestAnimationFrame(run)
@@ -155,6 +166,7 @@ export class Atlas {
   close() {
     cancelAnimationFrame(this.#loop)
     this.#watch.disconnect()
+    this.#chart.pictures.closer.clear()
   }
 
   key(code: string) {
@@ -192,7 +204,7 @@ export class Atlas {
       this.#chart.show(pin.kind as Kind, true)
       this.#legend.querySelector(`.is-${pin.kind}`)?.setAttribute('aria-pressed', 'true')
     }
-    this.#go(Math.max(this.#nextZoom, 2.4), pin.u, pin.v)
+    this.#go(Math.max(this.#nextZoom, pin.mark.from ? CLOSER : CLOSE), pin.u, pin.v)
     this.pick(pin.mark, true)
     this.node.scrollIntoView({ block: 'nearest' })
   }
@@ -204,6 +216,7 @@ export class Atlas {
     this.#card.hidden = !this.#picked
     if (this.#picked) this.#seat(this.#picked)
     if (mark) this.#write(mark)
+    this.#guide()
     this.#room()
     if (this.#picked) this.#keep(this.#picked)
     this.#relay()
@@ -212,14 +225,13 @@ export class Atlas {
   }
 
   #pinOf(id: string): Pin | null {
-    const { view } = this.#chart
+    const { view, height } = this.#chart
     const pin = this.#pins.find(({ mark }) => mark.id === id)
     if (pin) return pin
     const soul = this.#chart.soulOf(id)
-    const node = soul && this.#nodeOf(soul)
-    if (!soul || !node) return null
+    if (!soul) return null
     const { x, y, z, icon, name, line, tone } = soul
-    return { mark: { id, kind: 'alive', x, y, z, icon, name, line, tone, rank: 0, biome: this.#shell.spot.biome ?? 'lucas', reach: 34 }, kind: 'alive', node, u: view.u(x), v: view.v(Math.max(0, y), z), shown: true }
+    return { id, rank: 0, mark: { id, kind: 'alive', x, y, z, icon, name, line, tone, rank: 0, biome: this.#shell.spot.biome ?? 'lucas', reach: 34 }, kind: 'alive', node: this.#livings.nodeOf(soul), u: view.u(x), v: view.peek(x, Math.max(0, y), z, height), shown: true }
   }
 
   #seat({ u, v }: Pin) {
@@ -250,12 +262,14 @@ export class Atlas {
     const kind = kindOf(mark, places)
     const place = mark.place ? places?.get(mark.place) : null
     const followed = goal?.id === mark.id
-    const line = kind === 'unknown' ? place!.hint : (mark.line ?? this.#lineOf(mark))
+    const line = kind === 'unknown' ? place!.hint : mark.id === 'clash' && chart.duel ? M.duel : (mark.line ?? tally(mark.request, this.#shell.portfolio))
     const arrival = kind === 'alive' ? null : chart.arrivalOf(mark)
     const button = (text: Text, run: () => void, look = '', ...inside: Element[]) => h('button', { type: 'button', class: `button${look}`, onclick: run }, ...inside, h('span', { text: t(text) }))
     const aim = (on: boolean) => () => {
       chart.aim(on ? mark : null)
       this.#write(mark)
+      this.#guide()
+      this.onAim()
     }
     const held = this.#card.contains(document.activeElement)
     this.#card.style.setProperty('--tone', mark.tone)
@@ -270,75 +284,105 @@ export class Atlas {
         ...(followed
           ? [button(M.drive, () => this.#shell.close(), ' solid'), button(M.stop, aim(false))]
           : [button(M.route, aim(true), ' solid', drawing(icon('route', { size: 16, stroke: 2.4 })))]),
-        arrival && button(M.go, () => this.#shell.travel(mark.biome, arrival.id)),
+        arrival &&
+          button(M.go, () => {
+            this.onGo(mark)
+            this.#shell.travel(mark.biome, arrival.id)
+          }),
         mark.request && !followed ? button(M.open, () => this.#shell.open(mark.request!)) : null
       )
     )
     if (held) this.#card.querySelector<HTMLElement>('.button')?.focus({ preventScroll: true })
   }
 
-  #lineOf({ request }: Mark): Text | null {
-    const { portfolio } = this.#shell
-    switch (request?.kind) {
-      case 'projects':
-        return count.projects(portfolio.projects.length)
-      case 'socials':
-        return count.links(portfolio.socials.length)
-      case 'jobs':
-        return count.jobs(portfolio.jobs.length)
-      case 'certificates':
-        return count.certificates(portfolio.certificates.length)
-      case 'downloads':
-        return count.downloads(portfolio.downloads.length)
-      case 'stack':
-        return count.tools(portfolio.stack.reduce((sum, group) => sum + group.items.length, 0))
-      default:
-        return null
-    }
+  #guide() {
+    const { locale } = this.#shell
+    const { t } = locale
+    const { goal, marks } = this.#chart
+    const trip = this.#trip
+    trip.hidden = !goal || !!this.#picked
+    if (!goal) return
+    const mark = marks.find(({ id }) => id === goal.id)
+    const secret = mark && kindOf(mark, this.#chart.places) === 'unknown'
+    trip.style.setProperty('--tone', goal.tone)
+    trip.replaceChildren(
+      h('button', { type: 'button', class: 'map-trip-go', onclick: () => this.see(goal.id) }, drawing(icon('route', { size: 17, stroke: 2.4 })), h('b', { class: 'caps', text: t(secret ? W.unknown : goal.name) }), h('span', { class: 'mono', text: this.#left() })),
+      h('button', { type: 'button', class: 'map-trip-stop', 'aria-label': t(M.stop), onclick: () => this.#drop() }, drawing(icon('close', { size: 14, stroke: 2.6 })))
+    )
+  }
+
+  #left() {
+    const { left } = this.#chart
+    return left ? `${near(left)} m` : ''
+  }
+
+  #drop() {
+    this.#chart.aim(null)
+    this.#guide()
+    this.onAim()
+    if (this.#picked) this.#write(this.#picked.mark)
   }
 
   #build() {
-    const { locale, spot } = this.#shell
-    const { t } = locale
+    const { t } = this.#shell.locale
     const chart = this.#chart
     const { view, places, height } = chart
     this.#edition = chart.edition
     const chosen = this.#picked?.mark.id
     this.#layer.replaceChildren()
-    this.#souls.clear()
+    this.#livings.reset()
     this.#pins = chart.marks.map((mark) => {
       const kind = kindOf(mark, places)
       const label = kind === 'unknown' ? W.unknown : mark.name
       const node = h(
         'span',
-        { class: `map-pin is-${kind}${mark.id === 'sanctuary' ? ' is-temple' : ''}${chart.goal?.id === mark.id ? ' is-followed' : ''}`, 'aria-hidden': 'true', style: `--tone:${mark.tone}` },
-        h('i', null, drawing(icon(kind === 'found' ? 'pin' : mark.icon, { size: Math.round((mark.id === 'sanctuary' ? 46 : SIZES[kind]) * 0.62), stroke: 2.5 }))),
+        { class: `map-pin is-${kind}${tailed(kind) ? ' has-tail' : ''}${mark.id === TEMPLE ? ' is-temple' : ''}${chart.goal?.id === mark.id ? ' is-followed' : ''}`, 'aria-hidden': 'true', style: `--tone:${mark.tone}` },
+        h('i', null, drawing(icon(kind === 'found' ? 'pin' : mark.icon, { size: Math.round(sideOf({ id: mark.id, kind }) * 0.62), stroke: 2.5 }))),
         h('span', { class: 'tip' }, h('b', { text: t(label) }))
       )
-      const pin: Pin = { mark, kind, node, u: view.u(mark.x), v: view.v(mark.y, mark.z), shown: true }
+      const { id, rank, tip, from, until } = mark
+      const pin: Pin = { id, kind, rank, tip, from, until, mark, node, u: view.u(mark.x), v: view.peek(mark.x, mark.y, mark.z, height), shown: true }
       node.addEventListener('click', () => !this.#moved && this.pick(this.#picked?.mark === mark ? null : mark))
       this.#layer.append(node)
       return pin
     })
     this.#nodes = new Map(this.#pins.map(({ mark, node }) => [mark.id, node]))
-    this.#names = [
-      ...BIOMES.map((id) => ({ id: `biome:${id}`, text: `${t(biomes[id].name)}.`, x: NAMES[id].x, y: NAMES[id].top, z: NAMES[id].z, rank: 1, from: 0, until: 2.6, gap: 0, kind: null, look: 'is-biome' })),
-      ...this.#pins.filter(({ kind }) => kind !== 'unknown' && kind !== 'ramp').map(({ mark, kind }) => ({ id: mark.id, text: brief(t(mark.name)), x: mark.x, y: mark.y, z: mark.z, rank: kind === 'crest' ? (mark.rank ? 3 : 0) : 10 + mark.rank, from: kind === 'crest' ? 0 : kind === 'project' || kind === 'contact' ? 1.7 : 2.6, until: Infinity, gap: (kind === 'crest' && !mark.rank ? 46 : SIZES[kind]) / 2 + 3, kind: kind === 'crest' ? null : kind, look: `is-${kind}${mark.id === 'sanctuary' ? ' is-temple' : ''}` }))
-    ].map(({ id, text, x, y, z, rank, from, until, gap, kind, look }) => {
+    this.#duel = this.#nodes.get('clash') ?? null
+    const name = (id: string, text: string, look: string, own: Omit<Naming, 'tag'> & { tag: Pick<Naming['tag'], 'rank' | 'gap' | 'foot' | 'firm'> }): Name => {
       const node = h('span', { class: `map-name ${look}`, 'aria-hidden': 'true', text })
       this.#layer.append(node)
-      return { tag: { id, x: 0, y: 0, wide: 0, high: 0, rank, gap, firm: rank < 4 }, node, u: view.u(x), v: view.v(y, z), from, until, kind, shown: false, dx: 0, dy: 0 }
-    })
-    const ahead = Math.atan2(-Math.cos(spot.yaw) * view.sin, -Math.sin(spot.yaw)) + Math.PI / 2
-    this.#car.style.setProperty('--turn', `${ahead.toFixed(3)}rad`)
-    this.#car.dataset.u = String(view.u(spot.x))
-    this.#car.dataset.v = String(view.v(Math.max(0, height(spot.x, spot.z)), spot.z))
+      return { ...own, tag: { id, x: 0, y: 0, wide: 0, high: 0, ...own.tag }, node, shown: false, dx: 0, dy: 0 }
+    }
+    this.#names = [
+      ...BIOMES.map((id) => name(`biome:${id}`, `${t(biomes[id].name)}.`, 'is-biome', { badge: null, u: view.u(NAMES[id].x), v: view.v(NAMES[id].top, NAMES[id].z), from: 0, until: CLOSE, tag: { rank: 1, firm: true } })),
+      ...this.#pins.filter(({ kind }) => kind !== 'unknown' && kind !== 'ramp').map((pin) => name(pin.id, brief(t(pin.mark.name)), `is-${pin.kind}${pin.id === TEMPLE ? ' is-temple' : ''}`, { badge: pin, u: pin.u, v: pin.v, ...mannerOf(pin) }))
+    ]
+    this.#at.yaw = NaN
+    this.#steer()
     this.#layer.append(this.#car)
     this.#picked = chosen ? this.#pinOf(chosen) : null
     this.#card.hidden = !this.#picked
     this.#picked?.node.classList.add('is-picked')
-    this.#laid = 0
-    this.#placed = false
+    this.#guide()
+    this.#relay()
+  }
+
+  #steer() {
+    const { spot } = this.#shell
+    const { view, height } = this.#chart
+    const at = this.#at
+    const u = view.u(spot.x)
+    const v = view.v(Math.max(0, height(spot.x, spot.z)), spot.z)
+    if (Math.abs(u - at.u) + Math.abs(v - at.v) > 0.0002) {
+      at.u = u
+      at.v = v
+      this.#placed = false
+      this.#dirty = true
+    }
+    if (Math.abs(spot.yaw - at.yaw) < 0.01) return
+    at.yaw = spot.yaw
+    const ahead = Math.atan2(-Math.cos(spot.yaw) * view.sin, -Math.sin(spot.yaw)) + Math.PI / 2
+    this.#car.style.setProperty('--turn', `${ahead.toFixed(3)}rad`)
   }
 
   #fit() {
@@ -355,7 +399,10 @@ export class Atlas {
       tag.wide = node.offsetWidth
       tag.high = node.offsetHeight
     }
-    this.node.dataset.narrow = String(clientWidth < SMALL)
+    const narrow = isSmall(clientWidth)
+    this.node.dataset.narrow = String(narrow)
+    this.#livings.small = narrow
+    this.#bar = Math.max(0, clientHeight - this.#legend.offsetTop)
     this.#room(true)
     this.#relay()
   }
@@ -394,7 +441,7 @@ export class Atlas {
   }
 
   #find() {
-    this.#go(Math.max(this.#nextZoom, 3), Number(this.#car.dataset.u), Number(this.#car.dataset.v))
+    this.#go(Math.max(this.#nextZoom, 3), this.#at.u, this.#at.v)
   }
 
   #touch() {
@@ -470,9 +517,13 @@ export class Atlas {
       this.#dirty = true
       this.#placed = false
     }
-    if (!this.#laid || Math.abs(Math.log(this.#zoom / this.#laid)) > RELAY || (this.#zoom === this.#nextZoom && this.#laid !== this.#zoom)) this.#lay()
+    this.#steer()
+    if (gap > SNAP || this.#pointers.size) this.#still = now + REST
+    const moved = this.#laidU !== this.#u || this.#laidV !== this.#v
+    if (!this.#laid || Math.abs(Math.log(this.#zoom / this.#laid)) > RELAY || (this.#zoom === this.#nextZoom && this.#laid !== this.#zoom) || (moved && now > this.#still)) this.#lay()
     if (!this.#placed) this.#spread()
-    this.#live(now)
+    this.#livings.update(now, this.#picked?.mark.id, chart.goal?.id)
+    this.#duel?.classList.toggle('is-live', chart.duel)
     this.#track(now)
     const { view } = chart.pictures
     if (view && !this.#pictured) {
@@ -482,31 +533,38 @@ export class Atlas {
     const fading = this.#pictured && now - this.#since < FADE
     const marching = chart.route !== null && !this.#shell.settings.reduced
     if (marching) this.#clock += dt
-    if (this.#dirty || fading || marching) this.#paint(this.#pictured ? clamp((now - this.#since) / FADE, 0, 1) : 0)
-    this.#dirty = false
+    if (!this.#dirty && !fading && !marching) return
+    this.#dirty = this.#paint(this.#pictured ? clamp((now - this.#since) / FADE, 0, 1) : 0, now)
   }
 
   #embrace(route: Route) {
     const { view, height } = this.#chart
     this.#wayOf = route
     this.#way = new Float32Array(route.count * 2)
-    let [west, north] = [Number(this.#car.dataset.u), Number(this.#car.dataset.v)]
+    let [west, north] = [this.#at.u, this.#at.v]
     let [east, south] = [west, north]
     for (let i = 0; i < route.count; i++) {
       const x = route.points[i * 2]
       const z = route.points[i * 2 + 1]
       const u = (this.#way[i * 2] = view.u(x))
-      const v = (this.#way[i * 2 + 1] = view.v(Math.max(0, height(x, z)), z))
+      const v = (this.#way[i * 2 + 1] = view.peek(x, Math.max(0, height(x, z)), z, height))
       west = Math.min(west, u)
       east = Math.max(east, u)
       north = Math.min(north, v)
       south = Math.max(south, v)
     }
     const free = this.#high - this.#over - this.#under
-    north -= (BADGE * view.aspect) / (this.#base * this.#nextZoom)
-    if (this.#sees(west, north) && this.#sees(east, south)) return
-    const zoom = clamp(Math.min(this.#wide / (this.#base * (east - west + 0.02)), (free * view.aspect) / (this.#base * (south - north + 0.02))) * 0.78, 1, this.#nextZoom)
-    this.#go(zoom, (west + east) / 2, (north + south) / 2 + ((this.#under - this.#over) / 2) * (view.aspect / (this.#base * zoom)))
+    const goal = this.#chart.goal && this.#pinOf(this.#chart.goal.id)
+    const head = this.#trip.hidden ? 0 : CHIP
+    let zoom = this.#nextZoom
+    let top = north
+    for (let pass = 0; pass < 3; pass++) {
+      const unit = view.aspect / (this.#base * zoom)
+      top = Math.min(north, goal ? goal.v - (this.#lift(goal, zoom) + sideOf(goal) / 2 + CROWN) * unit : north - CROWN * unit) - head * unit
+      if (!pass && this.#sees(west, top) && this.#sees(east, south)) return
+      zoom = clamp(Math.min(this.#wide / (this.#base * (east - west + 0.02)), (free * view.aspect) / (this.#base * (south - top + 0.02))) * 0.84, 1, this.#nextZoom)
+    }
+    this.#go(zoom, (west + east) / 2, (top + south) / 2 + ((this.#under - this.#over) / 2) * (view.aspect / (this.#base * zoom)))
   }
 
   #sees(u: number, v: number) {
@@ -521,101 +579,63 @@ export class Atlas {
     this.#placed = false
   }
 
-  #sizeOf(kind: Kind | 'crest') {
-    return SIZES[kind] * (this.#wide < SMALL ? 0.84 : 1)
+  #lift(pin: Badge, zoom = this.#zoom) {
+    return liftOf(pin, (this.#base * zoom) / this.#chart.view.wide, this.#high, growOf(this.#wide))
   }
 
   #lay() {
     this.#laid = this.#zoom
-    this.node.dataset.far = String(this.#zoom < AFAR)
-    const chart = this.#chart
-    const { aspect } = chart.view
-    const across = this.#base * this.#zoom
-    const at = (u: number, v: number) => ({ x: u * across, y: (v * across) / aspect })
-    const goal = chart.goal?.id
-    const open = this.#pins.filter(({ mark, kind }) => {
-      const kept = mark === this.#picked?.mark || mark.id === goal
-      if (kept || kind === 'crest') return true
-      return !chart.hidden.has(kind) && this.#zoom >= (mark.from ?? 0) && this.#zoom < (mark.until ?? Infinity)
-    })
-    const tight = this.#wide < SMALL && this.#zoom < AFAR
-    const icons = open.map(({ mark, kind, u, v }): Icon => {
-      const size = this.#sizeOf(kind) * (tight && kind === 'unknown' ? 1.7 : 1)
-      return { id: mark.id, ...at(u, v), wide: size, high: size, rank: mark === this.#picked?.mark || mark.id === goal ? -1 : mark.rank - (kind === 'found' ? 2.5 : 0) }
-    })
-    const kept = thin(icons, 0.34)
+    this.#laidU = this.#u
+    this.#laidV = this.#v
+    this.node.dataset.far = String(isFar(this.#zoom))
+    const { view, hidden, goal } = this.#chart
+    const sight = { base: this.#base, zoom: this.#zoom, u: this.#u, v: this.#v, wide: this.#wide, high: this.#high, bar: this.#bar }
+    const { kept, shifts } = arrange(view, sight, this.#pins, this.#names, { hidden, chosen: [this.#picked?.id, goal?.id], car: this.#at })
     for (const pin of this.#pins) {
-      pin.shown = kept.has(pin.mark.id)
+      pin.shown = kept.has(pin.id)
       pin.node.hidden = !pin.shown
     }
-    const unit = across / chart.view.wide
-    const things = CRESTS.map(({ x, z, wide, up, down }): Box => {
-      const spot = at(chart.view.u(x), chart.view.v(0, z))
-      return { x: spot.x, y: spot.y + ((down - up) / 2) * unit, wide: wide * unit, high: (up + down) * unit, weight: BARE }
-    })
-    const car = { ...at(Number(this.#car.dataset.u), Number(this.#car.dataset.v)), wide: ARROW, high: ARROW }
-    const blocks: Box[] = [...icons.filter(({ id }) => kept.has(id)), car, ...things]
-    const tags = this.#names.filter(({ tag, from, until, kind }) => {
-      const picked = tag.id === this.#picked?.mark.id || tag.id === goal
-      if (tag.id.startsWith('biome')) return this.#zoom < until
-      if (tight && kind === null && tag.rank > 0 && !picked) return false
-      return kept.has(tag.id) && (picked || (this.#zoom >= from && (!kind || !chart.hidden.has(kind))))
-    })
-    const sized = tags.map(({ tag, u, v }) => ({ ...tag, ...at(u, v), rank: tag.id === this.#picked?.mark.id || tag.id === goal ? 0.5 : tag.rank }))
-    const spots = settle(sized, blocks, this.#zoom < 1.04 ? { wide: across, high: Math.min(across / aspect, across / aspect / 2 + this.#high / 2 - BAR) } : undefined)
+    this.#boxes = []
     for (const name of this.#names) {
-      const spot = spots.get(name.tag.id)
-      name.shown = spot !== undefined
+      const { id, wide, high } = name.tag
+      const shift = shifts.get(id)
+      name.shown = shift !== undefined
       name.node.hidden = !name.shown
-      this.#nodes.get(name.tag.id)?.classList.toggle('is-named', name.shown)
-      if (!spot) continue
-      const home = at(name.u, name.v)
-      name.dx = spot.x - home.x
-      name.dy = spot.y - home.y
+      this.#nodes.get(id)?.classList.toggle('is-named', name.shown)
+      if (!shift) continue
+      Object.assign(name, shift)
+      this.#boxes.push({ x: 0, y: 0, wide, high })
     }
+    this.#boxes.push({ x: 0, y: 0, wide: ARROW, high: ARROW })
     this.#placed = false
   }
 
-  #spot(u: number, v: number, dx = 0, dy = 0) {
+  #onto(u: number, v: number) {
     const across = this.#base * this.#zoom
-    const x = this.#wide / 2 + (u - this.#u) * across + dx
-    const y = this.#high / 2 + ((v - this.#v) * across) / this.#chart.view.aspect + dy
-    return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+    return { x: this.#wide / 2 + (u - this.#u) * across, y: this.#high / 2 + ((v - this.#v) * across) / this.#chart.view.aspect }
   }
 
   #spread() {
     this.#placed = true
-    for (const { node, shown, u, v } of this.#pins) if (shown) node.style.transform = this.#spot(u, v)
-    for (const { node, shown, u, v, dx, dy } of this.#names) if (shown) node.style.transform = `${this.#spot(u, v, dx, dy)} translate(-50%,-50%)`
-    this.#car.style.transform = this.#spot(Number(this.#car.dataset.u), Number(this.#car.dataset.v))
-  }
-
-  #live(now: number) {
-    const { souls, view, hidden } = this.#chart
-    const off = hidden.has('alive')
-    for (const soul of souls) {
-      const on = soul.on && !off
-      const node = on ? this.#nodeOf(soul) : this.#souls.get(soul.id)
-      if (!node) continue
-      if (node.hidden === on) node.hidden = !on
-      if (!on) continue
-      const bob = this.#shell.settings.reduced ? 0 : Math.sin(now / 420 + soul.x) * 1.6
-      node.style.transform = this.#spot(view.u(soul.x), view.v(Math.max(0, soul.y), soul.z), 0, bob)
+    const unit = (this.#base * this.#zoom) / this.#chart.view.wide
+    for (const pin of this.#pins) {
+      if (!pin.shown) continue
+      const { x, y } = this.#onto(pin.u, pin.v)
+      pin.node.style.translate = `${x.toFixed(1)}px ${(y - riseOf(pin, unit, this.#high)).toFixed(1)}px`
     }
-  }
-
-  #nodeOf(soul: Soul) {
-    const known = this.#souls.get(soul.id)
-    if (known) return known
-    const node = h('span', { class: 'map-soul', 'aria-hidden': 'true', style: `--tone:${soul.tone}` }, h('i', null, drawing(icon(soul.icon, { size: 14, stroke: 2.6 }))), h('span', { class: 'tip' }, h('b', { text: this.#shell.locale.t(soul.name) })))
-    node.addEventListener('click', () => {
-      if (this.#moved) return
-      const pin = this.#pinOf(`soul:${soul.id}`)
-      this.pick(pin && this.#picked?.mark.id !== pin.mark.id ? pin.mark : null)
-    })
-    this.#souls.set(soul.id, node)
-    this.#layer.append(node)
-    return node
+    let i = 0
+    for (const { node, badge, shown, u, v, dx, dy } of this.#names) {
+      if (!shown) continue
+      const spot = this.#onto(u, v)
+      const box = this.#boxes[i++]
+      box.x = spot.x + dx
+      box.y = spot.y + dy - (badge ? this.#lift(badge) : 0)
+      node.style.transform = `translate(${box.x.toFixed(1)}px,${box.y.toFixed(1)}px) translate(-50%,-50%)`
+    }
+    const { x, y } = this.#onto(this.#at.u, this.#at.v)
+    const last = this.#boxes[i]
+    if (last) Object.assign(last, { x, y })
+    this.#car.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
   }
 
   #track(now: number) {
@@ -634,46 +654,22 @@ export class Atlas {
   #far(mark: Mark) {
     const { locale, spot } = this.#shell
     const { t } = locale
-    const { goal, route } = this.#chart
+    const { goal, left } = this.#chart
     const [dx, dz] = [mark.x - spot.x, mark.z - spot.z]
     const far = `${near(Math.hypot(dx, dz))} m ${t(winds[compass(dx, dz)])}`
-    return goal?.id === mark.id && route ? `${far}, ${t(way(near(route.length)))}` : far
+    return goal?.id === mark.id && left ? `${far}, ${t(way(near(left)))}` : far
   }
 
-  #paint(share: number) {
+  #paint(share: number, now: number) {
     const pen = this.#pen
     const { pictures, view, route, goal } = this.#chart
     const across = this.#base * this.#zoom
     const tall = across / view.aspect
-    const left = this.#wide / 2 - this.#u * across
-    const top = this.#high / 2 - this.#v * tall
-    pen.setTransform(this.#ratio, 0, 0, this.#ratio, 0, 0)
-    pen.globalAlpha = 1
-    pen.fillStyle = DEEP_SEA
-    pen.fillRect(0, 0, this.#wide, this.#high)
-    pen.imageSmoothingEnabled = true
-    pen.imageSmoothingQuality = 'high'
-    if (share < 1 && pictures.preview.complete && pictures.preview.naturalWidth) pen.drawImage(pictures.preview, left, top, across, tall)
-    if (pictures.view && share > 0) {
-      pen.globalAlpha = share
-      pen.drawImage(pictures.view, left, top, across, tall)
-      pen.globalAlpha = 1
-    }
-    if (!route || route.count < 2) return
+    const sheet: Window = { left: this.#wide / 2 - this.#u * across, top: this.#high / 2 - this.#v * tall, across, tall, wide: this.#wide, high: this.#high, ratio: this.#ratio }
+    const fading = paintSheet(pen, sheet, pictures, share, now)
+    if (!route || route.count < 2) return fading
     if (this.#wayOf !== route) this.#embrace(route)
-    const line = this.#way!
-    pen.beginPath()
-    pen.moveTo(left + Number(this.#car.dataset.u) * across, top + Number(this.#car.dataset.v) * tall)
-    for (let i = route.first; i < route.count; i++) pen.lineTo(left + line[i * 2] * across, top + line[i * 2 + 1] * tall)
-    pen.lineCap = pen.lineJoin = 'round'
-    pen.setLineDash(DASH)
-    pen.lineDashOffset = -this.#clock * MARCH
-    pen.lineWidth = 7.5
-    pen.strokeStyle = '#110f10'
-    pen.stroke()
-    pen.lineWidth = 3.8
-    pen.strokeStyle = goal?.tone ?? '#fafafa'
-    pen.stroke()
-    pen.setLineDash([])
+    paintLine(pen, sheet, { points: this.#way!, first: route.first, count: route.count, u: this.#at.u, v: this.#at.v, tone: goal?.tone ?? '#fafafa', clock: this.#clock * MARCH })
+    return fading
   }
 }

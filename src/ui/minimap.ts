@@ -1,10 +1,12 @@
 import { BIOMES } from '../types'
-import { biomeIcons, type Chart } from './chart'
+import { biomeIcons, type Chart, type Soul } from './chart'
 import { h } from './dom'
 import { kindOf } from './map/marks'
 import { CRESTS } from './map/sites'
 import { DEEP_SEA } from './map/pictures'
+import { turning } from './map/figures'
 import { INK, PAPER, Pins, lookOf } from './map/pins'
+import type { Route } from './map/search'
 
 const PACE = 1 / 20
 const NEAR = 96
@@ -13,9 +15,11 @@ const SEA = 172
 const RUSH = 38
 const EASE = 1.1
 const RIM = 0.4
-const PULSE = 5
-const ROUTE = [0.026, 0.03]
+const FLAP = 9
+const DASH = [6.4, 5]
+const CALL = 1.3
 const NONE: number[] = []
+const CLASH = CRESTS.find(({ id }) => id === 'clash')!
 
 interface Pin {
   x: number
@@ -49,7 +53,7 @@ export class Minimap {
   #chart: Chart | null = null
   #sprites = new Pins()
   #pins: Pin[] = []
-  #souls = new Map<string, HTMLCanvasElement>()
+  #souls = new Map<Soul, HTMLCanvasElement>()
   #seats: Seat[] = [...BIOMES.map(() => seat(1)), seat(3), seat(6)]
   #edition = -1
   #size = 0
@@ -62,6 +66,9 @@ export class Minimap {
   #drawn = 0
   #dash = [1, 1]
   #font = ''
+  #letter = ''
+  #along = new Float32Array(0)
+  #alongOf: Route | null = null
 
   constructor() {
     this.element = h('button', { type: 'button', class: 'minimap', tabindex: '-1' }, this.#canvas)
@@ -71,10 +78,11 @@ export class Minimap {
       const size = Math.round(entry.contentRect.width * ratio)
       if (!size || size === this.#size) return
       this.#canvas.width = this.#canvas.height = this.#size = size
-      this.#unit = ratio * Math.max(0.74, Math.min(1, entry.contentRect.width / 168))
-      this.#dash = ROUTE.map((share) => share * size)
-      this.#font = `700 ${Math.round(size * 0.078)}px 'Space Grotesk', sans-serif`
+      this.#unit = ratio * Math.max(0.74, Math.min(1.2, entry.contentRect.width / 188))
+      this.#font = `700 ${Math.round(13.5 * this.#unit)}px 'Space Grotesk', sans-serif`
+      this.#letter = `700 ${Math.round(12 * this.#unit)}px 'Space Grotesk', sans-serif`
       this.#sprites.scale(this.#unit)
+      this.#souls.clear()
       this.#edition = -1
       this.redraw()
     }).observe(this.element)
@@ -109,9 +117,14 @@ export class Minimap {
     this.#draw(chart, x, z, yaw)
   }
 
-  #lively({ souls }: Chart, x: number, z: number) {
-    for (const soul of souls) if (soul.on && (soul.x - x) ** 2 + (soul.z - z) ** 2 < this.range ** 2) return true
+  #lively({ souls, duel }: Chart, x: number, z: number) {
+    if (duel && !this.still && this.#sees(CLASH, x, z)) return true
+    for (const soul of souls) if (soul.on && this.#sees(soul, x, z)) return true
     return false
+  }
+
+  #sees(one: { x: number; z: number }, x: number, z: number) {
+    return (one.x - x) ** 2 + (one.z - z) ** 2 < this.range ** 2
   }
 
   #gather(chart: Chart) {
@@ -172,7 +185,8 @@ export class Minimap {
       const dy = (pin.z - z) * zoom
       if (dx * dx + dy * dy < edge * edge) this.#stamp(pin.image, half + dx * cos - dy * sin, half + dx * sin + dy * cos, 1)
     }
-    if (!chart.hidden.has('alive')) this.#life(chart, x, z, cos, sin, zoom, edge)
+    if (!chart.hidden.has('alive')) this.#life(chart, x, z, yaw, zoom, edge)
+    this.#north(yaw)
     this.#around(chart, x, z, yaw, zoom)
     this.#car()
   }
@@ -212,27 +226,90 @@ export class Minimap {
       if (outside > 6) break
     }
     context.lineCap = context.lineJoin = 'round'
-    context.setLineDash(this.#dash)
-    context.lineWidth = this.#size * 0.034
+    context.lineWidth = this.#unit * 7.6
     context.strokeStyle = INK
     context.stroke()
-    context.lineWidth = this.#size * 0.018
+    const ahead = Math.min(first, count - 1)
+    this.#dash[0] = DASH[0] * zoom
+    this.#dash[1] = DASH[1] * zoom
+    context.setLineDash(this.#dash)
+    context.lineDashOffset = (this.#measured(route)[ahead] - Math.hypot(points[ahead * 2] - x, points[ahead * 2 + 1] - z)) * zoom
+    context.lineCap = 'butt'
+    context.lineWidth = this.#unit * 4
     context.strokeStyle = chart.goal?.tone ?? PAPER
     context.stroke()
     context.setLineDash(NONE)
   }
 
-  #life({ souls }: Chart, x: number, z: number, cos: number, sin: number, zoom: number, edge: number) {
+  #measured(route: Route) {
+    if (this.#alongOf === route) return this.#along
+    this.#alongOf = route
+    const { points, count } = route
+    const along = (this.#along = new Float32Array(count))
+    for (let i = 1; i < count; i++) along[i] = along[i - 1] + Math.hypot(points[i * 2] - points[i * 2 - 2], points[i * 2 + 1] - points[i * 2 - 1])
+    return along
+  }
+
+  #life({ souls, duel }: Chart, x: number, z: number, yaw: number, zoom: number, edge: number) {
+    const cos = Math.cos(yaw)
+    const sin = Math.sin(yaw)
     const half = this.#size / 2
+    if (duel && this.#sees(CLASH, x, z)) {
+      const dx = (CLASH.x - x) * zoom
+      const dy = (CLASH.z - z) * zoom
+      this.#call(half + dx * cos - dy * sin, half + dx * sin + dy * cos)
+    }
     for (const soul of souls) {
       if (!soul.on) continue
       const dx = (soul.x - x) * zoom
       const dy = (soul.z - z) * zoom
       if (dx * dx + dy * dy > edge * edge) continue
-      let image = this.#souls.get(soul.id)
-      if (!image) this.#souls.set(soul.id, (image = this.#sprites.get(lookOf('alive', soul.icon, soul.tone))))
-      this.#stamp(image, half + dx * cos - dy * sin, half + dx * sin + dy * cos, this.still ? 1 : 1 + Math.sin(this.#time * PULSE + soul.x) * 0.09)
+      this.#beast(soul, half + dx * cos - dy * sin, half + dx * sin + dy * cos, yaw - soul.yaw)
     }
+  }
+
+  #beast(soul: Soul, x: number, y: number, turn: number) {
+    const context = this.#context
+    const { look, tone, size, order } = soul
+    const flies = turning(look)
+    let image = this.#souls.get(soul)
+    if (!image) this.#souls.set(soul, (image = this.#sprites.drawn(look, tone, Math.round(size * (flies ? 0.66 : 0.86)))))
+    const side = image.width
+    const beat = this.still ? 0 : Math.sin(this.#time * FLAP * (look === 'shade' ? 0.62 : look === 'cub' ? 1.35 : 1) + order * 2)
+    if (flies) {
+      const wide = 0.86 + beat * 0.17
+      context.setTransform(Math.cos(turn) * wide, Math.sin(turn) * wide, -Math.sin(turn), Math.cos(turn), x, y)
+    } else context.setTransform(look === 'ship' && Math.sin(turn) < 0 ? -1 : 1, 0, 0, 1, x, y + beat * this.#unit * 0.8)
+    context.drawImage(image, -side / 2, -side / 2)
+  }
+
+  #call(x: number, y: number) {
+    const context = this.#context
+    const share = this.still ? 0.4 : (this.#time % CALL) / CALL
+    context.setTransform(1, 0, 0, 1, x, y)
+    context.beginPath()
+    context.arc(0, 0, (13 + share * 17) * this.#unit, 0, Math.PI * 2)
+    context.globalAlpha = 1 - share
+    context.lineWidth = 3 * this.#unit
+    context.strokeStyle = CLASH.tone
+    context.stroke()
+    context.globalAlpha = 1
+  }
+
+  #north(yaw: number) {
+    const context = this.#context
+    const half = this.#size / 2
+    const reach = half - this.#unit * 13
+    context.setTransform(1, 0, 0, 1, half + Math.sin(yaw) * reach, half - Math.cos(yaw) * reach)
+    context.font = this.#letter
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.lineJoin = 'round'
+    context.lineWidth = this.#unit * 4
+    context.strokeStyle = INK
+    context.strokeText('N', 0, 0)
+    context.fillStyle = PAPER
+    context.fillText('N', 0, 0)
   }
 
   #around(chart: Chart, x: number, z: number, yaw: number, zoom: number) {
@@ -286,14 +363,14 @@ export class Minimap {
       const px = half + Math.cos(one.angle) * reach
       const py = half + Math.sin(one.angle) * reach
       this.#stamp(one.image, px, py, 1)
-      if (one === aim) this.#tell(one, reach, away)
+      if (one === aim) this.#tell(one, reach, away, chart.goal && chart.route ? chart.left : one.gap)
     }
   }
 
-  #tell(one: Seat, reach: number, away: boolean) {
+  #tell(one: Seat, reach: number, away: boolean, far: number) {
     const context = this.#context
     const size = this.#size
-    const step = Math.round(one.gap / 10)
+    const step = Math.round(far / 10)
     if (step !== one.told) {
       one.told = step
       one.text = step < 100 ? `${step * 10} m` : `${(step / 100).toFixed(1)} km`

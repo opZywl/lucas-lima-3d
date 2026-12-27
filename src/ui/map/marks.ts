@@ -25,6 +25,7 @@ export interface Mark {
   request?: PanelRequest
   from?: number
   until?: number
+  tip?: number
 }
 
 export const CLOSE_UP = 2.1
@@ -38,7 +39,7 @@ export const legend: Record<Kind, { name: Text; icon: IconName }> = {
   unknown: { name: { en: 'To find', pt: 'Por achar' }, icon: 'question' },
   balloon: { name: { en: 'Balloons', pt: 'Balões' }, icon: 'balloon' },
   ramp: { name: { en: 'Sea ramps', pt: 'Rampas' }, icon: 'ramp' },
-  alive: { name: { en: 'Alive', pt: 'Vivos' }, icon: 'wing' }
+  alive: { name: { en: 'Alive', pt: 'Vivos' }, icon: 'dragon' }
 }
 
 const biomeAt = (world: WorldMap, x: number, z: number) => {
@@ -53,6 +54,8 @@ const biomeAt = (world: WorldMap, x: number, z: number) => {
   return best
 }
 
+export const isStand = (id: string, kind: Mark['kind']) => kind === 'project' && id.startsWith('stop:')
+
 const isProject = ({ request }: { request?: PanelRequest }) => request?.kind === 'project' || request?.kind === 'projects'
 
 export function marksOf(world: WorldMap, places: PlaceBook | null, exits: readonly MapExit[]): Mark[] {
@@ -60,14 +63,14 @@ export function marksOf(world: WorldMap, places: PlaceBook | null, exits: readon
   const at = (x: number, z: number, lift = 0) => ({ x, z, y: Math.max(0, height(x, z)) + lift, biome: biomeAt(world, x, z) })
   const portfolio = (point: MapPoint, id: string, rank: number): Mark => {
     const purple = isProject(point)
-    return { id, ...at(point.x, point.z, 6), kind: purple ? 'project' : 'contact', icon: point.icon, name: point.label, line: point.line ?? null, rank, tone: purple ? '#a855f7' : HOME, request: point.request, reach: 11 }
+    return { id, ...at(point.x, point.z, 5), kind: purple ? 'project' : 'contact', icon: point.icon, name: point.label, line: point.line ?? null, rank, tone: purple ? '#a855f7' : HOME, request: point.request, reach: 11 }
   }
-  const crests = CRESTS.map(({ top, line, wide, up, down, ...crest }, i): Mark => ({ ...crest, line, kind: 'crest', y: top, biome: biomeAt(world, crest.x, crest.z), rank: i ? 1 : 0 }))
+  const crests = CRESTS.map(({ line, top, wide, up, down, ...crest }, i): Mark => ({ ...crest, line, kind: 'crest', ...at(crest.x, crest.z), rank: i ? 1 : 0 }))
   const list = (places?.list ?? []).filter(({ id }) => !CRESTS.some(({ place }) => place === id))
   const spot = (place: PlaceData): Mark => ({ id: `place:${place.id}`, ...at(place.x, place.z, 3), kind: 'unknown', icon: 'question', name: place.name, line: place.line, rank: 6, tone: TONES[place.biome], biome: place.biome, place: place.id, reach: place.r })
   const door = ({ id, x, z, color, label }: MapExit): Mark => {
     const ramp = id.startsWith('ramp') || id === 'beach'
-    return { id: `door:${id}`, ...at(x, z, 2), kind: ramp ? 'ramp' : 'balloon', icon: ramp ? 'ramp' : 'balloon', name: label, line: null, rank: ramp ? 7 : 4, tone: ramp ? HOME : color, reach: 14, from: ramp ? 1.4 : undefined }
+    return { id: `door:${id}`, ...at(x, z, ramp ? 2 : 24), kind: ramp ? 'ramp' : 'balloon', icon: ramp ? 'ramp' : 'balloon', name: label, line: null, rank: ramp ? 7 : 4, tone: ramp ? HOME : color, reach: 14, from: ramp ? 1.4 : undefined }
   }
   return [
     ...crests,

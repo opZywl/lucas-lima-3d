@@ -8,6 +8,7 @@ export interface Landmark {
   x: number
   z: number
   top: number
+  tip: number
   icon: IconName
   name: Text
   line: Text
@@ -20,11 +21,11 @@ export interface Landmark {
 }
 
 export const CRESTS: readonly Landmark[] = [
-  { id: 'sanctuary', x: -606, z: -40, top: 196, wide: 156, up: 118, down: 52, icon: 'crown', name: { en: 'SANCTUARY.', pt: 'SANTUÁRIO.' }, line: { en: 'a crown of blades around something asleep', pt: 'uma coroa de lâminas em volta de algo que dorme' }, reach: 60, tone: BLADE, place: 'sanctuary' },
-  { id: 'ilheu', x: -512, z: 140, top: 62, wide: 66, up: 78, down: 70, icon: 'islet', name: { en: 'ILHÉU.', pt: 'ILHÉU.' }, line: { en: 'an islet that breathes', pt: 'uma ilhota que respira' }, reach: 60, tone: '#8dff9e' },
-  { id: 'fleet', x: -545, z: -189, top: 58, wide: 84, up: 58, down: 34, icon: 'hook', name: { en: 'HOOK FLEET.', pt: 'FROTA DO GANCHO.' }, line: { en: 'they hunt dragons from this barge', pt: 'caçam dragões a partir desta barcaça' }, reach: 46, tone: '#ff8a3d' },
-  { id: 'hunters', x: -97, z: -272, top: 26, wide: 64, up: 36, down: 28, icon: 'tent', name: { en: 'HOOK CAMP.', pt: 'CAMPO DO GANCHO.' }, line: { en: 'cages, watchtowers and a dragon to set free', pt: 'jaulas, torres de vigia e um dragão para soltar' }, reach: 30, tone: '#ff8a3d' },
-  { id: 'clash', x: -185, z: 500, top: 10, wide: 1, up: 1, down: 1, icon: 'wave', name: { en: 'THE DEEP DUEL.', pt: 'O DUELO DO FUNDO.' }, line: { en: 'two giants of the deep meet here', pt: 'dois gigantes do fundo se encontram aqui' }, reach: 60, tone: '#6fb7ff' }
+  { id: 'sanctuary', x: -606, z: -40, top: 196, tip: 84, wide: 156, up: 118, down: 52, icon: 'crown', name: { en: 'SANCTUARY.', pt: 'SANTUÁRIO.' }, line: { en: 'a crown of blades around something asleep', pt: 'uma coroa de lâminas em volta de algo que dorme' }, reach: 60, tone: BLADE, place: 'sanctuary' },
+  { id: 'ilheu', x: -512, z: 140, top: 62, tip: 30, wide: 66, up: 78, down: 70, icon: 'islet', name: { en: 'ILHÉU.', pt: 'ILHÉU.' }, line: { en: 'an islet that breathes', pt: 'uma ilhota que respira' }, reach: 60, tone: '#8dff9e' },
+  { id: 'fleet', x: -545, z: -189, top: 58, tip: 33, wide: 84, up: 58, down: 34, icon: 'hook', name: { en: 'HOOK FLEET.', pt: 'FROTA DO GANCHO.' }, line: { en: 'they hunt dragons from this barge', pt: 'caçam dragões a partir desta barcaça' }, reach: 46, tone: '#ff8a3d' },
+  { id: 'hunters', x: -97, z: -272, top: 26, tip: 12, wide: 64, up: 36, down: 28, icon: 'tent', name: { en: 'HOOK CAMP.', pt: 'CAMPO DO GANCHO.' }, line: { en: 'cages, watchtowers and a dragon to set free', pt: 'jaulas, torres de vigia e um dragão para soltar' }, reach: 30, tone: '#ff8a3d' },
+  { id: 'clash', x: -185, z: 500, top: 10, tip: 0, wide: 1, up: 1, down: 1, icon: 'wave', name: { en: 'THE DEEP DUEL.', pt: 'O DUELO DO FUNDO.' }, line: { en: 'two giants of the deep meet here', pt: 'dois gigantes do fundo se encontram aqui' }, reach: 60, tone: '#6fb7ff' }
 ]
 
 export const NAMES: Record<BiomeId, { x: number; z: number; top: number }> = {

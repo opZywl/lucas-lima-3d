@@ -55,8 +55,8 @@
   position: absolute;
   left: calc(var(--edge) + var(--safe-left));
   bottom: calc(var(--edge) + var(--safe-bottom));
-  width: 188px;
-  height: 188px;
+  width: clamp(188px, 22vh, 264px);
+  height: clamp(188px, 22vh, 264px);
   overflow: hidden;
   border: 1px solid var(--outer);
   border-radius: 50%;

@@ -5,18 +5,21 @@
 .map-frame:active { cursor: grabbing; }
 .map-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-layer { position: absolute; inset: 0; pointer-events: none; }
-.map-name { position: absolute; left: 0; top: 0; z-index: 3; font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px #110f10; paint-order: stroke fill; }
+.map-name { position: absolute; left: 0; top: 0; z-index: 6; font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px #110f10; paint-order: stroke fill; }
 .map-name.is-biome { font-size: 21px; line-height: 24px; letter-spacing: -0.01em; -webkit-text-stroke-width: 6px; }
 .map-name.is-crest { font-size: 14px; line-height: 17px; -webkit-text-stroke-width: 5px; }
 .map-name.is-temple { font-size: 19px; line-height: 22px; -webkit-text-stroke-width: 6px; }
-.map-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: auto; cursor: pointer; }
-.map-pin::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; }
-.map-pin i, .map-soul i { position: absolute; left: calc(var(--side) / -2); top: calc(var(--side) / -2); display: grid; place-items: center; width: var(--side); height: var(--side); border: 2px solid #110f10; border-radius: 50%; background: var(--solid); color: var(--on-solid); }
-.map-pin { --side: 24px; }
+.map-pin { --side: 24px; --lift: 0px; position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: auto; cursor: pointer; scale: var(--grow, 1); transition: scale 160ms var(--ease-out); }
+.map-pin.has-tail { --lift: calc(var(--side) * 0.7); }
+.map-pin::before { content: ''; position: absolute; left: 0; top: calc(var(--lift) * -1); width: var(--reach, calc(var(--side) + 10px)); height: var(--reach, calc(var(--side) + 10px)); border-radius: 50%; transform: translate(-50%, -50%); }
+.map-pin i { position: absolute; left: calc(var(--side) / -2); top: calc(var(--side) / -2 - var(--lift)); display: grid; place-items: center; width: var(--side); height: var(--side); border: 2px solid #110f10; border-radius: 50%; background: var(--solid); color: var(--on-solid); }
+.ui[data-device='touch'] .map-pin { --reach: max(calc(var(--side) + 10px), 40px); }
+.map-pin.has-tail i { border-radius: 50% 50% 50% 3px; transform: rotate(-45deg); }
+.map-pin.has-tail i > .icon { transform: rotate(45deg); }
 .map-pin.is-project { z-index: 5; }
 .map-pin.is-project i { background: var(--projects); color: #fff; }
 .map-pin.is-contact { z-index: 4; }
-.map-pin.is-found { --side: 20px; }
+.map-pin.is-found { --side: 20px; z-index: 3; }
 .map-pin.is-found i { border-radius: 6px; }
 .map-pin.is-unknown { --side: 16px; }
 .map-pin.is-unknown i { border: 1px solid #a1a1aa; border-radius: 5px; background: #110f10; color: #fafafa; }
@@ -25,29 +28,48 @@
 .map-pin.is-ramp { --side: 18px; }
 .map-pin.is-ramp i { border-radius: 5px; background: #110f10; color: #fafafa; }
 .map-pin.is-crest { --side: 28px; z-index: 6; }
+.map-pin.is-crest i { border-color: #fafafa; background: #110f10; color: var(--tone); box-shadow: 0 0 0 2px #110f10; }
 .map-pin.is-temple { --side: 46px; z-index: 7; }
-.map-pin.is-temple::after { content: ''; position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border: 2px solid var(--tone); border-radius: 50%; pointer-events: none; animation: map-call 2.6s var(--ease-out) infinite; }
-.ui[data-motion='reduced'] .map-pin.is-temple::after { animation: none; opacity: 0; }
+.map-pin:is(.is-temple, .is-live)::after { content: ''; position: absolute; left: calc(var(--side) / -2); top: calc(var(--side) / -2 - var(--lift)); box-sizing: border-box; width: var(--side); height: var(--side); border: 2px solid var(--tone); border-radius: 50%; pointer-events: none; animation: map-call 2.6s var(--ease-out) infinite; }
+.map-pin.is-live::after { border-width: 3px; animation-duration: 1.3s; }
 @keyframes map-call { 0% { transform: scale(1); opacity: 0.9; } 70%, 100% { transform: scale(1.75); opacity: 0; } }
-.map-pin.is-crest i { border-color: #fafafa; background: #110f10; color: var(--tone); }
 .map-pin.is-picked, .map-pin.is-followed { z-index: 8; }
-.map-pin.is-followed i { box-shadow: 0 0 0 3px var(--tone); }
+.map-pin.is-followed i { box-shadow: 0 0 0 3px var(--tone), 0 0 0 5px #110f10; }
+.map-pin.is-picked { scale: calc(var(--grow, 1) * 1.1); }
 .map-pin.is-picked i { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #110f10; }
-.map-pin .tip, .map-soul .tip { top: auto; bottom: calc(var(--side) / 2 + 6px); right: auto; left: 0; transform: translate(-50%, 4px); z-index: 9; }
+.map-pin .tip, .map-soul .tip { top: auto; bottom: calc(var(--lift, 0px) + var(--side) / 2 + 6px); right: auto; left: 0; transform: translate(-50%, 4px); z-index: 9; }
 @media (hover: hover) {
-  .map-pin:hover { z-index: 9; }
+  .map-pin:hover { z-index: 9; scale: calc(var(--grow, 1) * 1.1); }
   .map-pin:hover .tip, .map-soul:hover .tip { opacity: 1; transform: translate(-50%, 0); }
   .map-pin.is-named .tip { display: none; }
 }
-.map-soul { --side: 24px; position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: auto; cursor: pointer; }
-.map-soul::before { content: ''; position: absolute; inset: -15px; border-radius: 50%; }
+.map-soul { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: auto; cursor: pointer; }
+.map-soul::before { content: ''; position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 50%; }
+.map-soul i { position: absolute; left: calc(var(--side) / -2); top: calc(var(--side) / -2); width: var(--side); height: var(--side); }
+.map-soul svg { display: block; overflow: visible; scale: var(--grow, 1); }
+.map-soul:is(.is-dragon, .is-cub, .is-shade) svg { animation: map-flap var(--beat) var(--wait) ease-in-out infinite alternate; }
+.map-soul.is-star svg { animation: map-star 0.7s ease-in-out infinite alternate; }
+.map-soul:is(.is-shade, .is-star) { z-index: 7; }
 .map-soul.is-picked { z-index: 8; }
-.map-stage .map-soul.is-picked i { scale: 1; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #110f10; }
-.map-stage[data-far='true'] .map-soul i { scale: 0.76; }
-.map-soul i { border-color: var(--tone); background: #110f10; color: var(--tone); }
+.map-soul.is-picked::before { left: calc(var(--side) * -0.5); top: calc(var(--side) * -0.5); width: var(--side); height: var(--side); min-width: 0; border: 3px solid #fff; box-shadow: 0 0 0 2px #110f10, inset 0 0 0 2px #110f10; }
+@keyframes map-flap { from { transform: scaleX(1.06); } to { transform: scaleX(0.66); } }
+@keyframes map-star { from { transform: rotate(-8deg) scale(0.94); } to { transform: rotate(8deg) scale(1.1); } }
+.map-name.is-soul { top: calc(var(--side) / 2); font-size: 12px; line-height: 15px; color: var(--tone); transform: translateX(-50%); transition: opacity 150ms var(--ease); }
 .map-car { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 8; pointer-events: none; }
-.map-car::before { content: ''; position: absolute; left: -13px; top: -16px; width: 26px; height: 31px; background: #110f10; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%); transform: rotate(var(--turn)); transform-origin: 13px 16px; }
-.map-car::after { content: ''; position: absolute; left: -8px; top: -10px; width: 16px; height: 20px; background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%); transform: rotate(var(--turn)); transform-origin: 8px 10px; }
+.map-car b { position: absolute; left: 0; top: 0; transform: rotate(var(--turn)); }
+.map-car b::before { content: ''; position: absolute; left: -13px; top: -16px; width: 26px; height: 31px; background: #110f10; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%); }
+.map-car b::after { content: ''; position: absolute; left: -8px; top: -10px; width: 16px; height: 20px; background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%); }
+.map-ping { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #110f10; opacity: 0; animation: map-ping 1.2s 0.25s var(--ease-out) 3; }
+@keyframes map-ping { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(2.3); opacity: 0; } }
+.ui[data-motion='reduced'] :is(.map-soul svg, .map-ping) { animation: none; }
+.ui[data-motion='reduced'] .map-pin::after { animation: none; opacity: 0; }
+.map-trip { position: absolute; left: 12px; top: 12px; z-index: 3; display: flex; align-items: stretch; max-width: calc(100% - 24px); height: 44px; border-left: 3px solid var(--tone); }
+.map-trip-go { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px 0 13px; border-radius: 8px; }
+.map-trip-go > .icon { color: var(--tone); }
+.map-trip-go .caps { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.map-trip-go .mono { flex: none; white-space: nowrap; }
+.map-trip-stop { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 42px; border-radius: 8px; color: var(--muted); }
+.map-trip-stop:hover { color: var(--ink); background: var(--surface); }
 .map-tools { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; z-index: 2; }
 .map-legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 84px); z-index: 1; }
 .map-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 6px; border: 1px solid var(--outer); border-radius: 8px; background: var(--canvas); font-size: 12px; font-weight: 700; white-space: nowrap; transition: opacity 150ms var(--ease), border-color 150ms var(--ease); }
@@ -63,10 +85,16 @@
 .map-chip[aria-pressed='false'] span:last-child { text-decoration: line-through; }
 .map-stage[data-narrow='true'] .map-chip { padding: 0 5px; }
 .map-stage[data-narrow='true'] .map-chip > span { display: none; }
+.ui[data-device='touch'] .map-legend { left: 0; right: 0; bottom: 0; flex-wrap: nowrap; gap: 5px; max-width: none; padding: 8px 8px 9px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+.ui[data-device='touch'] .map-chip { flex: none; height: 32px; padding: 0 10px 0 5px; }
+.ui[data-device='touch'] .map-chip > span { display: inline; }
+.ui[data-device='touch'] .map-tools { bottom: 57px; }
 .map-stage[data-narrow='true'] .map-name { font-size: 11px; line-height: 13px; -webkit-text-stroke-width: 3px; }
 .map-stage[data-narrow='true'] .map-name.is-biome { font-size: 15px; line-height: 18px; -webkit-text-stroke-width: 4px; }
 .map-stage[data-narrow='true'] .map-name.is-crest { font-size: 12px; line-height: 14px; }
-.map-stage[data-narrow='true'] :is(.map-pin, .map-soul) i { scale: 0.84; }
+.map-stage[data-narrow='true'] :is(.map-pin, .map-soul) { --grow: 0.84; }
+.map-stage[data-narrow='true'] .map-name.is-soul { font-size: 11px; line-height: 13px; }
+.map-stage[data-narrow='true'][data-far='true'] .map-soul { --grow: 0.64; }
 .map-card { position: absolute; left: 12px; top: 12px; z-index: 3; width: min(312px, calc(100% - 24px)); padding: 16px 18px 18px; border-left: 3px solid var(--tone); }
 .map-card[data-side='right'] { left: auto; right: 12px; }
 .map-card .caps { display: block; padding-right: 26px; }
@@ -75,7 +103,7 @@
 .map-card-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); z-index: 1; }
 .map-card-close:hover { color: var(--ink); background: var(--surface); }
 .map-card-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.map-card-do .button { height: 38px; padding: 0 14px; font-size: 13px; }
+.map-card-do .button { height: 38px; padding: 0 12px; font-size: 13px; }
 .map-side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 28px 24px 20px; }
 .map-side .title { font-size: 54px; line-height: 0.9; letter-spacing: -0.04em; margin-left: -0.05em; }
 .map-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 20px -12px 0; }
@@ -102,8 +130,9 @@
 .place-text > span { font-size: 13px; line-height: 18px; }
 .place-text > .mono { font: 400 12px/18px var(--mono); }
 .place-do { font-size: 13px; line-height: 20px; font-weight: 700; color: var(--meta); opacity: 0; transition: opacity 150ms var(--ease); }
-.place-row:hover .place-do, .place-row:focus-visible .place-do, .place-row[aria-pressed='true'] .place-do { opacity: 1; }
-.place-row[aria-pressed='true'] { background: var(--surface); box-shadow: inset 3px 0 0 var(--tone); }
+.place-row:hover .place-do, .place-row:focus-visible .place-do, .place-row.is-followed .place-do { opacity: 1; }
+.place-row.is-followed { background: var(--surface); box-shadow: inset 3px 0 0 var(--tone); }
+.place-row.is-followed .place-icon { color: var(--tone); }
 .place-row.is-picked { background: var(--surface); }
 .map-hint { margin-top: auto; padding-top: 16px; color: var(--muted); }
 
@@ -126,6 +155,7 @@
   .map-tools { gap: 4px; right: 8px; bottom: 8px; }
   .map-legend { left: 8px; bottom: 8px; gap: 4px; }
   .map-chip { height: 30px; }
+  .map-trip { left: 8px; top: 8px; height: 40px; }
   .map-card { left: 8px; top: 8px; width: min(290px, calc(100% - 16px)); padding: 12px 14px 14px; }
   .map-card[data-side='right'] { right: 8px; }
 }
@@ -135,6 +165,9 @@
   .map-stage { height: min(calc(100vw + 20px), 62dvh); margin: 3px; border: 0; border-bottom: 1px solid var(--inner); border-radius: 11px 11px 0 0; }
   .map-legend { left: 8px; bottom: 8px; gap: 4px; max-width: calc(100% - 70px); }
   .map-tools { right: 8px; bottom: 8px; }
+  .map-trip { left: 8px; top: 8px; max-width: calc(100% - 16px); }
+  .ui[data-device='touch'] .map-frame { bottom: 49px; }
+  .ui[data-device='touch'] .map-legend { border-top: 1px solid var(--inner); background: var(--canvas); }
   .map-card, .map-card[data-side='right'] { left: 8px; right: 8px; top: 8px; width: auto; padding: 14px 16px 16px; }
   .map-card[data-end='bottom'] { top: auto; bottom: 8px; }
   .map-side { overflow: visible; padding: 22px 18px 24px; }

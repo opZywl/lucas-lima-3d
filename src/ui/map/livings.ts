@@ -1,0 +1,139 @@
+import type { Chart, Soul } from '../chart'
+import { drawing, h } from '../dom'
+import type { Locale } from '../i18n'
+import { figure, turning, type Look } from './figures'
+import { overlap, type Box } from './labels'
+
+interface Living {
+  id: string
+  soul: Soul
+  node: HTMLElement
+  body: HTMLElement
+  name: HTMLElement | null
+  x: number
+  y: number
+  yaw: number
+  shown: boolean
+  told: boolean
+}
+
+export interface Lens {
+  place(u: number, v: number): { x: number; y: number }
+  names(): readonly Box[]
+  still: boolean
+}
+
+const NEAR = 0.42
+const APART = 0.54
+const BOB = 1.7
+const TELLS = 'breu'
+const BEATS: Partial<Record<Look, number>> = { cub: 0.34, dragon: 0.62, shade: 0.8 }
+
+const css = (x: number, y: number) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+
+export class Livings {
+  onPick: (id: string) => void = () => {}
+  small = false
+  readonly #layer: HTMLElement
+  readonly #chart: Chart
+  readonly #locale: Locale
+  readonly #lens: Lens
+  readonly #all = new Map<string, Living>()
+  readonly #crew: Living[] = []
+  readonly #label = { x: 0, y: 0, wide: 0, high: 0 }
+
+  constructor(layer: HTMLElement, chart: Chart, locale: Locale, lens: Lens) {
+    this.#layer = layer
+    this.#chart = chart
+    this.#locale = locale
+    this.#lens = lens
+  }
+
+  reset() {
+    this.#all.clear()
+    this.#crew.length = 0
+  }
+
+  nodeOf(soul: Soul) {
+    return this.#find(soul).node
+  }
+
+  update(now: number, ...kept: (string | undefined)[]) {
+    const { souls, view, hidden, height } = this.#chart
+    const { still } = this.#lens
+    const { small } = this
+    const off = hidden.has('alive')
+    for (const soul of souls) if (soul.on && !off) this.#find(soul)
+    const crew = this.#crew
+    for (let i = 0; i < crew.length; i++) {
+      const one = crew[i]
+      const { soul, node } = one
+      const on = soul.on && !off
+      const spot = this.#lens.place(view.u(soul.x), view.peek(soul.x, Math.max(0, soul.y), soul.z, height))
+      one.x = spot.x
+      one.y = spot.y
+      let shown = on
+      if (on && !kept.includes(one.id)) {
+        for (let j = 0; j < i && shown; j++) {
+          const other = crew[j]
+          if (!other.shown) continue
+          const reach = ((soul.size + other.soul.size) / 2) * (small ? 0.82 : 1) * (one.shown ? NEAR : APART)
+          shown = (other.x - one.x) ** 2 + (other.y - one.y) ** 2 > reach * reach
+        }
+      }
+      if (shown !== one.shown || node.hidden === shown) {
+        one.shown = shown
+        node.hidden = !shown
+      }
+      if (!shown) continue
+      const bob = still ? 0 : Math.sin(now / 420 + soul.order * 2.1 + soul.size) * BOB
+      node.style.transform = css(one.x, one.y + bob)
+      this.#turn(one)
+      if (one.name) this.#tell(one)
+    }
+  }
+
+  #turn(one: Living) {
+    const { soul, body } = one
+    if (Math.abs(soul.yaw - one.yaw) < 0.03) return
+    one.yaw = soul.yaw
+    if (turning(soul.look)) body.style.rotate = `${(Math.atan2(-Math.cos(soul.yaw) * this.#chart.view.sin, -Math.sin(soul.yaw)) + Math.PI / 2).toFixed(2)}rad`
+    else if (soul.look === 'ship') body.style.scale = Math.sin(soul.yaw) > 0 ? '-1 1' : '1 1'
+  }
+
+  #tell(one: Living) {
+    const label = this.#label
+    const name = one.name!
+    if (!label.wide) {
+      label.wide = name.offsetWidth
+      label.high = name.offsetHeight
+    }
+    label.x = one.x
+    label.y = one.y + one.soul.size / 2 + label.high / 2
+    let told = true
+    for (const box of this.#lens.names()) if (overlap(label, box) > 0) told = false
+    if (told !== one.told) {
+      one.told = told
+      name.style.opacity = told ? '1' : '0'
+    }
+  }
+
+  #find(soul: Soul): Living {
+    const known = this.#all.get(soul.id)
+    if (known) return known
+    const title = this.#locale.t(soul.name)
+    const body = h('i', null, drawing(figure(soul.look, soul.tone, soul.size)))
+    const name = soul.kin === TELLS ? h('span', { class: 'map-name is-soul', text: title }) : null
+    const node = h('span', { class: `map-soul is-${soul.look}`, 'aria-hidden': 'true', style: `--tone:${soul.tone};--side:${soul.size}px;--beat:${BEATS[soul.look] ?? 0.7}s;--wait:${(-soul.order * 0.37).toFixed(2)}s` }, body, name, h('span', { class: 'tip' }, h('b', { text: title })))
+    const id = `soul:${soul.id}`
+    node.addEventListener('click', () => this.onPick(id))
+    const one: Living = { id, soul, node, body, name, x: 0, y: 0, yaw: NaN, shown: false, told: true }
+    if (name) this.#label.wide = 0
+    node.hidden = true
+    this.#all.set(soul.id, one)
+    this.#layer.append(node)
+    this.#crew.push(one)
+    this.#crew.sort((a, b) => a.soul.rank - b.soul.rank)
+    return one
+  }
+}
