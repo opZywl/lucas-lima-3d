@@ -31,6 +31,7 @@ const cover = new Float32Array(wide * wide).fill(-1e9)
 const packs = JSON.parse(fs.readFileSync('public/assets/biomes/index.json', 'utf8'))
 const names = (Array.isArray(packs) ? packs : (packs.biomes ?? packs.regions ?? Object.keys(packs))).map((one) => one.id ?? one)
 const REACH = 0.45
+const ROADS = /^asphalt/
 
 for (const id of names) {
   if (['teste', 'amostra'].includes(id)) continue
@@ -49,9 +50,10 @@ for (const id of names) {
       const title = own.name ?? up.getName()
       if (!name && /^(static|proto)\//.test(title)) name = title
     }
-    if (!extras?.floor || !name.startsWith('static/')) continue
+    if (!name.startsWith('static/')) continue
     const m = node.getWorldMatrix()
     const what = name.split('/')[2]
+    if (!extras?.floor && !ROADS.test(what)) continue
     for (const prim of mesh.listPrimitives()) {
       const position = prim.getAttribute('POSITION')
       const ids = prim.getIndices().getArray()

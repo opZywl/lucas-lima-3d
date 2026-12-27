@@ -1,10 +1,10 @@
 import { Vector3 } from 'three/webgpu'
 import type { Layout } from '../core/layout'
-import { readPlanes, type Pixels } from '../core/pixels'
-import { assetUrl } from '../core/assets'
+import { readPlanes, type Pixels } from '../core/pixels.ts'
+import { assetUrl } from '../core/url.ts'
 import type { Ground as GroundApi, Surface } from '../types'
-import { riverLevel } from '../water/flow'
-import { decodeHeights } from './heights'
+import { riverLevel } from '../water/flow.ts'
+import { decodeHeights } from './heights.ts'
 
 const LAYER_SURFACE: Surface[] = ['grass', 'dirt', 'stone', 'snow', 'sand', 'wetsand', 'dirt', 'stone']
 const DRY = -Infinity

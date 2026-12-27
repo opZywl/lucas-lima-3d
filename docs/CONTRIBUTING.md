@@ -53,6 +53,15 @@ node --experimental-strip-types dev/fisica.solids.mjs praia --write
 node --experimental-strip-types dev/fisica.blind.mjs
 ```
 
+The ground is drawn a little lower under roads and floors, so grass never shows
+through them. If you moved a road or a floor, refresh that list. The second
+command shows any place where the ground still comes up through the asphalt:
+
+```sh
+node --experimental-strip-types tools/floors.mjs
+node --experimental-strip-types dev/fisica.pierced.mjs
+```
+
 ## Send a change
 
 1. Fork the repository and start from `main`.

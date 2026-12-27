@@ -3,6 +3,9 @@ from caminhos_net import *
 DECK_LAP = 1.2
 FILLET = 7.0
 MOUTHS = [('south', 'coast'), ('east', 'coast')]
+LIFTS = [-0.022, 0.010, 0.014, 0.017, 0.019, 0.017, 0.014, 0.010, -0.022]
+CLEAR = 0.004
+MOST = 0.06
 
 
 def cold(net, road, s):
@@ -32,6 +35,55 @@ def grid(road, stations, offsets, lifts, snap=None):
         px[row], pz[row] = cx + (px[row] - cx) * r / d, cz + (pz[row] - cz) * r / d
     y = road.terrain.height(px.ravel(), pz.ravel()).reshape(px.shape)
     return np.stack([px, y + ls, pz], -1)
+
+
+def lanes(h):
+    lane = h / 2
+    return [-(h + 0.12), -(h - 0.24), -(lane + 0.8), -(lane - 0.8), 0, lane - 0.8, lane + 0.8, h - 0.24, h + 0.12]
+
+
+def proud(terrain, a, b):
+    worst = -1.0
+    for t in (0, 0.25, 0.5, 0.75):
+        row = (a + (b - a) * t)[1:-1]
+        row = np.concatenate([row, (row[1:] + row[:-1]) / 2])
+        worst = max(worst, float((terrain.height(row[:, 0], row[:, 2]) - row[:, 1]).max()))
+    return worst
+
+
+def fitted(road, stations, least=0.5):
+    line = lambda s: grid(road, [s], lanes(road.half(s)), LIFTS)[0]
+    out = [stations[0]]
+
+    def split(s0, s1, a, b):
+        if s1 - s0 > least * 2 and proud(road.terrain, a, b) > -CLEAR:
+            middle = (s0 + s1) / 2
+            m = line(middle)
+            split(s0, middle, a, m)
+            split(middle, s1, m, b)
+        else:
+            out.append(s1)
+    rows = [line(s) for s in stations]
+    for i in range(len(stations) - 1):
+        split(stations[i], stations[i + 1], rows[i], rows[i + 1])
+    return out
+
+
+def above(terrain, g):
+    a, b, c, d = g[:-1, 1:-2], g[:-1, 2:-1], g[1:, 1:-2], g[1:, 2:-1]
+    most = np.full(a.shape[:2], -1.0)
+    for u in (0, 0.25, 0.5, 0.75, 1):
+        for v in (0, 0.25, 0.5, 0.75, 1):
+            p = (a * (1 - v) + b * v) * (1 - u) + (c * (1 - v) + d * v) * u
+            most = np.maximum(most, terrain.height(p[..., 0].ravel(), p[..., 2].ravel()).reshape(most.shape) - p[..., 1])
+    need = np.clip(most + CLEAR, 0, MOST)
+    extra = np.zeros(g.shape[:2])
+    for i, j in ((0, 1), (0, 2), (1, 1), (1, 2)):
+        view = extra[i:i + need.shape[0], j:j + need.shape[1]]
+        np.maximum(view, need, out=view)
+    out = g.copy()
+    out[:, :, 1] += extra
+    return out
 
 
 class Pavement:
@@ -81,17 +133,14 @@ class Pavement:
     def asphalt(self, name):
         road = self.net[name]
         for a, z in self.pieces(name):
-            ss = road.steps(a, z, 2.8)
+            ss = fitted(road, road.steps(a, z, 2.8))
             chill = [cold(self.net, road, s) for s in ss]
             us, dark = [], []
             for s in ss:
-                h = road.half(s)
-                lane = h / 2
-                us.append([-(h + 0.12), -(h - 0.24), -(lane + 0.8), -(lane - 0.8), 0, lane - 0.8, lane + 0.8, h - 0.24, h + 0.12])
+                us.append(lanes(road.half(s)))
                 wear = 0.2 + 0.12 * fractal(s, 0, 30, 3)
                 dark.append([0.3, 0.02, wear, wear, 0.0, wear, wear, 0.02, 0.3])
-            lifts = [-0.022, 0.010, 0.014, 0.017, 0.019, 0.017, 0.014, 0.010, -0.022]
-            g = grid(road, ss, us, lifts, self.snaps(name, a, z, len(ss)))
+            g = above(road.terrain, grid(road, ss, us, LIFTS, self.snaps(name, a, z, len(ss))))
             uv = np.stack([g[:, :, 0], -g[:, :, 2]], -1)
             icy = [(chill[i] + chill[i + 1]) / 2 > 0.5 for i in range(len(ss) - 1)]
             for m, wanted in (('asphalt', False), ('asphalt_snow', True)):
@@ -203,8 +252,9 @@ class Pavement:
         mdir = m.dir(s_edge)
         sign = 1 if (-mdir[1] * tdir[0] + mdir[0] * tdir[1]) > 0 else -1
         rows, lifts, left, right = [], [], [], []
-        angles = [0, 14, 28, 42, 56, 68, 79, 90]
-        fan = [-1, -0.72, -0.4, 0, 0.4, 0.72, 1]
+        angles = np.linspace(0, 90, 19)
+        fan = np.linspace(-1, 1, 15)
+        crown = [-0.022, *(0.010 + 0.008 * (1 - abs(f)) for f in fan), -0.022]
         for i, deg in enumerate(angles):
             a = math.radians(deg)
             wide = h + r * (1 - math.cos(a))
@@ -219,7 +269,7 @@ class Pavement:
             line = [(cx + rx * wide * f, cz + rz * wide * f) for f in fan]
             line = [(line[0][0] - rx * 0.12, line[0][1] - rz * 0.12)] + line + [(line[-1][0] + rx * 0.12, line[-1][1] + rz * 0.12)]
             rows.append(line)
-            lifts.append([-0.022, 0.010, 0.013, 0.016, 0.018, 0.016, 0.013, 0.010, -0.022])
+            lifts.append(crown)
             ox, oz = (rx, rz) if deg < 45 else (0, 0)
             left.append((line[1], (-rx, -rz), deg))
             right.append((line[-2], (rx, rz), deg))
@@ -227,9 +277,13 @@ class Pavement:
         ta = t.dir(t0)
         inward = (ta[1] * side, -ta[0] * side)
         rows.append([(x + inward[0] * 0.5, z + inward[1] * 0.5) for x, z in rows[-1]])
-        lifts.append([-0.03] * 9)
+        behind = m.dir(stop)
+        rows.insert(0, [(x - behind[0] * 0.6, z - behind[1] * 0.6) for x, z in rows[0]])
+        lifts = [[-0.03] * len(crown), *lifts, [-0.03] * len(crown)]
         g = np.array([[(x, self.net.terrain.height(x, z) + l, z) for (x, z), l in zip(row, up)] for row, up in zip(rows, lifts)])
-        self.base.sheet(g, 'asphalt', np.stack([g[:, :, 0], -g[:, :, 2]], -1), dark=np.tile([0.3, 0.02, 0.1, 0.2, 0.05, 0.2, 0.1, 0.02, 0.3], (len(rows), 1)))
+        g[1:-1] = above(self.net.terrain, g[1:-1])
+        wear = [0.3, *(0.02 + 0.16 * math.sin(math.pi * abs(f)) for f in fan), 0.3]
+        self.base.sheet(g, 'asphalt', np.stack([g[:, :, 0], -g[:, :, 2]], -1), dark=np.tile(wear, (len(rows), 1)))
         kind = self.ground_of(minor, stop, 1)
         ends = []
         for arc_ in (left, right):

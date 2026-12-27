@@ -53,6 +53,16 @@ node --experimental-strip-types dev/fisica.solids.mjs praia --write
 node --experimental-strip-types dev/fisica.blind.mjs
 ```
 
+O terreno é desenhado um pouco mais baixo debaixo das estradas e dos pisos, para
+a grama nunca aparecer por cima deles. Se você mudou uma estrada ou um piso,
+atualize essa lista. O segundo comando mostra onde o terreno ainda fura o
+asfalto:
+
+```sh
+node --experimental-strip-types tools/floors.mjs
+node --experimental-strip-types dev/fisica.pierced.mjs
+```
+
 ## Enviar uma mudança
 
 1. Faça um fork e comece da `main`.

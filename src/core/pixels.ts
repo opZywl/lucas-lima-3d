@@ -1,4 +1,4 @@
-import { assetUrl } from './url'
+import { assetUrl } from './url.ts'
 
 export interface Pixels {
   width: number
