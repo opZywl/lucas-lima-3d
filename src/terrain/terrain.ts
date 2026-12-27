@@ -6,6 +6,7 @@ import { GROUND, SOIL, chalkOf, inkOf } from '../core/palette'
 import { strokeOf } from '../core/strokes'
 import { shared, uWet } from '../core/uniforms'
 import { BIOMES } from '../types'
+import { belts } from './belts'
 import { PAINT, climateOf, type WorldMaps } from './maps'
 
 const LAYERS = 8
@@ -57,15 +58,16 @@ export class Terrain {
     this.#snap = 2 ** levels
     this.#make = (coat, shade) => this.#makeMaterial(strokes, noise, coat, shade)
     this.material = this.#make('terrain', false)
-    for (let level = 0; level < levels; level++) {
-      const mesh = new THREE.Mesh(ring(cells, 2 ** level, level > 0), this.material)
-      mesh.name = `terrain ${level}`
+    belts(cells, levels, this.#center.value).forEach(({ geometry, aim }, i) => {
+      const mesh = new THREE.Mesh(geometry, this.material)
+      mesh.name = `terrain ${i}`
       mesh.frustumCulled = false
       mesh.receiveShadow = true
       mesh.castShadow = false
       mesh.matrixAutoUpdate = false
+      if (aim) mesh.onBeforeRender = (_renderer, _scene, camera) => aim(camera)
       this.group.add(mesh)
-    }
+    })
     this.group.name = 'terrain'
   }
 
@@ -189,39 +191,4 @@ export const turfTone = (place: any, near: any, wide: any): any => {
   const stroke = smoothstep(0.46, 0.54, near)
   const broad = smoothstep(0.44, 0.56, wide)
   return paintOf(GRASS, place).mul(mix(mix(vec3(0.86, 0.92, 0.94), vec3(1.05, 1.03, 0.94), stroke), vec3(1.1, 1.06, 0.86), broad.mul(0.5)))
-}
-
-function ring(cells: number, spacing: number, hollow: boolean) {
-  const side = cells + 1
-  const half = cells / 2
-  const positions = new Float32Array(side * side * 3)
-  for (let z = 0; z < side; z++) {
-    for (let x = 0; x < side; x++) {
-      const at = (z * side + x) * 3
-      positions[at] = (x - half) * spacing
-      positions[at + 2] = (z - half) * spacing
-    }
-  }
-  const index: number[] = []
-  const inner = cells / 4
-  for (let z = 0; z < cells; z++) {
-    for (let x = 0; x < cells; x++) {
-      if (hollow && x >= inner && x < cells - inner && z >= inner && z < cells - inner) continue
-      const a = z * side + x
-      const b = a + 1
-      const c = a + side
-      const d = c + 1
-      index.push(a, c, b, b, c, d)
-    }
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geometry.setAttribute('spacing', new THREE.BufferAttribute(new Float32Array(side * side).fill(spacing), 1))
-  geometry.setAttribute('reach', new THREE.BufferAttribute(new Float32Array(side * side).fill(half * spacing), 1))
-  const up = new Float32Array(side * side * 3)
-  for (let i = 1; i < up.length; i += 3) up[i] = 1
-  geometry.setAttribute('normal', new THREE.BufferAttribute(up, 3))
-  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1))
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 5000)
-  return geometry
 }

@@ -1,10 +1,10 @@
-import { Matrix4, type PerspectiveCamera } from 'three/webgpu'
+import { Matrix4, type Camera } from 'three/webgpu'
 
 export class Sight {
   #matrix = new Matrix4()
   #planes = new Float32Array(16)
 
-  aim(camera: PerspectiveCamera) {
+  aim(camera: Camera) {
     const m = this.#matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements
     const planes = this.#planes
     for (let i = 0; i < 4; i++) {
@@ -25,6 +25,12 @@ export class Sight {
   sees(x: number, y: number, z: number, margin: number) {
     const p = this.#planes
     for (let i = 0; i < 16; i += 4) if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -margin) return false
+    return true
+  }
+
+  meets(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+    const p = this.#planes
+    for (let i = 0; i < 16; i += 4) if (p[i] * (p[i] > 0 ? x1 : x0) + p[i + 1] * (p[i + 1] > 0 ? y1 : y0) + p[i + 2] * (p[i + 2] > 0 ? z1 : z0) + p[i + 3] < 0) return false
     return true
   }
 }
