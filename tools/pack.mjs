@@ -18,6 +18,26 @@ const cli = fileURLToPath(new URL('../node_modules/@gltf-transform/cli/bin/cli.j
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-'))
 let current = path.resolve(input)
 let step = 0
+const press = async (from, to) => {
+  const [{ Logger, NodeIO }, { ALL_EXTENSIONS, EXTMeshoptCompression }, { MESHOPT_DEFAULTS, quantize, reorder }, { MeshoptDecoder, MeshoptEncoder }, { cut, sew }] = await Promise.all([
+    import('@gltf-transform/core'),
+    import('@gltf-transform/extensions'),
+    import('@gltf-transform/functions'),
+    import('meshoptimizer'),
+    import('./seams.mjs')
+  ])
+  await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready])
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
+  const doc = (await io.read(from)).setLogger(new Logger(Logger.Verbosity.WARN))
+  await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }))
+  const pieces = cut(doc)
+  const numbers = /^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR)(_\d+)?$/
+  await doc.transform(quantize({ ...MESHOPT_DEFAULTS, pattern: numbers, patternTargets: numbers, quantizeNormal: 8 }))
+  sew(pieces)
+  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER })
+  await io.write(to, doc)
+  console.log(`[pack] ${pieces.joined} pontos de divisa na mesma regua de ${(pieces.rule * 1000).toFixed(1)} mm`)
+}
 const run = (...cmd) => {
   const next = path.join(tmp, `${step++}.glb`)
   execFileSync(process.execPath, [cli, cmd[0], current, next, ...cmd.slice(1)], { stdio: ['ignore', 'ignore', 'inherit'] })
@@ -46,7 +66,11 @@ try {
     if (args.includes('--keep-normal-uastc')) run('uastc', '--slots', 'normalTexture', '--level', '2', '--rdo', '--rdo-lambda', '4', '--zstd', '18')
     run('etc1s', ...(args.includes('--keep-normal-uastc') ? ['--slots', '!normalTexture'] : []), '--quality', flag('quality', '160'))
   }
-  run('meshopt', '--level', flag('level', 'medium'))
+  if (args.includes('--tiles')) {
+    const next = path.join(tmp, `${step++}.glb`)
+    await press(current, next)
+    current = next
+  } else run('meshopt', '--level', flag('level', 'medium'))
   fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true })
   fs.copyFileSync(current, output)
   console.log(`[pack] ${output} ${(fs.statSync(input).size / 1024).toFixed(0)} KB -> ${(fs.statSync(output).size / 1024).toFixed(0)} KB`)

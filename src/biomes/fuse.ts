@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import type { Rest } from '../core/rest'
-import { TILE } from './tile'
+import { FULL, RULE, notch, onRule } from './ruler.ts'
+import { TILE } from './tile.ts'
 
 export interface Chunk {
   geometry: THREE.BufferGeometry
@@ -31,11 +32,12 @@ export interface Raw {
   unit: number
 }
 
-const UNITS = new Map<Function, number>([[Int16Array, 1 / 32767], [Uint16Array, 1 / 65535], [Int8Array, 1 / 127], [Uint8Array, 1 / 255]])
+const UNITS = new Map<Function, number>([[Int16Array, 1 / FULL], [Uint16Array, 1 / 65535], [Int8Array, 1 / 127], [Uint8Array, 1 / 255]])
 const STILL = new THREE.Matrix4()
 const box = new THREE.Box3()
 const whole = new THREE.Box3()
 const size = new THREE.Vector3()
+const arm = new THREE.Vector3()
 const place = new THREE.Matrix4()
 const shrink = new THREE.Matrix4()
 const lean = new THREE.Matrix3()
@@ -79,29 +81,38 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
       whole.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix ?? STILL))
     }
     const center = new THREE.Vector3()
-    if (!whole.isEmpty()) whole.getCenter(center)
     const bare = whole.isEmpty()
+    if (!bare) whole.getCenter(center)
     if (fine) extent.union(whole)
-    whole.getSize(size)
-    const half = bare ? 1 : Math.max(size.x, size.y, size.z) / 2 + 1e-5
-    const radius = bare ? 0 : size.length() / 2
-    const foot = fine || bare ? 0 : size.y / 2
+    else {
+      whole.getSize(size)
+      const rule = Math.max(RULE, notch(Math.max(size.x, size.y, size.z) / 2 + RULE))
+      center.set(onRule(center.x, rule), onRule(center.y, rule), onRule(center.z, rule))
+    }
+    if (bare) arm.setScalar(0)
+    else arm.set(Math.max(whole.max.x - center.x, center.x - whole.min.x), Math.max(whole.max.y - center.y, center.y - whole.min.y), Math.max(whole.max.z - center.z, center.z - whole.min.z))
+    const half = bare ? 1 : notch(Math.max(arm.x, arm.y, arm.z) + 1e-5) * FULL
+    const radius = arm.length()
+    const foot = fine || bare ? 0 : center.y - whole.min.y
     const start = corner
     for (const { geometry, matrix, row, span, baked } of mold) {
       const { position, normal, uv, color } = geometry.attributes as Record<string, THREE.BufferAttribute>
       const { count } = position
       const p = rawOf(position)
       place.copy(matrix ?? STILL)
-      if (!fine) place.premultiply(shrink.makeTranslation(-center.x, -center.y, -center.z)).premultiply(shrink.makeScale(32767 / half, 32767 / half, 32767 / half))
+      if (!fine) place.premultiply(shrink.makeTranslation(-center.x, -center.y, -center.z)).premultiply(shrink.makeScale(FULL / half, FULL / half, FULL / half))
       place.multiply(shrink.makeScale(p.unit, p.unit, p.unit))
       const m = place.elements
       for (let i = 0, from = p.offset, to = vertex * step; i < count; i++, from += p.stride, to += step) {
         const x = p.array[from]
         const y = p.array[from + 1]
         const z = p.array[from + 2]
-        positions[to] = m[0] * x + m[4] * y + m[8] * z + m[12]
-        positions[to + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
-        positions[to + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
+        const px = m[0] * x + m[4] * y + m[8] * z + m[12]
+        const py = m[1] * x + m[5] * y + m[9] * z + m[13]
+        const pz = m[2] * x + m[6] * y + m[10] * z + m[14]
+        positions[to] = fine ? px : Math.round(px)
+        positions[to + 1] = fine ? py : Math.round(py)
+        positions[to + 2] = fine ? pz : Math.round(pz)
       }
       if (normal) {
         const n = rawOf(normal)
