@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { smoothstep, texture } from 'three/tsl'
 import { GameAudio } from '../audio/audio'
 import { Blast } from '../blast/blast'
-import { ARRIVAL } from '../blast/regrow'
+import { CHEER } from '../blast/regrow'
 import { CameraRig } from '../camera/rig'
 import { CarVisual } from '../car/visual'
 import { Content } from '../content/content'
@@ -20,6 +20,7 @@ import { People } from '../people/people'
 import type { PeoplePlan, PoseId } from '../people/types'
 import { clearLanes, runways } from '../physics/runway'
 import { Vehicle, type Spot } from '../physics/vehicle'
+import { Opening } from '../opening/opening'
 import { Physics } from '../physics/world'
 import type { Progress } from '../progress/progress'
 import { CLEARINGS, LAWNS } from '../shores/rules/lawns'
@@ -40,7 +41,6 @@ import type { Weather } from '../weather/weather'
 import type { Wings } from '../wings/wings'
 import { Pace } from './pace'
 import { Regions } from './regions'
-import { titleShot } from './title'
 import { Trunks } from './trunks'
 
 export interface WorldOptions {
@@ -69,8 +69,12 @@ const HOME: Record<BiomeId, Spot> = {
 const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle' }
 const STRETCH = { near: 0.82, normal: 1, far: 1.32 }
 const RESUME = 'lucas-lima-3d:resume'
-const PATIENCE = 1200
-const START: Spot = { x: 3.4, z: 48.2, yaw: 0.24 }
+const HALFWAY = 0.4
+const LETTERS = 21
+const LATE = 0.62
+const GLIDE = 2.7
+const FREE = 420
+const START: Spot = { x: 0.2, z: 61, yaw: 0.02 }
 
 export class World {
   readonly engine: Engine
@@ -84,6 +88,7 @@ export class World {
   readonly parts: Part[] = []
   readonly car: CarVisual
   readonly game: Game
+  readonly opening: Opening
   readonly audio: GameAudio
   people: People | null = null
   life: Life | null = null
@@ -102,17 +107,11 @@ export class World {
   #trunks: Trunks | null = null
   #portfolio: Portfolio
   #busy = false
-  #tour = 0
   #staged = false
-  #tourFov = 42
   #first: BiomeId = 'lucas'
   #tell: (share: number, label: Text) => void = () => {}
-  #news: [number, Text] = [0, { en: '', pt: '' }]
   #full = false
-  #veil = 0
   #view: CameraRig['view'] = 'chase'
-  #tourEye = new THREE.Vector3()
-  #tourLook = new THREE.Vector3()
 
   static async create(options: WorldOptions) {
     const { canvas, events, ui, input, webgl, tier, portfolio, progress } = options
@@ -137,21 +136,20 @@ export class World {
     world.#staged = !at && first === 'lucas'
     engine.climate.settle(spawn.x, spawn.z)
     world.#first = first
-    world.#tell = (share, label) => progress(0.4 + share * 0.56, label)
+    world.#tell = (share, label) => {
+      progress(HALFWAY + share * (1 - HALFWAY), label)
+      world.opening.progress(share)
+    }
     progress(0.36, { en: 'building the plaza', pt: 'montando a praça' })
     world.vehicle.respawn(spawn)
     physics.update(1 / 60)
     world.rig.snap(ctx.car)
     engine.focus.copy(ctx.car.position)
-    await Promise.all([land.then(() => engine.settle()), regions.load(first, 0), world.#stage()])
-    progress(0.97, { en: 'opening the gates', pt: 'abrindo os portões' })
-    if (world.#staged && !ui.settings.reduced) world.blast?.letters?.wait()
-    ui.setWorld(worldFromLayout(engine.layout, world.game.landmarks))
-    world.#tell = () => {}
-    world.whole = world.#finish()
-    await Promise.race([world.whole, new Promise((done) => setTimeout(done, PATIENCE))])
-    await engine.settle()
-    world.#tell = progress
+    world.opening.settle()
+    const lit = Promise.all([land, engine.enter(world.opening.stand!.mesh, 0)]).then(() => engine.settle())
+    world.whole = world.#build(first)
+    world.whole.catch(() => {})
+    await lit
     return world
   }
 
@@ -176,6 +174,7 @@ export class World {
     const { ctx, water, layout, ground, climate } = engine
     this.vehicle = new Vehicle(physics, ctx.car)
     this.rig = new CameraRig(ctx.camera, ground)
+    this.opening = new Opening(engine, car.group)
     this.rig.obstacle = (from, to) => physics.clearance(from, to, 'camera')
     this.rig.cabin = car.body.matrix
     this.pace = new Pace(engine)
@@ -296,7 +295,7 @@ export class World {
   }
 
   #stage() {
-    return this.#share([
+    return this.#share(0, LATE, [
       { label: { en: 'hanging the signs', pt: 'pendurando as placas' }, weight: 4, run: () => this.#furnish() },
       { label: { en: 'planting the trees', pt: 'plantando as árvores' }, weight: 4, run: () => this.#plant() },
       { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() }
@@ -305,7 +304,7 @@ export class World {
 
   async #finish() {
     const { engine, regions, game, audio } = this
-    await this.#share([
+    await this.#share(LATE, 1, [
       { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
       { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) },
       { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
@@ -321,14 +320,20 @@ export class World {
     this.#full = true
   }
 
-  async #share(jobs: { label: Text; weight: number; run: () => Promise<unknown> }[]) {
+  async #build(first: BiomeId) {
+    const { engine, regions, ui, opening } = this
+    await Promise.all([regions.load(first, 0), this.#stage()])
+    ui.setWorld(worldFromLayout(engine.layout, this.game.landmarks))
+    await this.#finish()
+    await engine.pipeline.rehearse()
+    opening.ready()
+  }
+
+  async #share(from: number, upTo: number, jobs: { label: Text; weight: number; run: () => Promise<unknown> }[]) {
     const total = jobs.reduce((sum, { weight }) => sum + weight, 0)
     const open = new Set(jobs)
     let done = 0
-    const say = (share: number, { label }: { label: Text }) => {
-      this.#news = [share, label]
-      this.#tell(share, label)
-    }
+    const say = (share: number, { label }: { label: Text }) => this.#tell(from + share * (upTo - from), label)
     say(0, jobs[0])
     await Promise.all(
       jobs.map(async (job) => {
@@ -354,6 +359,7 @@ export class World {
     audio.mute(muted)
     rig.stretch = STRETCH[camera]
     rig.still = settings.reduced
+    this.opening.still = settings.reduced
     this.car.still = settings.reduced
     this.vehicle.calm = settings.reduced
     if (this.input.rumble) this.input.rumble.calm = settings.reduced
@@ -373,10 +379,13 @@ export class World {
     events.on('start', () => {
       this.started = true
       workDuring('driving')
-      void this.#curtain(1, 0.9)
+      hush(3)
+      const { opening } = this
+      if (this.#staged) opening.at(LETTERS, () => this.#name())
+      opening.release()
       rig.view = this.#view
       rig.snap(engine.ctx.car)
-      rig.glide(2.6, this.#tourEye, this.#tourLook, this.#tourFov)
+      rig.glide(GLIDE, opening.eye, opening.look, opening.fov, true)
     })
     events.on('pause', ({ open }) => (this.paused = open))
     events.on('travel', ({ biome }) => void this.travel(biome))
@@ -402,6 +411,11 @@ export class World {
     })
   }
 
+  #name() {
+    this.blast?.letters?.cheer()
+    setTimeout(() => this.people?.applaud(-0.5, 36.6), CHEER * 1000)
+  }
+
   #restart(tier: Tier | null) {
     saveTier(tier)
     const { position, forward } = this.engine.ctx.car
@@ -409,28 +423,11 @@ export class World {
     setTimeout(() => location.reload(), 400)
   }
 
-  async #curtain(light: number, seconds = 0.35) {
-    const { fade } = this.engine.pipeline
-    const from = fade.value
-    const start = performance.now()
-    const ticket = ++this.#veil
-    await new Promise<void>((done) => {
-      const run = () => {
-        if (ticket !== this.#veil) return done()
-        const k = Math.min(1, (performance.now() - start) / (seconds * 1000))
-        fade.value = from + (light - from) * k
-        if (k < 1) requestAnimationFrame(run)
-        else done()
-      }
-      run()
-    })
-  }
-
   async travel(biome: BiomeId) {
     if (this.#busy) return
     this.#busy = true
-    const { engine, regions, vehicle, rig } = this
-    await this.#curtain(0)
+    const { engine, regions, vehicle, rig, opening } = this
+    await opening.fold()
     engine.blind = true
     workDuring('loading')
     const patience = new Promise((done) => setTimeout(done, 12000))
@@ -438,12 +435,14 @@ export class World {
     const spot = this.spawn(biome)
     vehicle.respawn(spot)
     this.physics.update(1 / 60)
+    opening.settle()
     engine.climate.settle(spot.x, spot.z)
     rig.snap(engine.ctx.car)
     engine.blind = false
     await new Promise((done) => setTimeout(done, 160))
     workDuring('driving')
-    await this.#curtain(1, 0.6)
+    void opening.unfold()
+    await new Promise((done) => setTimeout(done, FREE))
     this.#busy = false
   }
 
@@ -467,29 +466,12 @@ export class World {
       rig.update(frame, car)
       return
     }
-    this.#tour += frame.dt
-    const wide = camera.aspect > 1.1
-    if (this.#staged) {
-      const { eye, look, fov } = titleShot(camera.aspect)
-      const sway = Math.sin(this.#tour * 0.21) * 0.5
-      camera.position.set(eye[0] + sway, eye[1] + Math.sin(this.#tour * 0.17) * 0.16, eye[2])
-      this.#tourLook.set(look[0] + sway * 0.3, look[1], look[2])
-      this.#tourFov = fov
-    } else {
-      const { position, forward } = car
-      const angle = Math.atan2(-forward.x, -forward.z) + 0.52 + Math.sin(this.#tour * 0.16) * 0.34
-      const away = (wide ? 9.2 : 12.5) - Math.sin(this.#tour * 0.11) * 0.9
-      camera.position.set(position.x + Math.sin(angle) * away, position.y + 1.5 + Math.sin(this.#tour * 0.13) * 0.45, position.z + Math.cos(angle) * away)
-      const aside = wide ? 3.1 : 0
-      this.#tourLook.set(position.x - Math.cos(angle) * aside, position.y + (wide ? 1.9 : 3.4), position.z + Math.sin(angle) * aside)
-      this.#tourFov = 42
-    }
-    const floor = engine.ground.height(camera.position.x, camera.position.z) + 0.6
-    if (camera.position.y < floor) camera.position.y = floor
-    camera.fov = this.#tourFov
+    const { opening } = this
+    opening.frame(camera.aspect)
+    camera.position.copy(opening.eye)
+    camera.fov = opening.fov
     camera.up.set(0, 1, 0)
-    this.#tourEye.copy(camera.position)
-    camera.lookAt(this.#tourLook)
+    camera.lookAt(opening.look)
     camera.updateProjectionMatrix()
   }
 
@@ -511,6 +493,7 @@ export class World {
     }
     this.car.update(frame)
     this.#watch(frame)
+    this.opening.update(frame)
     engine.focus.copy(car.position)
     this.#trunks?.update(car.position.x, car.position.z)
     this.plants?.update(frame)
@@ -531,13 +514,8 @@ export class World {
 
   run() {
     const { renderer } = this.engine.ctx
-    this.engine.pipeline.fade.value = 0
-    void this.#curtain(1, 0.9)
-    const falling = this.#staged && !this.ui.settings.reduced
-    if (falling) {
-      setTimeout(() => this.blast?.letters?.arrive(), 450)
-      setTimeout(() => this.people?.applaud(-0.5, 36.6), 450 + ARRIVAL * 1000)
-    }
+    this.opening.light()
+    workDuring('hold')
     const timer = new THREE.Timer()
     timer.connect(document)
     renderer.setAnimationLoop(() => {
@@ -545,11 +523,5 @@ export class World {
       this.engine.step(tempo.step(Math.min(timer.getDelta(), 0.05)))
     })
     addEventListener('resize', () => this.engine.resize())
-    this.ui.onHold = () => {
-      workDuring('hold')
-      this.#tell(...this.#news)
-    }
-    workDuring('title')
-    hush(falling ? 0.5 + ARRIVAL : 0.9)
   }
 }

@@ -134,6 +134,10 @@ export class RingShadows extends (ShadowBaseNode as any) {
     })
   }
 
+  only(mask = 1 << SHADE_ONLY) {
+    for (const { caster } of this.#rings) caster.shadow.camera.layers.mask = mask
+  }
+
   refresh() {
     this.#frame = 0
   }

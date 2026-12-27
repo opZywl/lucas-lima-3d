@@ -55,6 +55,8 @@ const heightOf = (heights: Float32Array) => {
   }
 }
 
+export const readHeights = () => heightOf(decode())
+
 const grown = (parts: any[], scale: number) =>
   parts.map((part) => ({
     ...part,

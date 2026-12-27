@@ -23,6 +23,8 @@ export { worldFromLayout, type MapPoint, type WorldMap } from './chart'
 export type { Settings, SettingsStore } from './settings'
 export type { Request } from './shell'
 
+const UNFOLD = 1700
+
 export interface UiOptions {
   root: HTMLElement
   events: Events
@@ -47,7 +49,6 @@ export class Ui implements Shell {
   started = false
   onCapture: (() => Promise<Blob | null> | Blob | null) | null = null
   onPhotoMode: (active: boolean) => void = () => {}
-  onHold: () => void = () => {}
   #touch: boolean
   #events: Events
   #input: Input | null = null
@@ -59,6 +60,7 @@ export class Ui implements Shell {
   #shooting = false
   #paused = false
   #awaited: Promise<unknown> | null = null
+  #eager = false
   #echo = false
   #shown: PanelRequest | null = null
   #offs: (() => void)[] = []
@@ -112,11 +114,12 @@ export class Ui implements Shell {
       else this.open({ kind: 'map' })
     })
     on('photo', () => (this.#shooting ? this.#leavePhoto() : this.photo()))
-    on('confirm', () => (this.#shooting ? void this.#shoot() : this.modal ? this.#panel.confirm() : this.#loader?.isReady && this.start()))
+    on('confirm', () => (this.#shooting ? void this.#shoot() : this.modal ? this.#panel.confirm() : this.start()))
     on('back', () => (this.#shooting ? this.#leavePhoto() : this.modal && this.#panel.back()))
     on('previous', () => this.modal && this.#panel.step(-1))
     on('next', () => this.modal && this.#panel.step(1))
     for (const direction of ['up', 'down', 'left', 'right'] as const) on(direction, () => this.modal && this.#panel.move(direction))
+    input.onPush = () => !this.modal && this.start()
     this.#offs.push(input.onDevice((device) => this.#setDevice(device)))
     this.#setDevice(input.device)
     this.#screen()
@@ -126,13 +129,16 @@ export class Ui implements Shell {
     this.#loader?.progress(ratio, label)
   }
 
-  ready(whole?: Promise<unknown>) {
-    this.#loader?.ready()
-    if (!whole) return
-    const awaited = whole.then(() => {
+  ready(whole: Promise<unknown> = Promise.resolve()) {
+    this.#loader?.light()
+    const awaited = whole.then(async () => {
+      await this.#hud.rehearse()
       if (this.#awaited === awaited) this.#awaited = null
+      this.#loader?.ready()
     })
     this.#awaited = awaited
+    awaited.catch(() => {})
+    if (this.#eager) this.start()
   }
 
   fail() {
@@ -140,12 +146,11 @@ export class Ui implements Shell {
   }
 
   start() {
-    if (this.started || !this.#loader?.isReady) return
-    if (this.#awaited) {
-      this.#loader.hold()
-      this.onHold()
-      void this.#awaited.then(() => this.#begin())
-    } else this.#begin()
+    if (this.started || !this.#loader) return
+    this.#eager = true
+    if (!this.#loader.isLit) return
+    if (!this.#awaited) return this.#begin()
+    if (this.#loader.hold()) void this.#awaited.then(() => this.#begin()).catch(() => {})
   }
 
   #begin() {
@@ -156,7 +161,7 @@ export class Ui implements Shell {
     this.#loader = null
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     this.#screen()
-    void loader.leave().then(() => this.#hud.show())
+    void Promise.all([loader.leave(), new Promise((done) => setTimeout(done, this.settings.reduced ? 0 : UNFOLD))]).then(() => this.#hud.show())
     this.#events.emit('start')
   }
 
@@ -182,7 +187,7 @@ export class Ui implements Shell {
       if (scroll) this.#panel.scroll(scroll)
       return
     }
-    if (this.started) this.#hud.update(frame.dt, car)
+    if (this.started || !this.#hud.element.hidden) this.#hud.update(frame.dt, car)
   }
 
   prompt(prompt: Prompt | null) {

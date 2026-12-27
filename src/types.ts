@@ -184,6 +184,7 @@ export interface GameEvents {
   panel: { request: PanelRequest | null }
   turn: void
   travel: { biome: BiomeId }
+  wave: { open: boolean }
   respawn: void
   horn: void
   impact: { kind: ImpactKind; force: number; position: THREE.Vector3 }

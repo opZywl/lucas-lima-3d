@@ -7,7 +7,7 @@ import type { DynamicPart, Physics } from '../physics/world'
 import type { Frame } from '../types'
 import type { Model } from './models'
 import { CENTRE, FLOOR, seatsOf } from './name'
-import { dropAt, DROP_LAST, DROP_STEP, hopAt, landsAt, LETTER_LAST, LETTER_STEP, mayRise, thudsAt } from './regrow'
+import { hopAt, landsAt, LETTER_LAST, LETTER_STEP, mayRise } from './regrow'
 
 export const LETTERS = true
 
@@ -16,7 +16,6 @@ const DOWN = 0.76
 const SHOVED = 1.1
 const LEAP = 0.5
 const KNOCK = 0.7
-const AHEAD = new THREE.Vector3(0, 0, 1)
 const SIGHT = { low: 220, medium: 320, high: 420, ultra: 520 }
 
 interface Letter {
@@ -56,8 +55,6 @@ export class Letters {
   #down = 0
   #quiet = 0
   #rising = -1
-  #arriving = -1
-  readonly #tilt = new THREE.Quaternion()
   #target = { handles: [] as number[], positions: new Float32Array(0), quaternions: new Float32Array(0), seen: 0 }
 
   constructor(physics: Physics, models: Map<string, Model>, tier: keyof typeof SIGHT, hooks: LettersHooks) {
@@ -123,31 +120,9 @@ export class Letters {
     mesh.matrixWorldNeedsUpdate = true
   }
 
-  wait() {
-    this.#arriving = 0
-    for (const { mesh } of this.#letters) mesh.visible = false
-  }
-
-  arrive() {
-    if (this.#arriving === 0) this.#arriving = 1e-4
-  }
-
-  #drop(dt: number) {
-    if (!this.#arriving) return
-    const before = this.#arriving
-    this.#arriving += dt
-    this.#letters.forEach((letter, order) => {
-      const { mesh, home, turn } = letter
-      const { shown, lift, squash, lean } = dropAt(this.#arriving, order)
-      mesh.visible = shown
-      if (!shown) return
-      letter.at.copy(home)
-      letter.spin.copy(turn).multiply(this.#tilt.setFromAxisAngle(AHEAD, lean))
-      this.#draw(letter, lift, squash)
-      const touch = thudsAt(order)
-      if (before < touch && this.#arriving >= touch) this.#hooks.onLand(home)
-    })
-    if (this.#arriving > this.#letters.length * DROP_STEP + DROP_LAST) this.#arriving = -1
+  cheer() {
+    this.#letters.forEach((letter, order) => this.#hop(letter, order))
+    this.#rising = 1
   }
 
   #hop(letter: Letter, order: number) {
@@ -169,7 +144,6 @@ export class Letters {
 
   update({ dt }: Frame, camera: THREE.Vector3, car: THREE.Vector3) {
     this.group.visible = camera.distanceTo(this.#centre) < this.#reach
-    if (this.#arriving >= 0) return this.#drop(dt)
     const { positions, quaternions } = this.#target
     const moved = this.#physics.sync(this.#target)
     const away = Math.hypot(car.x - this.#centre.x, car.z - this.#centre.z)

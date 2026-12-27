@@ -15,6 +15,8 @@ const PINS = 10
 const APART = 0.045
 const LADDER = [0, 2, 4, 7, 9, 12]
 const JOURNEY = 4
+const UNFOLD = [[0.02, 0], [0.22, 2], [0.39, 4], [0.54, 7], [0.67, 9], [0.79, 12], [0.9, 14], [1.0, 16], [1.12, 19]]
+const FOLD = [[0, 16], [0.11, 12], [0.23, 9], [0.37, 7], [0.54, 4], [0.76, 0]]
 const PRESSABLE = 'button, a[href], select, summary, input[type="checkbox"], input[type="radio"]'
 const PEDALS = '.touch'
 
@@ -32,6 +34,7 @@ export class Reactions {
   #fall = 0
   #time = 0
   #left = 0
+  #notes: { at: number; note: number }[] = []
 
   constructor(events: Events, stage: Stage) {
     const fresh = (key: string) => {
@@ -77,9 +80,10 @@ export class Reactions {
       events.on('lap', ({ seconds, best }) => stage.play(seconds <= best ? 'lapBest' : 'lapFinish', { volume: 0.85 })),
       events.on('jump', ({ record }) => stage.play(record ? 'lapBest' : 'leap', { volume: 0.6 })),
       events.on('erase', () => stage.play('close', { rate: 0.7, volume: 0.9 })),
-      events.on('travel', () => {
-        this.#left = this.#time
-        stage.play('gate', { volume: 0.6 })
+      events.on('travel', () => (this.#left = this.#time)),
+      events.on('wave', ({ open }) => {
+        this.#notes = (open ? UNFOLD : FOLD).map(([at, note]) => ({ at: this.#time + at, note }))
+        stage.play('leap', { rate: open ? 0.5 : 0.72, volume: 0.5 })
       }),
       events.on('biome', () => this.#time - this.#left > JOURNEY && stage.play('gate', { volume: 0.22, rate: 1.2 })),
       events.on('respawn', () => fresh('respawn') && stage.play('gate', { volume: 0.35, rate: 1.5 })),
@@ -95,6 +99,7 @@ export class Reactions {
 
   update(car: CarState, dt: number, play: Stage['play']) {
     this.#time += dt
+    while (this.#notes.length && this.#notes[0].at <= this.#time) play('collect', { rate: step(this.#notes.shift()!.note - 7), volume: 0.42 })
     if (this.open) return
     if (car.airborne) {
       this.#hang += dt

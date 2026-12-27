@@ -54,7 +54,6 @@ world.parts.push(
         pose.at.copy(position).addScaledVector(forward, ahead)
         pose.at.y += 0.6
       }
-      engine.pipeline.fade.value = 1
       ctx.camera.position.copy(pose.eye)
       ctx.camera.fov = pose.fov
       ctx.camera.up.set(0, 1, 0)

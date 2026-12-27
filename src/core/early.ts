@@ -13,12 +13,18 @@ export const needs = (first: BiomeId) => ({
   after: ['people/folk.json', 'people/folk.bin', 'fx/emblem.webp', 'biomes/caminhos.glb']
 })
 
-const grab = (paths: string[], priority: RequestPriority) =>
-  Promise.all(paths.map((path) => fetch(assetUrl(path), { priority }).then((answer) => (answer.ok ? answer.arrayBuffer() : null), () => null)))
+const grab = (paths: string[], priority: RequestPriority, tell: (share: number) => void = () => {}) => {
+  let here = 0
+  const one = async (path: string) => {
+    await fetch(assetUrl(path), { priority }).then((answer) => (answer.ok ? answer.arrayBuffer() : null), () => null)
+    tell(++here / paths.length)
+  }
+  return Promise.all(paths.map(one))
+}
 
-export async function early(first: BiomeId) {
+export async function early(first: BiomeId, tell?: (share: number) => void) {
   const { land, home, soon, after } = needs(first)
-  const near = grab(land, 'high')
+  const near = grab(land, 'high', tell)
   const plaza = grab(home, 'high')
   await near
   await Promise.all([plaza, grab(soon, 'low')])

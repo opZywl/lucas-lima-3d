@@ -22,16 +22,21 @@ const ahead = (): Plugin => ({
     order: 'post',
     handler(_, { bundle }) {
       const files = Object.values(bundle ?? {})
-      const chunk = (name: string, more = {}) => {
+      const seen = new Set<string>()
+      const hint = (attrs: Record<string, string | true>) => ({ tag: 'link', attrs, injectTo: 'head' as const })
+      const chunk = (name: string, more = {}): ReturnType<typeof hint>[] => {
         const file = files.find((file) => file.type === 'chunk' && file.name === name)
-        if (!file) this.error(`o pedaco ${name} sumiu: rever a lista de adiantados em vite.config.ts`)
-        return { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `./${file.fileName}`, ...more }, injectTo: 'head' as const }
+        if (file?.type !== 'chunk') this.error(`o pedaco ${name} sumiu: rever a lista de adiantados em vite.config.ts`)
+        const names = [file.fileName, ...file.imports].filter((name) => !seen.has(name) && seen.add(name))
+        const styles = names.flatMap((name) => { const part = bundle?.[name]; return part?.type === 'chunk' ? [...(part.viteMetadata?.importedCss ?? [])] : [] }).filter((name) => !seen.has(name) && seen.add(name))
+        return [...names.map((name) => hint({ rel: 'modulepreload', crossorigin: true, href: `./${name}`, ...more })), ...styles.map((name) => hint({ rel: 'preload', as: 'style', crossorigin: true, href: `./${name}` }))]
       }
       const wasm = files.find((file) => file.fileName.includes('rapier') && file.fileName.endsWith('.wasm'))?.fileName
       return [
-        chunk('world'),
-        ...(wasm ? [{ tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `./${wasm}` }, injectTo: 'head' as const }] : []),
-        ...['solids', 'veils', 'weather', 'life', 'wings', 'progress', 'happenings', 'shores'].map((name) => chunk(name, { fetchpriority: 'low' }))
+        ...chunk('boot'),
+        ...chunk('world'),
+        ...(wasm ? [hint({ rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `./${wasm}` })] : []),
+        ...['solids', 'veils', 'weather', 'life', 'wings', 'progress', 'happenings', 'shores'].flatMap((name) => chunk(name, { fetchpriority: 'low' }))
       ]
     }
   }

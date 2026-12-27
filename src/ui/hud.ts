@@ -21,6 +21,7 @@ const STUCK_SECONDS = 3
 const STUCK_SHOWS = 5
 const ARRIVAL = 2600
 const FAINT = { duration: 260 }
+const PATIENCE = 1500
 
 const INTERACT = controls.find((control) => control.id === 'interact')!
 
@@ -106,10 +107,22 @@ export class Hud {
     this.#badge.hidden = !this.#biome
     if (this.#reduced()) return
     this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
-    void this.#rehearse()
   }
 
-  async #rehearse() {
+  async rehearse() {
+    const { element } = this
+    if (this.#reduced() || !element.hidden) return
+    element.hidden = false
+    element.inert = true
+    this.#badge.hidden = !this.#biome
+    const veil = element.animate([{ opacity: 0.01 }, { opacity: 0.02 }], { duration: PATIENCE, fill: 'forwards' })
+    await Promise.race([this.#play(), new Promise((done) => setTimeout(done, PATIENCE))])
+    veil.cancel()
+    element.inert = false
+    element.hidden = true
+  }
+
+  async #play() {
     const { t, lang } = this.#locale
     const prompt = this.#prompt
     const words = (kind: string) => h('div', { class: kind }, h('b', { text: '.' }), h('span', { class: 'mono', text: '.' }))

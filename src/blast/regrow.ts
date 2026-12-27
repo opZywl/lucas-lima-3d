@@ -33,32 +33,7 @@ export const hopAt = (age: number, order: number) => {
   return { share, lift: arc * 1.7, squash: thud * 0.2 - arc * 0.07 }
 }
 
-export const DROP_STEP = 0.13
-export const DROP_FALL = 0.62
-export const DROP_LAST = 1.5
-export const ARRIVAL = 8 * DROP_STEP + DROP_LAST
-const DROP_HIGH = 34
-const DROP_BOUNCES = [[0.42, 1.5], [0.24, 0.4]]
-
-export const thudsAt = (order: number) => order * DROP_STEP + DROP_FALL
-
-export const dropAt = (age: number, order: number) => {
-  const t = age - order * DROP_STEP
-  if (t < 0) return { shown: false, lift: DROP_HIGH, squash: 0, lean: 0 }
-  if (t < DROP_FALL) {
-    const k = t / DROP_FALL
-    return { shown: true, lift: DROP_HIGH * (1 - k * k), squash: -0.18 * k, lean: (1 - k) * (order % 2 ? 0.5 : -0.5) }
-  }
-  const after = t - DROP_FALL
-  let lift = 0
-  let from = 0
-  for (const [last, high] of DROP_BOUNCES) {
-    const u = (after - from) / last
-    if (u >= 0 && u < 1) lift = high * 4 * u * (1 - u)
-    from += last
-  }
-  return { shown: true, lift, squash: Math.exp(-6.5 * after) * Math.cos(after * 21) * 0.32, lean: 0 }
-}
+export const CHEER = landsAt(8)
 
 export const POP = 0.72
 

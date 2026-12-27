@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, builtinAOContext, clamp, dot, length, max, min, mix, pass, sRGBTransferOETF, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { ALONE, ALONE_SHADE, Wave } from '../opening/wave'
 import type { RingShadows } from '../sky/shadows'
 import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
@@ -35,8 +36,9 @@ export class Pipeline {
   readonly #calm: CalmPrograms
   readonly #warmer: Warmer
   readonly #shadows: RingShadows
-  readonly fade = uniform(1)
+  readonly wave = new Wave()
   readonly scenePass: any
+  #rehearsal: { frames: number; done: () => void } | null = null
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality, sky: Sky, maps: WorldMaps, shadows: RingShadows) {
     this.#renderer = renderer
@@ -51,6 +53,7 @@ export class Pipeline {
     this.scenePass = scenePass
     scenePass.contextNode = (builtinAOContext as any)((maps.ambient as any)())
     const beauty = scenePass.getTextureNode('output')
+    const depth = scenePass.getTextureNode('depth')
     this.#halo = new Halo(beauty, quality.tier !== 'low')
     const graded = (Fn as any)(() => {
       const seen = release(beauty.rgb.max(0).toVar()).toVar()
@@ -67,7 +70,7 @@ export class Pipeline {
       const reach = length(screenUV.sub(0.5).mul(vec2(1.05, 1.2)))
       const corner = smoothstep(0.38, 0.95, reach).mul(this.#vignette)
       const shaded: any = punchy.mul((mix as any)(vec3(1), (mix as any)(uCrease, vec3(1), 0.25), corner))
-      return (vec4 as any)(clamp(shaded, 0, 1).mul(this.fade), 1)
+      return (vec4 as any)(this.wave.over(clamp(shaded, 0, 1), beauty, depth), 1)
     })()
     this.#pipeline = new THREE.RenderPipeline(renderer)
     this.#pipeline.outputColorTransform = false
@@ -99,14 +102,35 @@ export class Pipeline {
     this.#exposure.value = mood.exposure
   }
 
+  rehearse(frames = 5) {
+    return new Promise<void>((done) => {
+      this.#rehearsal = { frames, done }
+    }).then(() => this.settled())
+  }
+
   render() {
     const camera = this.#camera
     camera.updateMatrixWorld()
+    this.wave.sync(camera)
     this.#aimRays(this.#sky.mood.shafts)
     this.#halo.sync()
+    const { alone } = this.wave
+    const { mask } = camera.layers
+    const rehearsal = this.#rehearsal
     this.#calm.active = true
-    this.#pipeline.render()
+    if (rehearsal) {
+      this.#pipeline.render()
+      ;(this.#renderer as any)._nodes.nodeFrame.update()
+    }
+    if (alone) camera.layers.mask = ALONE
+    if (alone) this.#shadows.only(ALONE_SHADE)
+    if (alone || !rehearsal) this.#pipeline.render()
     this.#calm.active = false
+    camera.layers.mask = mask
+    if (alone) this.#shadows.only()
+    if (!rehearsal || --rehearsal.frames > 0) return
+    this.#rehearsal = null
+    rehearsal.done()
   }
 
   settled() {

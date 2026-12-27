@@ -21,6 +21,7 @@ const KEYS: Record<Exclude<Mode, 'drive'>, Action[]> = {
   panel: ['map', 'menu']
 }
 const LOOK = Math.PI / 720
+const PUSH = new Set(['throttle', 'brake', 'left', 'right'])
 const stay = (event: BeforeUnloadEvent) => event.preventDefault()
 const WRITING = 'input, select, textarea, [contenteditable="true"]'
 
@@ -39,12 +40,14 @@ export class Input implements Drive {
   device: Device
   readonly touch: TouchControls
   readonly rumble?: Rumble
+  onPush: () => void = () => {}
   #mode: Mode = 'panel'
   #target: HTMLElement
   #events?: Events
   #command = createDrive()
   #pad = createDrive()
   #held = new Set<string>()
+  #early = new Set<string>()
   #hands = new Hands()
   #guarded = false
   #handlers = new Map<Action, Set<() => void>>()
@@ -77,7 +80,9 @@ export class Input implements Drive {
   set mode(value: Mode) {
     if (this.#mode === value) return
     this.#mode = value
+    const early = value === 'drive' ? [...this.#early] : []
     this.#drop()
+    for (const code of early) this.#held.add(code)
     this.#repeater.reset()
     this.#show()
   }
@@ -144,6 +149,7 @@ export class Input implements Drive {
 
   #drop() {
     this.#held.clear()
+    this.#early.clear()
     this.#guard(false)
     this.#pointers.clear()
     this.#pinch = 0
@@ -180,6 +186,7 @@ export class Input implements Drive {
       if (this.#mode === 'photo') this.zoom *= Math.exp((wanted.brake - wanted.throttle) * dt)
       return
     }
+    if (wanted.throttle > 0.4) this.onPush()
     this.scroll = y * 1100 * dt
     const direction = this.#repeater.step(pad, dt)
     if (direction) this.fire(direction)
@@ -226,6 +233,7 @@ export class Input implements Drive {
     if (!pedal && !action) return
     if (event.ctrlKey && (this.#mode !== 'drive' || !(pedal || action === 'horn'))) return
     this.#use('keyboard')
+    if (this.#mode === 'panel' && PUSH.has(keyDrive[event.code]!)) this.#push(event.code)
     if (this.#mode !== 'drive' && (!action || !KEYS[this.#mode].includes(action))) return
     const pressing = event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter'
     if (pressing && origin?.closest('a, button, summary')) return
@@ -236,8 +244,14 @@ export class Input implements Drive {
     } else if (action && !event.repeat) this.fire(action)
   }
 
+  #push(code: string) {
+    this.#early.add(code)
+    this.onPush()
+  }
+
   #keyUp(event: KeyboardEvent) {
     this.#held.delete(event.code)
+    this.#early.delete(event.code)
     if (event.code === 'ControlLeft' || event.code === 'ControlRight') this.#guard(false)
   }
 

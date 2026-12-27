@@ -177,9 +177,9 @@ export class CameraRig {
     this.#roll.speed += this.#side * force * 2.3
   }
 
-  glide(seconds: number, eye?: Vector3, target?: Vector3, fov = this.#camera.fov) {
+  glide(seconds: number, eye?: Vector3, target?: Vector3, fov = this.#camera.fov, tied = !eye) {
     const from = this.#from
-    from.tied = !eye
+    from.tied = tied
     from.eye.copy(eye ?? this.#camera.position)
     if (target) from.target.copy(target)
     else this.#camera.getWorldDirection(from.target).multiplyScalar(12).add(this.#camera.position)
