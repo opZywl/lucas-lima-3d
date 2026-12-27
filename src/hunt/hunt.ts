@@ -20,6 +20,7 @@ import { Pursuit } from './sea/pursuit.ts'
 import { Raids } from './sea/raids.ts'
 import { Route } from './sea/route.ts'
 import type { Omen, Sea, Ship } from './sea/ship.ts'
+import { Skirmish } from './sea/skirmish.ts'
 import { Bits } from './show/bits.ts'
 import { Fx } from './show/fx.ts'
 import { Kegs } from './show/kegs.ts'
@@ -35,8 +36,9 @@ const BLAST = 5
 const HORIZON = 430
 const OFFING = 280
 const DECK = 46
+const CALM = 48
 const NOBODY: readonly Prey[] = []
-const DREAD = { barge: 0.88, raid: 0.82, sail: 0.5 } as const
+const DREAD = { barge: 0.88, raid: 0.82, chase: 0.84, sail: 0.5 } as const
 
 export class Hunt {
   readonly group = new Group()
@@ -52,6 +54,7 @@ export class Hunt {
   readonly camp: Camp
   readonly raids: Raids
   readonly pursuit: Pursuit
+  readonly skirmish: Skirmish
   readonly troupe: Troupe
   readonly glow = new Glow(64)
   readonly foam: Foam
@@ -108,6 +111,7 @@ export class Hunt {
       away: (x, z) => Math.hypot(ctx.camera.position.x - x, ctx.camera.position.z - z),
       meets: (x, z, reach, later) => (this.#locals ??= Locals.of(world.regions))?.near(x, z, reach, this.#time + later) ?? false
     })
+    this.skirmish = new Skirmish([[first, north], [second, towers]].map(([hound, leader]) => ({ hound, leader, watch: this.#watchOf(hound)! })), floor.ground, random)
     this.kegs = new Kegs(troupe, this.fx, random)
     const gear: Gear = { world, troupe, glow: this.glow, fx: this.fx, crew: this.crew, nets: this.nets, pens: this.pens, kegs: this.kegs, random, caught: (net, x, y, z) => this.snare.try(net, x, y, z), brake: (keep) => this.#brake(keep) }
     this.barge = new Barge(gear)
@@ -141,7 +145,9 @@ export class Hunt {
 
   chase() {
     const { x, z } = this.#world.engine.ctx.car.position
-    if ((this.#world.wings as any)?.beasts?.clash?.on || !this.pursuit.open(this.#flock, x, z)) return false
+    if ((this.#world.wings as any)?.beasts?.clash?.on) return false
+    this.skirmish.stop()
+    if (!this.pursuit.open(this.#flock, x, z)) return false
     for (const { vessel } of this.pursuit.hounds) this.#refill(vessel)
     return true
   }
@@ -179,9 +185,14 @@ export class Hunt {
     view.fz = -e[10]
     this.fx.begin(time)
     this.glow.begin(camera.position, this.troupe.sight)
+    this.foam.eye.x = view.x
+    this.foam.eye.z = view.z
     const prey = this.#flock?.prey ?? NOBODY
-    this.raids.step(dt, this.#ships, this.#flock, view)
-    this.pursuit.step(dt)
+    const { raids, pursuit, skirmish } = this
+    const clash = !!(this.#world.wings as any)?.beasts?.clash?.on
+    skirmish.step(dt, this.#flock, clash || raids.now !== null || pursuit.state !== 'idle' || (!skirmish.on && raids.wait < CALM), view)
+    if (!skirmish.on) raids.step(dt, this.#ships, this.#flock, view)
+    pursuit.step(dt)
     const aboard = Math.hypot(MOORED.x - boat.x, MOORED.z - boat.z) < DECK
     this.pall.step(dt, boat.x, boat.z, !!car.afloat || aboard, car.airborne && !aboard, this.#menace(boat.x, boat.z))
     const raid = this.raids.now
@@ -192,8 +203,7 @@ export class Hunt {
       const { ship } = vessel
       watch.raider = raid?.ship === ship ? raider : null
       watch.step(dt, time, prey, boat, this.glow)
-      const goal = watch.raider ?? (watch.alarm > 0 && watch.lookout?.gaze ? watch.lookout.gaze : Math.hypot(boat.x - ship.x, boat.z - ship.z) < 70 ? boat : null)
-      this.vessels.search(vessel, dt, time, goal ? Math.atan2(-(goal.x - ship.x), -(goal.z - ship.z)) : null, goal ? Math.hypot(goal.x - ship.x, goal.z - ship.z) : undefined)
+      this.vessels.search(vessel, dt, time, watch.seen ?? (ship.kind === 'patrol' && Math.hypot(boat.x - ship.x, boat.z - ship.z) < 70 ? boat : null))
     }
     this.vessels.step(dt, time, this.#sea, car, camera.position)
     for (const { ship } of this.vessels.list) if (ship.mode === 'away' && ship.age > ship.wait) this.#return(ship)
@@ -214,11 +224,12 @@ export class Hunt {
 
   #menace(x: number, z: number) {
     let most = DREAD.barge * (1 - ease((Math.hypot(MOORED.x - x, MOORED.z - z) - 100) / 165))
+    const chase = this.skirmish.on || this.pursuit.state === 'run'
     for (const { ship } of this.vessels.list) {
-      if (ship.mode === 'away' || ship.lent) continue
+      if (ship.mode === 'away' || (ship.lent && !chase)) continue
       const hot = ship.mode === 'wreck' || this.raids.now?.ship === ship
-      const reach = hot ? 210 : 80
-      most = Math.max(most, (hot ? DREAD.raid : DREAD.sail) * (1 - ease((Math.hypot(ship.x - x, ship.z - z) - reach) / 140)))
+      const dread = ship.lent ? DREAD.chase : hot ? DREAD.raid : DREAD.sail
+      most = Math.max(most, dread * (1 - ease((Math.hypot(ship.x - x, ship.z - z) - (hot || ship.lent ? 210 : 80)) / 140)))
     }
     return most
   }

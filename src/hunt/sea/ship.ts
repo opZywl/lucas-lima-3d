@@ -68,6 +68,7 @@ export class Ship implements Quarry {
   cruise: number
   side: number
   lent = false
+  eager = false
   readonly #home: { readonly route: Route; readonly cruise: number; readonly side: number }
   readonly omens: Omen[] = []
   mode: Mode = 'sail'
@@ -250,6 +251,7 @@ export class Ship implements Quarry {
 
   #clean() {
     this.age = 0
+    this.eager = false
     this.rams = 0
     this.burn = 0
     this.heat = 0

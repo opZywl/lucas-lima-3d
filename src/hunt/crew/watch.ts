@@ -21,6 +21,7 @@ export class Watch {
   cool: number
   grudge: number
   raider: Threat | null = null
+  seen: Threat | null = null
   mercy = false
   readonly #crew: Crew
   readonly #fx: Fx
@@ -120,6 +121,7 @@ export class Watch {
     const { ship } = this.vessel
     this.cool -= dt
     this.grudge -= dt
+    this.seen = null
     this.#boat.x = boat.x
     this.#boat.y = boat.y
     this.#boat.z = boat.z
@@ -135,6 +137,7 @@ export class Watch {
     const target = spy(prey, ship.x, ship.y, ship.z, this.#seen)
     const danger = this.raider
     const seen = danger ?? target
+    this.seen = seen
     const before = this.alarm
     this.alarm = Math.max(0, this.alarm + (seen ? dt : -dt * 0.6))
     if (seen) {

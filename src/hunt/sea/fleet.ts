@@ -1,10 +1,11 @@
 import type { CarState } from '../../types.ts'
 import type { Player, Troupe } from '../draw/troupe.ts'
 import type { Glow } from '../draw/glow.ts'
-import { BEAM, HALO, POOL } from '../draw/glow.ts'
+import { HALO, POOL } from '../draw/glow.ts'
 import { TAU, clamp, ease, mix, seeded, settle, toward, type Random } from '../maths.ts'
 import type { Spot } from '../pact.ts'
 import type { Fx } from '../show/fx.ts'
+import { Searchlight } from '../show/light.ts'
 import type { Hulls } from './hulls.ts'
 import { Ship, type Omen, type Sea, type ShipSpec } from './ship.ts'
 
@@ -34,8 +35,7 @@ export interface Vessel {
   wake: number
   puff: number
   creak: number
-  sweep: number
-  reach: number
+  readonly light: Searchlight
 }
 
 export interface FleetEvents {
@@ -51,7 +51,6 @@ export class Vessels {
   readonly #hulls: Hulls
   readonly #events: FleetEvents
   readonly #spot = { x: 0, y: 0, z: 0 }
-  readonly #tip = { x: 0, y: 0, z: 0 }
   readonly #side = { x: 0, z: 0 }
 
   constructor(troupe: Troupe, glow: Glow, fx: Fx, hulls: Hulls, events: FleetEvents) {
@@ -74,7 +73,7 @@ export class Vessels {
       wound.scale = spec.kind === 'patrol' ? 1.05 : 0.62
       return wound
     })
-    const vessel: Vessel = { ship, player, flames, wounds, random, leak: 0, approach: 0, cool: 0, wake: random() * WAKE, puff: random(), creak: 3 + random() * 6, sweep: random() * TAU, reach: BEAMS }
+    const vessel: Vessel = { ship, player, flames, wounds, random, leak: 0, approach: 0, cool: 0, wake: random() * WAKE, puff: random(), creak: 3 + random() * 6, light: spec.kind === 'patrol' ? new Searchlight(BEAMS, random() * TAU) : new Searchlight(40, 0, { always: false, wide: 0.7 }) }
     this.#hulls.add(player, this.#troupe.pack.meta.kinds[solids].solids, () => ship.solid)
     this.list.push(vessel)
     return vessel
@@ -115,7 +114,7 @@ export class Vessels {
   #yield(ship: Ship) {
     let pace = 1
     for (const { ship: other } of this.list) {
-      if (other.kind !== 'patrol' || other.mode === 'away') continue
+      if (other.kind !== 'patrol' || other.mode === 'away' || (ship.eager && other.route === ship.route)) continue
       const side = ship.local(other.x, other.z, this.#side)
       if (Math.abs(side.x) > 16 || Math.abs(side.z) > 34) continue
       pace = side.z < 0 ? Math.min(pace, 0.35) : 1.5
@@ -342,26 +341,15 @@ export class Vessels {
       glow.add(HALO, at.x, Math.max(1.5, at.y) + far * 3, at.z, ship.half * mix(1.5, 2.9, far), 1.4 * heat, 0.55 * heat, 0.12 * heat)
       glow.add(POOL, at.x, 0.5, at.z, ship.half * mix(2, 3.2, far), 1.2 * heat, 0.45 * heat, 0.1 * heat)
     }
-    if (ship.kind === 'patrol' && ship.crack === 0 && away < 700) {
-      const [x, y, z] = marks.lampC
-      const at = player.follow(player.bone('top'), x, y, z, spot)
-      const turn = vessel.sweep
-      const tip = this.#tip
-      tip.x = -Math.sin(turn)
-      tip.z = -Math.cos(turn)
-      const { reach } = vessel
-      const wide = 2.2 + reach * 0.075
-      glow.add(BEAM, at.x, at.y, at.z, wide * 0.94, LAMP[0] * power, LAMP[1] * 1.15 * power, LAMP[2] * 1.7 * power, tip.x, -at.y / reach, tip.z, reach)
-      if (away < 420) glow.add(POOL, at.x + tip.x * reach * 0.97, 0.5, at.z + tip.z * reach * 0.97, wide * 1.08, SHINE[0] * power, SHINE[1] * power, SHINE[2] * power)
-    }
+    if (ship.crack > 0 || away > 700) return
+    const [x, y, z] = ship.kind === 'patrol' ? marks.lampC : marks.lampA
+    const at = player.follow(player.bone(ship.kind === 'patrol' ? 'top' : 'lampA'), x, y, z, spot)
+    vessel.light.draw(glow, at.x, at.y, at.z, power, away < 420)
   }
 
-  search(vessel: Vessel, dt: number, time: number, goal: number | null, away = BEAMS) {
-    const { ship } = vessel
-    const aim = goal ?? ship.yaw + Math.sin(time * 0.31 + ship.half + vessel.wake) * 2.1
-    const gap = Math.atan2(Math.sin(aim - vessel.sweep), Math.cos(aim - vessel.sweep))
-    vessel.sweep += gap * settle(goal === null ? 0.9 : 3.2, dt)
-    vessel.reach = mix(vessel.reach, goal === null ? BEAMS : clamp(away, 13, 74), settle(2.2, dt))
+  search({ ship, light, wake }: Vessel, dt: number, time: number, goal: Spot | null) {
+    const high = ship.kind === 'patrol' ? 9.4 : 3
+    light.aim(dt, ship.x, ship.y + high, ship.z, goal, ship.yaw + Math.sin(time * 0.31 + ship.half + wake) * 2.1)
   }
 }
 

@@ -4,12 +4,13 @@ import { Bell, Chase, Follow, SHY, drill, sighting, spy, type Boat, type Threat 
 import type { Crew, Hand, Host } from '../crew/hand.ts'
 import { Sling } from '../crew/sling.ts'
 import type { Solid } from '../draw/pack.ts'
-import { BEAM, HALO, POOL, type Glow } from '../draw/glow.ts'
+import { HALO, POOL, type Glow } from '../draw/glow.ts'
 import type { Player, Troupe } from '../draw/troupe.ts'
 import { clamp, settle, swept, wrap, type Random } from '../maths.ts'
 import type { Prey } from '../pact.ts'
 import type { Fx } from '../show/fx.ts'
 import type { Keg, Kegs, Shelf } from '../show/kegs.ts'
+import { Searchlight } from '../show/light.ts'
 import type { Net, Nets } from '../show/nets.ts'
 import type { Anchor, Pen, Pens } from '../show/pens.ts'
 import { turned } from './hulls.ts'
@@ -80,7 +81,10 @@ export class Barge {
   readonly #shooters: Hand[] = []
   readonly #solids: number[]
   readonly #bell: Bell
+  readonly lights = TOWERS.map(([, late]) => new Searchlight(74, late, { wide: 1.05 }))
   readonly #seen = sighting()
+  #prey: Threat | null = null
+  #rival: Rider | null = null
   readonly #ship = { x: MOORED.x, y: 0, z: MOORED.z, yaw: MOORED.yaw, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, mode: 'moored' }
   readonly #anchor = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vz: 0, there: true }
   readonly #gaze = { x: 0, y: 0, z: 0 }
@@ -157,7 +161,7 @@ export class Barge {
     this.away = Math.hypot(eye.x - MOORED.x, eye.z - MOORED.z)
     if (this.away > FAR) return
     this.#limbs(dt, time, clamp((far - 70) / 60))
-    this.#lamps(time)
+    this.#lamps(dt, time)
     if (this.away < 330) {
       const at = this.local(car.x, car.z)
       const deck = car.y > 0.9 && car.y < 9 && Math.abs(at.x) < BEAMY && Math.abs(at.z) < HALF + 1
@@ -169,7 +173,7 @@ export class Barge {
       if (deck) this.#smash(car)
       this.#watch(dt, time, prey, car, far)
       this.#people(dt, car, deck)
-    }
+    } else this.#prey = this.#rival = null
     this.#mend(dt, far)
     player.line = 0
   }
@@ -192,10 +196,10 @@ export class Barge {
     this.#puff = 0.5 + this.#gear.random() * 0.5
     const [x, y, z] = player.model.marks.chimney
     const at = player.point(x, y, z, this.#spot)
-    this.#gear.fx.puff('smoke', at.x, at.y, at.z, 0.8 + this.#gear.random() * 0.5, 2.8, 0.7, 1.7, 0.2)
+    this.#gear.fx.puff('smoke', at.x, at.y, at.z, 0.42 + this.#gear.random() * 0.32, 2.4, 0.7, 1.8, 0.2)
   }
 
-  #lamps(time: number) {
+  #lamps(dt: number, time: number) {
     if (this.away > 760) return
     const { glow } = this.#gear
     const { player } = this
@@ -206,16 +210,14 @@ export class Barge {
       glow.add(HALO, at.x, at.y, at.z, 1.5 * wide, ...LAMP)
       if (this.away < 220) glow.add(POOL, at.x, name.startsWith('gate') ? 0.5 : 4.62, at.z, 2.4, LAMP[0] * 0.6, LAMP[1] * 0.6, LAMP[2] * 0.6)
     }
-    for (const [name, late, way] of TOWERS) {
+    for (let k = 0; k < TOWERS.length; k++) {
+      const [name, late, way] = TOWERS[k]
+      const light = this.lights[k]
       const [x, y, z] = player.model.marks[name]
       const at = player.point(x, y, z, this.#spot)
-      const turn = way * time * 0.34 + late
-      const dx = -Math.sin(turn)
-      const dz = -Math.cos(turn)
-      const reach = 74
       glow.add(HALO, at.x, at.y, at.z, 1.7 * wide, ...LAMP)
-      glow.add(BEAM, at.x, at.y, at.z, 7.4, LAMP[0], LAMP[1] * 1.15, LAMP[2] * 1.7, dx, -at.y / reach, dz, reach)
-      if (this.away < 420) glow.add(POOL, at.x + dx * reach * 0.97, 0.5, at.z + dz * reach * 0.97, 8, 0.8, 0.55, 0.27)
+      light.aim(dt, at.x, at.y, at.z, this.#prey ?? (this.#rival && k === 0 ? this.#rival : null), way * time * 0.34 + late)
+      light.draw(glow, at.x, at.y, at.z, 1, this.away < 420)
     }
   }
 
@@ -258,6 +260,8 @@ export class Barge {
   #watch(dt: number, time: number, prey: readonly Prey[], car: Rider, far: number) {
     const { glow, random, fx } = this.#gear
     const target = spy(prey, MOORED.x, 4, MOORED.z, this.#seen)
+    this.#prey = target
+    this.#rival = far > 34 && far < 120 ? car : null
     const before = this.#alarm
     this.#alarm = Math.max(0, this.#alarm + (target ? dt : -dt * 0.6))
     if (target) {
