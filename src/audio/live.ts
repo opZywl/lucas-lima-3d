@@ -1,3 +1,4 @@
+import { again } from '../core/net.ts'
 import { CarSynth, DIALS, STEMS } from './synth/car.ts'
 
 export interface Live {
@@ -7,8 +8,8 @@ export interface Live {
 }
 
 const modern = async (context: BaseAudioContext): Promise<Live> => {
-  const { default: url } = await import('./synth/worklet.ts?worker&url')
-  await context.audioWorklet.addModule(url)
+  const { default: url } = await again(() => import('./synth/worklet.ts?worker&url'))
+  await again(() => context.audioWorklet.addModule(url))
   const node = new AudioWorkletNode(context, 'car', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [STEMS] })
   const params = DIALS.map((name) => node.parameters.get(name)!)
   const sent = new Float32Array(DIALS.length)

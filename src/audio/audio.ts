@@ -35,16 +35,9 @@ const IGNITION = 1.05
 const DOZE = 260
 
 const fetched: Load = async (file) => {
-  for (let wait = 500; ; wait *= 4) {
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}assets/audio/${file}`)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      return await response.arrayBuffer()
-    } catch (error) {
-      if (wait > 2000) throw error
-      await new Promise((resolve) => setTimeout(resolve, wait))
-    }
-  }
+  const response = await fetch(`${import.meta.env.BASE_URL}assets/audio/${file}`)
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.arrayBuffer()
 }
 
 let device: BaseAudioContext | null = null

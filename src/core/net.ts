@@ -1,8 +1,13 @@
-const PAUSES = [350, 1100, 2800]
+const PAUSES = [350, 1100, 2800, 6000, 12000]
 
 const rest = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 export const flaky = (status: number) => status === 429 || status >= 500
+
+export const within = (base: string, page: string) => {
+  const { href } = new URL(base, page)
+  return (url: URL) => url.href.startsWith(href)
+}
 
 export async function again<T>(job: () => Promise<T>, pauses = PAUSES): Promise<T> {
   for (const pause of pauses) {

@@ -1,3 +1,4 @@
+import { again } from '../core/net'
 import { dataUrl } from '../portfolio/data'
 import type { PlaceBook } from '../progress/places'
 import { HAVEN, RING } from '../shores/rules/current'
@@ -129,9 +130,12 @@ export class Chart {
 
   async #load(path: string) {
     try {
-      const image = new Image()
-      image.src = dataUrl(path)
-      await image.decode()
+      const image = await again(async () => {
+        const picture = new Image()
+        picture.src = dataUrl(path)
+        await picture.decode()
+        return picture
+      })
       this.#paint(image)
       this.onReady()
     } catch {

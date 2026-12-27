@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { needs } from '../src/core/early.ts'
-import { again, steady } from '../src/core/net.ts'
+import { again, steady, within } from '../src/core/net.ts'
 
 const HOME = 'https://ilha.test/mundo/'
 const quick = [1, 1, 1]
@@ -11,6 +11,18 @@ const scope = (answers) => {
   return { calls, fetch: async (input) => { calls.push(String(input.url ?? input)); const next = answers.shift(); if (next instanceof Error) throw next; return { status: next, ok: next < 400 } } }
 }
 const mine = (url) => url.pathname.startsWith('/mundo/assets/')
+
+test('a insistencia vale no site publicado, que abre com endereco relativo, e no servidor local', () => {
+  for (const [base, page, inside, outside] of [
+    ['./', 'https://ilha.test/mundo/?go', 'https://ilha.test/mundo/assets/a.glb', 'https://ilha.test/outro/a.glb'],
+    ['./', 'https://ilha.test/mundo/index.html', 'https://ilha.test/mundo/assets/a.glb?x1', 'https://lucas-lima.xyz/mundo/assets/a.glb'],
+    ['/', 'http://localhost:5199/dev/mundo.html', 'http://localhost:5199/assets/a.glb', 'https://ilha.test/assets/a.glb']
+  ]) {
+    const ours = within(base, page)
+    assert.ok(ours(new URL(inside)), inside)
+    assert.ok(!ours(new URL(outside)), outside)
+  }
+})
 
 test('um arquivo que falha com 503 e pedido de novo ate chegar', async () => {
   const net = scope([503, 429, 200])

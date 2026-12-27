@@ -8,6 +8,7 @@ import { CarVisual } from '../car/visual'
 import { Content } from '../content/content'
 import { Engine } from '../core/engine'
 import type { Events } from '../core/events'
+import { again } from '../core/net'
 import { tempo } from '../core/tempo'
 import { hush, rest, workDuring } from '../core/rest'
 import { saveTier } from '../core/quality'
@@ -239,7 +240,7 @@ export class World {
 
   async #wake() {
     const { engine, regions, parts } = this
-    const { Life } = await import('../life/life')
+    const { Life } = await again(() => import('../life/life'))
     const life = await Life.create({ ctx: engine.ctx, engine })
     life.company = () => this.people?.bodies() ?? []
     this.life = life
@@ -249,7 +250,7 @@ export class World {
 
   async #soar() {
     const { engine, regions, parts } = this
-    const { Wings } = await import('../wings/wings')
+    const { Wings } = await again(() => import('../wings/wings'))
     const wings = await Wings.create({ ctx: engine.ctx, engine, water: () => this.weather })
     this.wings = wings
     wings.join(this)
@@ -272,7 +273,7 @@ export class World {
 
   async #breathe() {
     const { engine, regions, game, parts } = this
-    const { Weather } = await import('../weather/weather')
+    const { Weather } = await again(() => import('../weather/weather'))
     const weather = await Weather.create(engine.ctx, engine)
     this.weather = weather
     game.cheer = (at, kind) => weather.celebrate(at, kind)
@@ -293,17 +294,17 @@ export class World {
   }
 
   async #moor() {
-    const { Shores } = await import('../shores/shores')
+    const { Shores } = await again(() => import('../shores/shores'))
     this.shores = await this.#join(Shores.create(this))
   }
 
   async #sail() {
-    const { Hunt } = await import('../hunt/hunt')
+    const { Hunt } = await again(() => import('../hunt/hunt'))
     this.hunt = await this.#join(Hunt.create(this))
   }
 
   async #shelter() {
-    const { Sanctuary } = await import('../sanctuary/sanctuary')
+    const { Sanctuary } = await again(() => import('../sanctuary/sanctuary'))
     this.sanctuary = await this.#join(Sanctuary.create(this))
   }
 
@@ -315,7 +316,7 @@ export class World {
   }
 
   async #play() {
-    const [{ Progress }, { Happenings }] = await Promise.all([import('../progress/progress'), import('../happenings/happenings')])
+    const [{ Progress }, { Happenings }] = await again(() => Promise.all([import('../progress/progress'), import('../happenings/happenings')]))
     this.progress = await this.#join(Progress.create(this))
     this.happenings = await this.#join(Happenings.create(this))
   }

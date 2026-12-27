@@ -1,7 +1,7 @@
 import { openEarly } from './audio/audio'
 import { early } from './core/early'
 import { Events } from './core/events'
-import { again, steady } from './core/net'
+import { again, steady, within } from './core/net'
 import { Input } from './input/input'
 import type { Sketch } from './opening/sketch'
 import { streamed } from './physics/stream'
@@ -26,7 +26,7 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
   const events = new Events()
   const lang = detectLang()
   const biome = query.get('biome') as BiomeId | null
-  steady(globalThis, (url) => url.origin === location.origin && url.pathname.startsWith(import.meta.env.BASE_URL), location.href)
+  steady(globalThis, within(import.meta.env.BASE_URL, location.href), location.href)
   const arriving = again(() => import('./world/world'))
   let tell = (_: number) => {}
   void early(biome ?? 'lucas', (share) => {
