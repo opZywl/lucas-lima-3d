@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { needs } from '../src/core/early.ts'
 import { again, steady } from '../src/core/net.ts'
 
 const HOME = 'https://ilha.test/mundo/'
@@ -42,4 +44,13 @@ test('um cancelamento para na hora', async () => {
   let count = 0
   await assert.rejects(again(async () => { count++; throw Object.assign(new Error('fim'), { name: 'AbortError' }) }, quick))
   assert.equal(count, 1)
+})
+
+test('tudo que e pedido adiantado existe e nada e pedido duas vezes', () => {
+  for (const first of ['lucas', 'natal', 'praia', 'serra']) {
+    const { land, home, soon, after } = needs(first)
+    const all = [...land, ...home, ...soon, ...after]
+    assert.deepEqual(all.filter((path) => !existsSync(new URL(`../public/assets/${path}`, import.meta.url))), [])
+    assert.equal(new Set(all).size, all.length)
+  }
 })

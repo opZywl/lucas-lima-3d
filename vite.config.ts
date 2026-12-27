@@ -22,11 +22,16 @@ const ahead = (): Plugin => ({
     order: 'post',
     handler(_, { bundle }) {
       const files = Object.values(bundle ?? {})
-      const world = files.find((file) => file.type === 'chunk' && file.name === 'world')?.fileName
+      const chunk = (name: string, more = {}) => {
+        const file = files.find((file) => file.type === 'chunk' && file.name === name)
+        if (!file) this.error(`o pedaco ${name} sumiu: rever a lista de adiantados em vite.config.ts`)
+        return { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `./${file.fileName}`, ...more }, injectTo: 'head' as const }
+      }
       const wasm = files.find((file) => file.fileName.includes('rapier') && file.fileName.endsWith('.wasm'))?.fileName
       return [
-        ...(world ? [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `./${world}` }, injectTo: 'head' as const }] : []),
-        ...(wasm ? [{ tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `./${wasm}` }, injectTo: 'head' as const }] : [])
+        chunk('world'),
+        ...(wasm ? [{ tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `./${wasm}` }, injectTo: 'head' as const }] : []),
+        ...['solids', 'veils', 'shores'].map((name) => chunk(name, { fetchpriority: 'low' }))
       ]
     }
   }
