@@ -5,6 +5,9 @@ import { stampOf } from '../src/physics/solids.ts'
 import { read, regionOf, triangles } from './fisica.glb.mjs'
 import { createIsland, layout, REGIONS } from './fisica.island.ts'
 import { findShoals } from './fisica.shoals.mjs'
+import { findTrims } from './fisica.trim.mjs'
+import { createWitness } from './fisica.witness.mjs'
+import { flat, SKIN, unfold, wrap } from './fisica.wrap.mjs'
 
 const write = process.argv.includes('--write')
 const only = process.argv.slice(2).find((word) => !word.startsWith('--'))?.split(',') ?? REGIONS
@@ -16,10 +19,7 @@ const LOW = 0.5
 const HIGH = 1.25
 const TALL = 8
 const BITE = { stone: 3, wood: 2.4, metal: 2.4 }
-const SMALL = 1.3
 const ROOF = 0.15
-const THIN = 0.25
-const SKIN = 0.05
 const ROUNDS = 4
 const SOFT = /cloth|hedge|bulb|rope|leaf|leaves|canvas|grass|flower|glow|light|water|foam|glass|snow_fresh|sand|dirt|gravel|asphalt|turf|thatch|paper|flag|net|ivy|decal|road|floor|carpet|petal|ice/
 const PASSABLE = /^(stake|pisca)$/
@@ -31,7 +31,7 @@ const KINDS = [
 ]
 const SURFACES = ['stone', 'wood', 'metal']
 
-const { physics } = await createIsland({ loose: true, solids: false })
+const { physics, owners } = await createIsland({ loose: true, solids: false })
 const { ground, world, dynamics, R } = physics
 const all = () => {
   world.colliders.forEach((collider) => collider.setEnabled(true))
@@ -40,6 +40,14 @@ const all = () => {
 const UNTURNED = { x: 0, y: 0, z: 0, w: 1 }
 const FIXED = ((0x0100 << 16) | 0x0002 | 0x0200) >>> 0
 const touches = (x, y, z, ball) => world.intersectionWithShape({ x, y, z }, UNTURNED, ball, undefined, FIXED) !== null
+
+all()
+const surfaceIndex = (surface) => Math.max(0, SURFACES.indexOf(surface))
+const trims = findTrims({ physics, witness: createWitness(REGIONS, ground), owners: owners.filter(({ region }) => only.includes(region)) })
+physics.removeStatics(trims.map(({ handle }) => handle))
+physics.addStatics(trims.flatMap(({ surface, shapes }) => shapes.map((shape) => ({ ...unfold(shape), surface }))))
+console.log(`${trims.length} solids larger than what is drawn there, now ${trims.reduce((sum, { shapes }) => sum + shapes.length, 0)} fitted pieces`)
+if (process.argv.includes('--trims')) for (const { region, index, ghosts, all: seen, worst, roofed, shapes } of trims) console.log(`   ${region} colliders[${index}] ${ghosts}/${seen} ${worst.toFixed(2)} m${roofed ? ' with a floor on top' : ''}: ${shapes.length} pieces`)
 
 const keyOf = (x, z) => Math.floor((x + HALF) / CELL) + Math.floor((z + HALF) / CELL) * SIDE
 const xOf = (key) => ((key % SIDE) + 0.5) * CELL - HALF
@@ -170,82 +178,6 @@ const hollow = () => {
   return { cells: out, free, laned, kept, reached }
 }
 
-const DIRECTIONS = []
-for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) if (Math.abs(x) + Math.abs(y) + Math.abs(z) !== 2 || y === 0) DIRECTIONS.push([x, y, z].map((v) => v / Math.hypot(x, y, z)))
-
-const wrap = (points) => {
-  const low = [Infinity, Infinity, Infinity]
-  const high = [-Infinity, -Infinity, -Infinity]
-  let mx = 0
-  let mz = 0
-  for (const p of points) {
-    for (let k = 0; k < 3; k++) (low[k] = Math.min(low[k], p[k])), (high[k] = Math.max(high[k], p[k]))
-    mx += p[0] / points.length
-    mz += p[2] / points.length
-  }
-  let xx = 0
-  let xz = 0
-  let zz = 0
-  for (const [x, , z] of points) (xx += (x - mx) ** 2), (xz += (x - mx) * (z - mz)), (zz += (z - mz) ** 2)
-  const turn = Math.atan2(2 * xz, xx - zz) / 2
-  const [ax, az] = [Math.cos(turn), Math.sin(turn)]
-  const span = [Infinity, -Infinity, Infinity, -Infinity]
-  for (const [x, , z] of points) {
-    const along = x * ax + z * az
-    const across = z * ax - x * az
-    span[0] = Math.min(span[0], along)
-    span[1] = Math.max(span[1], along)
-    span[2] = Math.min(span[2], across)
-    span[3] = Math.max(span[3], across)
-  }
-  const long = span[1] - span[0]
-  const wide = span[3] - span[2]
-  if (Math.max(long, wide) < THIN || high[1] - low[1] < 0.12) return null
-  if (long < SMALL && wide < SMALL) {
-    const along = (span[0] + span[1]) / 2
-    const across = (span[2] + span[3]) / 2
-    const at = [along * ax - across * az, (low[1] + high[1]) / 2, along * az + across * ax]
-    const half = [Math.max(long / 2, SKIN), (high[1] - low[1]) / 2, Math.max(wide / 2, SKIN)]
-    return { box: [...at.map((v) => Math.round(v * 100)), Math.round((-turn * 180) / Math.PI), ...half.map((v) => Math.round(v * 100))] }
-  }
-  const support = (cloud) => {
-    const picked = new Map()
-    for (const [dx, dy, dz] of DIRECTIONS) {
-      const vx = dx * ax - dz * az
-      const vz = dx * az + dz * ax
-      let best = -Infinity
-      let most = null
-      for (const p of cloud) {
-        const reach = p[0] * vx + p[1] * dy + p[2] * vz
-        if (reach > best) (best = reach), (most = p)
-      }
-      const point = most.slice(0, 3).map((v) => Math.round(v * 100))
-      picked.set(point.join(), point)
-    }
-    return [...picked.values()]
-  }
-  const fat = support(points).flatMap((p) => [0, 1, 2].flatMap((k) => [-SKIN, SKIN].map((by) => p.map((v, axis) => v / 100 + (axis === k ? by : 0)))))
-  const hull = support(fat)
-  return thickness(hull) > 3 ? { hull } : null
-}
-
-const unfold = ({ box, hull }) => (box ? { shape: 'box', at: box.slice(0, 3).map((v) => v / 100), yaw: (box[3] * Math.PI) / 180, half: box.slice(4).map((v) => v / 100) } : { shape: 'hull', points: hull.flat().map((v) => v / 100) })
-
-const thickness = (points) => {
-  const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-  const size = (a) => Math.hypot(...a)
-  const farthest = (measure) => points.reduce((best, p) => (measure(p) > measure(best) ? p : best))
-  const a = points[0]
-  const b = farthest((p) => size(minus(p, a)))
-  const line = minus(b, a)
-  const c = farthest((p) => size(cross(minus(p, a), line)))
-  const plane = cross(minus(c, a), line)
-  const length = size(plane) || 1
-  const away = (p) => Math.abs(minus(p, a).reduce((sum, v, k) => sum + v * plane[k], 0)) / length
-  return away(farthest(away))
-}
-
 const blast = JSON.parse(read('shared/blast.json').toString())
 const guarded = [...dynamics.bodies.map((body) => body.translation()).map(({ x, y, z }) => [x, y, z, 0.35]), ...blast.seats.map(([, x, y, z]) => [x, y, z, 0.5])].filter((place) => place.every(Number.isFinite))
 
@@ -366,22 +298,30 @@ for (const { region, surface } of built) tally[`${region} ${surface}`] = (tally[
 console.log(Object.entries(tally).sort().map(([name, n]) => `${name} ${n}`).join(', '))
 all()
 const boatish = new R.Ball(0.4)
+const skyward = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
 const { found: shoals } = findShoals({
   ground,
   regions: only.map((region) => data.get(region)),
   soft: (material) => SOFT.test(material),
   surfaceOf: (material) => SURFACES.indexOf(surfaceOf(material)),
-  known: (x, z, level) => touches(x, level + 0.35, z, boatish)
+  known: (x, z, level) => touches(x, level + 0.35, z, boatish),
+  roof: (x, z, level) => {
+    skyward.origin = { x, y: level + 0.8, z }
+    const hit = world.castRay(skyward, 14, true, undefined, FIXED)
+    return hit ? skyward.origin.y + hit.timeOfImpact - SKIN : Infinity
+  }
 })
 console.log(`${shoals.length} blocks in deep water: ${only.map((region) => `${region} ${shoals.filter((one) => one.region === region).length}`).join(', ')}`)
 if (write) {
   const target = new URL('../src/physics/solids.json', import.meta.url)
   const packs = JSON.parse(read('src/physics/solids.json').toString())
   for (const region of only) {
-    const rows = built.filter((one) => one.region === region).map(({ surface, shape: { box, hull } }) => [SURFACES.indexOf(surface), ...(box ?? [...hull[0], ...hull.slice(1).flatMap((p) => p.map((v, k) => v - hull[0][k]))])])
-    packs[region] = { stamp: stampOf(data.get(region)), rows: [...rows, ...shoals.filter((one) => one.region === region).map(({ row }) => row)] }
+    const mine = trims.filter((one) => one.region === region)
+    const fitted = mine.flatMap(({ surface, shapes }) => shapes.map((shape) => [surfaceIndex(surface), ...flat(shape)]))
+    const rows = built.filter((one) => one.region === region).map(({ surface, shape }) => [surfaceIndex(surface), ...flat(shape)])
+    packs[region] = { stamp: stampOf(data.get(region)), cut: mine.map(({ index }) => index), rows: [...fitted, ...rows, ...shoals.filter((one) => one.region === region).map(({ row }) => row)] }
   }
-  const text = `{\n${REGIONS.filter((region) => packs[region]).map((region) => `"${region}": {"stamp": ${packs[region].stamp}, "rows": [\n${packs[region].rows.map((row) => JSON.stringify(row)).join(',\n')}\n]}`).join(',\n')}\n}\n`
+  const text = `{\n${REGIONS.filter((region) => packs[region]).map((region) => `"${region}": {"stamp": ${packs[region].stamp}, "cut": ${JSON.stringify(packs[region].cut ?? [])}, "rows": [\n${packs[region].rows.map((row) => JSON.stringify(row)).join(',\n')}\n]}`).join(',\n')}\n}\n`
   writeFileSync(target, text)
   console.log(`src/physics/solids.json: ${REGIONS.map((region) => `${region} ${packs[region]?.rows.length ?? 0}`).join(', ')}, ${(text.length / 1024).toFixed(0)} KB`)
 }
