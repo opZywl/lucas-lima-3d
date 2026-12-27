@@ -5,7 +5,7 @@ import { Events } from '../src/core/events.ts'
 import { Vehicle } from '../src/physics/vehicle.ts'
 import { decodeHeights } from '../src/terrain/heights.ts'
 import { riverLevel } from '../src/water/flow.ts'
-import { solidsFor } from '../src/physics/solids.ts'
+import { bodiesOf, type SolidPack } from '../src/physics/solids.ts'
 import { Physics, type DynamicSpec, type StaticSpec } from '../src/physics/world.ts'
 import type { Ground, Surface } from '../src/types.ts'
 import type { BiomeData } from '../src/biomes/data.ts'
@@ -113,13 +113,19 @@ export const createIsland = async ({ regions = REGIONS, loose = false, solids = 
   const physics = await Physics.create({ ground, events })
   physics.setTerrain({ heights, columns: n, rows: n, sizeX: 1024, sizeZ: 1024 })
   const statics: StaticSpec[] = []
-  const packs: BiomeData[] = []
+  const owners: { region: string; index: number; spec: StaticSpec; handle: number }[] = []
+  const made = JSON.parse(file('src/physics/solids.json').toString()) as Record<string, SolidPack>
   for (const id of regions) {
     const path = new URL(`public/assets/biomes/${id}.json`, root)
     if (!existsSync(path)) continue
     const data = JSON.parse(readFileSync(path).toString())
-    packs.push(data)
-    statics.push(...(data.colliders ?? []))
+    const colliders = (data.colliders ?? []) as StaticSpec[]
+    if (solids) statics.push(...bodiesOf(data, made))
+    else {
+      const handles = physics.addStatics(colliders)
+      colliders.forEach((spec, index) => owners.push({ region: id, index, spec, handle: handles[index] }))
+      statics.push(...colliders)
+    }
     if (!loose) continue
     for (const [name, body] of Object.entries<any>(data.bodies ?? {})) {
       const parts = Array.isArray(body.parts) && body.parts.length ? body.parts : [body]
@@ -133,11 +139,10 @@ export const createIsland = async ({ regions = REGIONS, loose = false, solids = 
       )
     }
   }
-  if (solids) statics.push(...solidsFor(packs, JSON.parse(file('src/physics/solids.json').toString())))
-  physics.addStatics(statics)
+  if (solids) physics.addStatics(statics)
   const state = createCarState()
   const vehicle = new Vehicle(physics, state)
-  return { physics, vehicle, state, events, ground, statics }
+  return { physics, vehicle, state, events, ground, statics, owners }
 }
 
 export type Island = Awaited<ReturnType<typeof createIsland>>
