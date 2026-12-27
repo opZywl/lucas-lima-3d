@@ -27,6 +27,7 @@ export const rewards: Reward[] = [
   { id: 'highlighter', kind: 'paint', name: both('HIGHLIGHTER.', 'MARCA-TEXTO.'), group: 'havoc', need: 4, colors: ['#dcff2e', '#2b2740'], pattern: 'stripes' },
   { id: 'ladybird', kind: 'paint', name: both('LADYBIRD.', 'JOANINHA.'), group: 'peaks', need: 3, colors: ['#ff5340', '#2b2740'], pattern: 'spots' },
   { id: 'cab', kind: 'paint', name: both('TAXI.', 'TÁXI.'), group: 'explore', need: 4, colors: ['#ffc83a', '#2b2740'], pattern: 'checks' },
+  { id: 'moonless', kind: 'paint', name: both('MOONLESS.', 'SEM LUA.'), group: 'dragons', need: 4, colors: ['#1c1530', '#8f7bff'], pattern: 'plain' },
   { id: 'cow', kind: 'paint', name: both('COW.', 'VACA.'), group: 'secrets', need: 2, colors: ['#fffaf2', '#3a3350'], pattern: 'cow' },
   { id: 'paper', kind: 'paint', name: both('CONFETTI.', 'CONFETE.'), group: 'total', need: 40, colors: ['#ffffff', '#ff8fc8'], pattern: 'paper' },
 
@@ -38,7 +39,8 @@ export const rewards: Reward[] = [
   { id: 'beanie', kind: 'hat', name: both('WOOL HAT.', 'GORRO DE LÃ.'), group: 'winter', need: 4 },
   { id: 'straw', kind: 'hat', name: both('STRAW HAT.', 'CHAPÉU DE PALHA.'), group: 'beach', need: 4 },
   { id: 'egg', kind: 'hat', name: both('FRIED EGG.', 'OVO FRITO.'), group: 'events', need: 2 },
-  { id: 'duck', kind: 'hat', name: both('DUCK.', 'PATO.'), group: 'explore', need: 6 }
+  { id: 'duck', kind: 'hat', name: both('DUCK.', 'PATO.'), group: 'explore', need: 6 },
+  { id: 'cub', kind: 'hat', name: both('NAPPING CUB.', 'FILHOTE DORMINDO.'), group: 'dragons', need: 7 }
 ]
 
 interface Worn {

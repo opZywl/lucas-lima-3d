@@ -5,7 +5,7 @@ import { feed } from '../progress/feed'
 import { Ledger } from '../progress/ledger'
 import { PlaceBook, type PlaceData } from '../progress/places'
 import { Wardrobe } from '../progress/rewards'
-import type { BiomeId, Portfolio } from '../types'
+import type { BiomeId, Portfolio, Vec3Like } from '../types'
 import { readStore } from './storage'
 
 export type Achievement = Reading
@@ -26,6 +26,7 @@ export class Achievements {
   onStep: (achievement: Reading) => void = () => {}
   onParty: () => void = () => {}
   onChange: () => void = () => {}
+  near: (position: Vec3Like) => boolean = () => true
   readonly ledger = new Ledger()
   readonly board = new Board(this.ledger)
   readonly places = new PlaceBook(placeData as PlaceData[], this.ledger)
@@ -52,7 +53,7 @@ export class Achievements {
     const hide = () => document.hidden && save()
     addEventListener('pagehide', save)
     document.addEventListener('visibilitychange', hide)
-    this.#offs = [feed(events, board), () => removeEventListener('pagehide', save), () => document.removeEventListener('visibilitychange', hide)]
+    this.#offs = [feed(events, board, undefined, (position) => this.near(position)), () => removeEventListener('pagehide', save), () => document.removeEventListener('visibilitychange', hide)]
   }
 
   setPortfolio(portfolio: Portfolio) {

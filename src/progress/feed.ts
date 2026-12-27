@@ -1,6 +1,7 @@
 import type { Events } from '../core/events'
-import type { BiomeId } from '../types'
+import type { BiomeId, Vec3Like } from '../types'
 import type { Board } from './board.ts'
+import { goals } from './catalogue.ts'
 
 const PINS = 10
 const TARGET_LAP = 100
@@ -8,8 +9,9 @@ const CHAIN_GAP = 1.6
 const LETTERS = /letter|letra|name|nome/i
 const SNEAKER = /sneaker|tenis|shoe/i
 const OWN_CAR = /car|wreck/i
+const WANTED = new Set(goals.map(({ stat }) => stat))
 
-export function feed(events: Events, board: Board, now: () => number = () => performance.now() / 1000) {
+export function feed(events: Events, board: Board, now: () => number = () => performance.now() / 1000, near: (position: Vec3Like) => boolean = () => true) {
   const { ledger } = board
   let biome: BiomeId = 'lucas'
   let chain = 0
@@ -77,6 +79,18 @@ export function feed(events: Events, board: Board, now: () => number = () => per
       ledger.mark('won', id)
       ledger.add('wins')
     }),
+    events.on('dragon', ({ kin, act, position }) => {
+      if (!near(position)) return
+      ledger.mark('kin', kin)
+      const stat = `${kin}:${act}`
+      if (WANTED.has(stat)) ledger.add(stat)
+    }),
+    events.on('rescue', ({ id, total }) => {
+      board.setTotal('freedAll', total)
+      ledger.mark('freed', id)
+    }),
+    events.on('sunk', ({ by }) => by !== 'fire' && ledger.add('sunk')),
+    events.on('netted', () => ledger.add('netted')),
     events.on('unlock', ({ id }) => {
       if (id === 'sneaker' || id === 'sneakers') ledger.reach('sneakers', id === 'sneaker' ? 1 : 2)
       else board.grant(id)

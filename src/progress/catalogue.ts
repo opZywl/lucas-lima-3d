@@ -1,6 +1,6 @@
 import type { Text } from '../types'
 
-export type GroupId = 'explore' | 'drive' | 'stunts' | 'havoc' | 'events' | 'folio' | 'winter' | 'beach' | 'peaks' | 'secrets'
+export type GroupId = 'explore' | 'drive' | 'stunts' | 'havoc' | 'events' | 'folio' | 'winter' | 'beach' | 'peaks' | 'dragons' | 'secrets'
 
 export interface Group {
   id: GroupId
@@ -31,6 +31,7 @@ export const groups: Group[] = [
   { id: 'winter', name: { en: 'Winter', pt: 'Inverno' }, icon: 'snow' },
   { id: 'beach', name: { en: 'Beach', pt: 'Praia' }, icon: 'sun' },
   { id: 'peaks', name: { en: 'Highlands', pt: 'Serra' }, icon: 'peak' },
+  { id: 'dragons', name: { en: 'Dragons', pt: 'Dragões' }, icon: 'wing' },
   { id: 'secrets', name: { en: 'Secrets', pt: 'Segredos' }, icon: 'question' }
 ]
 
@@ -127,6 +128,20 @@ export const goals: Goal[] = [
   goal('peaks', 'mud', 'mud', 100, ['I WILL WASH IT LATER.', 'Drive 100 metres in the mud.'], ['DEPOIS EU LAVO.', 'Ande 100 metros na lama.'], { unit: 'm' }),
   goal('peaks', 'peaksAll', 'places:serra', 8, ['BOOTS WORN OUT.', 'Find every place in the highlands.'], ['SOLA GASTA.', 'Ache todos os lugares da serra.'], { icon: 'pin' }),
 
+  goal('dragons', 'dragon', 'kin', 1, ['THAT WAS NO CLOUD.', 'Meet a dragon.'], ['NÃO ERA NUVEM.', 'Encontre um dragão.']),
+  goal('dragons', 'dragons', 'kin', 6, ['FAMILY PHOTO.', 'Meet every kind of dragon.'], ['FOTO DE FAMÍLIA.', 'Encontre todos os tipos de dragão.'], { icon: 'photo', tell: [3] }),
+  goal('dragons', 'escort', 'breu:escort', 1, ['SOMEONE IS FOLLOWING.', 'Sail with the night dragon beside you.'], ['TEM ALGUÉM ATRÁS.', 'Navegue com o dragão da noite do lado.'], { icon: 'locate' }),
+  goal('dragons', 'side', 'brasa:side', 1, ['SAME HURRY.', 'Keep up with a red dragon.'], ['MESMA PRESSA.', 'Acompanhe um dragão vermelho.'], { icon: 'boost' }),
+  goal('dragons', 'freed', 'freed', 1, ['WRONG ADDRESS.', 'Free a caged dragon.'], ['ENDEREÇO ERRADO.', 'Solte um dragão preso.'], { icon: 'lock' }),
+  goal('dragons', 'freedAll', 'freed', 8, ['OPEN HOUSE.', 'Free every caged dragon.'], ['PORTAS ABERTAS.', 'Solte todos os dragões presos.'], { icon: 'lock' }),
+  goal('dragons', 'sunk', 'sunk', 1, ['MAN OVERBOARD.', 'Sink a hunters’ ship.'], ['HOMEM AO MAR.', 'Afunde um navio dos caçadores.'], { icon: 'wave' }),
+  goal('dragons', 'sunk10', 'sunk', 10, ['NO REFUNDS.', 'Sink 10 hunters’ ships.'], ['SEM DEVOLUÇÃO.', 'Afunde 10 navios dos caçadores.'], { icon: 'wave', tell: [5] }),
+  goal('dragons', 'netted', 'netted', 1, ['CATCH OF THE DAY.', 'Get caught in a net.'], ['PEIXE DO DIA.', 'Caia numa rede dos caçadores.'], { icon: 'car' }),
+  goal('dragons', 'sanctuary', 'at:sanctuary', 1, ['MIND THE TEETH.', 'Sail into the sanctuary.'], ['CUIDADO COM O DENTE.', 'Entre navegando no santuário.'], { icon: 'pin' }),
+  goal('dragons', 'giant', 'abrolhos:rise', 1, ['DO NOT DISTURB.', 'Wake the giant of the sanctuary.'], ['NÃO PERTURBE.', 'Acorde o gigante do santuário.'], { icon: 'horn' }),
+  goal('dragons', 'bout', 'marulho:bite', 1, ['RINGSIDE.', 'Watch two giants fight at sea.'], ['PRIMEIRA FILA.', 'Veja dois gigantes brigando no mar.'], { icon: 'flag' }),
+
+  goal('secrets', 'blink', 'ilheu:eye', 1, ['THE ISLAND BLINKED.', 'An island looked at you.'], ['A ILHA PISCOU.', 'Uma ilha olhou para você.'], { hidden: true, icon: 'question' }),
   goal('secrets', 'sneaker', 'sneakers', 1, ['THESE ARE MY YEEZYS.', 'You found a sneaker on the ground.'], ['ESTES SÃO MEUS YEEZYS.', 'Você achou um tênis no chão.'], { hidden: true, icon: 'sneaker' }),
   goal('secrets', 'sneakers', 'sneakers', 2, ['THE PAIR.', 'You found the other foot too.'], ['O PAR.', 'Você achou o outro pé também.'], { hidden: true, icon: 'sneaker' }),
   goal('secrets', 'capybara', 'capybara', 1, ['THE LANDLORD.', 'You stopped next to a capybara.'], ['A DONA DO TERRENO.', 'Você parou do lado de uma capivara.'], { hidden: true, icon: 'paw' }),

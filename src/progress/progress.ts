@@ -15,6 +15,7 @@ const CARRY = 0.8
 const CLOSE = 6
 const QUIET = 5
 const SPACING = 0.55
+const MET = 110
 
 const spans = (kind: string, list: { road: string; width: number; points: readonly (readonly number[])[] }[]): Span[] => list.map((item) => ({ id: `${kind}:${item.road}`, half: item.width / 2, points: item.points }))
 
@@ -56,6 +57,7 @@ export class Progress {
     this.#voyage = new Voyage(ledger, layout.river, landings)
     const creatures = world.regions.points('animal').map((point) => ({ kind: String((point as { kind?: string }).kind ?? 'animal'), x: point.at[0], z: point.at[2] }))
     this.#company = new Company(ledger, creatures, () => world.people?.bodies() ?? [])
+    world.ui.achievements.near = ({ x, z }) => Math.hypot(x - ctx.car.position.x, z - ctx.car.position.z) < MET
     const { sparks } = world.game
     board.setTotal('gems', sparks.spots.length)
     ledger.reach('gems', sparks.taken.size)

@@ -179,7 +179,51 @@ def duck():
     return c
 
 
-HATS = [cone, propeller, pot, scholar, beanie, straw, egg, duck]
+def cub():
+    c = Clay('cub')
+    skin, belly, wing, horn, ink = '#ff6aa8', '#ffe0b4', '#ffb02e', '#fff0d8', '#3b2a5c'
+    plump = (-90, -62, -38, -16, 4, 24, 44, 66, 90)
+    lump(c, (0.47, 0.37, 0.58), skin, (0.1, 0.35, -0.12), turn=(0.06, 0.5, 0), lats=plump, seg=22)
+    turn = np.linspace(math.radians(-72), math.radians(150), 18)
+    path = [(0.04 + math.cos(a) * 0.66, 0.15 - 0.02 * k / 17, -0.02 + math.sin(a) * 0.62) for k, a in enumerate(turn)]
+    root = [(-0.2, 0.3, -0.24), (-0.13, 0.23, -0.44), (0.03, 0.17, -0.575)]
+    c.add(tube(root + path, [0.17, 0.2, 0.205] + list(np.linspace(0.2, 0.05, 18)), 12), skin, angle=80)
+    x, y, z = path[-1]
+    leaf = [(0, -0.05), (0.13, 0.05), (0.15, 0.17), (0, 0.36), (-0.15, 0.17), (-0.13, 0.05)]
+    c.add(slab(leaf, 0.05, 0.02, 2, side=0), wing, at=(x + 0.02, y + 0.01, z - 0.06), turn=(-math.pi / 2, 2.5, 0), angle=50)
+    lump(c, (0.34, 0.28, 0.33), skin, (-0.14, 0.44, 0.5), turn=(0.12, -0.35, 0.05), lats=plump, seg=20)
+    lump(c, (0.21, 0.15, 0.2), skin, (-0.25, 0.36, 0.76), turn=(0.1, -0.35, 0), lats=plump, seg=16)
+    lump(c, (0.17, 0.08, 0.17), belly, (-0.25, 0.29, 0.75), turn=(0.06, -0.35, 0), seg=14)
+    for s in (1, -1):
+        at = lambda u, v, w: (-0.14 + u * math.cos(0.35) - w * math.sin(0.35), 0.44 + v, 0.5 + w * math.cos(0.35) + u * math.sin(0.35))
+        lid = [at(s * (0.17 + 0.075 * math.cos(q)), 0.055 + 0.05 * math.sin(q), 0.285 - 0.05 * abs(math.cos(q))) for q in np.linspace(math.pi * 1.08, math.pi * 1.92, 7)]
+        c.add(tube(lid, 0.017, 6), ink, angle=80)
+        lump(c, (0.022, 0.018, 0.016), ink, at(s * 0.065, -0.05, 0.46), seg=7, lats=(-90, 0, 90))
+        curl = [at(s * (0.13 + 0.16 * math.sin(q * 1.2)), 0.2 + 0.34 * q, -0.04 - 0.16 * q * q) for q in np.linspace(0, 1, 9)]
+        c.add(tube(curl, [0.062, 0.05, 0.058, 0.044, 0.05, 0.036, 0.04, 0.026, 0.014], 9), horn, angle=60)
+        lump(c, (0.15, 0.045, 0.08), wing, at(s * 0.36, 0.1, -0.04), turn=(0.3, -0.35 - s * 0.35, s * 0.5), seg=12)
+        hub = Vector((0.1, 0.35, -0.12))
+        lie = spin(0, 0.5, 0)
+        flank = lambda u, v, lift=1.06: tuple(hub + lie @ Vector((s * 0.47 * math.cos(v) * math.cos(u) * lift, 0.37 * math.sin(v) * lift, -0.58 * math.cos(v) * math.sin(u) * lift)))
+        rows = []
+        for j in range(9):
+            q = j / 8
+            hem = 0.02 + 0.17 * abs(math.sin(q * math.pi * 3)) if q < 1 else 0.3
+            rows.append([flank(-0.62 + 1.55 * q, 0.92 - 0.25 * q - (0.92 - 0.25 * q - hem) * i / 5, 1.08 - 0.03 * abs(i - 2) / 2) for i in range(6)])
+        sheet = grid(rows, loop=False)
+        sheet.normal_update()
+        if sum(f.normal.dot(f.calc_center_median() - hub) for f in sheet.faces) < 0:
+            bmesh.ops.reverse_faces(sheet, faces=sheet.faces)
+        c.add(sheet, wing, angle=50)
+        for q in (0.0, 1 / 3, 2 / 3, 1.0):
+            c.add(tube([flank(-0.62 + 1.55 * q * k, 0.94 - (0.94 - 0.06 - 0.16 * q) * k, 1.12) for k in np.linspace(0, 1, 7)], [0.034, 0.032, 0.03, 0.027, 0.023, 0.018, 0.012], 7), '#ff8a1f', angle=80)
+    for k in range(5):
+        q = k / 4
+        lump(c, (0.045, 0.1 - 0.012 * k, 0.07), wing, (0.02 + 0.2 * q, 0.7 - 0.05 * q * q * 2, 0.18 - 0.62 * q), turn=(-0.4, 0.4, 0), seg=8, lats=(-90, -20, 40, 90))
+    return c
+
+
+HATS = [cone, propeller, pot, scholar, beanie, straw, egg, duck, cub]
 
 
 def build():
@@ -190,8 +234,8 @@ def build():
 
 def pictures(made, path, wide=420, tall=315):
     spots = [((k - 1.5) * 3.2, 0, 0) for k in range(4)]
-    for part in range(2):
-        show(made[part * 4:part * 4 + 4], os.path.join(DEST, f'row{part}.jpg'), spots, (0, 3.6, 13.0), (0, 0.42, 0), lens=36, size=(wide * 4, tall), samples=36, floor='#8a6fd0', turns=[0.5] * 4)
+    for part in range(math.ceil(len(made) / 4)):
+        show(made[part * 4:part * 4 + 4], os.path.join(DEST, f'row{part}.jpg'), spots, (0, 3.6, 13.0), (0, 0.42, 0), lens=36, size=(wide * 4, tall), samples=36, floor='#8a6fd0', turns=[0.5] * len(made[part * 4:part * 4 + 4]))
         ground = bpy.data.objects.get('box')
         if ground:
             ground.is_shadow_catcher = False
