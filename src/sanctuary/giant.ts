@@ -372,7 +372,7 @@ export class Giant {
     const local = spine.back(sense.x, sense.y, sense.z, held)
     const x = Math.abs(local[0] - spine.rest[0])
     if (this.aboard && this.raise > 0.01) return (this.aboard = x < 10.5 && local[2] > -19 && local[2] < 13 && local[1] > 12 && local[1] < 25)
-    const pad = x < 7.9 && local[2] > -15 && local[2] < 1.6 && local[1] > 16.1 && local[1] < 21.6
+    const pad = x < 8.8 && local[2] > -15 && local[2] < 1.6 && local[1] > 16.1 && local[1] < 21.6
     const snout = x < 7.4 && local[2] >= 1.6 && local[2] < 11.8 && local[1] > 13.5 && local[1] < 20.5
     return (this.aboard = pad || (snout && this.raise > 0.01))
   }

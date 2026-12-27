@@ -14,7 +14,9 @@ const NECK = [
 ]
 
 const [q0, q1, q2, q3] = [new Float64Array(4), new Float64Array(4), new Float64Array(4), new Float64Array(4)]
-const [a, b, c] = [new Float64Array(3), new Float64Array(3), new Float64Array(3)]
+const [a, b, c, d, e] = [new Float64Array(3), new Float64Array(3), new Float64Array(3), new Float64Array(3), new Float64Array(3)]
+const PAD = { x: 3.2, z: 4.6, middle: -7 }
+const inward = (off: number, free: number) => Math.sign(off) * Math.min(1.5, Math.max(0, Math.abs(off) - free) * 0.9)
 const spot = { x: 0, y: 0, z: 0 }
 const turn = { x: 0, y: 0, z: 0, w: 1 }
 
@@ -85,8 +87,9 @@ export class Body {
     })
   }
 
-  carry(body: any, aboard: boolean, sim: number) {
-    const { spine } = this.#giant
+  carry(body: any, aboard: boolean, sim: number, idle = false) {
+    const { spine, act, raise } = this.#giant
+    const cradled = idle && (act === 'lift' || raise > 0)
     const { spot: now, turn: spin } = spine
     if (aboard) {
       const at = body.translation()
@@ -105,7 +108,8 @@ export class Body {
       c[0] = (spot.x - at.x) / sim
       c[1] = (spot.y - at.y) / sim
       c[2] = (spot.z - at.z) / sim
-      const moved = Math.abs(c[0]) + Math.abs(c[1]) + Math.abs(c[2]) > 1e-4
+      const moved = cradled || Math.abs(c[0]) + Math.abs(c[1]) + Math.abs(c[2]) > 1e-4
+      if (cradled) this.#cradle(sim)
       if (moved) {
         body.setTranslation(spot, true)
         q2[0] = q.x
@@ -119,6 +123,7 @@ export class Body {
         turn.w = q3[3]
         body.setRotation(turn, true)
         spun(q1, v.x, v.y, v.z, b)
+        if (cradled) this.#still(spin)
         spot.x = b[0]
         spot.y = b[1]
         spot.z = b[2]
@@ -135,6 +140,32 @@ export class Body {
       body.setLinvel(spot, true)
     }
     this.#keep()
+  }
+
+  #cradle(sim: number) {
+    const { spine } = this.#giant
+    spine.back(spot.x - CENTRE.x, spot.y - CENTRE.y, spot.z - CENTRE.z, d)
+    d[0] -= spine.rest[0]
+    d[2] -= PAD.middle
+    spun(spine.turn, inward(d[0], PAD.x) * sim, 0, inward(d[2], PAD.z) * sim, e)
+    spot.x -= e[0]
+    spot.y -= e[1]
+    spot.z -= e[2]
+  }
+
+  #still(spin: ArrayLike<number>) {
+    for (const [off, free, x, z] of [
+      [d[0], PAD.x, 1, 0],
+      [d[2], PAD.z, 0, 1]
+    ]) {
+      if (Math.abs(off) < free) continue
+      spun(spin, x, 0, z, e)
+      const away = b[0] * e[0] + b[1] * e[1] + b[2] * e[2]
+      if (away * off <= 0) continue
+      b[0] -= away * e[0]
+      b[1] -= away * e[1]
+      b[2] -= away * e[2]
+    }
   }
 
   get ready() {
