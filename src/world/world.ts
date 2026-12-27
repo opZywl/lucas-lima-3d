@@ -449,10 +449,18 @@ export class World {
     setTimeout(() => this.people?.applaud(-0.5, 36.6), CHEER * 1000)
   }
 
+  keep() {
+    const { position, forward } = this.engine.ctx.car
+    try {
+      sessionStorage.setItem(RESUME, JSON.stringify({ x: position.x, y: position.y + 0.4, z: position.z, yaw: Math.atan2(-forward.x, -forward.z), biome: this.engine.climate.biome }))
+    } catch {
+      return
+    }
+  }
+
   #restart(tier: Tier | null) {
     saveTier(tier)
-    const { position, forward } = this.engine.ctx.car
-    sessionStorage.setItem(RESUME, JSON.stringify({ x: position.x, y: position.y + 0.4, z: position.z, yaw: Math.atan2(-forward.x, -forward.z), biome: this.engine.climate.biome }))
+    this.keep()
     setTimeout(() => location.reload(), 400)
   }
 

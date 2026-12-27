@@ -2,12 +2,14 @@ import { openEarly } from './audio/audio'
 import { early } from './core/early'
 import { Events } from './core/events'
 import { again, steady, within } from './core/net'
+import { LIGHT, PLAIN, offer, onTrouble, rescue, step } from './core/rescue'
 import { Input } from './input/input'
 import type { Sketch } from './opening/sketch'
 import { streamed } from './physics/stream'
 import { loadPortfolio } from './portfolio/data'
 import type { BiomeId, Tier } from './types'
 import { Ui, detectLang } from './ui/ui'
+import type { World } from './world/world'
 
 const FETCHED = 0.42
 const MADE = 0.36
@@ -43,17 +45,34 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
 
   const spot = query.get('at')?.split(',').map(Number)
   const chosen = ui.settings.values.quality
+  const webgl = query.get('gl') === 'webgl' || step >= PLAIN
+  let world: World | null = null
+  const modern = () => world?.engine.quality.webgpu ?? (!webgl && 'gpu' in navigator)
+  let settled = false
+  let saving = false
+
+  onTrouble((trouble) => {
+    if (saving || (trouble === 'broken' && settled)) return
+    saving = true
+    world?.keep()
+    void rescue(modern()).then((saved) => {
+      if (saved) return
+      if (world) offer('The graphics stopped. Open again', 'O desenho parou. Abrir de novo')
+      else ui.fail()
+    })
+  })
+  events.on('start', () => (settled = true))
 
   try {
     const { World } = await arriving
-    const world = await World.create({
+    world = await World.create({
       canvas,
       events,
       ui,
       input,
       portfolio,
-      webgl: query.get('gl') === 'webgl',
-      tier: (query.get('tier') as Tier | null) ?? (chosen === 'auto' ? undefined : chosen),
+      webgl,
+      tier: (query.get('tier') as Tier | null) ?? (step >= LIGHT ? 'low' : chosen === 'auto' ? undefined : chosen),
       at: spot ? { x: spot[0], z: spot[1], yaw: ((spot[2] ?? 0) * Math.PI) / 180, biome: biome ?? undefined } : undefined,
       progress: (ratio, label) => {
         ui.progress(ratio, label)
@@ -70,9 +89,11 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
       ui.start()
     }
     await world.whole
+    settled = true
     Object.assign(window, { __ready: true })
   } catch (error) {
     console.error(error)
+    if (saving || (await rescue(modern()))) return
     void sketch?.finish()
     ui.fail()
   }

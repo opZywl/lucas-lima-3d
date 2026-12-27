@@ -1,4 +1,5 @@
 import { again, reachable } from './core/net'
+import { offer } from './core/rescue'
 import { Sketch } from './opening/sketch'
 
 const RENEWED = 'lucas-lima-3d:renewed'
@@ -22,9 +23,5 @@ try {
 } catch (error) {
   console.error(error)
   if (first() && (await reachable())) location.reload()
-  const retry = document.createElement('button')
-  retry.className = 'lost'
-  retry.textContent = /^pt/i.test(navigator.language) ? 'A conexão caiu. Tentar de novo' : 'The connection dropped. Try again'
-  retry.onclick = () => location.reload()
-  document.querySelector('#ui')!.append(retry)
+  offer('The connection dropped. Try again', 'A conexão caiu. Tentar de novo')
 }

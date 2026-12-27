@@ -20,6 +20,7 @@ import { Materials } from './materials'
 import { installPaint } from './paint'
 import { Pipeline } from './pipeline'
 import { guessTier, makeQuality, savedTier } from './quality'
+import { watch } from './rescue'
 import { rest } from './rest'
 import { loadStrokes } from './strokes'
 import { Swift } from './swift'
@@ -53,6 +54,8 @@ export const freshCar = (): CarState => ({
   wheels: Array.from({ length: 4 }, () => ({ center: new THREE.Vector3(), contactPoint: new THREE.Vector3(), steer: 0, spin: 0, compression: 0, contact: true, surface: 'asphalt' as const, slip: 0 }))
 })
 
+type Task = (frame: Frame) => void
+
 export interface EngineOptions {
   canvas: HTMLCanvasElement
   start: [number, number]
@@ -79,7 +82,8 @@ export class Engine {
   readonly biomes = new Map<string, Biome>()
   readonly focus = new THREE.Vector3()
   pipeline: Pipeline
-  #tasks: ((frame: Frame) => void)[] = []
+  #tasks: Task[] = []
+  readonly #hurt = new Set<Task>()
   readonly #rehearsed: THREE.Object3D[] = []
   blind = false
   #frame: Frame = { dt: 0, time: 0 }
@@ -92,6 +96,7 @@ export class Engine {
     installPaint()
     const renderer = new THREE.WebGPURenderer({ canvas: options.canvas, antialias: false, forceWebGL: options.webgl, powerPreference: 'high-performance' } as any)
     await renderer.init()
+    watch(renderer)
     await Swift.create(renderer)
     const webgpu = (renderer.backend as any).isWebGPUBackend === true
     const quality = { ...makeQuality(options.tier ?? savedTier() ?? guessTier(webgpu), webgpu), ...options.quality }
@@ -147,7 +152,7 @@ export class Engine {
     return this.ctx.quality
   }
 
-  onFrame(task: (frame: Frame) => void) {
+  onFrame(task: Task) {
     this.#tasks.push(task)
   }
 
@@ -217,6 +222,15 @@ export class Engine {
     this.#work += ((performance.now() - began) / 1000 - this.#work) * 0.04
   }
 
+  #attempt(task: Task, frame: Frame) {
+    try {
+      task(frame)
+    } catch (error) {
+      if (!this.#hurt.has(task)) console.error(error)
+      this.#hurt.add(task)
+    }
+  }
+
   #advance(dt: number) {
     const { ctx, sun, sky, focus } = this
     const frame = this.#frame
@@ -225,7 +239,7 @@ export class Engine {
     this.#average += (dt - this.#average) * 0.04
     uTime.value = frame.time
     uDelta.value = dt
-    for (const task of this.#tasks) task(frame)
+    for (const task of this.#tasks) this.#attempt(task, frame)
     const eye = ctx.camera.position
     this.climate.update(frame, focus.x, focus.z)
     sky.update(this.climate, eye)
