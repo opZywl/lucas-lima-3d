@@ -262,6 +262,7 @@ export class World {
     const { engine, physics, regions, ui } = this
     const { ctx } = engine
     const content = await Content.create({ ctx, engine, physics, portfolio: this.#portfolio, lang: ui.locale.lang })
+    content.texts.lang = content.screens.lang = ui.locale.lang
     this.content = content
     this.parts.push(content)
     this.#adopt()
