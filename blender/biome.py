@@ -111,7 +111,7 @@ def _bounds(o):
 
 
 def _quat(yaw=0.0, pitch=0.0, roll=0.0):
-    q = Euler((pitch, yaw, roll), 'YXZ').to_quaternion()
+    q = Euler((pitch, yaw, roll), 'ZXY').to_quaternion()
     return [round(v, 5) for v in (q.x, q.y, q.z, q.w)]
 
 
