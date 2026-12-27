@@ -52,6 +52,22 @@ test('depois da ultima tentativa a resposta ruim chega a quem pediu', async () =
   assert.equal(net.calls.length, 4)
 })
 
+test('sem internet ele espera a volta, por mais que demore', async () => {
+  const lost = () => new TypeError('Failed to fetch')
+  const net = scope([...Array.from({ length: 12 }, lost), 200])
+  let probes = 0
+  steady(net, mine, HOME, quick, async () => (probes++, false), 1)
+  assert.equal((await net.fetch('/mundo/assets/a.glb')).status, 200)
+  assert.equal(net.calls.length, 13)
+  assert.equal(probes, 9)
+})
+
+test('com o site respondendo ele tenta uma ultima vez e desiste', async () => {
+  let count = 0
+  await assert.rejects(again(async () => { count++; throw new TypeError('sumiu') }, quick, async () => true, 1), /sumiu/)
+  assert.equal(count, 5)
+})
+
 test('um cancelamento para na hora', async () => {
   let count = 0
   await assert.rejects(again(async () => { count++; throw Object.assign(new Error('fim'), { name: 'AbortError' }) }, quick))

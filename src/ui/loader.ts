@@ -18,6 +18,8 @@ export function languageSwitch(locale: Locale, change: (lang: Lang) => void) {
   return h('div', { class: 'lang', role: 'group', 'aria-label': locale.t(L.language) }, ...buttons)
 }
 
+const OFFLINE: Text = { en: 'no connection, waiting for it to come back', pt: 'sem internet, esperando ela voltar' }
+
 type State = 'loading' | 'lit' | 'held' | 'ready' | 'failed'
 
 export class Loader {
@@ -36,6 +38,7 @@ export class Loader {
   #site = h('a', { class: 'button', href: SITE_URL })
   #top = h('header', { class: 'loader-top' })
   #hint = h('p', { class: 'loader-hint mono' })
+  #line = new AbortController()
 
   constructor(locale: Locale, device: Device) {
     this.#locale = locale
@@ -51,6 +54,7 @@ export class Loader {
     this.element.addEventListener('click', ({ target }) => {
       if (this.isLit && target instanceof Element && !target.closest('a, button')) this.onStart()
     })
+    for (const turn of ['online', 'offline']) addEventListener(turn, () => this.#status(), { signal: this.#line.signal })
     this.write()
   }
 
@@ -127,6 +131,7 @@ export class Loader {
   }
 
   async leave() {
+    this.#line.abort()
     this.element.classList.add('is-leaving')
     await Promise.allSettled(this.element.getAnimations().map((animation) => animation.finished))
     this.element.remove()
@@ -137,6 +142,6 @@ export class Loader {
     const failed = this.#state === 'failed'
     const ready = this.#state === 'ready'
     setText(this.#percent, failed ? t(L.failed) : `${String(ready ? 100 : Math.floor(this.#ratio * 100)).padStart(3, '0')}%`)
-    setText(this.#what, failed ? t(L.failedLine) : t(ready ? L.ready : this.#label))
+    setText(this.#what, t(failed ? L.failedLine : ready ? L.ready : navigator.onLine === false ? OFFLINE : this.#label))
   }
 }
