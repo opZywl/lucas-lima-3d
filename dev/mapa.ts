@@ -45,11 +45,13 @@ const maker = WorldMaps as any
 const make = maker.create.bind(maker)
 maker.create = async (...args: unknown[]) => {
   const maps = await make(...args)
-  const lit = maps.sunlight
+  const { sunlight: lit, ambient: open } = maps
+  const afloat = () => step(positionWorld.y, 0.02)
   maps.sunlight = (Fn as any)(() => {
     const away = abs(positionWorld.xz)
-    return mix(lit(), float(1), smoothstep(478, 506, max(away.x, away.y)))
+    return mix(lit(), float(1), max(afloat(), smoothstep(478, 506, max(away.x, away.y))))
   })
+  maps.ambient = (Fn as any)(() => mix(open(), float(1), afloat()))
   return maps
 }
 
@@ -115,13 +117,18 @@ const ROADS = { asphalt: { body: '#7663bd', edge: '#f3ecff' }, dirt: { body: '#d
 const WIDER = 1.18
 const LIFT = 0.45
 
+const GHOST = { step: 9, share: 0.62, body: '#9a86e6', edge: '#ffffff' }
+
 const pave = ({ roads, bridges, tunnels }: World['engine']['layout']) => {
   const group = new THREE.Group()
-  const covered = [...bridges, ...tunnels].flatMap(({ points }) => points)
+  const near = (points: readonly (readonly number[])[], x: number, z: number) => points.some((c) => Math.hypot(c[0] - x, c[2] - z) < 1.2)
+  const spans = bridges.flatMap(({ points }) => points)
+  const holes = tunnels.flatMap(({ points }) => points)
   for (const { width, surface, points } of Object.values(roads)) {
     const place: number[] = []
     const band: number[] = []
     const index: number[] = []
+    const buried: number[] = []
     let along = 0
     points.forEach(([x, y, z], i) => {
       const a = points[Math.max(0, i - 1)]
@@ -133,25 +140,40 @@ const pave = ({ roads, bridges, tunnels }: World['engine']['layout']) => {
         place.push(x - ((b[2] - a[2]) / run) * half * side, y + LIFT, z + ((b[0] - a[0]) / run) * half * side)
         band.push(side, along, half)
       }
-      if (!i || covered.some((c) => Math.hypot(c[0] - x, c[2] - z) < 1.2)) return
+      if (!i || near(spans, x, z)) return
       const at = i * 2
-      index.push(at - 2, at - 1, at, at - 1, at + 1, at)
+      const list = near(holes, x, z) ? buried : index
+      list.push(at - 2, at - 1, at, at - 1, at + 1, at)
     })
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(place, 3))
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(place.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-    geometry.setAttribute('band', new THREE.Float32BufferAttribute(band, 3))
-    geometry.setIndex(index)
-    const { body, edge } = ROADS[surface]
-    const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide })
+    const strip = (list: number[]) => {
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(place, 3))
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(place.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+      geometry.setAttribute('band', new THREE.Float32BufferAttribute(band, 3))
+      geometry.setIndex(list)
+      return geometry
+    }
     const lane = (attribute as any)('band', 'vec3')
     const from = abs(lane.x).oneMinus().mul(lane.z)
+    const add = (list: number[], material: THREE.Material, shaded: boolean) => {
+      const mesh = new THREE.Mesh(strip(list), material)
+      mesh.receiveShadow = shaded
+      mesh.frustumCulled = false
+      mesh.renderOrder = shaded ? 0 : 60
+      group.add(mesh)
+    }
+    const { body, edge } = ROADS[surface]
+    const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide })
     const dash = step(abs(lane.x).mul(lane.z), 0.28).mul(step(fract(lane.y.div(9)), 0.5)).mul(surface === 'asphalt' ? 1 : 0)
     material.colorNode = mix(paint(body), paint(edge), max(smoothstep(0.75, 0.6, from), dash))
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.receiveShadow = true
-    mesh.frustumCulled = false
-    group.add(mesh)
+    add(index, material, true)
+    if (!buried.length) continue
+    const ghost = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })
+    const beat = abs(fract(lane.y.div(GHOST.step)).sub(0.5)).mul(GHOST.step)
+    const rim = min(from, float((GHOST.step * GHOST.share) / 2).sub(beat))
+    ghost.colorNode = mix(paint(GHOST.body), paint(GHOST.edge), smoothstep(1.05, 0.9, rim))
+    ghost.opacityNode = smoothstep(0, 0.12, rim)
+    add(buried, ghost, false)
   }
   return group
 }

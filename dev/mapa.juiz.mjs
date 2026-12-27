@@ -125,9 +125,9 @@ export const createJudge = async (wild = []) => {
     const wrong = []
     const cell = cellOf(x, z)
     const floor = spot.y ?? ground.height(x, z)
-    const facing = Math.abs(wrap(yawTo(x, z, ...target.at) - yaw))
+    const facing = Math.abs(wrap(yawTo(x, z, ...(target.look ?? target.at)) - yaw))
     if (target.stand === undefined && facing > 0.6) wrong.push(`olha para o lado ${facing.toFixed(2)}`)
-    if (Math.hypot(target.at[0] - x, target.at[1] - z) > 95) wrong.push('longe')
+    if (Math.hypot(target.at[0] - x, target.at[1] - z) > (target.far ?? 95)) wrong.push('longe')
     if (afloat) {
       if (!sea[cell]) wrong.push('fora do mar aberto')
       if (ground.height(x, z) > -1) wrong.push('raso')

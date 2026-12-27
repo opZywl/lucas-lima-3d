@@ -17,16 +17,21 @@ const flag = (name, fallback) => {
 const draft = args.includes('--rascunho')
 const only = flag('so', 'top,view').split(',').filter((name) => name in { top: 1, view: 1 })
 const deliverOnly = args.includes('--entregar')
+const photosOnly = args.includes('--fotos')
 const out = path.resolve(root, flag('para', 'notes/mapa/cru'))
 const start = Date.now()
 const lap = (name) => console.log(`${((Date.now() - start) / 1000).toFixed(1)}s ${name}`)
 
 const PLANS = {
-  top: { sheet: TOP, pixels: draft ? 1440 : 2160, columns: 6, rows: 6 },
-  view: { sheet: VIEW, pixels: draft ? 1440 : 3072, columns: 6, rows: 5 }
+  top: { sheet: TOP, pixels: draft ? 1440 : 2160, columns: 6, rows: 6, times: 1 },
+  view: { sheet: VIEW, pixels: draft ? 1440 : 3072, columns: 6, rows: 5, times: draft ? 1 : 2 }
 }
+const SPLIT = 2
+const DETAIL = 60
+const PLAIN = 1.7
 const FINE = draft ? 1 : 2
 const LOOK = { top: { ink: 0.7, twig: 0.18 }, view: { ink: 0.8, twig: 0.22 } }
+const lookOf = (name) => ({ ...LOOK[name], reach: PLANS[name].times > 1 ? FINE * 1.6 : FINE })
 const MARGIN = 8
 const BLOCK = 8
 const ODD = 30
@@ -71,7 +76,7 @@ const room = async () => {
 
 async function enlarged(tab, name, { times, ...cut }, scale, width, height) {
   const density = scale * times
-  const shot = await tab.evaluate(([name, cut, density, look]) => window.__studio.cut(name, cut, density, look), [name, cut, density * FINE, { ...LOOK[name], reach: FINE }])
+  const shot = await tab.evaluate(([name, cut, density, look]) => window.__studio.cut(name, cut, density, look), [name, cut, density * FINE, lookOf(name)])
   const [photo, mask] = await Promise.all([shot.colour, shot.mask].map((data) => sharp(Buffer.from(data, 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
   const { width: columns, height: rows } = photo.info
   const raw = Buffer.alloc(columns * rows * 4)
@@ -84,7 +89,21 @@ async function enlarged(tab, name, { times, ...cut }, scale, width, height) {
   const high = Math.round(rows / FINE)
   const input = await sharp(raw, { raw: { width: columns, height: rows, channels: 4 } }).resize(wide, high, { kernel: 'lanczos3' }).png().toBuffer()
   if (args.includes('--recortes')) fs.writeFileSync(path.join(out, `${name}_${cut.name}.png`), input)
-  return { input, left: Math.round(shot.base[0] * width - shot.foot[0] * density), top: Math.round(shot.base[1] * height - shot.foot[1] * density) }
+  return { input, wide, high, left: Math.round(shot.base[0] * width - shot.foot[0] * density), top: Math.round(shot.base[1] * height - shot.foot[1] * density) }
+}
+
+const halved = async ({ input, wide, left, top }, times) => (times === 1 ? { input, left, top } : { input: await sharp(input).resize(Math.round(wide / times)).png().toBuffer(), left: Math.round(left / times), top: Math.round(top / times) })
+
+async function laidOn(block, marks) {
+  const parts = []
+  for (const { input, wide, high, left, top } of marks) {
+    const x = Math.max(left, block.left)
+    const y = Math.max(top, block.top)
+    const width = Math.min(left + wide, block.left + block.wide) - x
+    const height = Math.min(top + high, block.top + block.high) - y
+    if (width > 0 && height > 0) parts.push({ input: await sharp(input).extract({ left: x - left, top: y - top, width, height }).png().toBuffer(), left: x - block.left, top: y - block.top })
+  }
+  return sharp(block.input).composite(parts).png({ compressionLevel: 3 }).toBuffer()
 }
 
 const listed = (spots, near) => {
@@ -136,13 +155,14 @@ function seams(plates, spot) {
 }
 
 async function picture(tab, name) {
-  const { sheet, pixels, columns, rows } = PLANS[name]
+  const { sheet, pixels, columns, rows, times } = PLANS[name]
   const flat = new Projection(sheet)
   const scale = pixels / flat.wide
   const width = pixels
   const height = Math.round(flat.high * scale)
   const parts = []
   const plates = []
+  const blocks = []
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const left = Math.round((column * width) / columns)
@@ -151,15 +171,22 @@ async function picture(tab, name) {
       const bottom = Math.round(((row + 1) * height) / rows)
       const wide = right - left + MARGIN * 2
       const high = bottom - top + MARGIN * 2
-      const plate = { sheet: name, u: (left - MARGIN) / scale, v: (top - MARGIN) / scale, wide: wide / scale, high: high / scale, columns: wide * FINE, rows: high * FINE }
-      const data = Buffer.from(await tab.evaluate(([plate, look]) => window.__studio.shoot(plate, look), [plate, { ...LOOK[name], reach: FINE }]), 'base64')
+      const plate = { sheet: name, u: (left - MARGIN) / scale, v: (top - MARGIN) / scale, wide: wide / scale, high: high / scale, columns: wide * times * FINE, rows: high * times * FINE }
+      const data = Buffer.from(await tab.evaluate(([plate, look]) => window.__studio.shoot(plate, look), [plate, lookOf(name)]), 'base64')
       const small = await sharp(data).removeAlpha().resize(wide, high, { kernel: 'lanczos3' }).raw().toBuffer()
       const input = await sharp(small, { raw: { width: wide, height: high, channels: 3 } }).extract({ left: MARGIN, top: MARGIN, width: right - left, height: bottom - top }).png({ compressionLevel: 1 }).toBuffer()
       plates.push({ data: small, left: left - MARGIN, top: top - MARGIN, wide, high })
       parts.push({ input, left, top })
+      if (times === 1) continue
+      const block = { row, column, left: left * times, top: top * times, wide: (right - left) * times, high: (bottom - top) * times }
+      const fine = await sharp(data).removeAlpha().resize(wide * times, high * times, { kernel: 'lanczos3' }).raw().toBuffer()
+      blocks.push({ ...block, input: await sharp(fine, { raw: { width: wide * times, height: high * times, channels: 3 } }).extract({ left: MARGIN * times, top: MARGIN * times, width: block.wide, height: block.high }).png({ compressionLevel: 1 }).toBuffer() })
     }
   }
-  for (const mark of LANDMARKS[name]) parts.push(await enlarged(tab, name, mark, scale, width, height))
+  const marks = []
+  for (const mark of LANDMARKS[name]) marks.push(await enlarged(tab, name, mark, scale * times, width * times, height * times))
+  for (const mark of marks) parts.push(await halved(mark, times))
+  for (const block of blocks) fs.writeFileSync(path.join(out, `perto_${block.row}_${block.column}.png`), await laidOn(block, marks))
   const file = path.join(out, `${name}.png`)
   const fresh = await sharp({ create: { width, height, channels: 3, background: '#3a94cf' } }).composite(parts).png({ compressionLevel: 3 }).toBuffer()
   const spot = spotter(flat, scale)
@@ -185,6 +212,46 @@ async function encoded(source, width, weight) {
   return best
 }
 
+async function closer() {
+  const { columns, rows, times } = PLANS.view
+  const folder = path.join(TERRAIN, 'map')
+  fs.rmSync(folder, { recursive: true, force: true })
+  fs.mkdirSync(folder, { recursive: true })
+  const whole = sharp(path.join(out, 'view.png'))
+  const { width, height } = await whole.metadata()
+  const far = await whole.removeAlpha().raw().toBuffer()
+  const have = Array.from({ length: rows * SPLIT }, () => Array(columns * SPLIT).fill('0'))
+  let bytes = 0
+  let count = 0
+  const jobs = []
+  for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) jobs.push([row, column])
+  const work = async ([row, column]) => {
+    const { data, info } = await sharp(path.join(out, `perto_${row}_${column}.png`)).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const wide = info.width / SPLIT
+    const high = info.height / SPLIT
+    const left = Math.round((column * width) / columns)
+    const top = Math.round((row * height) / rows)
+    for (let j = 0; j < SPLIT; j++) for (let i = 0; i < SPLIT; i++) {
+      let sum = 0
+      for (let y = 0; y < high; y += 2) for (let x = 0; x < wide; x += 2) {
+        const near = ((j * high + y) * info.width + i * wide + x) * 3
+        const away = (Math.min(height - 1, top + Math.floor((j * high + y) / times)) * width + left + Math.floor((i * wide + x) / times)) * 3
+        sum += Math.abs(data[near] - far[away]) + Math.abs(data[near + 1] - far[away + 1]) + Math.abs(data[near + 2] - far[away + 2])
+      }
+      if (sum / ((wide * high) / 4) < PLAIN) continue
+      const [r, c] = [row * SPLIT + j, column * SPLIT + i]
+      const tile = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).extract({ left: i * wide, top: j * high, width: wide, height: high }).webp({ quality: DETAIL, effort: 5, smartSubsample: true }).toBuffer()
+      fs.writeFileSync(path.join(folder, `${r}_${c}.webp`), tile)
+      have[r][c] = '1'
+      bytes += tile.length
+      count++
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await work(jobs.pop()) }))
+  lap(`perto: ${count} ladrilhos de ${columns * SPLIT * rows * SPLIT}, ${(bytes / 1e6).toFixed(2)} MB`)
+  return have.map((line) => line.join(''))
+}
+
 async function deliver(name) {
   const source = path.join(out, `${name}.png`)
   const { width } = await sharp(source).metadata()
@@ -204,7 +271,7 @@ async function deliver(name) {
   const tiny = await sharp(source).resize(128).webp({ quality: 44, effort: 6 }).toBuffer()
   const corner = await sharp(await sharp(source).extract({ left: 1, top: 1, width: 8, height: 8 }).png().toBuffer()).stats()
   const sea = `#${corner.channels.slice(0, 3).map(({ mean }) => Math.round(mean).toString(16).padStart(2, '0')).join('')}`
-  fs.writeFileSync(path.join(root, 'src/ui/map/preview.json'), `${JSON.stringify({ sea, image: `data:image/webp;base64,${tiny.toString('base64')}` })}\n`)
+  fs.writeFileSync(path.join(root, 'src/ui/map/preview.json'), `${JSON.stringify({ sea, tiles: await closer(), image: `data:image/webp;base64,${tiny.toString('base64')}` })}\n`)
   lap(`preview.json ${(tiny.length / 1000).toFixed(1)} KB`)
 }
 
@@ -233,7 +300,7 @@ try {
   if (broken) throw new Error(broken)
   lap('estudio pronto')
   for (const name of only) await picture(tab, name)
-  if (!draft) {
+  if (!draft && !photosOnly) {
     const { grid, trunks } = await tab.evaluate(() => window.__studio.ways())
     fs.writeFileSync(path.join(out, 'grade.bin'), Buffer.from(grid, 'base64'))
     fs.writeFileSync(path.join(out, 'troncos.bin'), Buffer.from(trunks, 'base64'))
@@ -244,7 +311,7 @@ try {
   free()
 }
 if (!draft) {
-  const arrivals = new Promise((done) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(root, 'dev/mapa.chegadas.mjs'), out], { cwd: root }, (error, text) => done(error ? `chegadas: ${error.message}` : text.trim())))
+  const arrivals = photosOnly ? 'sem caminhos nem chegadas' : new Promise((done) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(root, 'dev/mapa.chegadas.mjs'), out], { cwd: root }, (error, text) => done(error ? `chegadas: ${error.message}` : text.trim())))
   await Promise.all(only.map(deliver))
   lap(await arrivals)
 }
