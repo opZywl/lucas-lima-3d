@@ -21,7 +21,7 @@ export interface Shell {
   open(request: Request): void
   swap(request: Request): void
   close(): void
-  travel(biome: BiomeId): void
+  travel(biome: BiomeId, to?: string): void
   respawn(): void
   photo(): void
   setLang(lang: Lang): void

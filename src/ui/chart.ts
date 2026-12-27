@@ -1,9 +1,11 @@
-import { again } from '../core/net'
-import { dataUrl } from '../portfolio/data'
-import type { PlaceBook } from '../progress/places'
-import { HAVEN, RING } from '../shores/rules/current'
+import type { PlaceBook, PlaceData } from '../progress/places'
 import type { BiomeId, PanelRequest, Text } from '../types'
+import type { Arrival } from '../world/travel/arrivals'
 import type { IconName } from './icons'
+import { marksOf, type Kind, type Mark } from './map/marks'
+import { Pictures } from './map/pictures'
+import { Planner } from './map/planner'
+import { Projection, TOP, VIEW, type Height } from './map/projection'
 
 export interface MapPoint {
   id: string
@@ -11,6 +13,7 @@ export interface MapPoint {
   z: number
   icon: IconName
   label: Text
+  line?: Text
   request?: PanelRequest
 }
 
@@ -30,11 +33,40 @@ export interface MapRoad {
 
 export interface WorldMap {
   size: number
-  land: number
-  image?: string
-  roads?: readonly MapRoad[]
+  roads: readonly MapRoad[]
   biomes: Record<BiomeId, { x: number; z: number }>
   points?: readonly MapPoint[]
+  stops?: readonly MapPoint[]
+  height?: Height
+  arrival?: (x: number, z: number) => Arrival | null
+}
+
+export interface Soul {
+  id: string
+  kin: string
+  order: number
+  icon: IconName
+  name: Text
+  line: Text
+  tone: string
+  x: number
+  y: number
+  z: number
+  yaw: number
+  on: boolean
+}
+
+export interface Goal {
+  id: string
+  x: number
+  y: number
+  z: number
+  r: number
+  name: Text
+  tone: string
+  biome: BiomeId
+  place: PlaceData | null
+  soul: Soul | null
 }
 
 interface LayoutLike {
@@ -43,130 +75,170 @@ interface LayoutLike {
   roads: Record<string, MapRoad>
 }
 
-const SEA = 170
-
-export function worldFromLayout(layout: LayoutLike, points: readonly MapPoint[] = [], image = 'terrain/map_ink.webp'): WorldMap {
+export function worldFromLayout(layout: LayoutLike, points: readonly MapPoint[] = [], more: Pick<WorldMap, 'stops' | 'height' | 'arrival'> = {}): WorldMap {
   const place = (id: BiomeId) => ({ x: layout.biomes[id].center[0], z: layout.biomes[id].center[2] })
   return {
-    size: layout.size + SEA * 2,
-    land: layout.size,
-    image,
+    size: layout.size,
     roads: Object.values(layout.roads),
     biomes: { lucas: place('lucas'), natal: place('natal'), praia: place('praia'), serra: place('serra') },
-    points
+    points,
+    ...more
   }
 }
+
+const CHASE = 40
 
 export const biomeIcons: Record<BiomeId, IconName> = { lucas: 'brace', natal: 'tree', praia: 'sun', serra: 'peak' }
 
-const PIXELS = 2048
-const BLADES = 17
-
-export const pennant = (color: string, size: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" stroke="#110f10" stroke-linejoin="round" stroke-linecap="round"><path d="M4 23V3" stroke-width="6"/><path d="M4 3l17 5.5L4 14z" fill="${color}" stroke-width="3.4"/><path d="M4 23V3" stroke="#fafafa" stroke-width="2.6"/></svg>`
-
-function trace(context: CanvasRenderingContext2D, road: MapRoad, world: number, scale: number) {
-  context.beginPath()
-  road.points.forEach((point, index) => {
-    const x = (point[0] + world / 2) * scale
-    const y = (point[2] + world / 2) * scale
-    if (index) context.lineTo(x, y)
-    else context.moveTo(x, y)
-  })
-}
-
-function sea(context: CanvasRenderingContext2D, world: number, scale: number) {
-  const middle = (world / 2) * scale
-  context.setLineDash([2 * scale, 10 * scale])
-  context.strokeStyle = '#71717a'
-  context.lineWidth = 2.6 * scale
-  context.beginPath()
-  context.arc(middle, middle, RING * scale, 0, Math.PI * 2)
-  context.stroke()
-  context.setLineDash([])
-  const x = middle + HAVEN.x * scale
-  const y = middle + HAVEN.z * scale
-  context.fillStyle = context.strokeStyle = '#110f10'
-  context.lineWidth = 3 * scale
-  context.beginPath()
-  context.arc(x, y, 66 * scale, 0, Math.PI * 2)
-  context.fill()
-  context.fillStyle = '#a1a1aa'
-  for (let i = 0; i < BLADES; i++) {
-    const at = (i / BLADES) * Math.PI * 2
-    const long = (44 + ((i * 7) % 5) * 5) * scale
-    context.beginPath()
-    context.moveTo(x + Math.cos(at + 0.2) * 24 * scale, y + Math.sin(at + 0.2) * 24 * scale)
-    context.quadraticCurveTo(x + Math.cos(at + 0.3) * long * 0.8, y + Math.sin(at + 0.3) * long * 0.8, x + Math.cos(at + 0.12) * long, y + Math.sin(at + 0.12) * long)
-    context.quadraticCurveTo(x + Math.cos(at) * long * 0.7, y + Math.sin(at) * long * 0.7, x + Math.cos(at) * 24 * scale, y + Math.sin(at) * 24 * scale)
-    context.closePath()
-    context.fill()
-    context.stroke()
-  }
-}
-
 export class Chart {
-  readonly canvas = document.createElement('canvas')
   readonly world: WorldMap
-  readonly scale: number
+  readonly top = new Projection(TOP)
+  readonly view = new Projection(VIEW)
+  readonly pictures: Pictures
+  readonly planner: Planner
+  readonly hidden = new Set<Kind>()
   places: PlaceBook | null = null
   exits: readonly MapExit[] = []
   beacon: MapExit | null = null
+  souls: readonly Soul[] = []
+  goal: Goal | null = null
+  marks: readonly Mark[] = []
+  edition = 0
   onReady: () => void = () => {}
+  #target: PlaceData | null = null
+  #lead = { x: 0, z: 0 }
 
   constructor(world: WorldMap, small: boolean) {
     this.world = world
-    this.canvas.width = this.canvas.height = small ? PIXELS / 2 : PIXELS
-    this.scale = this.canvas.width / world.size
-    this.#paint(null)
-    if (world.image) void this.#load(world.image)
+    this.pictures = new Pictures(small)
+    this.pictures.onChange = () => this.#changed()
+    this.planner = new Planner(world.roads)
+    this.planner.onChange = () => this.#changed()
+    this.#gather()
+  }
+
+  get route() {
+    return this.planner.route
+  }
+
+  ahead(x: number, z: number, reach = 24) {
+    const { route } = this
+    if (!route) return null
+    const { points, count } = route
+    let i = Math.min(route.first, count - 1)
+    while (i < count - 1 && Math.hypot(points[i * 2] - x, points[i * 2 + 1] - z) < reach) i++
+    this.#lead.x = points[i * 2]
+    this.#lead.z = points[i * 2 + 1]
+    return this.#lead
+  }
+
+  arrivalOf(mark: { x: number; z: number }) {
+    return this.world.arrival?.(mark.x, mark.z) ?? null
+  }
+
+  get height(): Height {
+    return this.world.height ?? (() => 0)
+  }
+
+  setPlaces(places: PlaceBook) {
+    this.places = places
+    this.#gather()
+  }
+
+  setPoints(points: readonly MapPoint[], stops: readonly MapPoint[] = []) {
+    this.world.points = points
+    this.world.stops = stops
+    this.#gather()
   }
 
   setExits(exits: readonly MapExit[]) {
     this.exits = exits
     this.beacon = null
+    this.#gather()
+  }
+
+  show(kind: Kind, on: boolean) {
+    if (on) this.hidden.delete(kind)
+    else this.hidden.add(kind)
+    this.#changed()
+  }
+
+  aim(mark: Mark | null) {
+    const { places } = this
+    if (places?.target) places.follow(null)
+    else if (this.goal) places?.onFollow(null)
+    this.#target = null
+    this.goal = null
+    if (mark) {
+      const { id, x, y, z, reach: r, name, tone, biome } = mark
+      const known = mark.place ? (places?.get(mark.place) ?? null) : null
+      this.goal = { id, x, y, z, r, name, tone, biome, place: known, soul: this.soulOf(id) }
+      if (known) places!.follow(known.id)
+      else this.#guide(this.goal)
+      this.#target = known
+    }
+    this.#plan()
+  }
+
+  update(dt: number, x: number, z: number, slice?: number) {
+    const target = this.places?.target ?? null
+    if (target !== this.#target) {
+      this.#target = target
+      this.goal = target && this.#goalOf(target)
+      this.#plan()
+      return
+    }
+    this.planner.update(dt, x, z, slice)
+    this.#chase()
+    const { goal, places } = this
+    if (!goal || goal.place || (goal.x - x) ** 2 + (goal.z - z) ** 2 > goal.r ** 2) return
+    const { id, biome, r, name } = goal
+    this.goal = null
+    places?.onArrive({ id, biome, x: goal.x, z: goal.z, r, name, line: name, hint: name })
+    places?.onFollow(null)
+    this.#plan()
+  }
+
+  soulOf(id: string) {
+    return this.souls.find((one) => `soul:${one.id}` === id) ?? null
+  }
+
+  #guide({ id, biome, x, z, r, name }: Goal) {
+    this.places?.onFollow({ id, biome, x, z, r, name, line: name, hint: name })
+  }
+
+  #chase() {
+    const { goal } = this
+    if (!goal?.soul) return
+    const { x, y, z, on } = goal.soul
+    if (!on) return this.aim(null)
+    goal.x = x
+    goal.y = y
+    goal.z = z
+    if (!this.planner.strayed(x, z, CHASE)) return
+    this.planner.move({ x, z, endX: x, endZ: z })
+    this.#guide(goal)
+  }
+
+  #plan() {
+    const { goal } = this
+    const spot = goal && this.arrivalOf(goal)
+    this.planner.aim(goal && { x: spot?.x ?? goal.x, z: spot?.z ?? goal.z, endX: goal.x, endZ: goal.z })
+    this.#changed()
+  }
+
+  #goalOf(place: PlaceData): Goal {
+    const mark = this.marks.find((one) => one.place === place.id)
+    return { soul: null, id: mark?.id ?? `place:${place.id}`, x: place.x, y: mark?.y ?? 0, z: place.z, r: place.r, name: place.name, tone: mark?.tone ?? '#fafafa', biome: place.biome, place }
+  }
+
+  #gather() {
+    this.marks = marksOf(this.world, this.places, this.exits)
+    this.#changed()
+  }
+
+  #changed() {
+    this.edition++
     this.onReady()
-  }
-
-  async #load(path: string) {
-    try {
-      const image = await again(async () => {
-        const picture = new Image()
-        picture.src = dataUrl(path)
-        await picture.decode()
-        return picture
-      })
-      this.#paint(image)
-      this.onReady()
-    } catch {
-      console.warn('map picture unavailable', path)
-    }
-  }
-
-  #paint(image: HTMLImageElement | null) {
-    const { canvas, world, scale } = this
-    const context = canvas.getContext('2d')!
-    const size = canvas.width
-    context.fillStyle = '#110f10'
-    context.fillRect(0, 0, size, size)
-    if (image) {
-      context.imageSmoothingQuality = 'high'
-      const pad = ((world.size - world.land) / 2) * scale
-      context.drawImage(image, pad, pad, size - pad * 2, size - pad * 2)
-    }
-    context.lineCap = context.lineJoin = 'round'
-    if (world.size > world.land) sea(context, world.size, scale)
-    for (const road of world.roads ?? []) {
-      const dirt = road.surface !== 'asphalt'
-      trace(context, road, world.size, scale)
-      context.setLineDash([])
-      context.strokeStyle = '#110f10'
-      context.lineWidth = Math.max(5, road.width * scale * 0.9)
-      context.stroke()
-      context.setLineDash(dirt ? [4 * scale, 5 * scale] : [])
-      context.strokeStyle = dirt ? '#d4d4d8' : '#fafafa'
-      context.lineWidth = Math.max(2, road.width * scale * (dirt ? 0.3 : 0.42))
-      context.stroke()
-    }
   }
 }

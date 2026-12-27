@@ -174,7 +174,7 @@ export class Ui implements Shell {
   setWorld(world: WorldMap) {
     this.chart = new Chart(world, this.#touch)
     this.chart.onReady = () => this.#hud.minimap.redraw()
-    this.chart.places = this.achievements.places
+    this.chart.setPlaces(this.achievements.places)
     this.#hud.setChart(this.chart)
   }
 
@@ -182,6 +182,7 @@ export class Ui implements Shell {
     this.spot.x = car.position.x
     this.spot.z = car.position.z
     this.spot.yaw = Math.atan2(-car.forward.x, -car.forward.z)
+    this.chart?.update(frame.dt, car.position.x, car.position.z, this.modal ? 3 : undefined)
     if (this.modal) {
       const scroll = this.#input?.scroll ?? 0
       if (scroll) this.#panel.scroll(scroll)
@@ -223,9 +224,9 @@ export class Ui implements Shell {
     this.#panel.close()
   }
 
-  travel(biome: BiomeId) {
+  travel(biome: BiomeId, to?: string) {
     this.#panel.close()
-    this.#events.emit('travel', { biome })
+    this.#events.emit('travel', { biome, to })
   }
 
   respawn() {
