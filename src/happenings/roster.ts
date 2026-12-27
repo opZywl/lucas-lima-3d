@@ -1,6 +1,6 @@
 import type { BiomeId, Text } from '../types.ts'
 
-export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep'
+export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep' | 'hunt'
 
 export interface Entry {
   id: HappeningId
@@ -117,6 +117,16 @@ export const ROSTER: readonly Entry[] = [
     name: { en: 'RUNAWAY BOULDER.', pt: 'PEDRA SOLTA.' },
     task: { en: 'Reach the flags before it reaches you', pt: 'Chegue nas bandeiras antes dela chegar em você' },
     other: { natal: { name: { en: 'GIANT SNOWBALL.', pt: 'BOLA DE NEVE GIGANTE.' }, task: { en: 'Reach the flags before it reaches you', pt: 'Chegue nas bandeiras antes dela chegar em você' } } }
+  },
+  {
+    id: 'hunt',
+    biomes: ['praia', 'serra'],
+    seconds: 90,
+    goal: 3,
+    weight: 1.3,
+    reach: 0,
+    name: { en: 'THE CHASE.', pt: 'A CAÇADA.' },
+    task: { en: 'Ram the three ships before they catch it', pt: 'Bata nos três navios antes que peguem o dragão' }
   },
   {
     id: 'party',
