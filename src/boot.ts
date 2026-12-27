@@ -38,11 +38,14 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
   for (const [url, answer] of Object.entries(window.__ahead ?? {})) shelve(url, answer)
   const arriving = again(() => import('./world/world'))
   let tell = (_: number) => {}
-  void early(biome ?? 'lucas', (share) => {
-    sketch?.progress(share * FETCHED)
-    tell(share * SHOWN)
-  })
-  if (import.meta.env.PROD) void streamed()
+  void early(
+    biome ?? 'lucas',
+    (share) => {
+      sketch?.progress(share * FETCHED)
+      tell(share * SHOWN)
+    },
+    import.meta.env.PROD ? streamed() : undefined
+  )
   setTimeout(openEarly, 60)
   const portfolio = await loadPortfolio()
   const ui = new Ui({ root, events, portfolio, lang, touch })

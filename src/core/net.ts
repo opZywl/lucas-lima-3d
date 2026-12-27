@@ -3,6 +3,7 @@ const LULL = 5000
 const PATIENCE = 60
 
 const shelf = new Map<string, Promise<Response | null>>()
+const sent = new Set<string>()
 
 const place = (url: string) => new URL(url, globalThis.location?.href).href
 
@@ -15,6 +16,8 @@ export function shelve(url: string, answer: Promise<Response | null>) {
     )
   )
 }
+
+export const asked = (url: string) => sent.has(place(url))
 
 export const tidy = () => shelf.clear()
 
@@ -69,6 +72,7 @@ export function steady(scope: Pick<typeof globalThis, 'fetch'>, mine: (url: URL)
     const method = init?.method ?? request?.method ?? 'GET'
     const url = new URL(request ? request.url : String(input), home)
     if (method !== 'GET' || !mine(url)) return plain(input, init)
+    sent.add(url.href)
     const ready = await taken(url.href)
     if (ready) return ready
     const send = () => plain(request ? request.clone() : input, init)
