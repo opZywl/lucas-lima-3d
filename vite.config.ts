@@ -31,7 +31,7 @@ const ahead = (): Plugin => ({
       return [
         chunk('world'),
         ...(wasm ? [{ tag: 'link', attrs: { rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `./${wasm}` }, injectTo: 'head' as const }] : []),
-        ...['solids', 'veils', 'shores'].map((name) => chunk(name, { fetchpriority: 'low' }))
+        ...['solids', 'veils', 'weather', 'life', 'wings', 'progress', 'happenings', 'shores'].map((name) => chunk(name, { fetchpriority: 'low' }))
       ]
     }
   }

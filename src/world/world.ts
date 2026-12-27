@@ -13,15 +13,15 @@ import { hush, rest, workDuring } from '../core/rest'
 import { saveTier } from '../core/quality'
 import { uTime } from '../core/uniforms'
 import { Game } from '../game/game'
-import { Happenings } from '../happenings/happenings'
+import type { Happenings } from '../happenings/happenings'
 import type { Input } from '../input/input'
-import { Life } from '../life/life'
+import type { Life } from '../life/life'
 import { People } from '../people/people'
 import type { PeoplePlan, PoseId } from '../people/types'
 import { clearLanes, runways } from '../physics/runway'
 import { Vehicle, type Spot } from '../physics/vehicle'
 import { Physics } from '../physics/world'
-import { Progress } from '../progress/progress'
+import type { Progress } from '../progress/progress'
 import { CLEARINGS, LAWNS } from '../shores/rules/lawns'
 import type { Shores } from '../shores/shores'
 import { BIOMES, type BiomeId, type Frame, type Portfolio, type Text, type Tier } from '../types'
@@ -36,8 +36,8 @@ import { SPECIES } from '../vegetation/species'
 import { Vegetation } from '../vegetation/vegetation'
 import { clearVerge } from '../vegetation/verge'
 import { riverCurrent } from '../water/flow'
-import { Weather } from '../weather/weather'
-import { Wings } from '../wings/wings'
+import type { Weather } from '../weather/weather'
+import type { Wings } from '../wings/wings'
 import { Pace } from './pace'
 import { Regions } from './regions'
 import { titleShot } from './title'
@@ -232,6 +232,7 @@ export class World {
 
   async #wake() {
     const { engine, regions, parts } = this
+    const { Life } = await import('../life/life')
     const life = await Life.create({ ctx: engine.ctx, engine })
     life.company = () => this.people?.bodies() ?? []
     this.life = life
@@ -241,6 +242,7 @@ export class World {
 
   async #soar() {
     const { engine, regions, parts } = this
+    const { Wings } = await import('../wings/wings')
     const wings = await Wings.create({ ctx: engine.ctx, engine, water: () => this.weather })
     this.wings = wings
     parts.push(wings)
@@ -262,6 +264,7 @@ export class World {
 
   async #breathe() {
     const { engine, regions, game, parts } = this
+    const { Weather } = await import('../weather/weather')
     const weather = await Weather.create(engine.ctx, engine)
     this.weather = weather
     game.cheer = (at, kind) => weather.celebrate(at, kind)
@@ -287,6 +290,7 @@ export class World {
   }
 
   async #play() {
+    const [{ Progress }, { Happenings }] = await Promise.all([import('../progress/progress'), import('../happenings/happenings')])
     this.progress = await this.#join(Progress.create(this))
     this.happenings = await this.#join(Happenings.create(this))
   }
@@ -295,14 +299,14 @@ export class World {
     return this.#share([
       { label: { en: 'hanging the signs', pt: 'pendurando as placas' }, weight: 4, run: () => this.#furnish() },
       { label: { en: 'planting the trees', pt: 'plantando as árvores' }, weight: 4, run: () => this.#plant() },
-      { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() },
-      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() }
+      { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() }
     ])
   }
 
   async #finish() {
     const { engine, regions, game, audio } = this
     await this.#share([
+      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
       { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) },
       { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
