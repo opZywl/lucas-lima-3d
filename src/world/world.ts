@@ -355,6 +355,7 @@ export class World {
     await this.#finish()
     await engine.pipeline.rehearse()
     this.audio.music = true
+    regions.veil()
     opening.ready()
     this.sea = this.#voyage()
     void this.sea.then(() => this.happenings?.ahead())

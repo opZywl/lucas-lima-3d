@@ -12,26 +12,33 @@ export class Regions {
   readonly data = new Map<string, BiomeData>()
   readonly #guests: Guest[] = []
   readonly #open: Biome[] = []
+  readonly #solid = new Map<string, number[]>()
   readonly ready = new Set<string>()
   #engine: Engine
+  #physics: Physics
   #jobs = new Map<string, Promise<Biome | null>>()
   #busy = false
   #clock = 0
 
   static async create(engine: Engine, physics: Physics) {
-    const regions = new Regions(engine)
+    const regions = new Regions(engine, physics)
     const { assets } = engine.ctx
     const ids = await assets.json<string[]>('biomes/index.json').catch(() => [] as string[])
     const [solids, packs] = await Promise.all([loadSolids(), Promise.all(ids.map((id) => assets.json<BiomeData>(`biomes/${id}.json`)))])
     for (const data of packs) {
       regions.data.set(data.id, data)
-      physics.addStatics(bodiesOf(data, solids))
+      regions.#solid.set(data.id, physics.addStatics(bodiesOf(data, solids)))
     }
     return regions
   }
 
-  private constructor(engine: Engine) {
+  private constructor(engine: Engine, physics: Physics) {
     this.#engine = engine
+    this.#physics = physics
+  }
+
+  veil() {
+    for (const [id, handles] of this.#solid) if (!this.#open.some((biome) => biome.id === id)) this.#physics.veil(handles)
   }
 
   points(name?: string): (PointData & { region: string })[] {
@@ -61,6 +68,7 @@ export class Regions {
   async #enter(id: string, rank?: number) {
     const biome = await this.#engine.addBiome(id, rank)
     this.#open.push(biome)
+    this.#physics.reveal(this.#solid.get(id) ?? [])
     for (const guest of [...this.#guests]) await guest(biome)
     this.ready.add(id)
     return biome

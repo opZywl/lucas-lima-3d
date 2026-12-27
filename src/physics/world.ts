@@ -234,6 +234,16 @@ export class Physics {
     }
   }
 
+  veil(handles: readonly number[]) {
+    this.#stale = true
+    this.scope.veil(handles)
+  }
+
+  reveal(handles: readonly number[]) {
+    this.#stale = true
+    this.scope.reveal(handles, this.focus)
+  }
+
   addDynamics(list: DynamicSpec[]): number[] {
     this.#stale = true
     return this.dynamics.add(list, (collider, index) => this.#dynamicOf.set(collider, index))

@@ -8,6 +8,7 @@ const STRIDE = 8
 const SURE = NEAR - STRIDE
 const JUMP = 24
 const AGAIN = 0.6
+const ELBOW = 2.9
 
 interface Fixed {
   collider: Collider
@@ -15,6 +16,8 @@ interface Fixed {
   z: number
   reach: number
   on: boolean
+  veiled: boolean
+  late: boolean
 }
 
 export class Scope {
@@ -22,8 +25,10 @@ export class Scope {
   #fixed: Fixed[] = []
   #seat = new Map<number, number>()
   #x = Infinity
+  #y = 0
   #z = Infinity
   #wait = 0
+  #late = 0
 
   constructor(dynamics: Dynamics) {
     this.#dynamics = dynamics
@@ -39,7 +44,7 @@ export class Scope {
     this.#seat.set(collider.handle, this.#fixed.length)
     const on = !Number.isFinite(this.#x) || Math.hypot(x - this.#x, z - this.#z) - reach < NEAR
     if (!on) collider.setEnabled(false)
-    this.#fixed.push({ collider, x, z, reach, on })
+    this.#fixed.push({ collider, x, z, reach, on, veiled: false, late: false })
   }
 
   remove(handle: number) {
@@ -52,25 +57,70 @@ export class Scope {
     this.#seat.set(last.collider.handle, at)
   }
 
+  veil(handles: readonly number[]) {
+    for (const item of this.#pick(handles)) {
+      item.veiled = true
+      if (item.on) item.collider.setEnabled((item.on = false))
+    }
+  }
+
+  reveal(handles: readonly number[], focus: Vec) {
+    for (const item of this.#pick(handles)) {
+      item.late = item.veiled
+      item.veiled = false
+    }
+    if (Number.isFinite(this.#x)) this.#stand(focus)
+    this.#sift()
+  }
+
   follow(focus: Vec, dt: number) {
     this.#wait -= dt
     const moved = Math.hypot(focus.x - this.#x, focus.z - this.#z)
-    if (Number.isNaN(moved) || (moved < STRIDE && (this.#wait > 0 || !this.#dynamics.stray))) return false
+    if (Number.isNaN(moved) || (moved < STRIDE && (this.#wait > 0 || !(this.#dynamics.stray || this.#late)))) return false
     this.#wait = AGAIN
-    const { x, z } = focus
+    this.#stand(focus)
+    this.#sift()
+    this.#dynamics.follow(focus.x, focus.z)
+    return moved > JUMP
+  }
+
+  #stand({ x, y, z }: Vec) {
     this.#x = x
+    this.#y = y
     this.#z = z
+  }
+
+  *#pick(handles: readonly number[]) {
+    for (const handle of handles) {
+      const at = this.#seat.get(handle)
+      if (at !== undefined) yield this.#fixed[at]
+    }
+  }
+
+  #sift() {
+    const placed = Number.isFinite(this.#x)
+    this.#late = 0
     for (const item of this.#fixed) {
-      const dx = item.x - x
-      const dz = item.z - z
+      const dx = item.x - this.#x
+      const dz = item.z - this.#z
       const limit = (item.on ? FAR : NEAR) + item.reach
-      const on = dx * dx + dz * dz < limit * limit
+      let on = !item.veiled && (!placed || dx * dx + dz * dz < limit * limit)
+      if (item.late) {
+        item.late = on && placed && this.#touches(item.collider)
+        if (item.late) {
+          on = false
+          this.#late++
+        }
+      }
       if (on === item.on) continue
       item.on = on
       item.collider.setEnabled(on)
     }
-    this.#dynamics.follow(x, z)
-    return moved > JUMP
+  }
+
+  #touches(collider: Collider) {
+    const found = collider.projectPoint({ x: this.#x, y: this.#y, z: this.#z }, true)
+    return !!found && (found.isInside || Math.hypot(found.point.x - this.#x, found.point.y - this.#y, found.point.z - this.#z) < ELBOW)
   }
 
   leaves(origin: Vec, direction: Vec, max: number) {
