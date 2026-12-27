@@ -65,6 +65,7 @@ const thrifty = () => typeof matchMedia === 'function' && matchMedia('(pointer: 
 
 export class GameAudio {
   tunnel = 0
+  music = true
   #options: GameAudioOptions
   #rig: Rig | null = null
   #job: Promise<void> | null = null
@@ -161,7 +162,7 @@ export class GameAudio {
     this.#ignite(rig, dt)
     rig.car.resting = this.#reactions.open
     rig.car.update(car, climate)
-    rig.decks.update(climate.weights, tunnel, dt)
+    if (this.music) rig.decks.update(climate.weights, tunnel, dt)
     rig.mixer.tunnel(tunnel)
     this.#reactions.update(car, dt, this.#play)
     this.#life.update(climate.weights, tunnel, car.position, dt, this.#play)

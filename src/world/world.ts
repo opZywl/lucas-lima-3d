@@ -181,6 +181,7 @@ export class World {
     physics.setWaves((x, z) => water.height(x, z, uTime.value) - ground.water(x, z), riverCurrent(layout))
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
     this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels })
+    this.audio.music = false
     this.parts.push(this.game, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
     this.#listen(ctx.events)
     engine.onFrame((frame) => this.#tick(frame))
@@ -326,6 +327,7 @@ export class World {
     ui.setWorld(worldFromLayout(engine.layout, this.game.landmarks))
     await this.#finish()
     await engine.pipeline.rehearse()
+    this.audio.music = true
     opening.ready()
   }
 
