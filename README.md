@@ -21,13 +21,27 @@ Leia em <a href="README.pt-BR.md">português</a><br>
 
 You start in the **LUCAS LIMA** plaza, with my name in 3D, the project gallery and my links. Roads lead to the other three, and the sea goes all the way around.
 
+Press `M` for the map: choose a place and follow the route, or go straight there.
+
+<img src="docs/assets/map.webp" width="100%" alt="The world map: a colourful island seen from above, with a route from the plaza to the sanctuary">
+
+## The sea
+| The sanctuary | The Hook Fleet | The clash |
+|:--:|:--:|:--:|
+| <img src="docs/assets/sanctuary.webp" alt="A stone giant half asleep in the fog with a crown of huge blades on its back"> | <img src="docs/assets/fleet.webp" alt="A dragon attacking a dark wooden ship with a red sail and a hook on it"> | <img src="docs/assets/clash.webp" alt="A green serpent with three necks fighting a six-legged creature made of black rock"> |
+| A stone giant sleeps in the fog, with a whole valley inside | Hunters with nets and cages. Board their ships and free the cubs | Two sea monsters that fight now and then, south of the beach |
+
+The dragons live here too. They fly around, run from the hunters and sink their ships. The black one throws lightning, folds into a star to show up somewhere else, and likes to play next to your car.
+
+<img src="docs/assets/night-dragon.webp" width="100%" alt="A black dragon with starry wings sitting next to the car in the plaza">
+
 ## What to do there
 - See every project in the gallery, with pictures and links, without leaving the world.
 - Drive into the sea: the car turns into a boat. Ramps and hot-air balloons bring it back to land.
 - Jump, boost and crash. The car gets dents, catches fire and explodes, then comes back whole.
 - Look for the hidden bombs, and run.
 - Wait for the surprises: a storm, a meteor shower, a sleigh, sheep crossing the road.
-- Go after 85 achievements and earn hats and paint jobs for the car.
+- Go after 98 achievements and earn hats and paint jobs for the car.
 
 ## Controls
 | Key | What it does |

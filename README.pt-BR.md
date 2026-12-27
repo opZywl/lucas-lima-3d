@@ -21,13 +21,27 @@ Read it in <a href="README.md">English</a><br>
 
 Você começa na praça **LUCAS LIMA**, com meu nome em 3D, a galeria de projetos e meus links. As estradas levam aos outros três, e o mar dá a volta em tudo.
 
+Aperte `M` para abrir o mapa: escolha um lugar e siga a rota, ou vá direto.
+
+<img src="docs/assets/map.pt-BR.webp" width="100%" alt="O mapa do mundo: uma ilha colorida vista de cima, com uma rota da praça até o santuário">
+
+## O mar
+| O santuário | A Frota do Gancho | O choque |
+|:--:|:--:|:--:|
+| <img src="docs/assets/sanctuary.webp" alt="Um gigante de pedra meio adormecido na névoa, com uma coroa de lâminas enormes nas costas"> | <img src="docs/assets/fleet.webp" alt="Um dragão atacando um navio escuro de madeira com vela vermelha e um gancho nela"> | <img src="docs/assets/clash.webp" alt="Uma serpente verde de três pescoços lutando com uma criatura de seis patas feita de pedra preta"> |
+| Um gigante de pedra dorme na névoa, com um vale inteiro dentro | Caçadores com redes e jaulas. Suba nos navios e solte os filhotes | Dois monstros do mar que brigam de vez em quando, ao sul da praia |
+
+Os dragões também moram aqui. Eles voam por aí, fogem dos caçadores e afundam os navios deles. O preto solta raios, some numa estrela para aparecer em outro canto e gosta de brincar do lado do seu carro.
+
+<img src="docs/assets/night-dragon.webp" width="100%" alt="Um dragão preto com asas estreladas sentado ao lado do carro na praça">
+
 ## O que fazer lá
 - Ver todos os projetos da galeria, com imagens e links, sem sair do mundo.
 - Entrar no mar: o carro vira barco. Rampas e balões trazem ele de volta para a terra.
 - Pular, acelerar e bater. O carro amassa, pega fogo e explode, depois volta inteiro.
 - Procurar as bombas escondidas, e correr.
 - Esperar as surpresas: uma tempestade, uma chuva de meteoros, um trenó, ovelhas atravessando a estrada.
-- Ir atrás das 85 conquistas e ganhar chapéus e pinturas para o carro.
+- Ir atrás das 98 conquistas e ganhar chapéus e pinturas para o carro.
 
 ## Controles
 | Tecla | O que faz |
