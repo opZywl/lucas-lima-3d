@@ -1,5 +1,10 @@
-import type * as THREE from 'three/webgpu'
 import type { Rest } from '../core/rest'
+
+export interface Spot {
+  x: number
+  y: number
+  z: number
+}
 
 export interface Slice {
   start: number
@@ -8,15 +13,16 @@ export interface Slice {
   radius: number
 }
 
-export interface Cloth {
+export interface Sheet {
   index: Uint32Array
   start: number
   end: number
   points: ArrayLike<number>
   step: number
   unit: number
-  middle: THREE.Vector3
-  box: THREE.Box3
+  middle: Spot
+  low: Spot
+  high: Spot
 }
 
 export const SIDE = 32
@@ -29,12 +35,12 @@ const spread = (value: number) => {
   return out
 }
 
-export async function slice({ index, start, end, points, step, unit, middle, box }: Cloth, rest: Rest): Promise<Slice[]> {
+export async function slice({ index, start, end, points, step, unit, middle, low: floor, high: roof }: Sheet, rest: Rest): Promise<Slice[]> {
   const many = (end - start) / 3
-  const west = Math.floor(box.min.x / SIDE)
-  const north = Math.floor(box.min.z / SIDE)
-  const columns = Math.floor(box.max.x / SIDE) - west + 1
-  const rows = Math.floor(box.max.z / SIDE) - north + 1
+  const west = Math.floor(floor.x / SIDE)
+  const north = Math.floor(floor.z / SIDE)
+  const columns = Math.floor(roof.x / SIDE) - west + 1
+  const rows = Math.floor(roof.z / SIDE) - north + 1
   const cells = new Uint16Array(many)
   const sizes = new Uint32Array(columns * rows)
   const edges = new Float32Array(columns * rows * 6)

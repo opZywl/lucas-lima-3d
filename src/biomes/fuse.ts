@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu'
 import type { Rest } from '../core/rest'
+import type { Bolt } from './grind.ts'
+import { mill, wake } from './mill.ts'
 import { FULL, RULE, notch, onRule } from './ruler.ts'
-import { WORTH, slice } from './slice.ts'
+import { WORTH } from './slice.ts'
 import { TILE } from './tile.ts'
 
 export interface Chunk {
@@ -37,6 +39,7 @@ export interface Raw {
 }
 
 const UNITS = new Map<Function, number>([[Int16Array, 1 / FULL], [Uint16Array, 1 / 65535], [Int8Array, 1 / 127], [Uint8Array, 1 / 255]])
+const BITE = 4096
 const STILL = new THREE.Matrix4()
 const box = new THREE.Box3()
 const whole = new THREE.Box3()
@@ -76,6 +79,9 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
   const step = fine ? 3 : 4
   const shapes: Shape[] = []
   const spans = [0]
+  const bolts: Bolt[] = []
+  const pieces: (Shape | { bolt: number; matrix: THREE.Matrix4; foot: number })[] = []
+  if (!fine && molds.some(([one]) => one?.wide)) wake()
   const extent = fine ? new THREE.Box3() : new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1))
   let vertex = 0
   let corner = 0
@@ -104,85 +110,94 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
       const { position, normal, uv, color } = geometry.attributes as Record<string, THREE.BufferAttribute>
       const { count } = position
       const p = rawOf(position)
+      const n = normal && rawOf(normal)
+      const t = uv && rawOf(uv)
+      const c = color && rawOf(color)
       place.copy(matrix ?? STILL)
       if (!fine) place.premultiply(shrink.makeTranslation(-center.x, -center.y, -center.z)).premultiply(shrink.makeScale(FULL / half, FULL / half, FULL / half))
-      place.multiply(shrink.makeScale(p.unit, p.unit, p.unit))
-      const m = place.elements
-      for (let i = 0, from = p.offset, to = vertex * step; i < count; i++, from += p.stride, to += step) {
-        const x = p.array[from]
-        const y = p.array[from + 1]
-        const z = p.array[from + 2]
-        const px = m[0] * x + m[4] * y + m[8] * z + m[12]
-        const py = m[1] * x + m[5] * y + m[9] * z + m[13]
-        const pz = m[2] * x + m[6] * y + m[10] * z + m[14]
-        positions[to] = fine ? px : Math.round(px)
-        positions[to + 1] = fine ? py : Math.round(py)
-        positions[to + 2] = fine ? pz : Math.round(pz)
-      }
-      if (normal) {
-        const n = rawOf(normal)
-        const e = lean.getNormalMatrix(matrix ?? STILL).elements
-        for (let i = 0, from = n.offset, to = vertex * 4; i < count; i++, from += n.stride, to += 4) {
-          const x = n.array[from]
-          const y = n.array[from + 1]
-          const z = n.array[from + 2]
-          const nx = e[0] * x + e[3] * y + e[6] * z
-          const ny = e[1] * x + e[4] * y + e[7] * z
-          const nz = e[2] * x + e[5] * y + e[8] * z
-          const scale = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
-          normals[to] = Math.round(nx * scale)
-          normals[to + 1] = Math.round(ny * scale)
-          normals[to + 2] = Math.round(nz * scale)
-        }
-      } else for (let i = 0, to = vertex * 4 + 1; i < count; i++, to += 4) normals[to] = 127
-      if (uv) {
-        const t = rawOf(uv)
-        const scale = t.array instanceof Int16Array && !uv.normalized ? 1 / TILE : t.unit / span
-        for (let i = 0, from = t.offset, to = vertex * 2; i < count; i++, from += t.stride, to += 2) {
-          marks[to] = t.array[from] * scale
-          marks[to + 1] = t.array[from + 1] * scale
-        }
-      }
-      if (color) {
-        const c = rawOf(color)
-        const full = c.unit * 255
-        const four = color.itemSize === 4
-        for (let i = 0, from = c.offset, to = vertex * 4; i < count; i++, from += c.stride, to += 4) {
-          paints[to] = c.array[from] * full
-          paints[to + 1] = c.array[from + 1] * full
-          paints[to + 2] = c.array[from + 2] * full
-          paints[to + 3] = four ? c.array[from + 3] * full : 255
-        }
-      } else for (let i = 0, to = vertex * 4 + 3; i < count; i++, to += 4) paints[to] = 255
+      const m = [...place.multiply(shrink.makeScale(p.unit, p.unit, p.unit)).elements]
+      const e = [...lean.getNormalMatrix(matrix ?? STILL).elements]
+      const tile = t && (t.array instanceof Int16Array && !uv.normalized ? 1 / TILE : t.unit / span)
+      const full = c && c.unit * 255
+      const four = c && color.itemSize === 4
       const low = row & 255
       const high = row >> 8
       const lit = baked ? 255 : 0
-      for (let i = 0, to = vertex * 4; i < count; i++, to += 4) {
-        codes[to] = low
-        codes[to + 1] = high
-        codes[to + 2] = lit
+      for (let head = 0; head < count; head += BITE) {
+        const end = Math.min(count, head + BITE)
+        for (let i = head, from = p.offset + head * p.stride, to = (vertex + head) * step; i < end; i++, from += p.stride, to += step) {
+          const x = p.array[from]
+          const y = p.array[from + 1]
+          const z = p.array[from + 2]
+          const px = m[0] * x + m[4] * y + m[8] * z + m[12]
+          const py = m[1] * x + m[5] * y + m[9] * z + m[13]
+          const pz = m[2] * x + m[6] * y + m[10] * z + m[14]
+          positions[to] = fine ? px : Math.round(px)
+          positions[to + 1] = fine ? py : Math.round(py)
+          positions[to + 2] = fine ? pz : Math.round(pz)
+        }
+        if (n)
+          for (let i = head, from = n.offset + head * n.stride, to = (vertex + head) * 4; i < end; i++, from += n.stride, to += 4) {
+            const x = n.array[from]
+            const y = n.array[from + 1]
+            const z = n.array[from + 2]
+            const nx = e[0] * x + e[3] * y + e[6] * z
+            const ny = e[1] * x + e[4] * y + e[7] * z
+            const nz = e[2] * x + e[5] * y + e[8] * z
+            const scale = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
+            normals[to] = Math.round(nx * scale)
+            normals[to + 1] = Math.round(ny * scale)
+            normals[to + 2] = Math.round(nz * scale)
+          }
+        else for (let i = head, to = (vertex + head) * 4 + 1; i < end; i++, to += 4) normals[to] = 127
+        if (t)
+          for (let i = head, from = t.offset + head * t.stride, to = (vertex + head) * 2; i < end; i++, from += t.stride, to += 2) {
+            marks[to] = t.array[from] * tile
+            marks[to + 1] = t.array[from + 1] * tile
+          }
+        if (c)
+          for (let i = head, from = c.offset + head * c.stride, to = (vertex + head) * 4; i < end; i++, from += c.stride, to += 4) {
+            paints[to] = c.array[from] * full
+            paints[to + 1] = c.array[from + 1] * full
+            paints[to + 2] = c.array[from + 2] * full
+            paints[to + 3] = four ? c.array[from + 3] * full : 255
+          }
+        else for (let i = head, to = (vertex + head) * 4 + 3; i < end; i++, to += 4) paints[to] = 255
+        for (let i = head, to = (vertex + head) * 4; i < end; i++, to += 4) {
+          codes[to] = low
+          codes[to + 1] = high
+          codes[to + 2] = lit
+        }
+        const pause = rest()
+        if (pause) await pause
       }
       const own = geometry.index?.array
-      if (own) for (let i = 0; i < own.length; i++) index[corner++] = own[i] + vertex
-      else for (let i = 0; i < count; i++) index[corner++] = i + vertex
+      const many = own?.length ?? count
+      for (let i = 0; i < many; i++) index[corner++] = (own ? own[i] : i) + vertex
       vertex += count
       const pause = rest()
       if (pause) await pause
     }
     const matrix = fine ? new THREE.Matrix4() : new THREE.Matrix4().makeTranslation(center.x, center.y, center.z).scale(size.setScalar(half))
     if (!fine && mold[0]?.wide && corner - start > WORTH * 3) {
-      const cuts = await slice({ index, start, end: corner, points: positions, step, unit: half / FULL, middle: center, box: whole.clone() }, rest)
-      cuts.forEach((cut, i) => shapes.push({ ...cut, center: new THREE.Vector3(...cut.center), matrix, foot, tail: i > 0 }))
-    } else shapes.push({ start, count: corner - start, matrix, center, radius, foot, tail: false })
+      const [middle, low, high] = [center, whole.min, whole.max].map(({ x, y, z }) => ({ x, y, z }))
+      pieces.push({ bolt: bolts.push({ start, end: corner, unit: half / FULL, middle, low, high }) - 1, matrix, foot })
+    } else pieces.push({ start, count: corner - start, matrix, center, radius, foot, tail: false })
+  }
+  const own = { positions, normals, marks, paints, codes, index }
+  const { cloth, cuts } = bolts.length ? await mill(own, step, bolts, rest) : { cloth: own, cuts: [] }
+  for (const piece of pieces) {
+    if ('bolt' in piece) cuts[piece.bolt].forEach((cut, i) => shapes.push({ ...cut, center: new THREE.Vector3(...cut.center), matrix: piece.matrix, foot: piece.foot, tail: i > 0 }))
+    else shapes.push(piece)
     spans.push(shapes.length)
   }
   const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, step, !fine))
-  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 4, true))
-  geometry.setAttribute('uv', new THREE.BufferAttribute(marks, 2))
-  geometry.setAttribute('color', new THREE.BufferAttribute(paints, 4, true))
-  geometry.setAttribute('matter', new THREE.BufferAttribute(codes, 4, true))
-  geometry.setIndex(new THREE.BufferAttribute(index, 1))
+  geometry.setAttribute('position', new THREE.BufferAttribute(cloth.positions, step, !fine))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(cloth.normals, 4, true))
+  geometry.setAttribute('uv', new THREE.BufferAttribute(cloth.marks, 2))
+  geometry.setAttribute('color', new THREE.BufferAttribute(cloth.paints, 4, true))
+  geometry.setAttribute('matter', new THREE.BufferAttribute(cloth.codes, 4, true))
+  geometry.setIndex(new THREE.BufferAttribute(cloth.index, 1))
   geometry.boundingBox = extent
   geometry.boundingSphere = extent.getBoundingSphere(new THREE.Sphere())
   return { geometry, shapes, spans }
