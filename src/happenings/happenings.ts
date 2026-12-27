@@ -1,4 +1,5 @@
 import { Group } from 'three/webgpu'
+import { rest } from '../core/rest'
 import type { BiomeId, Frame, GameEvents } from '../types'
 import type { World } from '../world/world'
 import { Banner } from './banner'
@@ -70,6 +71,13 @@ export class Happenings {
   async #settle() {
     await this.#ready()
     await this.bells.enter()
+  }
+
+  async ahead() {
+    for (const load of Object.values(PLAYS)) {
+      await rest()
+      await load().catch(() => {})
+    }
   }
 
   async #ready() {

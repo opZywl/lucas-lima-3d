@@ -357,6 +357,7 @@ export class World {
     this.audio.music = true
     opening.ready()
     this.sea = this.#voyage()
+    void this.sea.then(() => this.happenings?.ahead())
   }
 
   async #share(from: number, upTo: number, jobs: { label: Text; weight: number; run: () => Promise<unknown> }[]) {
