@@ -13,6 +13,8 @@ const CURB = 0.35
 const FLUSH = 0.4
 const LANE = 0.9
 const RISE = 0.66
+const STEEP = 0.7
+const FOOT = 1.5
 const NOSE = 0.4
 const SKY = 90
 const BIN = 8
@@ -99,8 +101,20 @@ export const fence = async (raw, trunks) => {
     const soil = ground.height(x, z)
     return soil > 0.3 && (!isRoad(ways.kind(cell)) || Math.abs(y - soil) < FLUSH) ? [x, soil, z] : null
   }
+  const leaning = (a, b) => {
+    const parts = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / FOOT) || 1
+    for (let i = 0; i <= parts; i++) {
+      const [x, y, z] = a.map((from, k) => from + ((b[k] - from) * i) / parts)
+      if (y - ground.height(x, z) > 1) continue
+      const east = ground.height(x + FOOT, z) - ground.height(x - FOOT, z)
+      const south = ground.height(x, z + FOOT) - ground.height(x, z - FOOT)
+      if (Math.hypot(east, south) > STEEP * FOOT * 2) return true
+    }
+    return false
+  }
   const gentle = (a, b) => {
     const run = Math.hypot(b[0] - a[0], b[2] - a[2])
+    if (leaning(a, b)) return false
     if (run < 0.05) return true
     const [sx, sz] = [-(b[2] - a[2]) / run, (b[0] - a[0]) / run]
     const parts = Math.ceil(run)
@@ -134,7 +148,7 @@ export const fence = async (raw, trunks) => {
       }
       const [a, b] = [spotOf(cell), spotOf(next)]
       const sea = isSea(one) && isSea(two)
-      const step = !lane && !sea && Math.abs(a[1] - b[1]) - Math.abs(ground.height(a[0], a[2]) - ground.height(b[0], b[2])) > CURB
+      const step = !lane && !sea && (leaning(a, b) || Math.abs(a[1] - b[1]) - Math.abs(ground.height(a[0], a[2]) - ground.height(b[0], b[2])) > CURB)
       if (!step && !blocked(a, b, sea ? BOAT : CAR, lane ? LOW.lane : sea ? LOW.sea : LOW.open) && (lane || !wooded(a[0], a[2], b[0], b[2]))) continue
       const [c, d] = [lies(cell), lies(next)]
       if (c && d && gentle(c, d) && !blocked(c, d, CAR, LOW.open) && (lane || !wooded(c[0], c[2], d[0], d[2]))) continue

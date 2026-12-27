@@ -29,7 +29,7 @@ export interface Icon extends Box {
 
 const AIR = 3
 const BREATH = 14
-const HIDDEN = 0.2
+const LETTER = 56
 const ORDER = 0.12
 const COVER = 7
 const RINGS = 7
@@ -68,12 +68,12 @@ export function settle(tags: readonly Tag[], blocks: readonly Box[] = [], frame?
         let hidden = 0
         let price = 0
         for (const block of blocks) {
-          const share = overlap(box, block) / (tag.wide * tag.high)
-          price += share * (block.weight ?? COVER)
-          if (!block.weight) hidden += share
+          const under = overlap(box, block)
+          price += (under / (tag.wide * tag.high)) * (block.weight ?? COVER)
+          if (!block.weight) hidden += under
         }
         const cost = away + price
-        if (cost >= lowest || (!tag.firm && hidden >= HIDDEN)) continue
+        if (cost >= lowest || (!tag.firm && hidden >= LETTER)) continue
         lowest = cost
         best = box
       }
