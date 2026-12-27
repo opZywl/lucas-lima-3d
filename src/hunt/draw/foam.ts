@@ -6,11 +6,13 @@ import { swellAt } from '../../water/swell.ts'
 
 const CELLS = 2
 const LEVEL = 0
+const REACH = 300
 
 export class Foam {
   readonly mesh: Mesh
   readonly most: number
   time = 0
+  readonly eye = { x: 0, z: 0 }
   #geometry = new InstancedBufferGeometry()
   #sets: InstancedBufferAttribute[]
   #next = 0
@@ -84,6 +86,7 @@ export class Foam {
   }
 
   add(x: number, z: number, size: number, life: number, alpha = 0.7, long = 1, yaw = 0, wait = 0) {
+    if (Math.hypot(x - this.eye.x, z - this.eye.z) > REACH) return
     const i = this.#next
     this.#next = (i + 1) % this.most
     const o = i * 4
