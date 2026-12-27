@@ -4,6 +4,7 @@ import { readPlanes, type Pixels } from '../core/pixels'
 import { assetUrl } from '../core/assets'
 import type { Ground as GroundApi, Surface } from '../types'
 import { riverLevel } from '../water/flow'
+import { decodeHeights } from './heights'
 
 const LAYER_SURFACE: Surface[] = ['grass', 'dirt', 'stone', 'snow', 'sand', 'wetsand', 'dirt', 'stone']
 const DRY = -Infinity
@@ -20,21 +21,6 @@ async function inflate(path: string): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
-export function decodeHeights(bytes: Uint8Array, samples: number, min: number, max: number): Float32Array {
-  const count = samples * samples
-  const codes = new Uint16Array(count)
-  for (let i = 0; i < count; i++) codes[i] = bytes[i] | (bytes[i + count] << 8)
-  const heights = new Float32Array(count)
-  const scale = (max - min) / 65535
-  for (let z = 0; z < samples; z++) {
-    const row = z * samples
-    if (z) codes[row] = (codes[row] + codes[row - samples]) & 0xffff
-    for (let x = 1; x < samples; x++) codes[row + x] = (codes[row + x] + codes[row + x - 1]) & 0xffff
-    for (let x = 0; x < samples; x++) heights[row + x] = min + codes[row + x] * scale
-  }
-  return heights
-}
-
 export class Ground implements GroundApi {
   readonly heights: Float32Array
   readonly visual: Float32Array
@@ -49,7 +35,7 @@ export class Ground implements GroundApi {
 
   static async create(layout: Layout): Promise<Ground> {
     const [bytes, floors, ...layers] = await Promise.all([
-      inflate('terrain/height.bin'),
+      inflate('terrain/relief.bin'),
       inflate('terrain/floors.bin'),
       readPlanes('terrain/soil_a.webp', 1, 3),
       readPlanes('terrain/soil_b.webp', 1, 3),

@@ -3,6 +3,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
+import { decodeHeights } from '../src/terrain/heights.ts'
 
 const layout = JSON.parse(fs.readFileSync('shared/layout.json', 'utf8'))
 const side = layout.samples
@@ -11,20 +12,8 @@ const FINE = 4
 const wide = (side - 1) * FINE + 1
 const report = process.argv.includes('--ver')
 
-const bytes = gunzipSync(fs.readFileSync('public/assets/terrain/height.bin'))
-const heights = new Float32Array(side * side)
-{
-  const count = side * side
-  const codes = new Uint16Array(count)
-  for (let i = 0; i < count; i++) codes[i] = bytes[i] | (bytes[i + count] << 8)
-  const scale = (layout.height.max - layout.height.min) / 65535
-  for (let z = 0; z < side; z++) {
-    const row = z * side
-    if (z) codes[row] = (codes[row] + codes[row - side]) & 0xffff
-    for (let x = 1; x < side; x++) codes[row + x] = (codes[row + x] + codes[row + x - 1]) & 0xffff
-    for (let x = 0; x < side; x++) heights[row + x] = layout.height.min + codes[row + x] * scale
-  }
-}
+const bytes = gunzipSync(fs.readFileSync('public/assets/terrain/relief.bin'))
+const heights = decodeHeights(bytes, side, layout.height.min, layout.height.max)
 const ground = (x, z) => {
   const px = Math.min(side - 1.001, Math.max(0, x + half))
   const pz = Math.min(side - 1.001, Math.max(0, z + half))

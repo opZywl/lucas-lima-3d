@@ -492,10 +492,12 @@ low, top = float(np.floor(height.min())), float(np.ceil(height.max()))
 q = np.round((height - low) / (top - low) * 65535).astype(np.int64)
 coded = q.copy()
 coded[:, 1:] -= q[:, :-1]
-coded[1:, 0] -= q[:-1, 0]
-coded = (coded & 0xFFFF).astype('<u2')
+coded[1:] -= q[:-1]
+coded[1:, 1:] += q[:-1, :-1]
+coded = ((coded + 32768) & 0xFFFF) - 32768
+coded = ((coded << 1) ^ (coded >> 63)).astype('<u2')
 packed = np.concatenate([(coded & 255).astype(np.uint8).ravel(), (coded >> 8).astype(np.uint8).ravel()]).tobytes()
-with open(os.path.join(DATA, 'height.bin'), 'wb') as f:
+with open(os.path.join(DATA, 'relief.bin'), 'wb') as f:
     f.write(gzip.compress(packed, 9, mtime=0))
 
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { shape } from '../src/blast/forms.ts'
 import { GIRTH, laneGap, problemsOf, slopeAt } from '../src/blast/rules.ts'
 import { runways } from '../src/physics/runway.ts'
+import { decodeHeights } from '../src/terrain/heights.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
@@ -12,21 +13,9 @@ const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')
 export const layout = read('shared/layout.json')
 
 const heights = (() => {
-  const raw = fs.readFileSync(path.join(root, 'public/assets/terrain/height.bin'))
+  const raw = fs.readFileSync(path.join(root, 'public/assets/terrain/relief.bin'))
   const bytes = raw[0] === 0x1f ? zlib.gunzipSync(raw) : raw
-  const n = layout.samples
-  const count = n * n
-  const codes = new Uint16Array(count)
-  for (let i = 0; i < count; i++) codes[i] = bytes[i] | (bytes[i + count] << 8)
-  const out = new Float32Array(count)
-  const { min, max } = layout.height
-  for (let z = 0; z < n; z++) {
-    const row = z * n
-    if (z) codes[row] = (codes[row] + codes[row - n]) & 0xffff
-    for (let x = 1; x < n; x++) codes[row + x] = (codes[row + x] + codes[row + x - 1]) & 0xffff
-    for (let x = 0; x < n; x++) out[row + x] = min + (codes[row + x] * (max - min)) / 65535
-  }
-  return out
+  return decodeHeights(bytes, layout.samples, layout.height.min, layout.height.max)
 })()
 
 const height = (x, z) => {

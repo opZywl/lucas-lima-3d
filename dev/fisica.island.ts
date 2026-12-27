@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { Vector3 } from 'three'
 import { Events } from '../src/core/events.ts'
 import { Vehicle } from '../src/physics/vehicle.ts'
+import { decodeHeights } from '../src/terrain/heights.ts'
 import { riverLevel } from '../src/water/flow.ts'
 import { solidsFor } from '../src/physics/solids.ts'
 import { Physics, type DynamicSpec, type StaticSpec } from '../src/physics/world.ts'
@@ -30,20 +31,10 @@ const CELLS = 512
 const DRY = -Infinity
 
 const decode = () => {
-  let bytes: Uint8Array = file('public/assets/terrain/height.bin')
+  let bytes: Uint8Array = file('public/assets/terrain/relief.bin')
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes)
   const { samples, height, lake } = layout
-  const count = samples * samples
-  const codes = new Uint16Array(count)
-  for (let i = 0; i < count; i++) codes[i] = bytes[i] | (bytes[i + count] << 8)
-  const heights = new Float32Array(count)
-  const scale = (height.max - height.min) / 65535
-  for (let z = 0; z < samples; z++) {
-    const row = z * samples
-    if (z) codes[row] = (codes[row] + codes[row - samples]) & 0xffff
-    for (let x = 1; x < samples; x++) codes[row + x] = (codes[row + x] + codes[row + x - 1]) & 0xffff
-    for (let x = 0; x < samples; x++) heights[row + x] = height.min + codes[row + x] * scale
-  }
+  const heights = decodeHeights(bytes, samples, height.min, height.max)
   for (let j = 0; j < samples; j++)
     for (let i = 0; i < samples; i++) if (Math.hypot((i - HALF - lake.x) / lake.rx, (j - HALF - lake.z) / lake.rz) < 1.02) heights[j * samples + i] = Math.max(heights[j * samples + i], lake.level)
   return heights
