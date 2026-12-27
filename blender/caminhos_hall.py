@@ -168,10 +168,11 @@ def northwest(b, net, c):
     hw, face = road.half(a), road.half(a) + 0.72
     start, stop = a + 16.6, a + 39.4
     yard = z - 16.0
-    planking(c, road, a - 1.2, z + 1.2, hw, 0.36, 0.34, seed=9)
+    head, tail = road.landfall(a, -1), road.landfall(z, 1)
+    planking(c, road, head, tail, hw, 0.36, 0.34, seed=9)
     soffit(c, road, start - 1, z + 0.6, hw + 0.3)
-    deck_boxes(b, road, a - 2.2, z + 2.2, hw + 0.5)
-    for s in (a - 1.32, z + 1.32):
+    deck_boxes(b, road, head - 1.0, tail + 1.0, hw + 0.5)
+    for s in (head - 0.12, tail + 0.12):
         c.beam(road.at(s, -hw - 0.4, -0.12), road.at(s, hw + 0.4, -0.12), 0.42, 0.3, TIMBER, 0.03, segments=3, wobble=0.02)
     stations = list(np.linspace(start, stop, 7))
     feet = {-1: [a + 16.6, a + 24.6, a + 32.6, a + 48.8], 1: [a + 14.6, a + 21.2, a + 40.6, a + 48.4]}

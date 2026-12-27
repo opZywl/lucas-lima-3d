@@ -21,6 +21,9 @@ def region(x, z):
     return name
 
 
+SHORE = 4.0
+
+
 class Road:
     def __init__(self, name, points, widths, surface, terrain, spans=(), tunnels=()):
         p, w = np.array(points, float), np.array(widths, float)
@@ -64,13 +67,17 @@ class Road:
         return any(a - margin <= s <= b + margin for a, b in self.spans)
 
     def y(self, s, u=0.0):
-        for a, b in self.spans:
-            if a - 3 < s < b + 3:
-                k = min(1.0, max(0.0, min(s - a + 3, b + 3 - s) / 1.6))
-                x, z = self.xz(min(max(s, a - 3), b + 3) if k >= 1 else s)
-                near = self.terrain.height(*self.flat(s, u)) if k < 1 else 0.0
-                return near * (1 - k) + self.deck(s) * k
-        return self.terrain.height(*self.flat(s, u))
+        if self.bridge(s):
+            return self.deck(s)
+        ground = self.terrain.height(*self.flat(s, u))
+        return max(ground, self.deck(s)) if self.bridge(s, SHORE) else ground
+
+    def landfall(self, s, way):
+        for d in np.arange(0.6, SHORE, 0.1):
+            q = s + way * d
+            if all(self.terrain.height(*self.flat(q, u)) > self.deck(q) - 0.03 for u in np.linspace(-0.6, 0.6, 7) * self.half(q)):
+                return q + way * 0.2
+        return s + way * SHORE
 
     def at(self, s, u=0.0, lift=0.0):
         x, z = self.flat(s, u)

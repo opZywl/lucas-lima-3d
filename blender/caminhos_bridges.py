@@ -122,13 +122,13 @@ def west(b, net, c):
     a, z = road.spans[0]
     hw = road.half(a)
     edge = hw + 0.62
-    lap = 1.2
-    planking(c, road, a - lap, z + lap, hw, seed=2)
+    head, tail = road.landfall(a, -1), road.landfall(z, 1)
+    planking(c, road, head, tail, hw, seed=2)
     soffit(c, road, a - 0.6, z + 0.6, hw + 0.3)
-    deck_boxes(b, road, a - lap - 1.0, z + lap + 1.0, hw + 0.4)
+    deck_boxes(b, road, head - 1.0, tail + 1.0, hw + 0.4)
     first = next(s for s in np.arange(a, z, 0.25) if road.ground(s)[1] < road.deck(s) - 2.6)
     last = next(s for s in np.arange(z, a, -0.25) if road.ground(s)[1] < road.deck(s) - 2.6)
-    for s in (a - lap - 0.12, z + lap + 0.12):
+    for s in (head - 0.12, tail + 0.12):
         ends = [road.at(s, u, -0.12) for u in (-hw - 0.5, hw + 0.5)]
         c.beam(ends[0], ends[1], 0.42, 0.3, TIMBER, 0.03, segments=3, wobble=0.02)
     for u in (-hw - 0.05, -hw * 0.5, 0, hw * 0.5, hw + 0.05):
@@ -257,11 +257,11 @@ def southwest(b, net, c):
     road = net['coast']
     a, z = road.spans[0]
     hw = road.half(a)
-    lap = 1.2
-    planking(c, road, a - lap, z + lap, hw, 0.32, 0.4, seed=5)
+    head, tail = road.landfall(a, -1), road.landfall(z, 1)
+    planking(c, road, head, tail, hw, 0.32, 0.4, seed=5)
     soffit(c, road, a - 0.6, z + 0.6, hw + 0.3)
-    deck_boxes(b, road, a - lap - 1.0, z + lap + 1.0, hw + 0.4)
-    for s in (a - lap - 0.12, z + lap + 0.12):
+    deck_boxes(b, road, head - 1.0, tail + 1.0, hw + 0.4)
+    for s in (head - 0.12, tail + 0.12):
         c.beam(road.at(s, -hw - 0.5, -0.12), road.at(s, hw + 0.5, -0.12), 0.42, 0.3, TIMBER, 0.03, segments=3, wobble=0.02)
     marks = [a + k * (z - a) for k in (0.08, 0.18, 0.31, 0.445, 0.58, 0.706, 0.812, 0.92)]
     channel = (a + 0.2 * (z - a), a + 0.7 * (z - a))
