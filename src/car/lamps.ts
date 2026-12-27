@@ -7,7 +7,7 @@ import { ease, smooth } from './springs'
 
 export type Side = 'left' | 'right' | 'both'
 
-const { Fn, float, smoothstep, uniform, vec3 } = nodes as any
+const { Fn, float, mix, smoothstep, uniform, vec3 } = nodes as any
 
 const PERIOD = 0.7
 const HEAD = [0.51, 1, -1.86]
@@ -20,9 +20,10 @@ const beam = (power: any) =>
   Fn(([at]: any[]) => {
     const x = at.x.mul(2).sub(1).toVar()
     const y = at.y.mul(2).sub(1)
-    const drop = float(DIP).sub(y.mul(Math.tan(SPREAD))).toVar()
-    const even = float(0.062).div(drop.max(0.02)).pow(2).min(1.1)
-    const top = smoothstep(-0.004, 0.022, drop)
+    const aside = x.abs().toVar()
+    const drop = float(DIP).sub(y.mul(Math.tan(SPREAD))).sub(smoothstep(0.16, 0.9, aside).mul(0.17)).toVar()
+    const even = float(0.062).div(drop.max(0.02)).pow(2).min(mix(1.1, 0.14, smoothstep(0.12, 0.5, aside)))
+    const top = smoothstep(-0.03, 0.045, drop)
     const apart = drop.max(0).mul(HEAD[0] / Math.tan(SPREAD)).toVar()
     const narrow = smoothstep(0.05, 0.4, drop).mul(0.12)
     const lobe = (middle: any) => smoothstep(0.86, 0.6, x.sub(middle).abs().add(narrow))
