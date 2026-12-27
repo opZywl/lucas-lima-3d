@@ -29,7 +29,6 @@ export const createDials = () => ({
   drip: shared(0) as any,
   wake: shared(0) as any,
   surge: shared(0) as any,
-  storm: shared(1) as any,
   still: shared(1) as any
 })
 
@@ -430,7 +429,7 @@ export function airSkin(dials: Dials, map: THREE.Texture) {
     }).ElseIf(what.lessThan(3.5), () => {
       const n = (texture as any)(map, vec2(face.x.add(face.z), face.y.mul(1.7)).mul(0.011).add(vec2(uTime.mul(0.0013), face.w))).level(1).y
       const low = smoothstep(1, -0.3, uv.y).mul(smoothstep(1, 0.35, abs(uv.x)))
-      const power = low.mul(n.mul(0.7).add(0.45)).mul(look.w).mul(0.62).clamp(0, 0.92)
+      const power = low.mul(n.mul(0.7).add(0.45)).mul(look.w).mul(0.5).clamp(0, 0.8)
       out.assign(vec4(dials.mist.mul(power), power))
     }).ElseIf(what.lessThan(4.5), () => {
       const power = round.mul(look.w).mul(0.5)

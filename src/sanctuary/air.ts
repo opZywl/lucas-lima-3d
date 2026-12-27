@@ -42,8 +42,8 @@ export function createAir(plan: Pick<Plan, 'pools' | 'geysers'>, share: number):
   const fogs = Math.round(30 * Math.max(0.7, share))
   for (let i = 0; i < fogs; i++) {
     const a = ((i + random() * 0.5) / fogs) * TAU
-    const r = 74 + (i % 3) * 21 + random() * 9
-    const tall = 5.5 + random() * 6
+    const r = 66 + (i % 3) * 11 + random() * 7
+    const tall = 3.6 + random() * 4.2
     card(Math.cos(a) * r, tall * 0.62, Math.sin(a) * r, 3, 26 + random() * 16, 0, tall, 0, random())
   }
   for (let i = 0; i < 8; i++) card(0, 0, 0, 4, 1, i % 2 ? 2.7 : -2.7, 0, 0, Math.floor(i / 2) / 4)

@@ -194,8 +194,8 @@ export class Children {
         if (left > 2) kid.dove = false
       }
     }
+    kid.fear = Math.max(0, kid.fear - dt)
     if (kid.fear > 0 && kid.dive <= 0 && role !== 'slide') {
-      kid.fear -= dt
       const shy = smooth(0, 0.6, kid.fear)
       body.flyer.spot[1] -= 0.55 * shy * body.size
       wish.crouch = 1.3 * shy
