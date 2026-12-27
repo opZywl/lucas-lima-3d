@@ -35,12 +35,14 @@ export const spin = (v: any, yaw: any) => {
 export const awayFrom = (root: any) => length(root.sub(uEye))
 
 export const parting = (spot: any, leafy: any) => {
-  const out = spot.sub(uEye).toVar()
-  const sight = (uCar as any).sub(uEye).toVar()
+  const flat = vec3(1, leafy, 1)
+  const out = spot.sub(uEye).mul(flat).toVar()
+  const sight = (uCar as any).sub(uEye).mul(flat).toVar()
   const along = dot(out, sight).div(dot(sight, sight).max(1)).toVar()
   const gap = length(out.sub(sight.mul(along.clamp(0, 1))))
-  const close = (smoothstep as any)((mix as any)(float(2.2), float(5), leafy), (mix as any)(float(0.9), float(2.2), leafy), length(out))
-  const between = smoothstep(3.1, 1.5, gap).mul(smoothstep(1, 0.86, along)).mul(smoothstep(0.4, 1.6, spot.y.sub((uCar as any).y))).mul(leafy)
+  const either = (bark: number, leaf: number): any => (mix as any)(float(bark), float(leaf), leafy)
+  const close = (smoothstep as any)(either(2.2, 5), either(0.9, 2.2), length(out))
+  const between = (smoothstep as any)(either(2, 3.1), either(1.1, 1.5), gap).mul(smoothstep(1, 0.86, along)).mul((mix as any)(float(1), smoothstep(0.4, 1.6, spot.y.sub((uCar as any).y)), leafy))
   return max(close, between)
 }
 
