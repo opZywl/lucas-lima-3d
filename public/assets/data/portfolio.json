@@ -49,6 +49,14 @@
       "githubUrl": "https://github.com/opZywl/capybara"
     },
     {
+      "id": "23",
+      "title": "Hand-Tracked",
+      "description": "Your hands become the mixer: pinch in front of the webcam to change the speed and the frequency of a song, and move your hands apart for more volume. Built in TouchDesigner with MediaPipe, it plays your files or Spotify and draws the sound between your fingers.",
+      "image": "data/projects/23.webp",
+      "liveUrl": "",
+      "githubUrl": ""
+    },
+    {
       "id": "22",
       "title": "Swimsuit",
       "description": "Drop any video on one file and it comes back as sand, melting columns, gray threads and tiny letters, cut to short beeps. Written in Python with NumPy, OpenCV and FFmpeg, it finds skin or outlines by itself and lets a song set the strength.",
@@ -115,9 +123,9 @@
     {
       "id": "12",
       "title": "Sistemas Lineares",
-      "description": "Native Rust app for Windows and Linux that solves 2×2 and 3×3 linear systems with exact fractions. It plots equations live in 2D and 3D and explains solutions step by step using Gauss–Jordan, Cramer’s rule, or Gaussian elimination.",
+      "description": "Solves 2×2 and 3×3 linear systems with exact fractions while you type, draws each equation as a line or a plane on a graph you can turn, and explains every step by Gauss–Jordan, Cramer’s rule, or Gaussian elimination. Native Rust app for Windows and Linux that also opens in the browser, with nothing to install.",
       "image": "data/projects/12.webp",
-      "liveUrl": "https://lucas-lima.xyz/archives/sistemas-lineares",
+      "liveUrl": "https://opzywl.github.io/sistemas-lineares/",
       "githubUrl": "https://github.com/opZywl/sistemas-lineares"
     },
     {
@@ -155,23 +163,23 @@
     {
       "id": "8",
       "title": "Portfolio V1",
-      "description": "My first portfolio, launched into space: an astronaut on a ringed planet and stars drifting behind every section.",
+      "description": "My first portfolio, set in space: an astronaut eating pizza on a ringed planet, nine projects with live GitHub stars, a career timeline, 28 certificates, and a ¥$ bot that answers by number. Built with React, TypeScript, Styled Components, and Vite.",
       "image": "data/projects/8.webp",
-      "liveUrl": "https://lucas-lima.vercel.app/",
+      "liveUrl": "https://portfolio-yzy.vercel.app/",
       "githubUrl": ""
     },
     {
       "id": "4",
       "title": "ERA",
-      "description": "ERA corporate website with a responsive layout and traffic monitoring.",
+      "description": "Website I built in 2024 for ERA, a Brazilian platform for customer service by phone and messages. The code belongs to the company, and the site online today is a newer version.",
       "image": "data/projects/4.webp",
       "liveUrl": "https://era.com.br/",
-      "githubUrl": "https://github.com/opZywl/era-website"
+      "githubUrl": ""
     },
     {
       "id": "3",
-      "title": "PSYCHO TECH",
-      "description": "Psychological practice management system for patients, appointments, and session notes.",
+      "title": "PsicoTech",
+      "description": "Desktop app for psychologists, built by a team of six in college: patient records, scheduling that only offers free time slots, session notes, payments, and a yearly earnings chart. Made with Python, Flet, and MySQL.",
       "image": "data/projects/3.webp",
       "liveUrl": "https://github.com/nicolas2602/consulta_psicologica",
       "githubUrl": "https://github.com/nicolas2602/consulta_psicologica"
@@ -518,7 +526,7 @@
     {
       "id": "sistemas-lineares",
       "name": "Sistemas Lineares",
-      "description": "Solve 2×2 and 3×3 linear systems with exact fractions on Windows, Linux, or offline in a browser.",
+      "description": "Solve 2×2 and 3×3 linear systems with exact fractions on Windows, on Linux, or right in the browser.",
       "url": "https://lucas-lima.xyz/archives/sistemas-lineares"
     }
   ],
