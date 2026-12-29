@@ -5,9 +5,15 @@ import type { CarState } from '../types'
 import { moving, now, past, seeded, staged, uBreeze } from './air'
 
 const ROOM = 10
-const ROWS = 36
+const ROWS = 100
+const NEAR = 14
 const TAIL = 0.46
+const LOOP = [0.52, 0.79]
+const BENDS = [0.3, 0.85]
 const WHITE = new THREE.Color('#fff8ee')
+
+const spread = (t: number) =>
+  t < BENDS[0] ? (t / BENDS[0]) * LOOP[0] : t < BENDS[1] ? LOOP[0] + ((t - BENDS[0]) / (BENDS[1] - BENDS[0])) * (LOOP[1] - LOOP[0]) : LOOP[1] + ((t - BENDS[1]) / (1 - BENDS[1])) * (1 - LOOP[1])
 
 export class Gusts {
   readonly mesh: THREE.Mesh
@@ -24,7 +30,8 @@ export class Gusts {
     const positions: number[] = []
     const index: number[] = []
     for (let i = 0; i <= ROWS; i++) {
-      positions.push(-1, i / ROWS, 0, 1, i / ROWS, 0)
+      const s = spread(i / ROWS)
+      positions.push(-1, s, 0, 1, s, 0)
       if (i < ROWS) index.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2)
     }
     const geometry = new THREE.InstancedBufferGeometry()
@@ -50,7 +57,7 @@ export class Gusts {
     material.name = 'gust'
     const ahead = vec3(path.x, 0, path.y)
     const curve = (s: any, time: any) => {
-      const loop = clamp(s.sub(0.52).div(0.27), 0, 1).mul(Math.PI * 2).toVar()
+      const loop = clamp(s.sub(LOOP[0]).div(LOOP[1] - LOOP[0]), 0, 1).mul(Math.PI * 2).toVar()
       const along = s.mul(path.z).add(sin(loop).mul(look.x))
       const high = look.x.mul(cos(loop).oneMinus()).add(sin(s.mul(9).add(look.w.mul(20)).add(time.mul(0.8))).mul(look.y))
       const aside = sin(s.mul(6).add(look.w.mul(50))).mul(look.y).mul(1.4).add(loop.div(Math.PI * 2).mul(look.x).mul(0.5))
@@ -66,8 +73,9 @@ export class Gusts {
       const at = curve(s, time).toVar()
       const heading = normalize(curve(s.add(0.012), time).sub(curve(s.sub(0.012), time)))
       const side = normalize(cross(heading, cameraPosition.sub(at)))
-      const away = max(length(cameraPosition.sub(at)).div(26), 1)
-      return at.add(side.mul(positionLocal.x).mul(fat).mul(look.z).mul(away))
+      const far = length(cameraPosition.sub(at)).toVar()
+      const wide = max(far.div(26), clamp(far.div(NEAR), 0, 1)).mul(smoothstep(2.5, 7, far))
+      return at.add(side.mul(positionLocal.x).mul(fat).mul(look.z).mul(wide))
     }
     material.positionNode = moving(() => stand(now), () => stand(past))
     material.colorNode = vec3(WHITE.r, WHITE.g, WHITE.b)

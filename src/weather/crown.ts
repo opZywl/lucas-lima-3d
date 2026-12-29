@@ -5,8 +5,8 @@ import { moving, now, past, staged } from './air'
 import { Ring } from './ring'
 
 const ROOM = 6
-const SPOKES = 54
-const ROWS = 3
+const SPOKES = 126
+const ROWS = 4
 const LOBES = 9
 
 function wall() {
@@ -57,13 +57,13 @@ export class Crowns {
       const out = vec2(cos(turn), sin(turn)).toVar()
       if (keep) {
         lean.assign(normalize(vec3(out.x, 0.5, out.y)))
-        foam.assign(v.add(a.mul(0.45)).add(lobe.mul(0.12)))
+        foam.assign(v.add(a.mul(0.36)).add(lobe.mul(0.1)))
       }
       return vec3(origin.x.add(out.x.mul(reach)), origin.y.add(max(tall, 0)).sub(0.06), origin.z.add(out.y.mul(reach)))
     }
     const material: any = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 })
     material.positionNode = moving(() => stand(now, true), () => stand(past, false))
-    material.colorNode = mix(mix(vec3(0.1, 0.66, 0.95), vec3(0.42, 0.88, 1), step(0.34, foam)), vec3(1, 1, 1), step(0.66, foam))
+    material.colorNode = mix(mix(vec3(0.1, 0.66, 0.95), vec3(0.42, 0.88, 1), step(0.4, foam)), vec3(1, 1, 1), step(0.82, foam))
     material.normalNode = transformNormalToView(lean).normalize()
     material.emissiveNode = vec3(0.16, 0.24, 0.3)
     material.side = THREE.DoubleSide

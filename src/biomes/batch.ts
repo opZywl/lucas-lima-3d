@@ -267,15 +267,17 @@ export class Batch extends (THREE.BatchedMesh as any) {
       const shape = this.#shape[seat]
       const { start, count, tail, far } = this.shapes[shape]
       const dim = !!far && away - radius > Batch.haze
+      const many = dim ? far.count : count
+      if (!many) continue
       if (tail && shape === last + 1 && dim === faint) {
-        counts[run] += dim ? far.count : count
+        counts[run] += many
         last = shape
         continue
       }
       if (!Batch.joined || shape !== last || dim !== faint) {
         run++
         starts[run] = (dim ? far.start : start) * 4
-        counts[run] = dim ? far.count : count
+        counts[run] = many
         runs[run] = 1
         last = shape
         faint = dim

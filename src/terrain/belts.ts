@@ -89,7 +89,7 @@ export function belts(cells: number, levels: number, center: THREE.Vector2): Bel
         seen[i] = sight.meets(center.x + x0 * spacing, FLOOR, center.y + z0 * spacing, center.x + x1 * spacing, ROOF, center.y + z1 * spacing) ? 1 : 0
       }
       const [first, count] = arc(seen)
-      geometry.setDrawRange(starts[first], starts[first + count] - starts[first])
+      geometry.setDrawRange(starts[first], Math.max(3, starts[first + count] - starts[first]))
     }
     made.push({ geometry, aim })
     if (level) continue
