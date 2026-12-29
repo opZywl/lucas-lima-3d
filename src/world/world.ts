@@ -10,7 +10,7 @@ import { Engine } from '../core/engine'
 import type { Events } from '../core/events'
 import { again } from '../core/net'
 import { tempo } from '../core/tempo'
-import { hush, rest, workDuring } from '../core/rest'
+import { hush, lend, rest, workDuring } from '../core/rest'
 import { saveTier } from '../core/quality'
 import { uTime } from '../core/uniforms'
 import { Game } from '../game/game'
@@ -91,6 +91,7 @@ const GLIDE = 2.7
 const FREE = 420
 const PATIENCE = 12000
 const SOON = 60
+const EAGER = 40
 const LEAD = 4
 const START: Spot = { x: 0.2, z: 61, yaw: 0.02 }
 
@@ -352,11 +353,10 @@ export class World {
     ])
   }
 
-  #gathering(): Job[] {
-    const { engine, game } = this
+  #gathering(gates: Promise<unknown>, crowd: Promise<unknown>): Job[] {
     return [
-      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
-      { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) }
+      { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => crowd },
+      { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => gates }
     ]
   }
 
@@ -385,12 +385,15 @@ export class World {
   }
 
   async #build(first: BiomeId) {
-    const { engine, regions, ui, opening } = this
+    const { engine, regions, ui, opening, game } = this
+    const gates = engine.enter(game.group)
+    const crowd = engine.ctx.assets.gltf(`biomes/${first}.glb`).then(() => this.#populate())
+    for (const job of [gates, crowd]) job.catch(() => {})
     await Promise.all([regions.load(first, 0), this.#stage()])
     ui.setWorld(chartOf(this))
     engine.ctx.events.on('turn', () => this.#remark())
     const hurry = engine.quality.mobile || performance.now() > PATIENCE
-    await this.#share(LATE, 1, hurry ? this.#gathering() : [...this.#gathering(), ...this.#following()])
+    await this.#share(LATE, 1, hurry ? this.#gathering(gates, crowd) : [...this.#gathering(gates, crowd), ...this.#following()])
     await engine.pipeline.rehearse()
     this.audio.music = true
     opening.ready()
@@ -611,6 +614,7 @@ export class World {
   run() {
     const { renderer } = this.engine.ctx
     this.opening.light()
+    if (this.engine.quality.mobile) lend(EAGER, 'hold')
     workDuring('hold')
     const timer = new THREE.Timer()
     timer.connect(document)

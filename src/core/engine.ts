@@ -21,7 +21,7 @@ import { installPaint } from './paint'
 import { Pipeline } from './pipeline'
 import { guessTier, makeQuality, savedTier } from './quality'
 import { watch } from './rescue'
-import { rest } from './rest'
+import { drew, rest } from './rest'
 import { loadStrokes } from './strokes'
 import { Swift } from './swift'
 import { uCar, uCarVelocity, uDelta, uEye, uFocus, uTime } from './uniforms'
@@ -221,7 +221,9 @@ export class Engine {
   step(dt: number) {
     const began = performance.now()
     this.#advance(dt)
-    this.#work += ((performance.now() - began) / 1000 - this.#work) * 0.04
+    const spent = performance.now() - began
+    this.#work += (spent / 1000 - this.#work) * 0.04
+    drew(spent)
   }
 
   #attempt(task: Task, frame: Frame) {

@@ -2,6 +2,8 @@ export type Rest = () => Promise<void> | null
 
 const BUDGET = { loading: 24, hold: 17, title: 7, driving: 3 }
 const STUCK = 250
+const SHARE = 2.4
+const LONGEST = 120
 const world = globalThis as any
 
 export type Tempo = keyof typeof BUDGET
@@ -9,6 +11,7 @@ export type Tempo = keyof typeof BUDGET
 let tempo: Tempo = 'loading'
 let opened = 0
 let hushed = 0
+let drawn = 0
 let turn: Promise<void> | null = null
 
 const breathe = () =>
@@ -28,7 +31,9 @@ const next = () =>
 
 const silent = () => (tempo === 'title' || tempo === 'driving') && performance.now() < hushed
 
-const spent = () => silent() || performance.now() - opened >= BUDGET[tempo]
+const allowed = () => (tempo === 'hold' ? Math.min(LONGEST, Math.max(BUDGET.hold, drawn * SHARE)) : BUDGET[tempo])
+
+const spent = () => silent() || performance.now() - opened >= allowed()
 
 async function wait() {
   do await next()
@@ -41,8 +46,12 @@ export function workDuring(value: Tempo) {
   tempo = value
 }
 
-export function lend(ms: number) {
-  BUDGET.driving = ms
+export function drew(ms: number) {
+  drawn += (ms - drawn) * 0.3
+}
+
+export function lend(ms: number, during: Tempo = 'driving') {
+  BUDGET[during] = ms
 }
 
 export function hush(seconds: number) {
