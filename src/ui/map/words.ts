@@ -1,3 +1,4 @@
+import type { Device } from '../../input/mapping'
 import type { PanelRequest, Portfolio, Text } from '../../types'
 import { count } from '../labels'
 
@@ -9,11 +10,18 @@ export const M = {
   go: { en: 'Go there', pt: 'Ir até lá' },
   open: { en: 'Open', pt: 'Abrir' },
   see: { en: 'See on the map', pt: 'Ver no mapa' },
+  cross: { en: 'Choose what is under the cross', pt: 'Escolher o que está na mira' },
   duel: { en: 'the two giants are fighting right now', pt: 'os dois gigantes estão brigando agora' },
   portfolio: { en: 'PROJECTS.', pt: 'PROJETOS.' },
   about: { en: 'ABOUT ME.', pt: 'SOBRE MIM.' },
   crests: { en: 'LANDMARKS.', pt: 'MARCOS.' }
 } satisfies Record<string, Text>
+
+export const HINTS: Record<Device, Text> = {
+  keyboard: { en: 'drag or use the arrows, scroll to zoom', pt: 'arraste ou use as setas, role para aproximar' },
+  gamepad: { en: 'stick moves, triggers zoom, A picks', pt: 'analógico move, gatilhos aproximam, A escolhe' },
+  touch: { en: 'drag to move, pinch to zoom', pt: 'arraste para mover, dois dedos aproximam' }
+}
 
 export const tally = (request: PanelRequest | undefined, portfolio: Portfolio): Text | null => {
   switch (request?.kind) {

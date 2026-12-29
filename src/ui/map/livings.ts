@@ -54,6 +54,18 @@ export class Livings {
     return this.#find(soul).node
   }
 
+  nearest(x: number, y: number, reach: number): Readonly<Living> | null {
+    let best: Living | null = null
+    let least = reach
+    for (const one of this.#crew) {
+      const away = one.shown ? Math.hypot(one.x - x, one.y - y) : Infinity
+      if (away >= least) continue
+      least = away
+      best = one
+    }
+    return best
+  }
+
   update(now: number, ...kept: (string | undefined)[]) {
     const { souls, view, hidden, height } = this.#chart
     const still = this.#lens.still()

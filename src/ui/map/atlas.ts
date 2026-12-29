@@ -1,5 +1,5 @@
 import { rest } from '../../core/rest'
-import { clamp } from '../../input/mapping'
+import { clamp, type Device } from '../../input/mapping'
 import { heading as compass } from '../../progress/places'
 import { BIOMES, type Text } from '../../types'
 import type { Chart } from '../chart'
@@ -8,10 +8,12 @@ import { icon } from '../icons'
 import { L, biomes } from '../labels'
 import type { Shell } from '../shell'
 import { W, winds } from '../words'
+import { Cross, type Aim } from './cross'
 import type { Box } from './labels'
 import { ARROW, arrange, growOf, isFar, isSmall, mannerOf, type Badge, type Naming } from './layout'
 import { Livings } from './livings'
 import { KINDS, kindOf, legend, type Kind, type Mark } from './marks'
+import type { Fine } from './pictures'
 import { TEMPLE, liftOf, riseOf, sideOf, tailed } from './pose'
 import type { Route } from './search'
 import { paintLine, paintSheet, type Window } from './sheet'
@@ -38,6 +40,7 @@ const PINS = 2
 const SETTLED = 3
 const CLOSER = 4.4
 const CLOSE = 2.6
+const STEPS: Record<string, readonly [x: number, y: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }
 
 const near = (meters: number) => Math.max(5, Math.round(meters / 5) * 5)
 
@@ -72,6 +75,7 @@ export class Atlas {
   onAim: () => void = () => {}
   onGo: (mark: Mark) => void = () => {}
   onSettled: () => void = () => {}
+  onDevice: (device: Device) => void = () => {}
   #shell: Shell
   #chart: Chart
   #canvas = h('canvas', { 'aria-hidden': 'true' })
@@ -93,6 +97,9 @@ export class Atlas {
   #phase = 0
   #boxes: Box[] = []
   #livings: Livings
+  #cross: Cross
+  #lit: HTMLElement | null = null
+  #device: Device | null = null
   #duel: HTMLElement | null = null
   #picked: Pin | null = null
   #wide = 0
@@ -121,6 +128,7 @@ export class Atlas {
   #told = 0
   #print: ImageBitmap | null = null
   #older: ImageBitmap | null = null
+  #fine: Fine | null = null
   #way: Float32Array | null = null
   #wayOf: Route | null = null
   #loop = 0
@@ -166,7 +174,20 @@ export class Atlas {
     }
     const { view } = this.#chart
     this.#areas = BIOMES.map((id) => this.#title(`biome:${id}`, `${t(biomes[id].name)}.`, 'is-biome', { badge: null, u: view.u(NAMES[id].x), v: view.v(NAMES[id].top, NAMES[id].z), from: 0, until: CLOSE, tag: { rank: 1, firm: true } }))
-    this.#layer.append(this.#car)
+    this.#cross = new Cross(t(M.cross), {
+      size: () => ({ wide: this.#wide, high: this.#high, unit: this.#base * this.#zoom, aspect: view.aspect }),
+      place: (u, v) => this.#onto(u, v),
+      home: () => this.#start(),
+      look: (u, v, factor) => this.#go(this.#nextZoom * factor, u, v),
+      nearest: (x, y, reach) => this.#nearest(x, y, reach),
+      picked: () => (this.#picked ? this.#aimAt(this.#picked) : null),
+      pick: (id) => {
+        const pin = id ? this.#pinOf(id) : null
+        this.pick(pin?.mark ?? null, !!pin)
+      },
+      light: (id) => this.#light(id)
+    })
+    this.#layer.append(this.#car, this.#cross.node)
     this.#touch()
   }
 
@@ -217,11 +238,18 @@ export class Atlas {
     cancelAnimationFrame(this.#loop)
     this.#watch.disconnect()
     this.#pointers.clear()
+    this.#cross.rest()
     this.#chart.pictures.closer.clear()
   }
 
   key(code: string) {
-    const pan = 70 / (this.#base * this.#zoom)
+    const cross = this.#cross
+    if (cross.steering) return true
+    const step = STEPS[code]
+    if (step && (code.startsWith('Key') || !(cross.tapping || document.activeElement?.closest('.map-list')))) {
+      cross.nudge(step[0], step[1])
+      return true
+    }
     switch (code) {
       case 'Equal':
       case 'NumpadAdd':
@@ -230,18 +258,6 @@ export class Atlas {
       case 'Minus':
       case 'NumpadSubtract':
         this.#step(1 / 1.5)
-        return true
-      case 'KeyW':
-        this.#go(this.#nextZoom, this.#nextU, this.#nextV - pan * this.#chart.view.aspect)
-        return true
-      case 'KeyS':
-        this.#go(this.#nextZoom, this.#nextU, this.#nextV + pan * this.#chart.view.aspect)
-        return true
-      case 'KeyA':
-        this.#go(this.#nextZoom, this.#nextU - pan, this.#nextV)
-        return true
-      case 'KeyD':
-        this.#go(this.#nextZoom, this.#nextU + pan, this.#nextV)
         return true
       default:
         return false
@@ -283,6 +299,43 @@ export class Atlas {
     if (!soul) return null
     const { x, y, z, icon, name, line, tone } = soul
     return { id, look: '', name: null, rank: 0, mark: { id, kind: 'alive', x, y, z, icon, name, line, tone, rank: 0, biome: this.#shell.spot.biome ?? 'lucas', reach: 34 }, kind: 'alive', node: this.#livings.nodeOf(soul), u: view.u(x), v: view.peek(x, Math.max(0, y), z, height), shown: true }
+  }
+
+  #aimAt(pin: Pin): Aim {
+    const { x, y } = this.#onto(pin.u, pin.v)
+    return { id: pin.mark.id, name: this.#shell.locale.t(pin.kind === 'unknown' ? W.unknown : pin.mark.name), x, y: y - (pin.kind === 'alive' ? 0 : this.#lift(pin)) }
+  }
+
+  #nearest(x: number, y: number, reach: number): Aim | null {
+    let best: Aim | null = null
+    let least = reach
+    for (const pin of this.#pins) {
+      if (!pin.shown) continue
+      const spot = this.#onto(pin.u, pin.v)
+      const away = Math.hypot(spot.x - x, spot.y - this.#lift(pin) - y)
+      if (away >= least) continue
+      least = away
+      best = this.#aimAt(pin)
+    }
+    const soul = this.#livings.nearest(x, y, least)
+    return soul ? { id: soul.id, name: this.#shell.locale.t(soul.soul.name), x: soul.x, y: soul.y } : best
+  }
+
+  #light(id: string | null) {
+    this.#lit?.classList.remove('is-aimed')
+    this.#lit = (id && this.#pinOf(id)?.node) || null
+    this.#lit?.classList.add('is-aimed')
+    this.#lit?.dispatchEvent(new Event('pointerenter'))
+  }
+
+  #start() {
+    const unit = this.#base * this.#zoom
+    const { u, v } = this.#at
+    if (this.#picked) {
+      const { x, y } = this.#aimAt(this.#picked)
+      return { u: this.#u + (x - this.#wide / 2) / unit, v: this.#v + ((y - this.#high / 2) * this.#chart.view.aspect) / unit }
+    }
+    return this.#sees(u, v) ? { u, v } : { u: this.#u, v: this.#v }
   }
 
   #seat({ u, v }: Pin) {
@@ -537,6 +590,7 @@ export class Atlas {
   }
 
   #step(factor: number) {
+    if (this.#cross.on) return this.#go(this.#nextZoom * factor, this.#cross.u, this.#cross.v)
     const box = this.#frame.getBoundingClientRect()
     this.#zoomAt(factor, box.left + box.width / 2, box.top + box.height / 2)
   }
@@ -597,6 +651,7 @@ export class Atlas {
   #tick(dt: number, now: number) {
     const chart = this.#chart
     if (!this.#wide) return
+    if (this.#shell.device !== this.#device) this.onDevice((this.#device = this.#shell.device))
     if (chart.edition !== this.#edition) {
       this.#sync()
       this.#fit()
@@ -622,6 +677,7 @@ export class Atlas {
     this.#draw(dt, now)
     if (this.#phase < SETTLED) this.#unfold()
     if (this.#phase < PINS) return
+    this.#cross.update(dt)
     if (gap > SNAP || this.#pointers.size) this.#still = now + REST
     const moved = this.#laidU !== this.#u || this.#laidV !== this.#v
     if (!this.#laid || Math.abs(Math.log(this.#zoom / this.#laid)) > RELAY || (this.#zoom === this.#nextZoom && this.#laid !== this.#zoom) || (moved && now > this.#still)) this.#lay()
@@ -639,7 +695,11 @@ export class Atlas {
 
   #draw(dt: number, now: number) {
     const { pictures, route } = this.#chart
-    const { best } = pictures
+    const { best, view } = pictures
+    if (view !== this.#fine) {
+      this.#fine = view
+      this.#dirty = true
+    }
     if (best !== this.#print) {
       this.#older = this.#print
       this.#print = best
@@ -778,7 +838,7 @@ export class Atlas {
     const across = this.#base * this.#zoom
     const tall = across / view.aspect
     const sheet: Window = { left: this.#wide / 2 - this.#u * across, top: this.#high / 2 - this.#v * tall, across, tall, wide: this.#wide, high: this.#high, ratio: this.#ratio }
-    const fading = paintSheet(pen, sheet, { under: this.#older, best: this.#print, share, closer: this.#print === pictures.view ? pictures.closer : null }, now)
+    const fading = paintSheet(pen, sheet, { under: this.#older, best: this.#print, share, fine: this.#fine, closer: pictures.closer }, now)
     if (!route || route.count < 2 || this.#wayOf !== route) return fading
     paintLine(pen, sheet, { points: this.#way!, first: route.first, count: route.count, u: this.#at.u, v: this.#at.v, tone: goal?.tone ?? '#fafafa', clock: this.#clock * MARCH })
     return fading

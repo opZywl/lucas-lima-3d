@@ -3,10 +3,10 @@ import { carousel } from '../../portfolio/carousel'
 import type { Lang } from '../../types'
 import '../styles/map.css'
 import type { Chart } from '../chart'
-import { mapHints } from '../controls'
-import { h } from '../dom'
+import { h, setText } from '../dom'
 import { Atlas } from '../map/atlas'
 import { isStand } from '../map/marks'
+import { HINTS } from '../map/words'
 import { heading, type Shell, type View } from '../shell'
 import { placeList } from './places'
 
@@ -39,7 +39,8 @@ export function map(shell: Shell): View {
   const { atlas } = own
   const deeper = !!document.querySelector('.panel[open]')
   const title = heading('map', locale)
-  const side = h('div', { class: 'map-side', 'data-scroll': true }, title, h('p', { class: 'mono map-hint', text: locale.t(mapHints[device]) }))
+  const hint = h('p', { class: 'mono map-hint', text: locale.t(HINTS[device]) })
+  const side = h('div', { class: 'map-side', 'data-scroll': true }, title, hint)
   let listed = false
   const enlist = () => {
     if (listed) return
@@ -47,10 +48,11 @@ export function map(shell: Shell): View {
     const list = placeList(shell, (id) => atlas.see(id))
     atlas.onPick = (mark) => list.reveal(mark)
     atlas.onAim = () => list.refresh()
-    title.after(list.node)
+    hint.after(list.node)
     if (atlas.picked) list.reveal(atlas.picked)
   }
   atlas.onSettled = enlist
+  atlas.onDevice = (now) => setText(hint, locale.t(HINTS[now]))
   const node = h('div', { class: 'map', 'data-scroll': true }, atlas.node, side)
   const standing = () => !!shell.chart?.goal?.stand
   let kept = carousel.held && !standing()

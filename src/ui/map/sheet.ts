@@ -1,5 +1,5 @@
 import type { Closer } from './closer'
-import { DEEP_SEA } from './pictures'
+import { DEEP_SEA, type Fine } from './pictures'
 
 export interface Window {
   left: number
@@ -15,7 +15,8 @@ export interface Print {
   under: ImageBitmap | null
   best: ImageBitmap | null
   share: number
-  closer: Closer | null
+  fine: Fine | null
+  closer: Closer
 }
 
 export interface Line {
@@ -33,7 +34,7 @@ const FADE = 220
 const CASING = '#110f10'
 export const DASH = [13, 9]
 
-export function paintSheet(pen: CanvasRenderingContext2D, { left, top, across, tall, wide, high, ratio }: Window, { under, best, share, closer }: Print, now: number): boolean {
+export function paintSheet(pen: CanvasRenderingContext2D, { left, top, across, tall, wide, high, ratio }: Window, { under, best, share, fine, closer }: Print, now: number): boolean {
   pen.setTransform(ratio, 0, 0, ratio, 0, 0)
   pen.globalAlpha = 1
   pen.fillStyle = DEEP_SEA
@@ -42,16 +43,38 @@ export function paintSheet(pen: CanvasRenderingContext2D, { left, top, across, t
   pen.imageSmoothingQuality = 'medium'
   const known = !!under && share < 1
   if (known) pen.drawImage(under, left, top, across, tall)
-  if (!best) return false
-  pen.globalAlpha = known ? share : 1
-  pen.drawImage(best, left, top, across, tall)
+  if (best) {
+    pen.globalAlpha = known ? share : 1
+    pen.drawImage(best, left, top, across, tall)
+    pen.globalAlpha = 1
+  }
+  if (!fine) return false
+  const snap = (value: number) => Math.round(value * ratio) / ratio
+  const veil = (born: number) => {
+    const age = Math.min(1, (now - born) / FADE)
+    if (age < 1) fading = true
+    pen.globalAlpha = Math.max(0, age)
+  }
+  let fading = false
+  let fresh = false
+  for (const strip of fine.strips) {
+    const north = snap(top + strip.top * tall)
+    const south = snap(top + (strip.top + strip.high) * tall)
+    if (south <= 0 || north >= high) continue
+    if (!strip.born) {
+      fading = true
+      if (fresh) continue
+      fresh = true
+      strip.born = now
+    }
+    veil(strip.born)
+    pen.drawImage(strip.picture, left, north, across, south - north)
+  }
   pen.globalAlpha = 1
-  if (!closer || across * ratio < best.width * SHARP) return false
+  if (across * ratio < fine.width * SHARP) return fading
   const { rows, columns } = closer
   const stepX = across / columns
   const stepY = tall / rows
-  const snap = (value: number) => Math.round(value * ratio) / ratio
-  let fading = false
   closer.begin()
   for (let row = Math.max(0, Math.floor(-top / stepY)); row <= Math.min(rows - 1, Math.floor((high - top) / stepY)); row++) {
     for (let column = Math.max(0, Math.floor(-left / stepX)); column <= Math.min(columns - 1, Math.floor((wide - left) / stepX)); column++) {
@@ -59,9 +82,7 @@ export function paintSheet(pen: CanvasRenderingContext2D, { left, top, across, t
       const north = snap(top + row * stepY)
       const tile = closer.at(row, column, Math.hypot(west + stepX / 2 - wide / 2, north + stepY / 2 - high / 2))
       if (!tile?.picture) continue
-      const age = Math.min(1, (now - tile.born) / FADE)
-      if (age < 1) fading = true
-      pen.globalAlpha = Math.max(0, age)
+      veil(tile.born)
       pen.drawImage(tile.picture, west, north, snap(left + (column + 1) * stepX) - west, snap(top + (row + 1) * stepY) - north)
     }
   }
