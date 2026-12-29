@@ -34,7 +34,6 @@ const REACH = 0.45
 const ROADS = /^asphalt/
 
 for (const id of names) {
-  if (['teste', 'amostra'].includes(id)) continue
   const doc = await io.read(`public/assets/biomes/${id}.glb`)
   let area = 0
   let above = 0

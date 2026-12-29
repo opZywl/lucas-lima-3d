@@ -63,7 +63,7 @@ async function world() {
     import('../src/content/content.ts'),
     import('../src/portfolio/data.ts')
   ])
-  const ids = (query.get('id') ?? 'amostra').split(',').filter(Boolean)
+  const ids = (query.get('id') ?? 'lucas').split(',').filter(Boolean)
   const [sx, sz, turn] = (query.get('at') ?? '0,26,0').split(',').map(Number)
   const canvas = document.createElement('canvas')
   document.body.append(canvas)
