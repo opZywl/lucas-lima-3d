@@ -7,7 +7,7 @@ import { icon, type IconName } from '../icons'
 import { L, biomes } from '../labels'
 import { isStand, wholeOf, type Mark } from '../map/marks'
 import { CRESTS } from '../map/sites'
-import { M, tally } from '../map/words'
+import { M, tally, whole } from '../map/words'
 import type { Shell } from '../shell'
 import { W, winds } from '../words'
 
@@ -126,7 +126,10 @@ export function placeList(shell: Shell, see: (id: string) => void) {
     return section(id, biomeIcons[id], { en: `${biomes[id].name.en}.`, pt: `${biomes[id].name.pt}.` }, `${found}/${total}`, W.places, places.of(id).map(row), go)
   }
 
-  const known = (area: Area, look: IconName, title: Text, entries: readonly Entry[]) => {
+  const all = (): HTMLElement =>
+    h('li', { class: 'place' }, h('button', { type: 'button', class: 'place-row is-known', onclick: () => shell.open({ kind: 'projects' }) }, drawing(icon('projects', { size: 17, stroke: 2.2 }), 'place-icon'), h('span', { class: 'place-text' }, h('b', { text: t(whole(portfolio.projects.length)) }))))
+
+  const known = (area: Area, look: IconName, title: Text, entries: readonly Entry[], ...more: Item[]) => {
     const rowOf = ({ id, x, z, name, line, icon: mark, tone }: Entry): Item => {
       const own: Row = { area, mark: id, place: null, node: null }
       rows.push(own)
@@ -142,13 +145,13 @@ export function placeList(shell: Shell, see: (id: string) => void) {
         return h('li', { class: 'place' }, node)
       }
     }
-    return entries.length ? section(area, look, title, `${entries.length}`, null, entries.map(rowOf)) : false
+    return entries.length ? section(area, look, title, `${entries.length}`, null, [...entries.map(rowOf), ...more]) : false
   }
 
   const marks = chart?.marks ?? []
   const stands = marks.filter(({ id, kind }) => isStand(id, kind)).map(({ line, ...mark }) => mark)
   const about = marks.filter(({ id, kind }) => kind === 'contact' && id.startsWith('group:')).map((mark) => ({ ...mark, line: tally(mark.request, portfolio) }))
-  const node = h('ul', { class: 'map-list' }, known('crests', 'crown', M.crests, CRESTS), known('projects', 'projects', M.portfolio, stands), known('about', 'about', M.about, about), ...BIOMES.map(region))
+  const node = h('ul', { class: 'map-list' }, known('crests', 'crown', M.crests, CRESTS), known('projects', 'projects', M.portfolio, stands, ...(portfolio.projects.length > stands.length ? [all] : [])), known('about', 'about', M.about, about), ...BIOMES.map(region))
   const aimed = marks.find(({ id }) => id === chart?.goal?.id)
   expand((aimed && rowsOf(aimed)[0]?.area) ?? places.target?.biome ?? 'crests')
   refresh()

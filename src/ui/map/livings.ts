@@ -15,11 +15,13 @@ interface Living {
   yaw: number
   shown: boolean
   told: boolean
+  side: number
 }
 
 export interface Lens {
   place(u: number, v: number): { x: number; y: number }
   names(): readonly Box[]
+  heads(): readonly Box[]
   still(): boolean
 }
 
@@ -110,17 +112,26 @@ export class Livings {
   }
 
   #tell(one: Living) {
-    const label = this.#label
     const name = one.name!
-    label.wide = name.textContent!.length * LABEL.letter
-    label.x = one.x
-    label.y = one.y + one.soul.size / 2 + label.high / 2
-    let told = true
-    for (const box of this.#lens.names()) if (overlap(label, box) > 0) told = false
-    if (told !== one.told) {
-      one.told = told
-      name.style.opacity = told ? '1' : '0'
+    this.#label.wide = name.textContent!.length * LABEL.letter
+    const side = this.#fits(one, one.side) ? one.side : this.#fits(one, -one.side) ? -one.side : 0
+    if (side && side !== one.side) {
+      one.side = side
+      name.classList.toggle('is-over', side < 0)
     }
+    if (!!side !== one.told) {
+      one.told = !!side
+      name.style.opacity = side ? '1' : '0'
+    }
+  }
+
+  #fits({ x, y, soul }: Living, side: number) {
+    const label = this.#label
+    label.x = x
+    label.y = y + side * (soul.size / 2 + label.high / 2)
+    for (const box of this.#lens.names()) if (overlap(label, box) > 0) return false
+    for (const box of this.#lens.heads()) if (overlap(label, box) > 0) return false
+    return true
   }
 
   #find(soul: Soul): Living {
@@ -133,7 +144,7 @@ export class Livings {
     node.addEventListener('pointerenter', () => node.append(h('span', { class: 'tip' }, h('b', { text: title }))), { once: true })
     const id = `soul:${soul.id}`
     node.addEventListener('click', () => this.onPick(id))
-    const one: Living = { id, soul, node, body, name, x: 0, y: 0, yaw: NaN, shown: false, told: true }
+    const one: Living = { id, soul, node, body, name, x: 0, y: 0, yaw: NaN, shown: false, told: true, side: 1 }
     node.hidden = true
     this.#all.set(soul.id, one)
     this.#layer.append(node)

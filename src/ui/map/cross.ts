@@ -1,5 +1,5 @@
-import { PAD, clamp, curve, deadzone } from '../../input/mapping'
-import { h } from '../dom'
+import { PAD, clamp, curve, deadzone } from '../../input/mapping.ts'
+import { h } from '../dom.ts'
 
 export interface Aim {
   id: string

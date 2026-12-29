@@ -29,7 +29,7 @@ const TAP = 5
 const DOUBLE = 320
 const BAR = 46
 const MARCH = 14
-const SHEET = 0.7
+const SHEET = 0.55
 const SHADE = 20
 const CLEAR = 30
 const CROWN = 30
@@ -40,6 +40,8 @@ const PINS = 2
 const SETTLED = 3
 const CLOSER = 4.4
 const CLOSE = 2.6
+const BRIEF = 0.24
+const CLEARLY = 0.5
 const STEPS: Record<string, readonly [x: number, y: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }
 
 const near = (meters: number) => Math.max(5, Math.round(meters / 5) * 5)
@@ -96,6 +98,7 @@ export class Atlas {
   #fresh = true
   #phase = 0
   #boxes: Box[] = []
+  #heads: Box[] = []
   #livings: Livings
   #cross: Cross
   #lit: HTMLElement | null = null
@@ -131,6 +134,7 @@ export class Atlas {
   #fine: Fine | null = null
   #way: Float32Array | null = null
   #wayOf: Route | null = null
+  #asked = false
   #loop = 0
   #watch = new ResizeObserver(() => this.#fit())
   #pointers = new Map<number, { x: number; y: number }>()
@@ -166,7 +170,7 @@ export class Atlas {
       h('div', { class: 'map-tools' }, tool('plus', L.zoomIn, () => this.#step(1.6)), tool('minus', L.zoomOut, () => this.#step(1 / 1.6)), tool('locate', L.locate, () => this.#find())),
       this.#card
     )
-    this.#livings = new Livings(this.#layer, this.#chart, shell.locale, { place: (u, v) => this.#onto(u, v), names: () => this.#boxes, still: () => shell.settings.reduced })
+    this.#livings = new Livings(this.#layer, this.#chart, shell.locale, { place: (u, v) => this.#onto(u, v), names: () => this.#boxes, heads: () => this.#heads, still: () => shell.settings.reduced })
     this.#livings.onPick = (id) => {
       if (this.#moved) return
       const pin = this.#pinOf(id)
@@ -370,6 +374,7 @@ export class Atlas {
     const arrival = kind === 'alive' ? null : chart.arrivalOf(mark)
     const button = (text: Text, run: () => void, look = '', ...inside: Element[]) => h('button', { type: 'button', class: `button${look}`, onclick: run }, ...inside, h('span', { text: t(text) }))
     const aim = (on: boolean) => () => {
+      this.#asked = on
       chart.aim(on ? mark : null)
       this.#write(mark)
       this.#guide()
@@ -729,25 +734,30 @@ export class Atlas {
       north = Math.min(north, v)
       south = Math.max(south, v)
     }
-    const free = this.#high - this.#over - this.#under
+    const under = Math.max(this.#under, this.#bar)
+    const free = this.#high - this.#over - under
     const goal = this.#chart.goal && this.#pinOf(this.#chart.goal.id)
     const head = this.#trip.hidden ? 0 : CHIP
+    const long = Math.max(east - west, (south - north) / view.aspect) * this.#base * this.#nextZoom
+    const least = Math.min(this.#wide, free)
+    const most = this.#asked && long < least * BRIEF ? clamp((this.#nextZoom * least * CLEARLY) / long, this.#nextZoom, CLOSER) : this.#nextZoom
+    this.#asked = false
     let zoom = this.#nextZoom
     let top = north
     for (let pass = 0; pass < 3; pass++) {
       const unit = view.aspect / (this.#base * zoom)
       top = Math.min(north, goal ? goal.v - (this.#lift(goal, zoom) + sideOf(goal) / 2 + CROWN) * unit : north - CROWN * unit) - head * unit
-      if (!pass && this.#sees(west, top) && this.#sees(east, south)) return
-      zoom = clamp(Math.min(this.#wide / (this.#base * (east - west + 0.02)), (free * view.aspect) / (this.#base * (south - top + 0.02))) * 0.84, 1, this.#nextZoom)
+      if (!pass && most === this.#nextZoom && this.#sees(west, top) && this.#sees(east, south)) return
+      zoom = clamp(Math.min(this.#wide / (this.#base * (east - west + 0.02)), (free * view.aspect) / (this.#base * (south - top + 0.02))) * 0.84, 1, most)
     }
-    this.#go(zoom, (west + east) / 2, (top + south) / 2 + ((this.#under - this.#over) / 2) * (view.aspect / (this.#base * zoom)))
+    this.#go(zoom, (west + east) / 2, (top + south) / 2 + ((under - this.#over) / 2) * (view.aspect / (this.#base * zoom)))
   }
 
   #sees(u: number, v: number) {
     const across = this.#base * this.#nextZoom
     const y = this.#high / 2 + ((v - this.#nextV) * across) / this.#chart.view.aspect
     const edge = this.#high * 0.04
-    return Math.abs(u - this.#nextU) * across < this.#wide * 0.46 && y > this.#over + edge && y < this.#high - this.#under - edge
+    return Math.abs(u - this.#nextU) * across < this.#wide * 0.46 && y > this.#over + edge && y < this.#high - Math.max(this.#under, this.#bar) - edge
   }
 
   #relay() {
@@ -779,6 +789,8 @@ export class Atlas {
       this.#boxes.push({ x: 0, y: 0, wide, high })
     }
     this.#boxes.push({ x: 0, y: 0, wide: ARROW, high: ARROW })
+    const grow = growOf(this.#wide)
+    this.#heads = this.#pins.filter(({ shown }) => shown).map((pin) => ({ x: 0, y: 0, wide: sideOf(pin) * grow, high: sideOf(pin) * grow }))
     this.#placed = false
   }
 
@@ -790,12 +802,16 @@ export class Atlas {
   #spread() {
     this.#placed = true
     const unit = (this.#base * this.#zoom) / this.#chart.view.wide
+    let i = 0
     for (const pin of this.#pins) {
       if (!pin.shown) continue
       const { x, y } = this.#onto(pin.u, pin.v)
       pin.node.style.translate = `${x.toFixed(1)}px ${(y - riseOf(pin, unit, this.#high)).toFixed(1)}px`
+      const head = this.#heads[i++]
+      head.x = x
+      head.y = y - this.#lift(pin)
     }
-    let i = 0
+    i = 0
     for (const { node, badge, shown, u, v, dx, dy } of this.#names) {
       if (!shown) continue
       const spot = this.#onto(u, v)

@@ -1,5 +1,5 @@
 .panel[data-layout='map'] { --wide: 1560px; width: min(var(--wide), calc(100vw - 144px)); }
-.map { display: grid; grid-template-columns: minmax(0, 1fr) 336px; height: min(940px, var(--inside)); }
+.map { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 336px; height: min(940px, var(--inside)); }
 .map.is-rehearsal { position: fixed; left: 0; top: 0; width: min(1560px, calc(100vw - 16px)); height: 80vh; contain: strict; visibility: hidden; pointer-events: none; }
 .map-stage { position: relative; min-width: 0; min-height: 0; margin: 3px 0 3px 3px; overflow: hidden; border-right: 1px solid var(--inner); border-radius: 11px 0 0 11px; }
 .map-frame { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: #110f10; touch-action: none; cursor: grab; }
@@ -67,6 +67,7 @@
 @keyframes map-flap { from { transform: scaleX(1.06); } to { transform: scaleX(0.66); } }
 @keyframes map-star { from { transform: rotate(-8deg) scale(0.94); } to { transform: rotate(8deg) scale(1.1); } }
 .map-name.is-soul { top: calc(var(--side) / 2); font-size: 12px; line-height: 15px; color: var(--tone); transform: translateX(-50%); transition: opacity 150ms var(--ease); }
+.map-name.is-soul.is-over { top: calc(var(--side) / -2 - 15px); }
 .map-car { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 8; pointer-events: none; }
 .map-car b { position: absolute; left: 0; top: 0; transform: rotate(var(--turn)); }
 .map-car b::before { content: ''; position: absolute; left: -13px; top: -16px; width: 26px; height: 31px; background: #110f10; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%); }
@@ -116,7 +117,7 @@
 .map-card-close:hover { color: var(--ink); background: var(--surface); }
 .map-card-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .map-card-do .button { height: 38px; padding: 0 12px; font-size: 13px; }
-.map-side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 28px 24px 20px; }
+.map-side { position: relative; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 28px 24px 20px; }
 .map-side .title { font-size: 54px; line-height: 0.9; letter-spacing: -0.04em; margin-left: -0.05em; }
 .map-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 20px -12px 0; }
 .map-list > li { border-top: 1px solid var(--outer); }
@@ -162,14 +163,18 @@
   .map-card-do { gap: 6px; }
   .map-card-do .button { padding: 0 11px; }
   .map-hint { display: none; }
+  .place-row { grid-template-columns: 22px minmax(0, 1fr); }
+  .place-do { grid-column: 2; }
+  .place-row:not(.is-followed) .place-do { display: none; }
 }
 @media (max-height: 480px) {
   .map-tools { gap: 4px; right: 8px; bottom: 8px; }
   .map-legend { left: 8px; bottom: 8px; gap: 4px; }
   .map-chip { height: 30px; }
   .map-trip { left: 8px; top: 8px; height: 40px; }
-  .map-card { left: 8px; top: 8px; width: min(290px, calc(100% - 16px)); padding: 12px 14px 14px; }
+  .map-card { left: 8px; top: 8px; width: min(330px, calc(100% - 16px)); padding: 12px 14px 14px; }
   .map-card[data-side='right'] { right: 8px; }
+  .map-card[data-end='bottom'] { left: 8px; right: auto; top: auto; bottom: 8px; }
 }
 @media (max-width: 640px) {
   .panel[data-layout='map'] { width: calc(100vw - 16px); }

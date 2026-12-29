@@ -42,4 +42,6 @@ export const tally = (request: PanelRequest | undefined, portfolio: Portfolio): 
   }
 }
 
+export const whole = (total: number): Text => ({ en: `See all ${total} projects`, pt: `Ver os ${total} projetos` })
+
 export const way = (meters: number): Text => ({ en: `${meters} m to drive`, pt: `${meters} m de caminho` })
