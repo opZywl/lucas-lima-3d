@@ -106,7 +106,9 @@ export class Troupe {
       const reach = (player.radius + player.tall) * player.scale
       if (!sight.sees(player.x, player.y, player.z, reach + 6)) continue
       player.seen = true
-      player.shade = away < SHADE[this.tier] + player.radius
+      const shade = away < SHADE[this.tier] + player.radius
+      if (shade !== player.shade) player.settled = false
+      player.shade = shade
       if (!player.still || !player.settled) {
         const { scale } = player
         if (away > far * FADE) player.scale = scale * Math.max(0.001, 1 - (away - far * FADE) / (far * (1 - FADE)))

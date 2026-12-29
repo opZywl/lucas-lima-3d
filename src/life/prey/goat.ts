@@ -18,6 +18,11 @@ export interface Leap {
 export class Goat extends Animal {
   readonly full: number
   readonly cliff: boolean
+  readonly roam: number
+  baseX: number
+  baseZ: number
+  goal = -1
+  voiced = false
   state: State = 'free'
   timer = 0
   slow = 0
@@ -42,6 +47,9 @@ export class Goat extends Animal {
   constructor(seed: Seed, index: number, cliff: boolean) {
     super(seed, index, NaN)
     this.cliff = cliff
+    this.roam = this.radius
+    this.baseX = this.homeX
+    this.baseZ = this.homeZ
     this.full = this.trait.size * (0.93 + this.random() * 0.15)
     this.whim = 3 + this.random() * 14
   }
@@ -58,8 +66,27 @@ export class Goat extends Animal {
     return this.leap.length > 0
   }
 
+  get high() {
+    return !Number.isNaN(this.deck)
+  }
+
+  mount(x: number, y: number, z: number) {
+    this.deck = y
+    this.homeX = x
+    this.homeZ = z
+    this.radius = 0.3
+  }
+
+  dismount() {
+    this.deck = NaN
+    this.homeX = this.baseX
+    this.homeZ = this.baseZ
+    this.radius = this.roam
+  }
+
   jump(tx: number, ty: number, tz: number, high: number, length: number) {
     const { leap } = this
+    this.dismount()
     leap.x = this.x
     leap.y = this.y
     leap.z = this.z

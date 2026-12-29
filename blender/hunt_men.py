@@ -115,6 +115,32 @@ def man(kit):
     kit.tube([(0.485, 0.62, -0.56), (0.485, 0.62, -0.2)], [0.19, 0.06], 'ink', 'handR', 9, caps=(False, True), ref=(0, 1, 0))
     piece = kit.parts['cone'][-1]
     piece.faces = piece.faces[:, ::-1]
+    kit.into('roll')
+    kit.tube([(-0.52, 1.02, 0.37), (-0.2, 1.04, 0.39), (0.2, 1.02, 0.39), (0.52, 1.05, 0.37)], [0.13, 0.15, 0.15, 0.13], 'wood', 'chest', 8, ref=(0, 1, 0))
+    for x in (-0.3, 0.3):
+        kit.ring((x, 1.03, 0.385), 0.152, 0.028, 'white', 'chest', 8, 3, roll=math.pi / 2)
+        kit.tube([(x, 1.17, 0.36), (x * 0.86, 1.27, 0.12), (x * 0.84, 1.18, -0.2), (x * 0.95, 0.86, -0.27)], 0.026, 'trim', 'chest', 4, caps=(False, False))
+    if not kit.level:
+        for i in range(4):
+            kit.ring((-0.42 + 0.28 * i, 1.03, 0.385), 0.148, 0.014, 'white', 'chest', 7, 3, roll=math.pi / 2 + (0.45 if i % 2 else -0.45))
+    kit.into('glass')
+    kit.push((0.485, 0.62, -0.06), pitch=-2.72)
+    kit.tube([(0, 0, 0.2), (0, 0, 0.02), (0, 0, 0.0), (0, 0, -0.24), (0, 0, -0.26), (0, 0, -0.56)], [0.045, 0.045, 0.06, 0.06, 0.077, 0.085], 'hair', 'handR', 8, ref=(0, 1, 0))
+    for z, r in ((0.2, 0.055), (0.0, 0.068), (-0.25, 0.085), (-0.56, 0.1)):
+        kit.ring((0, 0, z), r, 0.016, 'trim', 'handR', 8, 3, pitch=math.pi / 2)
+    kit.pop()
+    kit.into('board')
+    kit.push((-0.485, 0.62, -0.06), pitch=-1.62)
+    kit.box((0.06, 0.09, -0.14), (0.24, 0.018, 0.3), 'wood', 'handL', 0.2, pitch=0.42)
+    kit.box((0.06, 0.112, -0.145), (0.2, 0.008, 0.25), 'white', 'handL', 0, pitch=0.42)
+    if not kit.level:
+        for a, b in (((-0.08, -0.02), (0.02, -0.22)), ((0.02, -0.22), (0.17, -0.2)), ((0.17, -0.2), (0.2, -0.04)), ((0.2, -0.04), (-0.08, -0.02)), ((0.0, -0.13), (0.05, -0.14)), ((0.11, -0.14), (0.15, -0.13))):
+            lift = lambda x, z: (x, 0.125 - (z + 0.14) * math.tan(0.42), z - 0.005)
+            kit.tube([lift(*a), lift(*b)], 0.009, 'ink', 'handL', 3, caps=(False, False))
+    kit.pop()
+    kit.push((0.485, 0.6, -0.1), pitch=-1.7)
+    kit.tube([(0, 0.12, 0.06), (0, -0.06, -0.06)], [0.018, 0.012], 'trim', 'handR', 4)
+    kit.pop()
     return {'reach': 0.42, 'detail': 110, 'hearth': 0.24}
 
 

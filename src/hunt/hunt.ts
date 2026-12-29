@@ -12,6 +12,7 @@ import { Glow } from './draw/glow.ts'
 import { Troupe } from './draw/troupe.ts'
 import { clamp, ease, seeded } from './maths.ts'
 import type { Fleet, Flock, Prey, Spot } from './pact.ts'
+import { Peak } from './peak/peak.ts'
 import { Barge, MOORED, type Gear } from './sea/barge.ts'
 import { Vessels, type Vessel } from './sea/fleet.ts'
 import { Hulls } from './sea/hulls.ts'
@@ -52,6 +53,7 @@ export class Hunt {
   readonly kegs: Kegs
   readonly barge: Barge
   readonly camp: Camp
+  readonly peak: Peak
   readonly raids: Raids
   readonly pursuit: Pursuit
   readonly skirmish: Skirmish
@@ -117,6 +119,7 @@ export class Hunt {
     this.barge = new Barge(gear)
     this.pens.total++
     this.camp = new Camp(gear, (x, y, z) => this.#saved('camp-cub', 'cub', x, y, z))
+    this.peak = new Peak({ world, troupe, fx: this.fx })
     this.fleet = { quarries: this.raids.enlist(this.#ships) }
     this.#off.push(
       ctx.events.on('horn', () => this.#honk()),
@@ -209,6 +212,7 @@ export class Hunt {
     for (const { ship } of this.vessels.list) if (ship.mode === 'away' && ship.age > ship.wait) this.#return(ship)
     this.barge.step(dt, time, prey, boat, camera.position)
     this.camp.step(dt, time, boat, camera.position)
+    this.peak.step()
     if (this.kegs.touch(boat)) this.#brake(0.95)
     this.kegs.step(dt, time)
     this.pens.step(dt, time, boat, camera.position)
@@ -379,6 +383,7 @@ export class Hunt {
     this.snare.dispose()
     this.barge.dispose()
     this.camp.dispose()
+    this.peak.dispose()
     this.hulls.dispose()
     this.foam.dispose()
     this.glow.dispose()

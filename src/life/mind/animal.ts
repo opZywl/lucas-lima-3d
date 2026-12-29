@@ -16,7 +16,7 @@ export class Animal {
   young: boolean
   readonly swims: boolean
   readonly tied: boolean
-  readonly radius: number
+  radius: number
   scale: number
   shrink = 1
   tempo = 1

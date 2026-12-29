@@ -1,5 +1,6 @@
 import type { ClipName } from '../../audio/audio.ts'
 import VOICE from '../voice.json' with { type: 'json' }
+import type PEAK from '../peak/voice.json'
 import type { World } from '../../world/world.ts'
 import type { Tone } from '../../weather/kits.ts'
 import { toneOf } from '../../blast/fx/ink.ts'
@@ -15,7 +16,7 @@ const STEAM = toneOf('#cfd6ff')
 const WOOD: BitPart[] = ['plank', 'splinter', 'board', 'splinter', 'plank', 'board', 'splinter', 'plate']
 
 export type Puff = 'smoke' | 'soot' | 'steam'
-export type Cue = ClipName | keyof typeof VOICE.clips
+export type Cue = ClipName | keyof typeof VOICE.clips | keyof typeof PEAK.clips
 const FAINT = 0.06
 const TONES: Record<Puff, Tone> = { smoke: SMOKE, soot: SOOT, steam: STEAM }
 

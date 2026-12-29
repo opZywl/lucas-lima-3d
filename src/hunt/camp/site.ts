@@ -1,3 +1,5 @@
+import { GLADES } from '../peak/plan.ts'
+
 export const CAMP = { x: -97, z: -272, level: 45.75, radius: 21.5 } as const
 export const SIGNS = [
   { x: -88.6, z: -311.4, yaw: 0.2 },
@@ -15,7 +17,8 @@ export const CLEARINGS: [number, number, number][] = [
   [-92, -317, 5],
   [-96, -298, 6],
   [-96, -305, 6],
-  [-96, -312, 5]
+  [-96, -312, 5],
+  ...GLADES
 ]
 
 export const LAWNS: [number, number, number, number, number][] = [

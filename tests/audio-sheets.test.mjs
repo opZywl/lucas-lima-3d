@@ -5,7 +5,7 @@ import fs from 'node:fs'
 const at = (path) => new URL(`../${path}`, import.meta.url)
 const json = (path) => JSON.parse(fs.readFileSync(at(path), 'utf8'))
 const { clips } = json('src/audio/bank.json')
-const extra = { wings: json('src/wings/data/voice.json'), hunt: json('src/hunt/voice.json') }
+const extra = { wings: json('src/wings/data/voice.json'), hunt: json('src/hunt/voice.json'), peak: json('src/hunt/peak/voice.json') }
 
 test('extra sheets: no sound takes the name of another one', () => {
   const owner = new Map(Object.values(clips).flatMap((sheet) => Object.keys(sheet.clips).map((name) => [name, 'bank'])))

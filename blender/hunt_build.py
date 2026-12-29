@@ -28,6 +28,12 @@ try:
 except ImportError as missing:
     if 'hunt_camp' not in str(missing):
         raise
+try:
+    from hunt_peak import PEAK
+    KINDS.update(PEAK)
+except ImportError as missing:
+    if 'hunt_peak' not in str(missing):
+        raise
 
 
 def octahedral(n):

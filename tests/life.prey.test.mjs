@@ -4,6 +4,7 @@ import fs from 'node:fs'
 globalThis.self ??= globalThis
 const { Prey } = await import('../src/life/prey/prey.ts')
 const { DENS, HOMES, PEAK, PERCHES } = await import('../src/life/prey/spots.ts')
+const { SHAPES, STONES, topOf } = await import('../src/life/prey/stones.ts')
 const { Fence } = await import('../src/life/mind/fence.ts')
 const { Footing } = await import('../src/life/mind/footing.ts')
 const { Danger } = await import('../src/life/mind/danger.ts')
@@ -42,6 +43,7 @@ const field = () => {
   return { prey, run, hunter, car }
 }
 
+const tops = STONES.map(({ shape, x, z, size }) => ({ x, z, radius: SHAPES[shape].radius * size }))
 const sound = (goat) => [goat.x, goat.y, goat.z, goat.yaw, goat.pitch, goat.roll, goat.scale, goat.speed].every(Number.isFinite)
 
 test('prey: every home, perch and den is dry, off the road and outside the mountain', () => {
@@ -59,13 +61,29 @@ test('prey: left alone, the herd lives on its meadow and stays on the ground', (
     for (const goat of prey.goats) {
       assert.ok(sound(goat))
       if (goat.flying) flights++
-      else assert.ok(Math.abs(goat.y - ground.height(goat.x, goat.z)) < 1.2, `${goat.y} against ${ground.height(goat.x, goat.z)}`)
+      else if (goat.high) assert.equal(goat.y, goat.deck)
+      else {
+        assert.ok(Math.abs(goat.y - ground.height(goat.x, goat.z)) < 1.2, `${goat.y} against ${ground.height(goat.x, goat.z)}`)
+        assert.ok(tops.every(({ x, z, radius }) => Math.hypot(x - goat.x, z - goat.z) > radius * 0.55), `inside a stone at ${goat.x} ${goat.z}`)
+      }
       assert.ok(Math.hypot(goat.x - goat.homeX, goat.z - goat.homeZ) < 26)
       assert.notEqual(ground.surface(goat.x, goat.z), 'asphalt')
     }
   })
   assert.ok(flights > 60)
   assert.ok(prey.ready)
+})
+
+test('prey: the goats climb: many of the ledges on the wall and of the tall stones are used', () => {
+  const { prey, run } = field()
+  const used = new Set()
+  run(400, () => {
+    for (const goat of prey.goats) if (goat.high && !goat.flying) used.add(tops.findIndex(({ x, z }) => Math.hypot(x - goat.x, z - goat.z) < 0.9))
+  })
+  assert.ok(!used.has(-1))
+  const slabs = [...used].filter((i) => STONES[i].shape === 'slab').length
+  assert.ok(slabs > 5, `${slabs} ledges`)
+  assert.ok(used.size - slabs > 3, `${used.size - slabs} stones`)
 })
 
 test('prey: a shadow freezes the herd, then all of it runs and hides, then all of it comes back', () => {
@@ -136,4 +154,14 @@ test('prey: a car crossing the herd never ends inside a goat', () => {
     })
   }
   assert.ok(inside < 12, `${inside}`)
+})
+
+test('prey: every stone that is drawn has the size the goats think it has', () => {
+  const { kinds } = JSON.parse(fs.readFileSync(new URL('../public/assets/hunt/fleet.json', import.meta.url), 'utf8'))
+  for (const [shape, { tall }] of Object.entries(SHAPES)) assert.ok(Math.abs(kinds[shape].marks.top[1] - tall) < 0.01, shape)
+  for (const stone of STONES) {
+    assert.ok(Number.isFinite(topOf(stone, ground)))
+    assert.notEqual(ground.surface(stone.x, stone.z), 'asphalt')
+    assert.ok(Math.hypot(stone.x - PEAK.x, stone.z - PEAK.z) > PEAK.radius)
+  }
 })
