@@ -91,7 +91,7 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
     })
     await sketch?.finish()
     world.run()
-    ui.ready(world.whole)
+    ui.ready(world.near)
     if (sketch) setTimeout(() => void sketch.leave(), PAINTED)
     Object.assign(window, { __world: world, __open: true })
     if (query.has('go')) {

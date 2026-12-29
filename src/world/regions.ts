@@ -1,44 +1,77 @@
 import type { Biome } from '../biomes/biome'
 import type { BiomeData, PointData } from '../biomes/data'
 import type { Engine } from '../core/engine'
-import { bodiesOf, loadSolids } from '../physics/solids'
+import { rest } from '../core/rest'
+import { bodiesOf, loadSolids, type SolidPack } from '../physics/solids'
 import type { Physics } from '../physics/world'
 
 export type Guest = (biome: Biome) => void | Promise<void>
 
 const NEAR_ONLY = 520
+const AROUND = 70
+const WIDE = 500
+const ASIDE = 180
+const HANDFUL = 8
 
 export class Regions {
   readonly data = new Map<string, BiomeData>()
   readonly #guests: Guest[] = []
   readonly #open: Biome[] = []
-  readonly #solid = new Map<string, number[]>()
+  readonly #solid = new Map<string, Promise<number[]>>()
+  readonly #packs: Record<string, SolidPack>
   readonly ready = new Set<string>()
+  arriving: Promise<unknown> | null = null
   #engine: Engine
   #physics: Physics
   #jobs = new Map<string, Promise<Biome | null>>()
-  #busy = false
   #clock = 0
 
   static async create(engine: Engine, physics: Physics) {
-    const regions = new Regions(engine, physics)
     const { assets } = engine.ctx
     const ids = await assets.json<string[]>('biomes/index.json').catch(() => [] as string[])
     const [solids, packs] = await Promise.all([loadSolids(), Promise.all(ids.map((id) => assets.json<BiomeData>(`biomes/${id}.json`)))])
-    for (const data of packs) {
-      regions.data.set(data.id, data)
-      regions.#solid.set(data.id, physics.addStatics(bodiesOf(data, solids)))
-    }
+    const regions = new Regions(engine, physics, solids)
+    for (const data of packs) regions.data.set(data.id, data)
     return regions
   }
 
-  private constructor(engine: Engine, physics: Physics) {
+  private constructor(engine: Engine, physics: Physics, packs: Record<string, SolidPack>) {
     this.#engine = engine
     this.#physics = physics
+    this.#packs = packs
   }
 
-  veil() {
-    for (const [id, handles] of this.#solid) if (!this.#open.some((biome) => biome.id === id)) this.#physics.veil(handles)
+  around(x: number, z: number) {
+    return [...this.data.values()].filter(({ center, half }) => Math.max(Math.abs(x - center[0]), Math.abs(z - center[2])) < half + AROUND).map(({ id }) => id)
+  }
+
+  async settle(x: number, z: number) {
+    const { focus } = this.#physics
+    focus.x = x
+    focus.z = z
+    this.#physics.attend()
+    for (const handles of await Promise.all(this.around(x, z).map((id) => this.#pile(id)))) this.#physics.reveal(handles)
+  }
+
+  #pile(id: string) {
+    const known = this.#solid.get(id)
+    if (known) return known
+    const job = this.#heap(id)
+    this.#solid.set(id, job)
+    return job
+  }
+
+  async #heap(id: string) {
+    const list = bodiesOf(this.data.get(id)!, this.#packs)
+    const handles: number[] = []
+    for (let i = 0; i < list.length; i += HANDFUL) {
+      const some = this.#physics.addStatics(list.slice(i, i + HANDFUL))
+      this.#physics.veil(some)
+      handles.push(...some)
+      const pause = rest()
+      if (pause) await pause
+    }
+    return handles
   }
 
   points(name?: string): (PointData & { region: string })[] {
@@ -66,30 +99,29 @@ export class Regions {
   }
 
   async #enter(id: string, rank?: number) {
-    const biome = await this.#engine.addBiome(id, rank)
+    const [biome, handles] = await Promise.all([this.#engine.addBiome(id, rank), this.#pile(id)])
     this.#open.push(biome)
-    this.#physics.reveal(this.#solid.get(id) ?? [])
+    this.#physics.reveal(handles)
     for (const guest of [...this.#guests]) await guest(biome)
     this.ready.add(id)
     return biome
   }
 
-  update(dt: number, x: number, z: number) {
+  update(dt: number, x: number, z: number, reach = Infinity) {
     this.#clock -= dt
-    if (this.#busy || this.#clock > 0) return
+    if (this.arriving || this.#clock > 0) return
     this.#clock = 0.8
     let best: string | null = null
-    let gap = this.#engine.quality.mobile || this.#engine.quality.tier === 'low' ? NEAR_ONLY : Infinity
+    let gap = Math.min(reach, this.#engine.quality.mobile || this.#engine.quality.tier === 'low' ? NEAR_ONLY : Infinity)
     for (const [id, data] of this.data) {
       if (this.#jobs.has(id)) continue
-      const distance = Math.max(0, Math.max(Math.abs(x - data.center[0]), Math.abs(z - data.center[2])) - data.half)
+      const distance = data.half > WIDE ? ASIDE : Math.max(0, Math.max(Math.abs(x - data.center[0]), Math.abs(z - data.center[2])) - data.half)
       if (distance < gap) {
         gap = distance
         best = id
       }
     }
     if (!best) return
-    this.#busy = true
-    void this.load(best).then(() => (this.#busy = false))
+    this.arriving = this.load(best).then(() => (this.arriving = null))
   }
 }

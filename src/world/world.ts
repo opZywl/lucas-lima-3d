@@ -35,6 +35,7 @@ import { PAINT } from '../terrain/maps'
 import { mow } from '../terrain/mow'
 import { turfTone } from '../terrain/terrain'
 import type { Ui } from '../ui/ui'
+import { readyMap } from '../ui/views/map'
 import { Grass } from '../vegetation/grass'
 import { loadPlacements, mergePlacements } from '../vegetation/placements'
 import { SPECIES } from '../vegetation/species'
@@ -67,6 +68,12 @@ export interface Part {
   dispose?(): void
 }
 
+interface Job {
+  label: Text
+  weight: number
+  run: () => Promise<unknown>
+}
+
 const HOME: Record<BiomeId, Spot> = {
   lucas: { x: 0, z: 62, yaw: 0 },
   natal: { x: 0, z: -282, yaw: 0 },
@@ -81,6 +88,9 @@ const LETTERS = 21
 const LATE = 0.62
 const GLIDE = 2.7
 const FREE = 420
+const PATIENCE = 12000
+const SOON = 60
+const LEAD = 4
 const START: Spot = { x: 0.2, z: 61, yaw: 0.02 }
 
 export class World {
@@ -112,6 +122,7 @@ export class World {
   happenings: Happenings | null = null
   started = false
   paused = false
+  near: Promise<void> = Promise.resolve()
   whole: Promise<void> = Promise.resolve()
   sea: Promise<void> = Promise.resolve()
   #trunks: Trunks | null = null
@@ -121,6 +132,7 @@ export class World {
   #first: BiomeId = 'lucas'
   #tell: (share: number, label: Text) => void = () => {}
   #full = false
+  #close = () => {}
   #calm: Promise<void> = Promise.resolve()
   #view: CameraRig['view'] = 'chase'
 
@@ -152,12 +164,14 @@ export class World {
       world.opening.progress(share)
     }
     progress(0.36, { en: 'building the plaza', pt: 'montando a praça' })
+    if (!world.#staged) await regions.settle(spawn.x, spawn.z)
     world.vehicle.respawn(spawn)
     physics.update(1 / 60)
     world.rig.snap(ctx.car)
     engine.focus.copy(ctx.car.position)
     world.opening.settle()
     const lit = Promise.all([land, engine.enter(world.opening.stand!.mesh, 0)]).then(() => engine.settle())
+    world.near = new Promise((done) => (world.#close = done))
     world.whole = world.#build(first)
     world.whole.catch(() => {})
     await lit
@@ -335,22 +349,36 @@ export class World {
     ])
   }
 
-  async #finish() {
-    const { engine, regions, game, audio } = this
-    await this.#share(LATE, 1, [
+  #gathering(): Job[] {
+    const { engine, game, audio } = this
+    return [
       { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
       { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) },
-      { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
-      { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
-      { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
-      { label: { en: 'calling the dragon', pt: 'chamando o dragão' }, weight: 2, run: () => this.#soar() },
-      { label: { en: 'inflating the balloons', pt: 'enchendo os balões' }, weight: 2, run: () => this.#moor() },
-      { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
-      { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
-      { label: { en: 'painting the sky', pt: 'pintando o céu' }, weight: 2, run: () => this.#skies(this.#first) },
       { label: { en: 'tuning the engine', pt: 'afinando o motor' }, weight: 1, run: async () => (await rest(), audio.prepare()) }
-    ])
-    this.#full = true
+    ]
+  }
+
+  #following(): Job[] {
+    const { engine, regions } = this
+    return [
+      { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
+      { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
+      { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
+      { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
+      { label: { en: 'inflating the balloons', pt: 'enchendo os balões' }, weight: 2, run: () => this.#moor() },
+      { label: { en: 'calling the dragon', pt: 'chamando o dragão' }, weight: 2, run: () => this.#soar() },
+      { label: { en: 'painting the sky', pt: 'pintando o céu' }, weight: 2, run: () => this.#skies(this.#first) },
+      { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
+      { label: { en: 'drawing the map', pt: 'desenhando o mapa' }, weight: 1, run: () => readyMap(this.ui, this.ui.element) }
+    ]
+  }
+
+  async #trail(jobs: Job[]) {
+    for (const { label, run } of jobs) {
+      if (this.started) await this.#calm
+      await this.regions.arriving
+      await run().catch((error) => console.warn(label.en, error))
+    }
   }
 
   async #build(first: BiomeId) {
@@ -358,18 +386,21 @@ export class World {
     await Promise.all([regions.load(first, 0), this.#stage()])
     ui.setWorld(chartOf(this))
     engine.ctx.events.on('turn', () => this.#remark())
-    await this.#finish()
+    const hurry = engine.quality.mobile || performance.now() > PATIENCE
+    await this.#share(LATE, 1, hurry ? this.#gathering() : [...this.#gathering(), ...this.#following()])
     await engine.pipeline.rehearse()
     this.audio.music = true
-    regions.veil()
     opening.ready()
+    this.#close()
     void ui.chart?.pictures.load('top')
+    if (hurry) await this.#trail(this.#following())
+    this.#full = true
     this.parts.push(new Souls(this))
     this.sea = this.#voyage()
     void this.sea.then(() => this.happenings?.ahead())
   }
 
-  async #share(from: number, upTo: number, jobs: { label: Text; weight: number; run: () => Promise<unknown> }[]) {
+  async #share(from: number, upTo: number, jobs: Job[]) {
     const total = jobs.reduce((sum, { weight }) => sum + weight, 0)
     const open = new Set(jobs)
     let done = 0
@@ -492,8 +523,7 @@ export class World {
     engine.blind = true
     workDuring('loading')
     const patience = new Promise((done) => setTimeout(done, 12000))
-    const near = [...regions.data.values()].filter(({ center, half }) => Math.max(Math.abs(spot.x - center[0]), Math.abs(spot.z - center[2])) < half + 70)
-    await Promise.race([Promise.all([regions.load(biome), engine.sky.load(biome), ...near.map(({ id }) => regions.load(id))]), patience])
+    await Promise.race([Promise.all([regions.load(biome), engine.sky.load(biome), ...regions.around(spot.x, spot.z).map((id) => regions.load(id))]), patience])
     vehicle.respawn(spot)
     this.physics.update(1 / 60)
     opening.settle()
@@ -561,7 +591,8 @@ export class World {
     this.grass?.update(frame)
     for (const part of this.parts) part.update(frame)
     ui.update(frame, car)
-    if (this.#full) regions.update(frame.dt, car.position.x, car.position.z)
+    const { position, velocity } = car
+    if (this.#full || this.started) regions.update(frame.dt, position.x + velocity.x * LEAD, position.z + velocity.z * LEAD, this.#full ? undefined : SOON)
     if (this.started) this.pace.update(frame.dt)
   }
 

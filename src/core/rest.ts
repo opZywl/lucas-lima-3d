@@ -41,6 +41,10 @@ export function workDuring(value: Tempo) {
   tempo = value
 }
 
+export function lend(ms: number) {
+  BUDGET.driving = ms
+}
+
 export function hush(seconds: number) {
   hushed = performance.now() + seconds * 1000
 }
