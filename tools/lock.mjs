@@ -4,7 +4,9 @@ import path from 'node:path'
 
 const root = path.join(os.tmpdir(), 'lucas-lima-3d-locks')
 const NEEDS = { chrome: 2.6e9, blender: 1.6e9 }
-const ROOMY = 7e9
+const LEAST = { chrome: 1.7e9, blender: 1.2e9 }
+const ROOMY = 9e9
+const PATIENCE = 240000
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const alive = (pid) => {
@@ -38,13 +40,13 @@ export async function slot(kind, count, limitMs = 540000) {
   let warned = false
   for (;;) {
     const spare = os.freemem()
-    const tight = spare < (NEEDS[kind] ?? 0) && taken() > 0
+    const tight = spare < (NEEDS[kind] ?? 0) && (taken() > 0 || (spare < (LEAST[kind] ?? 0) && Date.now() - start < PATIENCE))
     const room = tight ? 0 : spare < ROOMY && NEEDS[kind] ? 1 : count
     for (let i = 0; i < room; i++) {
       const file = path.join(root, `${kind}-${i}`)
       try {
         fs.writeFileSync(file, String(process.pid), { flag: 'wx' })
-        const free = () => fs.rmSync(file, { force: true })
+        const free = () => holder(file) === process.pid && fs.rmSync(file, { force: true })
         process.once('exit', free)
         return free
       } catch {
