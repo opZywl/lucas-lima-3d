@@ -10,7 +10,6 @@ import type { Sky } from '../sky/sky'
 import type { WorldMaps } from '../terrain/maps'
 import { BIOMES, type BiomeId, type CarState } from '../types'
 import { Surf, pixelsOf } from './surf'
-import { swellAt } from './swell'
 import { Wake } from './wake'
 import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SURF_RISE, SWASH, SWELLS, calmness, waveHeight } from './waves'
 
@@ -70,8 +69,10 @@ export class Water {
       lace: (xz, cover) => this.#lace(xz, cover, uTime),
       white: () => (uSunColor as any).mul((maps.sunlight as any)()).mul(0.82).add((uShadeHigh as any).mul(Math.PI)).mul(0.94 / Math.PI),
       rise: (xz, level) => {
-        const coast = this.#coast(xz).toVar()
-        return swellAt(xz, level, maps.heightAt(xz).negate()).add(this.#surf(xz, coast).x.mul(SURF_RISE).add(this.#swash(xz, coast)).mul(step(level, 0.05)))
+        const calm = this.#calm(xz, maps.heightAt(xz).negate()).toVar()
+        const under = xz.sub(this.#waves(xz, float(0), calm).push.xz).toVar()
+        const coast = this.#coast(under).toVar()
+        return this.#waves(under, float(0), calm).push.y.add(this.#surf(under, coast).x.mul(SURF_RISE)).add(this.#swash(under, coast)).mul(step(level, 0.05))
       }
     })
     this.group.add(this.#ocean(), this.#river(layout), this.wake.mesh)
@@ -91,6 +92,10 @@ export class Water {
     const read = (texture as any)(this.#shore, this.#maps.uv(kept)).level(0).rgb.toVar()
     const away = read.r.mul(read.r).mul(120).add((length as any)(xz.sub(kept)))
     return vec3(away, read.g, read.b)
+  }
+
+  #calm(xz: any, depth: any): any {
+    return smoothstep(0.4, 9, depth).mul(0.92).add(0.08).mul(smoothstep(this.lee.z, this.lee.w, length(xz.sub(this.lee.xy))))
   }
 
   #surf(xz: any, coast: any) {
@@ -237,8 +242,7 @@ export class Water {
       const half = maps.size / 2
       const kept = (clamp as any)(xz, -half + 1, half - 1)
       const depth = maps.heightAt(kept).negate().add(length(xz.sub(kept)).mul(0.3)).toVar()
-      const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08).mul(smoothstep(this.lee.z, this.lee.w, length(xz.sub(this.lee.xy))))
-      const waves = this.#waves(xz, reach, calm)
+      const waves = this.#waves(xz, reach, this.#calm(xz, depth))
       const surf = this.#surf(xz, coast).toVar()
       const rise = waves.push.y.add(surf.x.mul(SURF_RISE)).add(this.#swash(xz, coast)).toVar()
       lift.assign(rise)
@@ -252,7 +256,7 @@ export class Water {
       const half = maps.size / 2
       const kept = (clamp as any)(xz, -half + 1, half - 1)
       const depth = lift.sub(maps.heightAt(kept)).add(length(xz.sub(kept)).mul(0.3)).toVar()
-      const calm = smoothstep(0.4, 9, depth).mul(0.92).add(0.08).mul(smoothstep(this.lee.z, this.lee.w, length(xz.sub(this.lee.xy)))).toVar()
+      const calm = this.#calm(xz, depth).toVar()
       const waves = this.#waves(xz, foot, calm)
       const surf = this.#surf(xz, coast).toVar()
       const near = 1.4

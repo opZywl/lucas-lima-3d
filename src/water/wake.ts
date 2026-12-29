@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, clamp, exp, float, max, mix, positionLocal, positionWorld, sin, smoothstep, varyingProperty, vec3, vec4 } from 'three/tsl'
-import { shared, uTime } from '../core/uniforms'
+import { shared, uTime } from '../core/uniforms.ts'
 import type { CarState, Ground } from '../types'
 
 const ROWS = 84
@@ -116,7 +116,7 @@ export class Wake {
       const power = Math.min(1, Math.max(0, (speed - 1.2) / 6))
       const gap = this.#count ? Math.hypot(x - rows[0], z - rows[1]) : Infinity
       if (gap > 12 || time - rows[3] > 0.6) this.#cut(x, z, level, time)
-      else if (this.#since > EVERY && gap > 0.1) {
+      else if (this.#since > EVERY && (this.#count < 2 || Math.hypot(x - rows[FLOATS], z - rows[FLOATS + 1]) > 0.1)) {
         this.#since = 0
         this.#push()
       }
