@@ -48,6 +48,7 @@ import { Pace } from './pace'
 import { Regions } from './regions'
 import { arrival } from './travel/arrivals'
 import { chartOf, stopsOf } from './travel/chart'
+import { Gaze } from './travel/gaze'
 import { Souls } from './travel/souls'
 import { Trunks } from './trunks'
 
@@ -127,6 +128,7 @@ export class World {
   sea: Promise<void> = Promise.resolve()
   #trunks: Trunks | null = null
   #portfolio: Portfolio
+  #gaze = new Gaze(this)
   #busy = false
   #staged = false
   #first: BiomeId = 'lucas'
@@ -396,7 +398,7 @@ export class World {
     void ui.chart?.pictures.load('top')
     if (hurry) await this.#trail(this.#following())
     this.#full = true
-    this.parts.push(new Souls(this))
+    this.parts.push(new Souls(this), this.#gaze)
     this.sea = this.#voyage()
     void this.sea.then(() => this.happenings?.ahead())
   }
@@ -530,6 +532,7 @@ export class World {
     opening.settle()
     engine.climate.settle(spot.x, spot.z)
     rig.snap(engine.ctx.car)
+    this.#gaze.turn(arrival(to))
     engine.blind = false
     await new Promise((done) => setTimeout(done, 160))
     workDuring('driving')
