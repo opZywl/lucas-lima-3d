@@ -84,6 +84,7 @@ export class Progress {
     ctx.events.on('jump', ({ meters }) => this.#driving.leapt(meters))
     ctx.events.on('horn', () => this.#company.honk(ctx.car.position.x, ctx.car.position.z))
     ui.achievements.onParty = () => (this.#parties = Math.min(3, this.#parties + 1))
+    ctx.events.on('hush', ({ seconds }) => (this.#wait = Math.max(this.#wait, seconds)))
     places.onFound = (place, found) => {
       const total = places.list.length
       ctx.events.emit('place', { id: place.id, found, total })

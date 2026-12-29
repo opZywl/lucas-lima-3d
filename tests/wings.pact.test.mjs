@@ -96,13 +96,13 @@ const attack = ({ place = [-185, -556, -5.2, 3], radius = 9, mast = 13, sinks = 
       found.done = true
       return
     }
-    look(breu.folding || folded)
-    if (folded && !breu.folding) {
+    look(breu.bolting || folded)
+    if (folded && !breu.bolting) {
       found.folds++
       const gap = Math.hypot(breu.x - target.x, breu.z - target.z)
       if (gap < target.radius + 1 && breu.y < 9) found.inside++
     }
-    folded = breu.folding
+    folded = breu.bolting
     if (breu.about) found.closest = Math.min(found.closest, Math.hypot(breu.x - car.position.x, breu.y - car.position.y, breu.z - car.position.z))
     each?.(found, t)
   })
@@ -161,8 +161,8 @@ test('a net that catches him bursts in a shower of sparks', () => {
     const { breu } = all
     if (t > 0.5 && !caught && breu.act === 'away') ['escort', 'skim', 'pass'].some((name) => breu.perform(name))
     if (breu.act === 'away') return
-    look(breu.folding || folded || breu.act === 'snared')
-    folded = breu.folding
+    look(breu.bolting || folded || breu.act === 'snared')
+    folded = breu.bolting
     if (!caught && breu.free && breu.y < 14) {
       caught = t
       breu.netted(3)

@@ -47,7 +47,7 @@ export function* raid(me: Self, target: Quarry): Script {
   me.enter('raid')
   let turn = me.dice(0, TAU)
   seat(target, 0, 0, 0, 1, at)
-  yield* me.fold(at[0] + ox + Math.cos(turn) * 22, high, at[2] + oz + Math.sin(turn) * 22, -turn + Math.PI, { standing: 0, speed: 10 })
+  yield* me.arrive(at[0] + ox + Math.cos(turn) * 22, high, at[2] + oz + Math.sin(turn) * 22, -turn + Math.PI, { standing: 0, speed: 10 })
   const way = me.random() < 0.5 ? 1 : -1
   yield* hold(me, 2.1, () => {
     turn += way * me.dt * 0.72
@@ -96,7 +96,7 @@ export function* raid(me: Self, target: Quarry): Script {
     const up = big ? (stern ? 10 : 7.5) : 6.5
     if (!choose(target.radius + (big ? 14 : 13), up, stern ? 0.7 : -0.5)) break
     seat(target, across, up, along, 1, at)
-    yield* me.fold(at[0], at[1], at[2], Math.atan2(at[0] - target.x - target.vx, at[2] - target.z - target.vz), {
+    yield* me.arrive(at[0], at[1], at[2], Math.atan2(at[0] - target.x - target.vx, at[2] - target.z - target.vz), {
       standing: 0,
       ride: () => {
         spot[0] += target.vx * me.dt
@@ -214,7 +214,7 @@ function* crow(me: Self, target: Quarry): Script {
     was[1] = target.y
     was[2] = target.z
   }
-  yield* me.fold(at[0], at[1], at[2], target.yaw, { floor: deck, ride })
+  yield* me.arrive(at[0], at[1], at[2], target.yaw, { floor: deck, ride })
   body.spring(5)
   me.sound('thump', 0.7, 0.7, 34)
   me.sound('roar', 1, 1, 90)

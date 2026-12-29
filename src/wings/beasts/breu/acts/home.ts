@@ -96,13 +96,13 @@ export function* settle(me: Self): Script {
   if (low) {
     if (here && me.floor === me.bough) return true
     me.bed = low
-    yield* me.fold(low.x, low.y + LOW, low.z, low.yaw, { floor: me.bough })
+    yield* me.arrive(low.x, low.y + LOW, low.z, low.yaw, { floor: me.bough })
     me.enter('rest')
     return true
   }
   if (here && Math.hypot(me.spot[0] - throne.x, me.spot[2] - throne.z) < 3) return true
   me.sit()
-  yield* me.fold(throne.x, throne.y + LOW, throne.z, throne.yaw, { floor: me.blade })
+  yield* me.arrive(throne.x, throne.y + LOW, throne.z, throne.yaw, { floor: me.blade })
   me.sit()
   me.enter('rest')
   return true
@@ -197,7 +197,7 @@ function* rounds(me: Self): Script {
   turn = low ? place() - way * 0.7 : bearing(me) + way * 1.05
   const wide = low ? clamp(me.court - 34, RING, 140) : RING
   high = low ? 15 : 50
-  yield* me.fold(HEART.x + Math.cos(turn) * wide, high, HEART.z + Math.sin(turn) * wide, Math.atan2(Math.sin(turn) * way, -Math.cos(turn) * way), { standing: 0, speed: pace })
+  yield* me.arrive(HEART.x + Math.cos(turn) * wide, high, HEART.z + Math.sin(turn) * wide, Math.atan2(Math.sin(turn) * way, -Math.cos(turn) * way), { standing: 0, speed: pace })
   yield* hold(me, long * 0.4, () => {
     turn += ((way * pace) / wide) * me.dt
     high += clamp((low ? 9.5 : 54) - high, -6 * me.dt, 6 * me.dt)
@@ -229,7 +229,6 @@ function* nap(me: Self): Script {
       me.sound('snore', 0.8, me.dice(0.94, 1.04), 46)
       const { nose } = me
       for (let i = 0; i < 3; i++) volt.spark(nose[0], nose[1] + 0.3, nose[2], me.dice(-0.7, 0.7), me.dice(1.6, 2.8), me.dice(-0.7, 0.7), 0.13, 1.1, -0.4)
-      volt.glint(nose[0], nose[1] + 0.6, nose[2], 0.35)
     }
     stirred = t > 3 && (me.horn > 0.9 || (me.gap < (low ? 40 : 128) && t > 6) || me.flinched)
     return stirred
@@ -356,7 +355,7 @@ function* banter(me: Self): Script {
   if (Math.hypot(car.position.x - x, car.position.z - z) < 15) return false
   me.enter('banter')
   const face = Math.atan2(x - HEAD[0], z - HEAD[2])
-  yield* me.fold(x, 13, z, face, { standing: 0, speed: 0 })
+  yield* me.arrive(x, 13, z, face, { standing: 0, speed: 0 })
   let back = 0
   const poise = (t: number) => {
     body.flyer.trusted = true
@@ -450,7 +449,7 @@ function* tag(me: Self): Script {
   if (near) {
     play(-1.1, a)
     play(-1, b)
-    yield* me.fold(a[0], a[1], a[2], Math.atan2(a[0] - b[0], a[2] - b[2]), { standing: 0, speed: Math.max(12, me.pace) })
+    yield* me.arrive(a[0], a[1], a[2], Math.atan2(a[0] - b[0], a[2] - b[2]), { standing: 0, speed: Math.max(12, me.pace) })
   } else yield* outward(me, 46)
   const from = bearing(me)
   const ring = (t: number, out: number[]) => {
@@ -598,7 +597,7 @@ function* greet(me: Self): Script {
   greeted.set(me, me.age)
   me.enter('greet')
   const start = 8
-  yield* me.fold(at[0], start, at[2], away(), { standing: 0, speed: Math.max(7, me.pace) })
+  yield* me.arrive(at[0], start, at[2], away(), { standing: 0, speed: Math.max(7, me.pace) })
   me.sound('call', 1, 1.12, 44)
   me.tell('greet')
   let lost = 0
@@ -651,7 +650,7 @@ function* greet(me: Self): Script {
   let came = yield* hold(me, 55, guide)
   for (let i = 0; i < 4 && through; i++) {
     through = false
-    yield* me.fold(at[0], 7.5, at[2], away(), { standing: 0, speed: Math.max(6, me.pace) })
+    yield* me.arrive(at[0], 7.5, at[2], away(), { standing: 0, speed: Math.max(6, me.pace) })
     high = 7.5
     came = yield* hold(me, 40, guide)
   }
@@ -664,7 +663,7 @@ function* greet(me: Self): Script {
       Object.assign(wish, { power: 1, flare: 0.7, stars: 1.2, bow: Math.sin(k * Math.PI), grin: 1, pupil: 1, perk: 1, lids: k > 0.45 && k < 0.62 ? 1 : 0 })
       me.watch(6)
     })
-    volt.drops(hx, 9, hz, 12, 4, 0.4)
+    volt.shower(hx, 9, hz, 16, 9, 0.16)
     me.sound('call', 0.95, 1.3, 40)
     me.tell('welcome')
   }
@@ -677,7 +676,7 @@ function* hall(me: Self): Script {
   const { flyer, wish } = body
   if (!indoors(me)) return false
   me.enter('hall')
-  yield* me.fold(HEART.x, 43, HEART.z, me.dice(0, TAU), { standing: 0, speed: 6, climb: -2 })
+  yield* me.arrive(HEART.x, 43, HEART.z, me.dice(0, TAU), { standing: 0, speed: 6, climb: -2 })
   me.sound('call', 0.9, 1.05, 30)
   const way = me.random() < 0.5 ? 1 : -1
   let turn = Math.atan2(me.spot[2] - HEART.z, me.spot[0] - HEART.x)
@@ -729,7 +728,7 @@ function* bathe(me: Self): Script {
   }
   let turn = own - way * (62 / r)
   let high = 13
-  yield* me.fold(HEART.x + Math.cos(turn) * r, high, HEART.z + Math.sin(turn) * r, Math.atan2(Math.sin(turn) * way, -Math.cos(turn) * way), { standing: 0, speed: 18, climb: -1 })
+  yield* me.arrive(HEART.x + Math.cos(turn) * r, high, HEART.z + Math.sin(turn) * r, Math.atan2(Math.sin(turn) * way, -Math.cos(turn) * way), { standing: 0, speed: 18, climb: -1 })
   high = me.spot[1]
   const inner = () => {
     const room = me.court - 17

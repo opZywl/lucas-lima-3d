@@ -182,7 +182,7 @@ export function* burrow(me: Self): Script {
   const high = spot.y + HIGH
   if (!me.sightly(x, high, z)) return false
   me.enter('burrow')
-  yield* me.fold(x, high, z, yaw, { standing: 0, speed: Math.max(4, pace), floor: (px, pz) => me.earth(px, pz) })
+  yield* me.arrive(x, high, z, yaw, { standing: 0, speed: Math.max(4, pace), floor: (px, pz) => me.earth(px, pz) })
   me.floor = me.earth
   const { spot: at } = flyer
   Object.assign(line, { vx: car.velocity.x, vz: car.velocity.z, lat: start })
@@ -351,7 +351,7 @@ export function* burrow(me: Self): Script {
   })
   flyer.trusted = false
   me.roll()
-  volt.drops(at[0], at[1], at[2], 8, 4)
+  volt.shower(at[0], at[1], at[2], 14, 9, 0.15)
   me.tell('snow')
   yield* me.away()
   return true

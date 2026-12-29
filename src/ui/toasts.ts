@@ -63,6 +63,7 @@ export class Toasts {
   #queue: Entry[] = []
   #shown: Shown[] = []
   #timer: ReturnType<typeof setInterval> | undefined
+  #quiet = 0
 
   constructor(locale: Locale, reduced: () => boolean) {
     this.#locale = locale
@@ -89,15 +90,19 @@ export class Toasts {
     this.#next()
   }
 
+  hush(seconds: number) {
+    this.#quiet = performance.now() + seconds * 1000
+  }
+
   #next() {
-    if (this.#shown.length >= VISIBLE) return
-    const entry = this.#queue.shift()
-    if (!entry) return
+    if (this.#shown.length >= VISIBLE || !this.#queue.length) return
+    this.#timer ??= setInterval(() => this.#tick(), 100)
+    if (performance.now() < this.#quiet) return
+    const entry = this.#queue.shift()!
     const node = this.#draw(entry)
     this.#shown.push({ entry, node, left: this.#stay(entry), held: false })
     this.element.append(node)
     this.#enter(node, entry)
-    this.#timer ??= setInterval(() => this.#tick(), 100)
     this.#next()
   }
 
@@ -111,6 +116,7 @@ export class Toasts {
       item.left -= 100
       if (item.left <= 0) void this.#leave(item)
     }
+    this.#next()
   }
 
   #draw(entry: Entry) {

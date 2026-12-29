@@ -22,7 +22,7 @@ export async function openWorld({ tier = 'high', ground } = {}) {
   studio.camera.fov = 51
   studio.camera.updateProjectionMatrix()
   const sounds = []
-  const mist = Object.fromEntries(['puff', 'drop', 'ring', 'crown', 'burst', 'spark', 'dust', 'ash'].map((name) => [name, () => {}]))
+  const mist = Object.fromEntries(['puff', 'drop', 'ring', 'crown', 'burst', 'spark', 'dust', 'ash', 'soot'].map((name) => [name, () => {}]))
   const field = await Field.open(assets, island)
   const realm = new Realm(studio.ctx, studio.stage, mist, field, layout.roads)
   const natal = JSON.parse(readFileSync(new URL('../public/assets/biomes/natal.json', import.meta.url)))

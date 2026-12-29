@@ -180,7 +180,7 @@ export function* roof(me: Self): Script {
   const sx = x + Math.sin(yaw) * 0.5
   const sz = z + Math.cos(yaw) * 0.5
   me.enter('roof')
-  yield* me.fold(sx, me.eaves(sx, sz) + LOW + 0.2, sz, yaw, { floor: me.eaves })
+  yield* me.arrive(sx, me.eaves(sx, sz) + LOW + 0.2, sz, yaw, { floor: me.eaves })
   let lean = me.random() < 0.5 ? 0.42 : -0.42
   let looked = 0
   let chirped = 0.5

@@ -66,8 +66,8 @@ test('a boat before the crown sees him low over the water, not above its picture
     for (const from of [0.4, 0.5, 0.56, 0.62, 0.68, 0.74]) {
       let seen = 0
       let high = 0
-      const watch = (_, { act, body, folding, flyer }) => {
-        if (act !== name || folding || body.standing > 0.2) return
+      const watch = (_, { act, body, bolting, flyer }) => {
+        if (act !== name || bolting || body.standing > 0.2) return
         const { position } = studio.camera
         const [x, y, z] = flyer.spot
         const far = Math.hypot(x - position.x, z - position.z)
@@ -84,7 +84,7 @@ test('a boat before the crown sees him low over the water, not above its picture
   }
   const heights = []
   const breu = new Breu(realm)
-  play(breu, 'home:banter', 'chegada', { from: 0.7, seconds: 30, watch: (_, one) => one.act === 'banter' && !one.folding && one.body.standing < 0.2 && one.clock < 8 && heights.push(one.flyer.spot[1]) })
+  play(breu, 'home:banter', 'chegada', { from: 0.7, seconds: 30, watch: (_, one) => one.act === 'banter' && !one.bolting && one.body.standing < 0.2 && one.clock < 8 && heights.push(one.flyer.spot[1]) })
   breu.dispose()
   assert.ok(heights.length > 200 && Math.max(...heights) < 17 && Math.min(...heights) > 9, `banter between ${Math.min(...heights).toFixed(0)} and ${Math.max(...heights).toFixed(0)} m`)
   realm.joined.sanctuary = undefined
@@ -98,8 +98,8 @@ test('under the snow he swims beside the road, and only his head looks out', () 
     let deepest = 0
     let near = 1e9
     let onRoad = 0
-    const watch = (_, { act, body, folding, flyer }) => {
-      if (act !== 'burrow' || folding || body.standing < 0.9) return
+    const watch = (_, { act, body, bolting, flyer }) => {
+      if (act !== 'burrow' || bolting || body.standing < 0.9) return
       const [x, y, z] = flyer.spot
       const deep = field.floor(x, z) + 0.84 - y
       deepest = Math.max(deepest, deep)
@@ -124,13 +124,13 @@ test('under the snow he swims beside the road, and only his head looks out', () 
   assert.ok(looks.reduce((sum, one) => sum + one, 0) / looks.length > 1.2, `looks out for ${looks.map((one) => one.toFixed(1)).join()} s`)
 })
 
-test('whoever drives straight at him finds only stars', () => {
+test('whoever drives straight at him finds only soot', () => {
   let met = 0
   for (const name of ['sit', 'wait', 'stroll', 'sulk', 'sun']) for (const track of ROADS) for (const from of SPOTS) {
     const breu = new Breu(realm)
     let near = 1e9
     const chase = (_, own) => {
-      if (!own.about || own.folding || own.body.standing < 0.5) return
+      if (!own.about || own.bolting || own.body.standing < 0.5) return
       const dx = own.x - car.position.x
       const dz = own.z - car.position.z
       const far = Math.hypot(dx, dz) || 1
@@ -150,7 +150,7 @@ test('whoever drives straight at him finds only stars', () => {
   assert.ok(met > 8, `only ${met} tries`)
 })
 
-test('he folds into a star and opens again, and nobody can catch him meanwhile', () => {
+test('he goes with one bolt and comes with the next, and nobody can catch him meanwhile', () => {
   let folds = 0
   let steps = 0
   let old = null
@@ -158,12 +158,12 @@ test('he folds into a star and opens again, and nobody can catch him meanwhile',
   let since = 0
   const watch = (_, own) => {
     const { spot } = own.flyer
-    if (own.folding) {
+    if (own.bolting) {
       since += DT
-      assert.equal(own.free, false, 'caught while folding')
-      if (old && since > DT * 1.5) {
+      assert.equal(own.free, false, 'caught while bolting')
+      if (old) {
         const pace = Math.hypot(spot[0] - old[0], spot[1] - old[1], spot[2] - old[2]) / DT
-        assert.ok(pace < 900, `the star jumped at ${pace.toFixed(0)} m/s`)
+        assert.ok(pace < 90 || own.body.fade >= 1, `he slid at ${pace.toFixed(0)} m/s while he could be seen`)
         steps++
       }
     } else {
@@ -181,8 +181,8 @@ test('he folds into a star and opens again, and nobody can catch him meanwhile',
     play(breu, 'roof', track, { from, watch })
     breu.dispose()
   }
-  assert.ok(folds >= 1 && steps > 20, `${folds} folds, ${steps} steps`)
-  assert.ok(longest > 0.5 && longest < 1.5, `a fold took ${longest.toFixed(2)} s`)
+  assert.ok(folds >= 1 && steps > 20, `${folds} bolts, ${steps} steps`)
+  assert.ok(longest > 0.5 && longest < 1.5, `a bolt took ${longest.toFixed(2)} s`)
 })
 
 test('a honk is answered, once he has turned his head', () => {
@@ -194,7 +194,7 @@ test('a honk is answered, once he has turned his head', () => {
     const breu = new Breu(realm)
     let honked = false
     const stats = play(breu, 'sit', track, { from, still: true, seconds: 12, watch: (_, own) => {
-      if (honked || own.folding || own.clock < 2) return
+      if (honked || own.bolting || own.clock < 2) return
       honked = true
       events.emit('horn', { position: car.position })
     } })

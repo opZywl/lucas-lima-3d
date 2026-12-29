@@ -8,9 +8,10 @@ export const STEP = 1 / 12
 
 const BOLTS = 7
 const RINGS = 4
-const SPARKS = 72
-const FALLING = 22
+const SPARKS = 84
 const FAR = 0.0085
+const SKY = 78
+const SLANT = 0.13
 
 interface Bolt {
   live: boolean
@@ -21,6 +22,7 @@ interface Bolt {
   wide: number
   forks: number
   heat: number
+  taper: number
   from: Anchor
   to: Anchor
   land: (() => void) | null
@@ -50,7 +52,6 @@ interface Spark {
   vy: number
   vz: number
   fall: number
-  tone: number
 }
 
 const none: Anchor = (out) => out.fill(0)
@@ -60,21 +61,22 @@ const roll = (seed: number, i: number) => {
 }
 const a = [0, 0, 0]
 const b = [0, 0, 0]
+const copy = (out: number[] | Float32Array, from: readonly number[]) => {
+  for (let i = 0; i < 3; i++) out[i] = from[i]
+}
 
 export class Volt {
   readonly strokes: Strokes
   readonly eye = { x: 0, y: 0, z: 0 }
   calm = false
   time = 0
-  #bolts: Bolt[] = Array.from({ length: BOLTS }, () => ({ live: false, wait: 0, age: 0, life: 0.3, seed: 0, wide: 0.4, forks: 4, heat: 1, from: none, to: none, land: null }))
+  #bolts: Bolt[] = Array.from({ length: BOLTS }, () => ({ live: false, wait: 0, age: 0, life: 0.3, seed: 0, wide: 0.4, forks: 4, heat: 1, taper: 0.42, from: none, to: none, land: null }))
   #rings: Ring[] = Array.from({ length: RINGS }, () => ({ live: false, age: 0, life: 1, reach: 8, x: 0, y: 0, z: 0, seed: 0, many: 12 }))
-  #sparks: Spark[] = Array.from({ length: SPARKS + FALLING }, () => ({ live: false, age: 0, life: 1, size: 0.1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fall: 0, tone: 0 }))
+  #sparks: Spark[] = Array.from({ length: SPARKS }, () => ({ live: false, age: 0, life: 1, size: 0.1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fall: 0 }))
   #next = 0
-  #drop = SPARKS
   #seed = 1
   #busy = 0
-  #comet = { live: false, age: 0, life: 0.5, high: 6, from: [0, 0, 0], to: [0, 0, 0] }
-  #glint = { left: 0, x: 0, y: 0, z: 0, size: 1 }
+  #omen = { left: 0, x: 0, y: 0, z: 0, size: 1, k: 0 }
 
   constructor(room = 760) {
     this.strokes = new Strokes(room)
@@ -88,11 +90,29 @@ export class Volt {
     return Math.floor(this.time / (this.calm ? 0.25 : STEP))
   }
 
-  bolt(from: Anchor, to: Anchor, { wide = 0.42, life = 0.32, forks = 4, wait = 0, heat = 1, land = null as (() => void) | null } = {}) {
+  bolt(from: Anchor, to: Anchor, { wide = 0.42, life = 0.32, forks = 4, wait = 0, heat = 1, taper = 0.42, land = null as (() => void) | null } = {}) {
     const bolt = this.#bolts.find(({ live }) => !live) ?? this.#bolts[0]
-    Object.assign(bolt, { live: true, wait, age: 0, life, seed: (this.#seed += 7.31), wide, forks: this.calm ? Math.min(2, forks) : forks, heat, from, to, land })
+    Object.assign(bolt, { live: true, wait, age: 0, life, seed: (this.#seed += 7.31), wide, forks: this.calm ? Math.min(2, forks) : forks, heat, taper, from, to, land })
     this.#busy = 1
     return bolt
+  }
+
+  strike(x: number, y: number, z: number, { wide = 0.85, life = 0.42, forks = 5, wait = 0, land = null as (() => void) | null } = {}) {
+    const turn = roll(this.#seed, 3) * TAU
+    const top = [x + Math.cos(turn) * SKY * SLANT, y + SKY, z + Math.sin(turn) * SKY * SLANT]
+    const foot = [x, y, z]
+    return this.bolt((out) => copy(out, top), (out) => copy(out, foot), { wide, life, forks, wait, taper: 0.8, land })
+  }
+
+  brew(x: number, y: number, z: number, size: number, k: number) {
+    const omen = this.#omen
+    omen.left = 0.05
+    omen.x = x
+    omen.y = y
+    omen.z = z
+    omen.size = size
+    omen.k = k
+    this.#busy = 1
   }
 
   ring(x: number, y: number, z: number, reach: number, life = 0.6, many = 13) {
@@ -101,10 +121,10 @@ export class Volt {
     this.#busy = 1
   }
 
-  spark(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, fall = 15, tone = 0) {
+  spark(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, fall = 15) {
     const spark = this.#sparks[this.#next]
     this.#next = (this.#next + 1) % SPARKS
-    Object.assign(spark, { live: true, age: 0, life, size, x, y, z, vx, vy, vz, fall, tone })
+    Object.assign(spark, { live: true, age: 0, life, size, x, y, z, vx, vy, vz, fall })
     this.#busy = 1
   }
 
@@ -119,47 +139,13 @@ export class Volt {
     }
   }
 
-  drops(x: number, y: number, z: number, count: number, spread: number, size = 0.3) {
-    const many = this.calm ? Math.ceil(count * 0.5) : count
-    const seed = (this.#seed += 2.17)
-    for (let i = 0; i < many; i++) {
-      const star = this.#sparks[this.#drop]
-      this.#drop = this.#drop + 1 < SPARKS + FALLING ? this.#drop + 1 : SPARKS
-      const turn = ((i + roll(seed, i)) / many) * TAU
-      const out = spread * (0.25 + 0.75 * roll(seed, i + 20))
-      Object.assign(star, { live: true, age: -roll(seed, i + 30) * 0.16, life: 0.75 + roll(seed, i + 50) * 0.7, size: size * (0.55 + roll(seed, i + 70) * 0.8), x: x + Math.cos(turn) * out * 0.5, y: y + (roll(seed, i + 90) - 0.4) * out, z: z + Math.sin(turn) * out * 0.5, vx: Math.cos(turn) * out * 0.8, vy: 0.6 + roll(seed, i + 110) * 1.6, vz: Math.sin(turn) * out * 0.8, fall: 4.2, tone: 1 })
-    }
-    this.#busy = 1
-  }
-
-  comet(from: readonly number[], to: readonly number[], high: number, life: number) {
-    const comet = this.#comet
-    for (let i = 0; i < 3; i++) {
-      comet.from[i] = from[i]
-      comet.to[i] = to[i]
-    }
-    Object.assign(comet, { live: true, age: 0, life, high })
-    this.#busy = 1
-  }
-
-  glint(x: number, y: number, z: number, size: number) {
-    Object.assign(this.#glint, { left: 0.3, x, y, z, size })
-    this.#busy = 1
-  }
-
   update(dt: number) {
     this.time += dt
     if (!this.#busy) return
     let busy = 0
-    const comet = this.#comet
-    if (comet.live) {
+    if (this.#omen.left > 0) {
       busy++
-      comet.age += dt
-      if (comet.age > comet.life + 0.16) comet.live = false
-    }
-    if (this.#glint.left > 0) {
-      busy++
-      this.#glint.left -= dt
+      this.#omen.left -= dt
     }
     for (const bolt of this.#bolts) {
       if (!bolt.live) continue
@@ -183,13 +169,12 @@ export class Volt {
       if (!one.live) continue
       busy++
       one.age += dt
-      if (one.age < 0) continue
       if (one.age > one.life) {
         one.live = false
         continue
       }
       one.vy -= one.fall * dt
-      const drag = 1 - dt * (one.tone ? 1.6 : 1.1)
+      const drag = 1 - dt * 1.1
       one.vx *= drag
       one.vz *= drag
       one.x += one.vx * dt
@@ -276,46 +261,35 @@ export class Volt {
     }
   }
 
-  #flight(k: number, out: number[]) {
-    const { from, to, high } = this.#comet
-    const t = ease(0, 1, k)
-    out[0] = lerp(from[0], to[0], t)
-    out[1] = lerp(from[1], to[1], t) + high * 4 * t * (1 - t)
-    out[2] = lerp(from[2], to[2], t)
-  }
-
-  #streak() {
-    const { strokes } = this
-    const { age, life } = this.#comet
-    const head = clamp(age / life, 0, 1)
-    const tail = clamp((age - 0.17) / life, 0, 1)
-    const many = 12
-    this.#flight(tail, a)
-    for (let i = 1; i <= many; i++) {
-      this.#flight(lerp(tail, head, i / many), b)
-      const wide = Math.max(0.2, this.fat(b[0], b[1], b[2]) * 0.55)
-      strokes.line(a[0], a[1], a[2], b[0], b[1], b[2], wide * ((i - 1) / many), wide * (i / many), 1, 0.6)
-      for (let k = 0; k < 3; k++) a[k] = b[k]
+  #brew() {
+    const { x, y, z, size, k } = this.#omen
+    const { beat } = this
+    const wide = Math.max(0.09, this.fat(x, y, z) * 0.45)
+    const many = this.calm ? 2 : 4
+    for (let i = 0; i < many; i++) {
+      const turn = roll(beat * 1.7, i) * TAU
+      const far = size * (0.35 + 0.65 * roll(beat * 2.3, i + 9)) * (0.4 + 0.6 * k)
+      this.jag(x, y + 0.1, z, x + Math.cos(turn) * far, y + 0.2 + roll(beat, i + 21) * 1.8 * k, z + Math.sin(turn) * far, beat * 3.1 + i * 13, wide, wide * 0.25, 0.24, 5)
     }
-    const size = Math.max(1.5, this.fat(a[0], a[1], a[2]) * 3.4) * (age > life ? 1 - (age - life) / 0.16 : Math.min(1, age * 12 + 0.4))
-    strokes.star(a[0], a[1], a[2], size, age * 2.2, 1.25)
+    if (this.calm || k < 0.3) return
+    const reach = SKY * SLANT
+    const turn = roll(beat * 0.9, 41) * TAU
+    this.jag(x + Math.cos(turn) * reach, y + SKY, z + Math.sin(turn) * reach, x, y, z, beat * 5.3, wide * 0.5, wide * 0.9, 0.05, 0, 0.9, 1, ease(0.3, 0.9, k), 0, 0.2)
   }
 
   draw() {
     if (!this.#busy) return
     const { strokes } = this
-    if (this.#comet.live) this.#streak()
-    const { left, x, y, z, size } = this.#glint
-    if (left > 0) strokes.star(x, y, z, Math.max(size, this.fat(x, y, z) * 3) * Math.min(1, left * 6) * (0.85 + 0.15 * Math.sin(this.time * 30)), this.time, 1.3)
+    if (this.#omen.left > 0) this.#brew()
     for (const bolt of this.#bolts) {
       if (!bolt.live || bolt.wait > 0) continue
       bolt.from(a)
       bolt.to(b)
-      const { age, life, wide, seed, heat, forks } = bolt
+      const { age, life, wide, seed, heat, forks, taper } = bolt
       const step = this.calm ? 0 : Math.floor(age / STEP + 0.4)
       const fading = ease(life * 0.62, life, age)
       const fat = Math.max(wide, this.fat((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) * Math.min(1.4, wide * 2.2)) * (1 - fading * 0.72) * (step & 1 ? 0.82 : 1)
-      this.jag(a[0], a[1], a[2], b[0], b[1], b[2], seed + step * 17.7, fat * 0.42, fat, 0.075, 0, heat, 0, clamp((age + 0.012) / LEAD, 0, 1), age < LEAD ? 0 : forks, fading * 0.55)
+      this.jag(a[0], a[1], a[2], b[0], b[1], b[2], seed + step * 17.7, fat * taper, fat, 0.075, 0, heat, 0, clamp((age + 0.012) / LEAD, 0, 1), age < LEAD ? 0 : forks, fading * 0.55)
     }
     for (const { live, age, life, reach, x, y, z, seed, many } of this.#rings) {
       if (!live) continue
@@ -332,14 +306,11 @@ export class Volt {
       }
     }
     for (const one of this.#sparks) {
-      if (!one.live || one.age < 0) continue
+      if (!one.live) continue
       const k = one.age / one.life
-      const size = Math.max(one.size, this.fat(one.x, one.y, one.z) * (one.tone ? 1.1 : 0.36)) * (1 - k * k)
-      if (one.tone) strokes.star(one.x, one.y, one.z, size * (0.72 + 0.28 * Math.sin(one.age * 19 + one.size * 90)), one.age * 1.4, 1)
-      else {
-        const trail = 0.05 * (1 - k * 0.5)
-        strokes.line(one.x, one.y, one.z, one.x - one.vx * trail, one.y - one.vy * trail, one.z - one.vz * trail, size, size * 0.2)
-      }
+      const size = Math.max(one.size, this.fat(one.x, one.y, one.z) * 0.36) * (1 - k * k)
+      const trail = 0.05 * (1 - k * 0.5)
+      strokes.line(one.x, one.y, one.z, one.x - one.vx * trail, one.y - one.vy * trail, one.z - one.vz * trail, size, size * 0.2)
     }
   }
 }

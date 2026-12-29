@@ -58,7 +58,7 @@ export function* hide(me: Self): Script {
     const last = shown === most - 1
     const pose = last ? 2 : shown % 2
     const lean = side
-    yield* me.fold(x, air ? y : y + 1.7, z, yaw, air ? { standing: 0 } : {})
+    yield* me.arrive(x, air ? y : y + 1.7, z, yaw, air ? { standing: 0 } : {})
     shown++
     me.guarded = !air
     me.sound(last ? 'call' : 'purr', 0.95, 1.05 + shown * 0.12, 34)

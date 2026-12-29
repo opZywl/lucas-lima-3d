@@ -119,7 +119,7 @@ const FOLDING = (dx, dz) => `
   return (function* () {
     for (let t = 0; t < 0.25; t += me.dt) { Object.assign(body.wish, { stand: 1, perk: 1, pupil: 1 }); me.watch(6); me.stand(); yield }
     const x = state.x + ${dx}, z = state.z + ${dz}
-    yield* me.fold(x, ground.height(x, z) + 1.7, z, 2.7)
+    yield* me.arrive(x, ground.height(x, z) + 1.7, z, 2.7)
     for (let t = 0; t < 1.2; t += me.dt) { Object.assign(body.wish, { stand: 1, sit: 1, perk: 1, pupil: 1, tilt: 0.4, grin: 0.8 }); me.watch(6); me.stand(); yield }
   })()`
 const CHARGE = (dx, dz) => `

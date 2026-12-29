@@ -18,6 +18,7 @@ const SHARE: Record<Tier, number> = { low: 0.4, medium: 0.7, high: 1, ultra: 1.2
 const FINE = 95
 const SPARKS = [tone('#ffd25a'), tone('#ff9a2e'), tone('#ff6a1f'), tone('#fff0b0')]
 const ASH = [tone('#4b3a6e'), tone('#3a3464'), tone('#6a4a78')]
+const SOOT = [tone('#1d1830'), tone('#2a2342'), tone('#3a3158')]
 const GLITTER = [tone('#d5cdf4'), tone('#a99cf0'), tone('#8fa0ff')]
 
 export class Spray implements Splash {
@@ -103,6 +104,18 @@ export class Spray implements Splash {
     shot.drag = 1.9
     shot.fall = -0.5
     shot.glow = hot ? 1.6 : 0
+    water.burst.puff(shot, this.time)
+  }
+
+  soot(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, wait = 0) {
+    const water = this.#water()
+    if (!water || !this.near(x, z, 260)) return
+    const shot = this.#aim(x, y, z, vx, vy, vz, SOOT, life, wait)
+    shot.from = size * 0.55
+    shot.to = size
+    shot.drag = 2.3
+    shot.fall = -0.9
+    shot.glow = 0
     water.burst.puff(shot, this.time)
   }
 

@@ -7,7 +7,7 @@ import type { Limber } from '../limber.ts'
 import type { Realm } from '../realm.ts'
 import { Snare } from '../snare.ts'
 import { BREU_BONES, BreuBody, LOW, TALL } from './body.ts'
-import { Volt, type Anchor } from './volt.ts'
+import { LEAD, Volt, type Anchor } from './volt.ts'
 import { Ward } from './ward.ts'
 
 export type Script = Generator<undefined, unknown, undefined>
@@ -24,8 +24,13 @@ export interface Roost extends Readonly<Place> {
   update?(): void
 }
 
-export const CLOSE = 0.36
-export const OPEN = 0.4
+const GATHER = 0.2
+const BURN = 0.1
+const OMEN = 0.34
+const SETTLE = 0.56
+const ALOFT = 0.3
+const SMOKE = 1.3
+export const ARRIVE = OMEN + LEAD + SETTLE
 export const COURT = 640
 const NEVER = -1e4
 const SOUND = 300
@@ -58,7 +63,8 @@ export class Self {
   gap = 1e9
   seen = 0
   met = false
-  folding = false
+  bolting = false
+  smoke = 0
   guarded = false
   trick = 0
   flinched = false
@@ -70,6 +76,7 @@ export class Self {
   ux = 0
   uz = -1
   pace = 0
+  steady = 0
   side = 1
   out = 0
   ledge = 0
@@ -88,6 +95,9 @@ export class Self {
   #snap = 0
   #looked = 0
   #open = true
+  #puffed = 0
+  #way = 0
+  #cheers: { at: number; x: number; z: number } | null = null
 
   constructor(realm: Realm) {
     this.realm = realm
@@ -175,7 +185,7 @@ export class Self {
 
   drop() {
     const { body } = this
-    this.guarded = this.folding = this.flinched = false
+    this.guarded = this.bolting = this.flinched = false
     this.hum = this.#spin = this.greeting = 0
     this.guest = null
     body.face.wink.fill(0)
@@ -196,8 +206,15 @@ export class Self {
     this.realm.sound(name, x, y, z, volume, rate, near)
   }
 
+  growl(volume = 1, rate = this.dice(0.9, 1.02), near = 34) {
+    this.sound('purr', volume, rate * 0.62, near)
+  }
+
   heading() {
     const { velocity, forward } = this.car
+    const way = Math.atan2(-forward.x, -forward.z)
+    this.steady = Math.abs(wrapAngle(way - this.#way)) < 0.3 * this.dt ? this.steady + this.dt : 0
+    this.#way = way
     this.pace = Math.hypot(velocity.x, velocity.z)
     const fx = this.pace > 3 ? velocity.x : forward.x
     const fz = this.pace > 3 ? velocity.z : forward.z
@@ -217,6 +234,53 @@ export class Self {
   watch(quick = 5, strong = 1, high = 0.8) {
     const { position } = this.car
     this.body.look(position.x, position.y + high, position.z, this.dt, quick, strong)
+  }
+
+  glare(quick = 6, strong = 1) {
+    const { position: eye } = this.realm.ctx.camera
+    const { position } = this.car
+    this.body.look(lerp(position.x, eye.x, 0.7), lerp(position.y + 1, eye.y, 0.7), lerp(position.z, eye.z, 0.7), this.dt, quick, strong)
+  }
+
+  backlight(power: number) {
+    const { spot } = this
+    const { position: eye } = this.realm.ctx.camera
+    const dx = spot[0] - eye.x
+    const dz = spot[2] - eye.z
+    const far = Math.hypot(dx, dz) || 1
+    this.flash(spot[0] + (dx / far) * 3.4, spot[1] + 4.6, spot[2] + (dz / far) * 3.4, power)
+  }
+
+  hush(seconds: number) {
+    this.realm.ctx.events.emit('hush', { seconds })
+  }
+
+  cheer(x: number, z: number, wait = 0) {
+    this.#cheers = { at: this.age + wait, x, z }
+  }
+
+  crowded(x: number, z: number, room: number) {
+    const people = (this.realm.joined as any)?.people
+    const bodies = people?.bodies?.() as readonly { x: number; y: number; z: number }[] | undefined
+    if (!bodies) return false
+    for (const one of bodies) if (Math.abs(one.x - x) < room && Math.abs(one.z - z) < room && Math.hypot(one.x - x, one.z - z) < room) return true
+    return false
+  }
+
+  #folk(ex: number, ez: number, x: number, z: number) {
+    const bodies = (this.realm.joined as any)?.people?.bodies?.() as readonly { x: number; y: number; z: number }[] | undefined
+    if (!bodies) return 0
+    const dx = x - ex
+    const dz = z - ez
+    const far = Math.hypot(dx, dz) || 1
+    let many = 0
+    for (const one of bodies) {
+      const along = ((one.x - ex) * dx + (one.z - ez) * dz) / far
+      if (along < 5 || along > far - 1) continue
+      const off = Math.abs((one.x - ex) * dz - (one.z - ez) * dx) / far
+      if (off < 0.4 + (2.6 * along) / far) many += along / far
+    }
+    return many
   }
 
   turn(yaw: number, rate = 1.8) {
@@ -286,123 +350,141 @@ export class Self {
     return y
   }
 
-  *fold(x: number, y: number, z: number, yaw: number, { standing = 1 as 0 | 1, speed = 0, climb = 0, floor = this.earth as Floor, pause = 0, quiet = false, ride = null as (() => void) | null } = {}): Script {
-    const { body, volt, realm } = this
+  *arrive(x: number, y: number, z: number, yaw: number, { standing = 1 as 0 | 1, speed = 0, climb = 0, floor = this.earth as Floor, quiet = false, ride = null as (() => void) | null } = {}): Script {
+    const { body, volt } = this
     const { flyer, wish } = body
-    const { spot } = flyer
-    const fresh = body.fade >= 1 || spot[1] < NEVER + 1
+    const { spot, velocity } = flyer
     if (!standing && floor === this.earth) y = this.#aloft(x, y, z, -Math.sin(yaw) * speed, -Math.cos(yaw) * speed)
-    const way = this.random() < 0.5 ? -1 : 1
-    this.folding = true
-    if (fresh) {
-      const turn = Math.atan2(HEART.x - x, HEART.z - z) + this.dice(-0.7, 0.7)
-      const far = this.dice(120, 170)
-      a[0] = x + Math.sin(turn) * far
-      a[1] = y + this.dice(46, 74)
-      a[2] = z + Math.cos(turn) * far
-    } else {
-      this.sound('fold', 0.9, this.dice(0.94, 1.06), 34)
-      const still = body.standing > 0.5
-      const [vx, vy, vz] = flyer.velocity
-      for (let t = 0; t < CLOSE; t += this.dt) {
-        const k = t / CLOSE
-        body.fade = k
-        body.twirl = way * ease(0, 1, k) * k * 4.4
-        Object.assign(wish, { stand: still ? 1 : 0, wrap: 1, night: 1, crouch: still ? 0.9 : 0.2, lids: k > 0.35 ? 1 : 0, perk: -0.6, tuck: 1, lie: 0, sit: 0 })
-        const slow = 1 - k
-        if (still) this.stand()
-        else {
-          spot[0] += vx * slow * this.dt
-          spot[1] += (vy * slow + 2) * this.dt
-          spot[2] += vz * slow * this.dt
-        }
-        yield
-      }
-      for (let i = 0; i < 3; i++) a[i] = spot[i] + (i === 1 ? 0.4 : 0)
-      if (!quiet) volt.drops(a[0], a[1], a[2], 7, 2.6)
-    }
+    if (body.fade < 1 && spot[1] > NEVER + 1) yield* this.#go()
+    this.bolting = true
     body.fade = 1
-    body.twirl = 0
-    const from = [...a]
-    const far = Math.hypot(x - from[0], y - from[1], z - from[2])
-    const time = clamp(far / 260, 0.16, 0.5)
-    const high = Math.min(26, far * 0.16) + 2
-    volt.comet(from, [x, y + 0.4, z], high, time + 0.12)
-    for (let t = 0; t < time; t += this.dt) {
-      const k = ease(0, 1, t / time)
-      spot[0] = lerp(from[0], x, k)
-      spot[1] = lerp(from[1], y, k) + high * 4 * k * (1 - k)
-      spot[2] = lerp(from[2], z, k)
-      yield
-    }
     this.floor = floor
     this.begin(x, y, z, yaw, standing, speed, climb)
-    for (let t = 0; t < pause; t += this.dt) {
-      volt.glint(x, y + 0.4, z, 0.9)
-      yield
-    }
-    body.set('wrap', 1)
-    body.set('night', 1)
-    this.sound('unfold', 0.95, this.dice(0.94, 1.06), 38)
-    if (!quiet) volt.drops(x, y + 0.5, z, realm.calm ? 5 : 11, 3.8, 0.34)
-    if (realm.field.floor(x, z) < 0.05 && y < 6) for (let i = 0; i < 2; i++) realm.mist.ring(x, 0, z, 0.8, 5 + i * 2.4, 1.2, i * 0.12)
-    for (let t = 0; t < OPEN; t += this.dt) {
-      const k = Math.min(1, t / OPEN)
-      body.fade = 1 - k
-      body.twirl = -way * (1 - ease(0, 1, k)) * 2.6
-      Object.assign(wish, { stand: standing, wrap: k < 0.45 ? 1 : 0, night: k < 0.6 ? 1 : 0, spread: standing && k > 0.4 ? 1 : 0, flare: standing ? 0 : k > 0.4 ? 0.6 : 0, power: standing ? 0 : 0.6, crouch: 0.8 - k, perk: 0.8, pupil: 1, stars: 1 })
-      if (standing) this.stand()
-      else {
-        spot[0] += flyer.velocity[0] * this.dt
-        spot[1] += flyer.velocity[1] * this.dt
-        spot[2] += flyer.velocity[2] * this.dt
+    const foot = () => (standing ? floor(spot[0], spot[2]) : spot[1])
+    if (!quiet) {
+      this.sound('spark', 0.55, 0.62, 40)
+      for (let t = 0; t < OMEN; t += this.dt) {
+        ride?.()
+        volt.brew(spot[0], foot(), spot[2], standing ? 3.2 : 2.4, t / OMEN)
+        yield
       }
+      volt.strike(spot[0], foot(), spot[2])
+      for (let t = 0; t < LEAD; t += this.dt) {
+        ride?.()
+        yield
+      }
+    }
+    body.fade = 0
+    this.#strikePose(standing)
+    if (!quiet) this.#land(spot[0], foot(), spot[2], standing, floor === this.earth)
+    for (let t = 0; t < (standing ? SETTLE : ALOFT); t += this.dt) {
+      Object.assign(wish, standing ? CROUCHED : DARTED, { night: t < BURN && !quiet ? 1 : 0 })
+      if (standing) this.stand()
+      else for (let i = 0; i < 3; i++) spot[i] += velocity[i] * this.dt
       ride?.()
       this.watch(8)
       yield
     }
-    body.fade = body.twirl = 0
-    this.folding = false
+    this.bolting = false
     if (!standing) flyer.release()
-    this.tell('fold')
     return true
   }
 
-  *vanish(): Script {
+  #strikePose(standing: 0 | 1) {
+    const { body } = this
+    for (const [name, value] of Object.entries(standing ? CROUCHED : DARTED)) if (name in body.wish && name !== 'stand') body.set(name as never, value)
+    body.set('night', 1)
+    if (standing) body.plant(this.floor)
+  }
+
+  #land(x: number, y: number, z: number, standing: 0 | 1, earthly: boolean) {
+    const { realm, volt } = this
+    const { mist, calm, joined } = realm
+    const wet = y < 0.05
+    this.smoke = SMOKE
+    this.sound('unfold', 1, this.dice(0.95, 1.04), 70, x, y + 2, z)
+    this.#rumble(0.6, x, y, z)
+    this.flash(x, y + 2.4, z, 1)
+    volt.shower(x, y + 0.4, z, standing ? 24 : 15, standing ? 13 : 9, 0.16, standing ? 0.95 : 0.4)
+    this.soot(x, y + (standing ? 1 : 0), z, standing ? 11 : 7, standing ? 6.5 : 3.6)
+    if (!standing) return
+    volt.ring(x, y + 0.15, z, 8, 0.45, 12)
+    if (wet) {
+      mist.crown(x, 0, z, 1.6, 4, 0.9)
+      for (let i = 0; i < 2; i++) mist.ring(x, 0, z, 0.8, 6 + i * 3, 1.3, i * 0.12)
+      this.sound('splash', 0.8, 0.7, 40, x, y, z)
+      return
+    }
+    this.sound('thump', 1, 0.5, 46, x, y, z)
+    if (earthly) {
+      const show = (joined as any)?.blast?.show
+      show?.scorch(x, y, z, 3.1, 16)
+      show?.ring(x, y, z, 8.5, 0.5, BLUE)
+      joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, 4.6, 3.6)
+      ;(joined as any)?.people?.mind?.news?.boom({ x, z }, 1.7)
+    }
+    const { position } = this.car
+    const near = Math.hypot(position.x - x, position.y - y, position.z - z)
+    if (near < 26 && !calm) joined?.rig.kick(0.42 * (1 - near / 26))
+  }
+
+  soot(x: number, y: number, z: number, count: number, pace: number) {
+    const { mist, calm } = this.realm
+    const many = calm ? Math.ceil(count / 2) : count
+    for (let i = 0; i < many; i++) {
+      const turn = ((i + this.random() * 0.7) / many) * TAU
+      const out = pace * this.dice(0.55, 1)
+      mist.soot(x + Math.cos(turn) * 0.8, y + this.dice(0, 1.6), z + Math.sin(turn) * 0.8, Math.cos(turn) * out, this.dice(0.6, 2.8), Math.sin(turn) * out, this.dice(1, 1.8), this.dice(0.7, 1.3), i % 3 ? 0 : 0.05)
+    }
+  }
+
+  *#go(): Script {
     const { body, volt } = this
     const { flyer, wish } = body
     const { spot } = flyer
     const still = body.standing > 0.5
-    const way = this.random() < 0.5 ? -1 : 1
-    this.folding = true
-    this.sound('fold', 0.9, this.dice(0.94, 1.06), 34)
     const [vx, vy, vz] = flyer.velocity
-    for (let t = 0; t < CLOSE; t += this.dt) {
-      const k = t / CLOSE
-      body.fade = k
-      body.twirl = way * k * k * 4.4
-      Object.assign(wish, { stand: still ? 1 : 0, wrap: 1, night: 1, crouch: 0.6, lids: k > 0.35 ? 1 : 0, tuck: 1, perk: -0.6 })
-      if (still) this.stand()
-      else {
-        const slow = 1 - k
-        spot[0] += vx * slow * this.dt
-        spot[1] += (vy * slow + 2) * this.dt
-        spot[2] += vz * slow * this.dt
-      }
+    this.bolting = true
+    this.sound('spark', 0.6, 0.8, 34)
+    const drift = (slow: number) => {
+      if (still) return this.stand()
+      spot[0] += vx * slow * this.dt
+      spot[1] += (vy * slow + 1.5) * this.dt
+      spot[2] += vz * slow * this.dt
+    }
+    const x = () => spot[0]
+    for (let t = 0; t < GATHER; t += this.dt) {
+      const k = t / GATHER
+      this.hum = 0.5 + 0.5 * k
+      body.charge = k
+      Object.assign(wish, still ? CROUCHED : DARTED, { crouch: still ? 1.3 * k : 0, glow: 1 + k, slant: 1, snarl: 1, jaw: 0.3 * k })
+      this.watch(6, 0.8)
+      drift(1 - 0.7 * k)
+      yield
+    }
+    this.hum = body.charge = 0
+    const y = still ? this.floor(x(), spot[2]) : spot[1]
+    volt.strike(x(), y, spot[2], { wide: 0.75 })
+    this.sound('fold', 1, this.dice(0.95, 1.05), 60)
+    this.#rumble(0.5, x(), y, spot[2])
+    for (let t = 0; t < LEAD + BURN; t += this.dt) {
+      Object.assign(wish, still ? CROUCHED : DARTED, { night: t >= LEAD ? 1 : 0, glow: 2, snarl: 1 })
+      if (t >= LEAD) body.set('night', 1)
+      drift(0.3)
       yield
     }
     body.fade = 1
-    body.twirl = 0
-    const from = [spot[0], spot[1] + 0.4, spot[2]]
-    volt.drops(from[0], from[1], from[2], 9, 3)
-    const turn = Math.atan2(HEART.x - from[0], HEART.z - from[2]) + this.dice(-0.5, 0.5)
-    const far = this.dice(130, 170)
-    volt.comet(from, [from[0] + Math.sin(turn) * far, from[1] + 85, from[2] + Math.cos(turn) * far], 6, 0.62)
-    for (let t = 0; t < 0.3; t += this.dt) {
-      spot[1] += 60 * this.dt
-      yield
-    }
-    this.folding = false
+    volt.shower(x(), y + 1, spot[2], still ? 18 : 12, 9, 0.14, 0.9)
+    this.soot(x(), y + (still ? 0.6 : 0), spot[2], still ? 10 : 7, 3.4)
+    if (still && this.floor === this.earth && y > 0.05) (this.realm.joined as any)?.blast?.show?.scorch(x(), y, spot[2], 2.2, 12)
+    this.smoke = 0
+    this.tell('gone')
+    return true
+  }
+
+  *vanish(): Script {
+    yield* this.#go()
+    this.bolting = false
     return true
   }
 
@@ -458,8 +540,13 @@ export class Self {
 
   crack(power: number, x = this.spot[0], y = this.spot[1], z = this.spot[2]) {
     const { position } = this.realm.ctx.camera
+    if (Math.hypot(x - position.x, y - position.y, z - position.z) < 220) this.sound('bolt', power, this.dice(0.92, 1.08), 60, x, y, z)
+    this.#rumble(power, x, y, z)
+  }
+
+  #rumble(power: number, x: number, y: number, z: number) {
+    const { position } = this.realm.ctx.camera
     const away = Math.hypot(x - position.x, y - position.y, z - position.z)
-    if (away < 220) this.sound('bolt', power, this.dice(0.92, 1.08), 60, x, y, z)
     this.#thunder.push({ at: this.age + 0.1 + away / SOUND, x, y, z, volume: power * clamp(1.15 - away / 900, 0.3, 1), rate: lerp(1.05, 0.74, clamp(away / 420, 0, 1)) })
   }
 
@@ -635,6 +722,42 @@ export class Self {
       this.#stand(px, y, pz, Math.atan2(px - x, pz - z))
     }
     return found
+  }
+
+  open(x: number, z: number, room: number, slope = 0.9) {
+    const { field } = this
+    const y = field.floor(x, z)
+    if (y < 0.3 || field.cover(x, z, room) > 0) return false
+    for (let i = 0; i < 6; i++) if (Math.abs(field.floor(x + Math.cos((i / 6) * TAU) * 2.6, z + Math.sin((i / 6) * TAU) * 2.6) - y) > slope) return false
+    return true
+  }
+
+  stage(near: number, far: number, { time = 0.45, hold = 0, room = 2.6, tries = 60, loose = false } = {}) {
+    const { soon, field } = this
+    soon.look()
+    soon.at(time)
+    const { x: cx, y: level, z: cz, yaw } = soon
+    const ex = cx + Math.sin(yaw) * 7.4
+    const ez = cz + Math.cos(yaw) * 7.4
+    let best = 0
+    for (let i = 0; i < tries; i++) {
+      const long = this.dice(near, far) + 7.4
+      const lean = (i % 2 ? 1 : -1) * this.dice(loose ? 0.14 : 0.2, loose ? 0.46 : 0.38)
+      const s = Math.sin(yaw + lean)
+      const c = Math.cos(yaw + lean)
+      const px = ex - s * long
+      const pz = ez - c * long
+      const y = field.floor(px, pz)
+      if (Math.abs(y - level + 0.6) > (loose ? 4 : 2.4) || !this.open(px, pz, loose ? 1.8 : room) || this.crowded(px, pz, 3.2)) continue
+      soon.at(time)
+      if (!soon.open(px, y + 1.4, pz, 3) || !soon.open(px + c * 2.8, y + 3, pz - s * 2.8, 3) || !soon.open(px - c * 2.8, y + 3, pz + s * 2.8, 3)) continue
+      if (hold > 0 && !soon.clear(px, y + 2.4, pz, time + hold)) continue
+      const value = 2 - (long - near - 7.4) * 0.07 - Math.abs(Math.abs(lean) - 0.29) * 3 - this.#folk(ex, ez, px, pz) * 0.45 + this.random() * 0.2
+      if (value <= best) continue
+      best = value
+      this.#stand(px, y, pz, Math.atan2(px - cx, pz - cz))
+    }
+    return best > (loose ? 0 : 0.5)
   }
 
   #stand(x: number, y: number, z: number, yaw: number) {
@@ -875,6 +998,24 @@ export class Self {
       this.#lit = this.#glow > 0
     }
     if (this.charged > 0) this.#thrilled(dt)
+    if (this.smoke > 0) this.#smoulder(dt)
+    if (this.#cheers && this.age > this.#cheers.at) {
+      ;(realm.joined as any)?.people?.applaud?.(this.#cheers.x, this.#cheers.z)
+      this.#cheers = null
+    }
+  }
+
+  #smoulder(dt: number) {
+    this.smoke -= dt
+    this.#puffed -= dt
+    if (this.#puffed > 0 || this.body.fade > 0.5) return
+    this.#puffed = this.realm.calm ? 0.16 : 0.075
+    const { spot, yaw } = this.body.flyer
+    const out = this.dice(-2.6, 2.6)
+    const back = this.dice(-0.6, 2)
+    const s = Math.sin(yaw)
+    const c = Math.cos(yaw)
+    this.realm.mist.soot(spot[0] + c * out + s * back, spot[1] + this.dice(0.4, 1.8), spot[2] - s * out + c * back, c * out * 0.3, this.dice(1.4, 2.6), -s * out * 0.3, this.dice(0.5, 1) * Math.min(1, 0.4 + this.smoke), this.dice(0.7, 1.2))
   }
 
   #thrilled(dt: number) {
@@ -926,7 +1067,7 @@ export class Self {
     strokes.begin()
     volt.draw()
     if (this.hum > 0 && shown) this.#sparkle()
-    else if (this.greeting > 0 && shown) this.#glint()
+    else if (this.greeting > 0 && shown) this.#answer()
     if (this.charged > 0) this.#arcs()
     strokes.commit()
   }
@@ -962,13 +1103,10 @@ export class Self {
     this.sound('spark', 0.55, this.dice(1.3, 1.7), 20)
   }
 
-  #glint() {
-    const { volt, right, left, greeting } = this
-    const { beat, strokes } = volt
-    const wide = 0.05 + volt.fat(right[0], right[1], right[2]) * 0.8
-    volt.jag(right[0], right[1], right[2], left[0], left[1], left[2], beat * 3.31, wide, wide, 0.3, 6)
-    const size = (0.34 + volt.fat(right[0], right[1], right[2]) * 5) * Math.min(1, greeting * 5)
-    strokes.star((right[0] + left[0]) / 2, (right[1] + left[1]) / 2 + 0.12, (right[2] + left[2]) / 2, size, volt.time * 3, 1.2)
+  #answer() {
+    const { volt, right, left } = this
+    const wide = 0.06 + volt.fat(right[0], right[1], right[2]) * 0.8
+    volt.jag(right[0], right[1], right[2], left[0], left[1], left[2], volt.beat * 3.31, wide, wide, 0.3, 6)
   }
 
   #arcs() {
@@ -998,6 +1136,8 @@ export class Self {
 }
 
 const BLUE: [number, number, number] = [0.35, 0.62, 1]
+const CROUCHED = { stand: 1, crouch: 1.3, spread: 1, cloak: 1, power: 0, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.45, pupil: 0, perk: -0.2, tuck: 0 }
+const DARTED = { stand: 0, spread: 0, cloak: 0, power: 0.7, flare: 0.5, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.35, pupil: 0, perk: -0.4 }
 
 function turned({ x, y, z, w }: { x: number; y: number; z: number; w: number }, v: readonly number[], out: number[]) {
   const [vx, vy, vz] = v

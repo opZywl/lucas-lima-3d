@@ -230,7 +230,7 @@ function* plunge(me: Self): Script {
   velocity[1] = 6
   body.spring(-11)
   me.sound('unfold', 1, 0.88, 44)
-  volt.drops(spot[0], spot[1], spot[2], realm.calm ? 5 : 12, 4.4, 0.34)
+  volt.shower(spot[0], spot[1], spot[2], 16, 10, 0.16)
   if (low < 0.05) realm.mist.crown(spot[0], 0, spot[2], 1.4, 3.4, 0.9)
   for (let i = 0; i < 2; i++) realm.mist.ring(spot[0], low, spot[2], 0.8, 6 + i * 3, 1.1, i * 0.1)
   yield* hold(me, 1.3, (k) => {
@@ -251,7 +251,7 @@ export function* stunt(me: Self): Script {
   if (!at) return false
   const { x, y, z, yaw } = at
   me.enter('stunt')
-  yield* me.fold(x, y, z, yaw, { standing: 0, speed: Math.max(9, me.pace + 4), climb: 1 })
+  yield* me.arrive(x, y, z, yaw, { standing: 0, speed: Math.max(9, me.pace + 4), climb: 1 })
   const far = clamp(me.gap, 26, 34)
   const calm = me.dice(1.6, 2.4)
   yield* hold(me, calm, () => {
@@ -326,7 +326,7 @@ export function* skim(me: Self): Script {
   const vx = (bx - ax) / long
   const vz = (bz - az) / long
   me.enter('skim')
-  yield* me.fold(ax, 8.5, az, Math.atan2(-vx, -vz), { standing: 0, speed: 19, climb: -2 })
+  yield* me.arrive(ax, 8.5, az, Math.atan2(-vx, -vz), { standing: 0, speed: 19, climb: -2 })
   const speed = 20
   let drip = 0
   const tip = [0, 0, 0]
@@ -477,7 +477,7 @@ export function* tempest(me: Self): Script {
   }
   if (!found) return false
   me.enter('storm')
-  yield* me.fold(x, y, z, soon.yaw + Math.PI, { standing: 0, speed: 7 })
+  yield* me.arrive(x, y, z, soon.yaw + Math.PI, { standing: 0, speed: 7 })
   me.tell('storm')
   let cx = x
   let cz = z

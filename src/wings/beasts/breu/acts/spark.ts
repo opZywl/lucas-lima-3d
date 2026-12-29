@@ -32,7 +32,7 @@ export function* lantern(me: Self): Script {
   const x = LAMP.x + Math.cos(turn) * 19
   const z = LAMP.z + Math.sin(turn) * 19
   const face = Math.atan2(x - LAMP.x, z - LAMP.z)
-  yield* me.fold(x, LAMP.y + 2, z, face, { standing: 0, speed: 0 })
+  yield* me.arrive(x, LAMP.y + 2, z, face, { standing: 0, speed: 0 })
   const poise = () => {
     me.hover(x, LAMP.y + 2 + Math.sin(me.clock * 2.2) * 0.6, z, 0, 0, face, 0.8)
     Object.assign(wish, { power: 0.95, flare: 0.6, stars: 1 })
@@ -56,7 +56,7 @@ export function* lantern(me: Self): Script {
   yield* hold(me, 3.6, (k, t) => {
     poise()
     const shine = ease(0, 0.06, k) * (1 - ease(0.7, 1, k))
-    volt.glint(LAMP.x, LAMP.y, LAMP.z, 3.6 * shine)
+    if (shine > 0.1) volt.brew(LAMP.x, LAMP.y - 0.2, LAMP.z, 3.4, 0.25)
     me.flash(LAMP.x + Math.cos(sweep + t * 2) * 4, LAMP.y - 2, LAMP.z + Math.sin(sweep + t * 2) * 4, 0.5 * shine)
     Object.assign(wish, { perk: 1, pupil: 1, grin: 1, tilt: 0.3, jaw: k > 0.3 && k < 0.5 ? 0.5 : 0 })
     if (k > 0.35) me.watch(5)
@@ -74,7 +74,7 @@ export function* boast(me: Self): Script {
   if (!at) return false
   const { x, y, z, yaw } = at
   me.enter('boast')
-  yield* me.fold(x, y, z, yaw, { standing: 0, speed: Math.max(8, me.pace + 3), climb: 1 })
+  yield* me.arrive(x, y, z, yaw, { standing: 0, speed: Math.max(8, me.pace + 3), climb: 1 })
   const far = clamp(me.gap, 22, 32)
   const side = Math.sign((spot[0] - car.position.x) * -me.uz + (spot[2] - car.position.z) * me.ux) || 1
   let front = 0

@@ -184,7 +184,7 @@ const side = (away, high, turn = 0.6) => (at, yaw) => [at[0] - Math.sin(yaw + tu
 const NORTH_SEA = [[-60, 0, -500], [-150, 0, -520], [-260, 0, -500], [-360, 0, -450]]
 const OPEN_SEA = [[-10, 0, 660], [90, 0, 650], [200, 0, 610], [300, 0, 560]]
 const NEAR_CLASH = [[-108, 0, 572], [-100, 0, 580], [-90, 0, 590]]
-for (const name of ['puff', 'drop', 'ring', 'crown', 'burst', 'spark', 'dust', 'ash']) realm.mist[name] = fakes[name]
+for (const name of ['puff', 'drop', 'ring', 'crown', 'burst', 'spark', 'dust', 'ash', 'soot']) realm.mist[name] = fakes[name]
 const scenes = {
   choque: { sea: NEAR_CLASH, speed: 0.1, warm: 999, cast: clashCast, act: 0, from: 5, every: 3.25, frames: 24, cols: 4, mood: 'tarde', cam: () => [-104, 13, 588] },
   choquejato: { sea: NEAR_CLASH, speed: 0.1, warm: 999, cast: clashCast, act: 0, skip: 31.2, from: 0.3, every: 0.48, frames: 24, cols: 4, mood: 'tarde', cam: () => [-112, 12, 578] },

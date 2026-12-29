@@ -6,6 +6,7 @@ import { home } from './acts/home.ts'
 import { peep, roof } from './acts/perch.ts'
 import { escort, pass, skim, stunt, tempest } from './acts/sky.ts'
 import { LAMP, boast, lantern } from './acts/spark.ts'
+import { debut, strike } from './acts/strike.ts'
 import type { Script, Self } from './self.ts'
 
 const AFLOAT = 265
@@ -33,6 +34,8 @@ export interface Now {
 const land = (value: number) => (_: Self, { afloat }: Now) => (afloat ? 0 : value)
 
 export const IDEAS: readonly Idea[] = [
+  { name: 'debut', run: (me) => debut(me, true), keen: () => 0 },
+  { name: 'strike', run: strike, keen: (me, { afloat }) => (afloat || me.pace > 27 ? 0 : 5) },
   { name: 'peep', run: peep, keen: land(3.4) },
   { name: 'roof', run: roof, keen: land(3.2) },
   { name: 'sit', run: sit, keen: (me, { afloat }) => (afloat || me.pace > 26 ? 0 : 1.5) },

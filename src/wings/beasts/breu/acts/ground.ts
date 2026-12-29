@@ -115,7 +115,7 @@ export function* sun(me: Self): Script {
   if (!me.ground(16, 48, { room: 2.5, time: me.pace > 3 ? 2.6 : 0 })) return false
   const { x, y, z, yaw } = me.place
   me.enter('sun')
-  yield* me.fold(x, y + 1.7, z, yaw + me.dice(0.8, 1.5) * (me.random() < 0.5 ? 1 : -1))
+  yield* me.arrive(x, y + 1.7, z, yaw + me.dice(0.8, 1.5) * (me.random() < 0.5 ? 1 : -1))
   me.guarded = true
   yield* hold(me, 1.2, (k) => {
     Object.assign(wish, { stand: 1, bow: Math.sin(k * Math.PI) * 0.8, jaw: Math.sin(k * Math.PI) * 0.9, lids: Math.sin(k * Math.PI), perk: -0.2 })
@@ -146,7 +146,7 @@ export function* snow(me: Self): Script {
   if (!near() && !(me.ahead(quick ? 24 : 15, quick ? 38 + me.pace : 32, { wide: 13, time: quick ? 1.4 : 0, slope: 1.5, room: 2.4, least: 1.3, tries: 60 }) && me.place.z < SNOWY)) return false
   const { x, y, z, yaw } = me.place
   me.enter('snow')
-  yield* me.fold(x, y + 1.7, z, yaw + me.dice(0.5, 0.9) * (me.random() < 0.5 ? -1 : 1))
+  yield* me.arrive(x, y + 1.7, z, yaw + me.dice(0.5, 0.9) * (me.random() < 0.5 ? -1 : 1))
   me.guarded = true
   yield* hold(me, quick ? 0.7 : 1.2, (k) => {
     Object.assign(wish, { stand: 1, bow: 1, wag: 1, perk: 1, pupil: 1, grin: 1, tilt: Math.sin(k * 7) * 0.2 })
@@ -169,7 +169,7 @@ export function* sit(me: Self): Script {
   if (!me.ground(16, 58, { time: me.pace > 3 ? 2.6 : 0 })) return false
   const { x, y, z, yaw } = me.place
   me.enter('sit')
-  yield* me.fold(x, y + 1.7, z, yaw)
+  yield* me.arrive(x, y + 1.7, z, yaw)
   me.guarded = true
   let lean = me.random() < 0.5 ? 0.42 : -0.42
   let next = 1.2
@@ -209,7 +209,7 @@ export function* wait(me: Self): Script {
   if (!me.ahead(14 + pace * 0.7, 28 + pace * 1.1, { time: 1.6, slope: 1, beside: 4, wide: 16, room: 3.4, from: 1, to: 3.2, least: 1.25, tries: 44 })) return false
   const { x, y, z, yaw } = me.place
   me.enter('wait')
-  yield* me.fold(x, y + 1.7, z, yaw)
+  yield* me.arrive(x, y + 1.7, z, yaw)
   const { spot } = me
   const due = () => (me.gap - 5) / Math.max(1, -(((spot[0] - car.position.x) * -car.velocity.x + (spot[2] - car.position.z) * -car.velocity.z) / Math.max(1, me.gap)))
   me.sound('call', 0.95, 1.2, 34)
@@ -278,7 +278,7 @@ export function* gallop(me: Self): Script {
   const y = field.floor(x, z)
   if (way(me, side, wide) !== 1 || !me.sightly(x, y + 2, z)) return false
   me.enter('gallop')
-  yield* me.fold(x, y + 1.7, z, soon.yaw)
+  yield* me.arrive(x, y + 1.7, z, soon.yaw)
   me.sound('call', 0.9, 1.15, 30)
   let look = 0
   let step = 0
@@ -441,7 +441,7 @@ export function* beam(me: Self): Script {
   }
   if (!open) return false
   me.enter('beam')
-  yield* me.fold(at[0], at[1] + 1.7, at[2], me.towards(car.position.x + car.forward.x * far, car.position.z + car.forward.z * far))
+  yield* me.arrive(at[0], at[1] + 1.7, at[2], me.towards(car.position.x + car.forward.x * far, car.position.z + car.forward.z * far))
   me.guarded = true
   const light = [0, 0, 0]
   for (let round = 0; round < 3; round++) {
@@ -494,7 +494,7 @@ export function* sniff(me: Self): Script {
   }
   if (!found) return false
   me.enter('sniff')
-  yield* me.fold(x, field.floor(x, z) + 1.7, z, me.towards(car.position.x, car.position.z))
+  yield* me.arrive(x, field.floor(x, z) + 1.7, z, me.towards(car.position.x, car.position.z))
   me.guarded = true
   const fled = () => me.pace > 2.4 || me.horn > 0.92
   const flat = () => Math.hypot(spot[0] - car.position.x, spot[2] - car.position.z)
@@ -588,7 +588,7 @@ export function* stroll(me: Self): Script {
   }
   if (most < 8) return false
   me.enter('stroll')
-  yield* me.fold(x, y + 1.7, z, best)
+  yield* me.arrive(x, y + 1.7, z, best)
   me.guarded = true
   const tx = x - Math.sin(best) * (most - 1)
   const tz = z - Math.cos(best) * (most - 1)
@@ -624,7 +624,7 @@ export function* prank(me: Self): Script {
   const { x, y, z } = me.place
   if (Math.hypot(goal[0] - x, goal[2] - z) < 11) return false
   me.enter('prank')
-  yield* me.fold(x, y + 1.7, z, Math.atan2(x - goal[0], z - goal[2]))
+  yield* me.arrive(x, y + 1.7, z, Math.atan2(x - goal[0], z - goal[2]))
   me.guarded = true
   const pose = () => {
     me.turn(me.towards(goal[0], goal[2]), 1.6)
@@ -660,7 +660,7 @@ export function* sulk(me: Self): Script {
   if (!me.ground(13, 48, { time: me.pace > 3 ? 2.4 : 0 })) return false
   const { x, y, z, yaw } = me.place
   me.enter('sulk')
-  yield* me.fold(x, y + 1.7, z, wrapAngle(yaw + Math.PI + me.dice(-0.4, 0.4)))
+  yield* me.arrive(x, y + 1.7, z, wrapAngle(yaw + Math.PI + me.dice(-0.4, 0.4)))
   me.guarded = true
   let huff = 0.5
   let forgiven = 0

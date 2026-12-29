@@ -1,10 +1,9 @@
 import { Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial } from 'three/webgpu'
 import * as tsl from 'three/tsl'
 
-const { Fn, attribute, cameraPosition, cos, cross, float, length, mix, normalize, positionPrevious, sin, step, varying, vec3 } = tsl as any
+const { Fn, attribute, cameraPosition, cross, float, length, mix, normalize, positionPrevious, step, varying, vec3 } = tsl as any
 
 const LAYERS = [1, 0.64, 0.3]
-const PINCH = 0.24
 const CORNERS = [[0, 1, 0], [0, 0.5, -0.87], [0, -0.5, -0.87], [0, -1, 0], [1, -1, 0], [1, -0.5, 0.87], [1, 0.5, 0.87], [1, 1, 0], [0.5, 0, 0]]
 
 const dye = (text: string, gain: number) => {
@@ -29,12 +28,10 @@ export class Strokes {
     const index: number[] = []
     LAYERS.forEach((_, layer) => {
       const first = layer * CORNERS.length
-      CORNERS.forEach(([t, across, cap], k) => {
-        const turn = Math.PI * (0.5 + k * 0.25)
-        const far = k === 8 ? 0 : k & 1 ? PINCH : 1
+      for (const [t, across, cap] of CORNERS) {
         corner.push(t, across, cap, layer)
-        ray.push(Math.cos(turn) * far, Math.sin(turn) * far, 0)
-      })
+        ray.push(t, across, cap)
+      }
       for (let k = 0; k < 8; k++) index.push(first + 8, first + k, first + ((k + 1) % 8))
     })
     const geometry = this.#geometry
@@ -59,27 +56,16 @@ export class Strokes {
     const to = attribute('tailed', 'vec4')
     const look = attribute('looked', 'vec4')
     const corner = attribute('corner', 'vec4')
-    const ray = attribute('position', 'vec3')
     material.positionNode = Fn((builder: any) => {
-      const star = step(0.5, look.z).toVar()
       const scale = mix(float(LAYERS[0]), mix(float(LAYERS[1]), float(LAYERS[2]), step(1.5, corner.w)), step(0.5, corner.w)).toVar()
-      const mid = mix(from.xyz, to.xyz, corner.x.mul(star.oneMinus())).toVar()
+      const mid = mix(from.xyz, to.xyz, corner.x).toVar()
       const view = normalize(cameraPosition.sub(mid)).toVar()
-      const along = mix(to.xyz.sub(from.xyz), vec3(0, 1, 0), star).toVar()
+      const along = to.xyz.sub(from.xyz).toVar()
       const way = along.div(length(along).max(0.0001)).toVar()
       const side = cross(way, view).toVar()
       side.assign(side.div(length(side).max(0.02)))
       const wide = mix(from.w, to.w, corner.x).mul(scale).toVar()
-      const line = mid.add(side.mul(corner.y.mul(wide))).add(way.mul(corner.z.mul(wide))).add(view.mul(corner.w.mul(from.w.add(to.w)).mul(0.22)))
-      const above = cross(view, side)
-      const s = sin(to.x)
-      const c = cos(to.x)
-      const size = from.w.mul(scale)
-      const spot = from.xyz
-        .add(side.mul(ray.x.mul(c).sub(ray.y.mul(s)).mul(size)))
-        .sub(above.mul(ray.x.mul(s).add(ray.y.mul(c)).mul(size).mul(to.y)))
-        .add(view.mul(corner.w.mul(from.w).mul(0.1)))
-      const now = mix(line, spot, star).toVar()
+      const now = mid.add(side.mul(corner.y.mul(wide))).add(way.mul(corner.z.mul(wide))).add(view.mul(corner.w.mul(from.w.add(to.w)).mul(0.22))).toVar()
       if (builder.needsPreviousData?.()) positionPrevious.assign(now)
       return now
     })()
@@ -108,23 +94,6 @@ export class Strokes {
     this.#to[i + 3] = wb
     this.#look[i] = heat
     this.#look[i + 1] = tone
-    this.#look[i + 2] = 0
-  }
-
-  star(x: number, y: number, z: number, size: number, turn = 0, tall = 1, heat = 1, tone = 1) {
-    if (this.count >= this.room) return
-    const i = this.count++ * 4
-    this.#from[i] = x
-    this.#from[i + 1] = y
-    this.#from[i + 2] = z
-    this.#from[i + 3] = size
-    this.#to[i] = turn
-    this.#to[i + 1] = tall
-    this.#to[i + 2] = 0
-    this.#to[i + 3] = 0
-    this.#look[i] = heat
-    this.#look[i + 1] = tone
-    this.#look[i + 2] = 1
   }
 
   commit() {

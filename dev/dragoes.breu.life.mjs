@@ -142,7 +142,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
       if (eye.share >= 0.4) scene.size = Math.max(scene.size, eye.size)
       scene.near = Math.min(scene.near, breu.me.gap)
     }
-    if (old && !breu.folding && !folded && !gone) {
+    if (old && !breu.bolting && !folded && !gone) {
       const pace = Math.hypot(spot[0] - old[0], spot[1] - old[1], spot[2] - old[2]) / DT
       if (process.env.RITMO && pace > Number(process.env.RITMO)) console.log('  ritmo', where, pace.toFixed(0), 'de', [old[0], old[1], old[2]].map((v) => v.toFixed(1)).join(), 'a', [...spot].map((v) => v.toFixed(1)).join(), 'v', [...breu.flyer.velocity].map((v) => v.toFixed(0)).join(), 'livre', breu.flyer.trusted, 'fade', breu.body.fade.toFixed(2))
       if (pace > found.pace) {
@@ -155,7 +155,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
         found.spun = where
       }
       const gap = Math.hypot(spot[0] - car.position.x, spot[1] - car.position.y, spot[2] - car.position.z)
-      if (process.env.PERTO && gap < Number(process.env.PERTO)) console.log('  perto', where, gap.toFixed(1), 'em', [...spot].map((v) => v.toFixed(1)).join(), 'carro', [car.position.x, car.position.y, car.position.z].map((v) => v.toFixed(1)).join(), 'v', car.speed.toFixed(1), 'fade', breu.body.fade.toFixed(2), 'dobra', breu.folding)
+      if (process.env.PERTO && gap < Number(process.env.PERTO)) console.log('  perto', where, gap.toFixed(1), 'em', [...spot].map((v) => v.toFixed(1)).join(), 'carro', [car.position.x, car.position.y, car.position.z].map((v) => v.toFixed(1)).join(), 'v', car.speed.toFixed(1), 'fade', breu.body.fade.toFixed(2), 'dobra', breu.bolting)
       if (gap < found.near && breu.name !== 'sniff') {
         found.near = gap
         found.close = where
@@ -163,18 +163,18 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
       const own = home && Math.hypot(spot[0] + 606, spot[2] + 40) < 84
       if (!stood && !own && field.shuts(spot[0], spot[1], spot[2])) {
         found.touch += DT
-        if (process.env.TOQUE) console.log('  toque', breu.act, 'fase', breu.clock.toFixed(2), 'em', [...spot].map((v) => v.toFixed(1)).join(','), 'chao', field.floor(spot[0], spot[2]).toFixed(1), 'capa', field.cover(spot[0], spot[2], 0.3).toFixed(1), 'vel', [...breu.flyer.velocity].map((v) => v.toFixed(1)).join(','), 'livre', breu.flyer.trusted, 'dobra', breu.folding)
+        if (process.env.TOQUE) console.log('  toque', breu.act, 'fase', breu.clock.toFixed(2), 'em', [...spot].map((v) => v.toFixed(1)).join(','), 'chao', field.floor(spot[0], spot[2]).toFixed(1), 'capa', field.cover(spot[0], spot[2], 0.3).toFixed(1), 'vel', [...breu.flyer.velocity].map((v) => v.toFixed(1)).join(','), 'livre', breu.flyer.trusted, 'dobra', breu.bolting)
         const key = `${breu.act}@${[...spot].map((v) => Math.round(v / 10) * 10)}`
         found.spots.set(key, (found.spots.get(key) ?? 0) + DT)
       }
       for (const { x, y, z, r } of realm.rovers) if (Math.hypot(spot[0] - x, spot[1] - y, spot[2] - z) < r + 1) found.rover += DT
     }
-    if (folded && !breu.folding && breu.body.fade < 0.5) {
+    if (folded && !breu.bolting && breu.body.fade < 0.5) {
       const own = home && Math.hypot(spot[0] + 606, spot[2] + 40) < 84
       if (!own && breu.body.standing < 0.3 && field.hits(spot[0], spot[1], spot[2], 2, 1.4)) found.solid.push(where)
       if (!own && breu.body.standing > 0.7 && breu.me.floor === breu.me.earth && Math.abs(spot[1] - field.floor(spot[0], spot[2]) - 1.7) > 1.7) found.solid.push(`${where} chao ${field.floor(spot[0], spot[2]).toFixed(1)}`)
     }
-    if (breu.folding) {
+    if (breu.bolting) {
       const eye = studio.camera.position
       const dx = car.position.x - eye.x
       const dy = car.position.y - eye.y
@@ -193,7 +193,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
         found.blocked = `${where} carro ${breu.me.gap.toFixed(0)} m a ${driver.now.toFixed(0)} m/s`
       }
     } else sat = 0
-    folded = breu.folding
+    folded = breu.bolting
     old = [spot[0], spot[1], spot[2], yaw]
     watch?.(found, breu, time)
   }

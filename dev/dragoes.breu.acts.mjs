@@ -88,7 +88,7 @@ export function play(breu, name, track, { from = 0.3, seconds = 60, still = fals
     const { spot, yaw } = breu.flyer
     if (!Number.isFinite(spot[0] + spot[1] + spot[2] + yaw)) throw new Error(`${name}: not a number in ${breu.act} ${breu.clock}`)
     const home = Math.hypot(spot[0] + 606, spot[2] + 40) < 82
-    if (old && !breu.folding && !folded && breu.body.fade < 0.9) {
+    if (old && !breu.bolting && !folded && breu.body.fade < 0.9) {
       const pace = Math.hypot(spot[0] - old[0], spot[1] - old[1], spot[2] - old[2]) / DT
       if (pace > stats.pace) {
         stats.pace = pace
@@ -98,13 +98,13 @@ export function play(breu, name, track, { from = 0.3, seconds = 60, still = fals
       if (breu.act !== 'sniff') stats.near = Math.min(stats.near, Math.hypot(spot[0] - car.position.x, spot[1] - car.position.y, spot[2] - car.position.z))
       if (breu.body.standing < 0.3 && !home && field.shuts(spot[0], spot[1], spot[2])) stats.touch += DT
     }
-    if (folded && !breu.folding) {
+    if (folded && !breu.bolting) {
       stats.folds++
       if (!home && breu.body.fade < 0.5 && breu.body.standing < 0.3 && field.hits(spot[0], spot[1], spot[2], 2, 1.4)) stats.solid++
       if (!home && breu.body.fade < 0.5 && breu.body.standing > 0.7 && breu.me.floor === breu.me.earth && (shut(field, realm.lanes, spot) || Math.abs(spot[1] - field.floor(spot[0], spot[2]) - 1.7) > 1.6)) stats.solid++
     }
     if (breu.about && !realm.hidden(spot[0], spot[1], spot[2], 5)) stats.shown += DT
-    folded = breu.folding
+    folded = breu.bolting
     old = [spot[0], spot[1], spot[2], yaw]
     watch?.(stats, breu)
   }

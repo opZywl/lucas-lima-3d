@@ -118,7 +118,7 @@ const SIDE = `
   const { spot } = breu.flyer
   const there = breu.act === 'away' || spot[1] < -100 ? [car.position.x, car.position.y, car.position.z] : [spot[0], spot[1], spot[2]]
   state.eye ??= [...there]
-  const keep = breu.folding ? 0.5 : 1
+  const keep = breu.bolting ? 0.5 : 1
   for (let i = 0; i < 3; i++) state.eye[i] += (there[i] - state.eye[i]) * keep
   const yaw = own.fixed ? own.turn : breu.flyer.yaw + own.turn
   const x = state.eye[0] - Math.sin(yaw) * own.far

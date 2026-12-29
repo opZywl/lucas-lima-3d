@@ -293,6 +293,7 @@ export class Ui implements Shell {
     on('goal', ({ count }) => this.#toasts.show({ text: L.goal, detail: counted.goals(count), icon: 'ball' }))
     on('strike', ({ pins }) => this.#toasts.show({ text: pins >= PINS ? L.strike : counted.pins(pins), detail: pins >= PINS ? L.allDown : counted.standing(PINS - pins), icon: 'pins' }))
     on('toast', ({ text, detail }) => this.toast(text, detail))
+    on('hush', ({ seconds }) => this.#toasts.hush(seconds))
     this.achievements.onUnlock = (item) => this.#toasts.show({ text: item.title, detail: { en: `${L.unlocked.en}: ${item.hint.en}`, pt: `${L.unlocked.pt}: ${item.hint.pt}` }, icon: 'trophy' })
     this.#toasts.watch(this.achievements)
     this.#toasts.onOpen = (request) => this.started && !this.modal && this.open(request)
