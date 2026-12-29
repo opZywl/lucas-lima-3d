@@ -1,3 +1,4 @@
+import { rest } from '../../core/rest'
 import { clamp } from '../../input/mapping'
 import { heading as compass } from '../../progress/places'
 import { BIOMES, type Text } from '../../types'
@@ -33,31 +34,44 @@ const CROWN = 30
 const CHIP = 58
 const LONG = 28
 const REST = 110
+const PINS = 2
+const SETTLED = 3
 const CLOSER = 4.4
 const CLOSE = 2.6
 
 const near = (meters: number) => Math.max(5, Math.round(meters / 5) * 5)
 
-interface Pin extends Badge {
-  mark: Mark
+interface Piece {
   node: HTMLElement
   shown: boolean
 }
 
-interface Name extends Naming {
-  node: HTMLElement
-  shown: boolean
+interface Pin extends Badge, Piece {
+  mark: Mark
+  look: string
+  name: Name | null
+}
+
+interface Name extends Naming, Piece {
   dx: number
   dy: number
+  sizes: (readonly [wide: number, high: number])[]
 }
 
 const brief = (name: string) => (name.length > LONG ? name.split(/ \(|, /)[0] : name)
+
+const show = (piece: Piece, on: boolean) => {
+  if (piece.shown === on) return
+  piece.shown = on
+  piece.node.hidden = !on
+}
 
 export class Atlas {
   readonly node: HTMLElement
   onPick: (mark: Mark | null) => void = () => {}
   onAim: () => void = () => {}
   onGo: (mark: Mark) => void = () => {}
+  onSettled: () => void = () => {}
   #shell: Shell
   #chart: Chart
   #canvas = h('canvas', { 'aria-hidden': 'true' })
@@ -70,8 +84,13 @@ export class Atlas {
   #car = h('i', { class: 'map-car', 'aria-hidden': 'true' }, h('i', { class: 'map-ping' }), h('b', null))
   #at = { u: 0, v: 0, yaw: NaN }
   #pins: Pin[] = []
-  #nodes = new Map<string, HTMLElement>()
+  #held = new Map<string, Pin>()
+  #areas: Name[]
   #names: Name[] = []
+  #marks: readonly Mark[] = []
+  #found = 0
+  #fresh = true
+  #phase = 0
   #boxes: Box[] = []
   #livings: Livings
   #duel: HTMLElement | null = null
@@ -139,22 +158,51 @@ export class Atlas {
       h('div', { class: 'map-tools' }, tool('plus', L.zoomIn, () => this.#step(1.6)), tool('minus', L.zoomOut, () => this.#step(1 / 1.6)), tool('locate', L.locate, () => this.#find())),
       this.#card
     )
-    this.#livings = new Livings(this.#layer, this.#chart, shell.locale, { place: (u, v) => this.#onto(u, v), names: () => this.#boxes, still: shell.settings.reduced })
+    this.#livings = new Livings(this.#layer, this.#chart, shell.locale, { place: (u, v) => this.#onto(u, v), names: () => this.#boxes, still: () => shell.settings.reduced })
     this.#livings.onPick = (id) => {
       if (this.#moved) return
       const pin = this.#pinOf(id)
       this.pick(pin && this.#picked?.mark.id !== pin.mark.id ? pin.mark : null)
     }
-    this.#build()
+    const { view } = this.#chart
+    this.#areas = BIOMES.map((id) => this.#title(`biome:${id}`, `${t(biomes[id].name)}.`, 'is-biome', { badge: null, u: view.u(NAMES[id].x), v: view.v(NAMES[id].top, NAMES[id].z), from: 0, until: CLOSE, tag: { rank: 1, firm: true } }))
+    this.#layer.append(this.#car)
     this.#touch()
   }
 
-  open() {
+  get picked() {
+    return this.#picked?.mark ?? null
+  }
+
+  async prepare() {
+    for (const mark of [...this.#chart.marks]) {
+      const pause = rest()
+      if (pause) await pause
+      this.#dress(mark)
+    }
+  }
+
+  rehearse() {
+    this.#sync()
     this.#fit()
+    this.#phase = PINS - 1
+    this.#tick(0, performance.now())
+  }
+
+  open(again = false) {
+    if (!again) this.#home()
+    this.#sync()
+    this.#fit()
+    this.#room(true)
+    if (this.#picked) this.#write(this.#picked.mark)
+    this.#phase = again ? PINS : 0
+    this.#layer.hidden = !again
     this.#watch.observe(this.#frame)
     const { pictures } = this.#chart
     pictures.show()
     this.#print = pictures.best
+    this.#older = null
+    this.#dirty = true
     pictures.closer.onChange = () => (this.#dirty = true)
     let before = performance.now()
     const run = (now: number) => {
@@ -168,6 +216,7 @@ export class Atlas {
   close() {
     cancelAnimationFrame(this.#loop)
     this.#watch.disconnect()
+    this.#pointers.clear()
     this.#chart.pictures.closer.clear()
   }
 
@@ -233,7 +282,7 @@ export class Atlas {
     const soul = this.#chart.soulOf(id)
     if (!soul) return null
     const { x, y, z, icon, name, line, tone } = soul
-    return { id, rank: 0, mark: { id, kind: 'alive', x, y, z, icon, name, line, tone, rank: 0, biome: this.#shell.spot.biome ?? 'lucas', reach: 34 }, kind: 'alive', node: this.#livings.nodeOf(soul), u: view.u(x), v: view.peek(x, Math.max(0, y), z, height), shown: true }
+    return { id, look: '', name: null, rank: 0, mark: { id, kind: 'alive', x, y, z, icon, name, line, tone, rank: 0, biome: this.#shell.spot.biome ?? 'lucas', reach: 34 }, kind: 'alive', node: this.#livings.nodeOf(soul), u: view.u(x), v: view.peek(x, Math.max(0, y), z, height), shown: true }
   }
 
   #seat({ u, v }: Pin) {
@@ -325,48 +374,78 @@ export class Atlas {
     if (this.#picked) this.#write(this.#picked.mark)
   }
 
-  #build() {
-    const { t } = this.#shell.locale
+  #home() {
+    this.#picked?.node.classList.remove('is-picked')
+    this.#picked = null
+    this.#card.hidden = true
+    this.#zoom = this.#nextZoom = 1
+    this.#u = this.#nextU = this.#v = this.#nextV = 0.5
+    this.#wayOf = null
+  }
+
+  #sync() {
     const chart = this.#chart
-    const { view, places, height } = chart
+    const { marks, places, goal } = chart
+    const found = places?.found ?? 0
     this.#edition = chart.edition
-    const chosen = this.#picked?.mark.id
-    this.#layer.replaceChildren()
-    this.#livings.reset()
-    this.#pins = chart.marks.map((mark) => {
-      const kind = kindOf(mark, places)
-      const label = kind === 'unknown' ? W.unknown : mark.name
-      const node = h(
-        'span',
-        { class: `map-pin is-${kind}${tailed(kind) ? ' has-tail' : ''}${mark.id === TEMPLE ? ' is-temple' : ''}${chart.goal?.id === mark.id ? ' is-followed' : ''}`, 'aria-hidden': 'true', style: `--tone:${mark.tone}` },
-        h('i', null, drawing(icon(kind === 'found' ? 'pin' : mark.icon, { size: Math.round(sideOf({ id: mark.id, kind }) * 0.62), stroke: 2.5 }))),
-        h('span', { class: 'tip' }, h('b', { text: t(label) }))
-      )
-      const { id, rank, tip, from, until } = mark
-      const pin: Pin = { id, kind, rank, tip, from, until, mark, node, u: view.u(mark.x), v: view.peek(mark.x, mark.y, mark.z, height), shown: true }
-      node.addEventListener('click', () => !this.#moved && this.pick(this.#picked?.mark === mark ? null : mark))
-      this.#layer.append(node)
-      return pin
-    })
-    this.#nodes = new Map(this.#pins.map(({ mark, node }) => [mark.id, node]))
-    this.#duel = this.#nodes.get('clash') ?? null
-    const name = (id: string, text: string, look: string, own: Omit<Naming, 'tag'> & { tag: Pick<Naming['tag'], 'rank' | 'gap' | 'foot' | 'firm'> }): Name => {
-      const node = h('span', { class: `map-name ${look}`, 'aria-hidden': 'true', text })
-      this.#layer.append(node)
-      return { ...own, tag: { id, x: 0, y: 0, wide: 0, high: 0, ...own.tag }, node, shown: false, dx: 0, dy: 0 }
+    if (marks !== this.#marks || found !== this.#found) {
+      this.#marks = marks
+      this.#found = found
+      this.#pins = marks.map((mark) => this.#dress(mark))
+      const kept = new Set(this.#pins)
+      for (const pin of this.#held.values()) if (!kept.has(pin)) this.#shed(pin)
+      this.#names = [...this.#areas, ...this.#pins.flatMap(({ name }) => name ?? [])]
+      this.#duel = this.#held.get('clash')?.node ?? null
+      this.#fresh = true
+      if (this.#picked) {
+        this.#picked = this.#pinOf(this.#picked.id)
+        this.#picked?.node.classList.add('is-picked')
+        this.#card.hidden = !this.#picked
+      }
     }
-    this.#names = [
-      ...BIOMES.map((id) => name(`biome:${id}`, `${t(biomes[id].name)}.`, 'is-biome', { badge: null, u: view.u(NAMES[id].x), v: view.v(NAMES[id].top, NAMES[id].z), from: 0, until: CLOSE, tag: { rank: 1, firm: true } })),
-      ...this.#pins.filter(({ kind }) => kind !== 'unknown' && kind !== 'ramp').map((pin) => name(pin.id, brief(t(pin.mark.name)), `is-${pin.kind}${pin.id === TEMPLE ? ' is-temple' : ''}`, { badge: pin, u: pin.u, v: pin.v, ...mannerOf(pin) }))
-    ]
-    this.#at.yaw = NaN
-    this.#steer()
-    this.#layer.append(this.#car)
-    this.#picked = chosen ? this.#pinOf(chosen) : null
-    this.#card.hidden = !this.#picked
-    this.#picked?.node.classList.add('is-picked')
+    for (const { id, node } of this.#pins) node.classList.toggle('is-followed', goal?.id === id)
     this.#guide()
     this.#relay()
+  }
+
+  #dress(mark: Mark): Pin {
+    const { view, places, height } = this.#chart
+    const { id, rank, tip, from, until } = mark
+    const kind = kindOf(mark, places)
+    const label = this.#shell.locale.t(kind === 'unknown' ? W.unknown : mark.name)
+    const look = `${kind} ${mark.icon} ${mark.tone} ${label}`
+    const own = { mark, kind, rank, tip, from, until, u: view.u(mark.x), v: view.peek(mark.x, mark.y, mark.z, height) }
+    const known = this.#held.get(id)
+    if (known?.look === look) {
+      if (known.name) Object.assign(known.name, { u: own.u, v: own.v })
+      return Object.assign(known, own)
+    }
+    if (known) this.#shed(known)
+    const great = id === TEMPLE ? ' is-temple' : ''
+    const node = h(
+      'span',
+      { class: `map-pin is-${kind}${tailed(kind) ? ' has-tail' : ''}${great}`, 'aria-hidden': 'true', hidden: true, style: `--tone:${mark.tone}` },
+      h('i', null, drawing(icon(kind === 'found' ? 'pin' : mark.icon, { size: Math.round(sideOf({ id, kind }) * 0.62), stroke: 2.5 })))
+    )
+    const pin: Pin = { id, look, node, shown: false, name: null, ...own }
+    node.addEventListener('click', () => !this.#moved && this.pick(this.#picked?.id === id ? null : pin.mark))
+    node.addEventListener('pointerenter', () => node.append(h('span', { class: 'tip' }, h('b', { text: label }))), { once: true })
+    this.#layer.append(node)
+    if (kind !== 'unknown' && kind !== 'ramp') pin.name = this.#title(id, brief(label), `is-${kind}${great}`, { badge: pin, u: pin.u, v: pin.v, ...mannerOf(pin) })
+    this.#held.set(id, pin)
+    return pin
+  }
+
+  #shed(pin: Pin) {
+    pin.node.remove()
+    pin.name?.node.remove()
+    this.#held.delete(pin.id)
+  }
+
+  #title(id: string, text: string, look: string, own: Omit<Naming, 'tag'> & { tag: Pick<Naming['tag'], 'rank' | 'gap' | 'foot' | 'firm'> }): Name {
+    const node = h('span', { class: `map-name ${look}`, 'aria-hidden': 'true', hidden: true, text })
+    this.#layer.append(node)
+    return { ...own, tag: { id, x: 0, y: 0, wide: 0, high: 0, ...own.tag }, node, shown: false, dx: 0, dy: 0, sizes: [] }
   }
 
   #steer() {
@@ -390,23 +469,43 @@ export class Atlas {
   #fit() {
     const { clientWidth, clientHeight } = this.#frame
     if (!clientWidth || !clientHeight) return
-    this.#wide = clientWidth
-    this.#high = clientHeight
-    this.#ratio = Math.min(devicePixelRatio, 2)
-    this.#base = Math.min(clientWidth, clientHeight * this.#chart.view.aspect)
-    this.#canvas.width = Math.round(clientWidth * this.#ratio)
-    this.#canvas.height = Math.round(clientHeight * this.#ratio)
-    for (const { node } of this.#names) node.hidden = false
-    for (const { tag, node } of this.#names) {
-      tag.wide = node.offsetWidth
-      tag.high = node.offsetHeight
-    }
     const narrow = isSmall(clientWidth)
-    this.node.dataset.narrow = String(narrow)
-    this.#livings.small = narrow
-    this.#bar = Math.max(0, clientHeight - this.#legend.offsetTop)
-    this.#room(true)
+    if (this.#livings.small !== narrow || !this.node.dataset.narrow) {
+      this.node.dataset.narrow = String(narrow)
+      this.#livings.small = narrow
+      this.#fresh = true
+    }
+    const ratio = Math.min(devicePixelRatio, 2)
+    const bar = Math.max(0, clientHeight - this.#legend.offsetTop)
+    const same = clientWidth === this.#wide && clientHeight === this.#high && ratio === this.#ratio && bar === this.#bar
+    if (same && !this.#fresh) return
+    if (this.#fresh) this.#measure(Number(narrow))
+    this.#fresh = false
+    if (!same) {
+      this.#wide = clientWidth
+      this.#high = clientHeight
+      this.#ratio = ratio
+      this.#bar = bar
+      this.#base = Math.min(clientWidth, clientHeight * this.#chart.view.aspect)
+      this.#canvas.width = Math.round(clientWidth * ratio)
+      this.#canvas.height = Math.round(clientHeight * ratio)
+      this.#dirty = true
+      this.#room(true)
+    }
     this.#relay()
+  }
+
+  #measure(size: number) {
+    const strange = this.#names.filter(({ sizes }) => !sizes[size])
+    if (strange.length) {
+      const { hidden } = this.#layer
+      this.#layer.hidden = false
+      for (const { node } of strange) node.hidden = false
+      for (const { node, sizes } of strange) sizes[size] = [node.offsetWidth, node.offsetHeight]
+      for (const { node, shown } of strange) node.hidden = !shown
+      this.#layer.hidden = hidden
+    }
+    for (const { tag, sizes } of this.#names) [tag.wide, tag.high] = sizes[size]
   }
 
   #go(zoom: number, u: number, v: number, now = false) {
@@ -499,13 +598,13 @@ export class Atlas {
     const chart = this.#chart
     if (!this.#wide) return
     if (chart.edition !== this.#edition) {
-      this.#build()
+      this.#sync()
       this.#fit()
       if (this.#picked) this.#write(this.#picked.mark)
       this.#room()
-      if (chart.route && chart.route !== this.#wayOf) this.#embrace(chart.route)
       this.#dirty = true
     }
+    if (chart.route && chart.route !== this.#wayOf) this.#embrace(chart.route)
     const ease = 1 - Math.exp(-dt * GLIDE)
     const lead = Math.log(this.#nextZoom / this.#zoom)
     const gap = Math.abs(lead) + (Math.abs(this.#nextU - this.#u) + Math.abs(this.#nextV - this.#v)) * this.#zoom
@@ -520,6 +619,9 @@ export class Atlas {
       this.#placed = false
     }
     this.#steer()
+    this.#draw(dt, now)
+    if (this.#phase < SETTLED) this.#unfold()
+    if (this.#phase < PINS) return
     if (gap > SNAP || this.#pointers.size) this.#still = now + REST
     const moved = this.#laidU !== this.#u || this.#laidV !== this.#v
     if (!this.#laid || Math.abs(Math.log(this.#zoom / this.#laid)) > RELAY || (this.#zoom === this.#nextZoom && this.#laid !== this.#zoom) || (moved && now > this.#still)) this.#lay()
@@ -527,7 +629,17 @@ export class Atlas {
     this.#livings.update(now, this.#picked?.mark.id, chart.goal?.id)
     this.#duel?.classList.toggle('is-live', chart.duel)
     this.#track(now)
-    const { best } = chart.pictures
+  }
+
+  #unfold() {
+    this.#phase++
+    if (this.#phase === PINS) this.#layer.hidden = false
+    if (this.#phase === SETTLED) this.onSettled()
+  }
+
+  #draw(dt: number, now: number) {
+    const { pictures, route } = this.#chart
+    const { best } = pictures
     if (best !== this.#print) {
       this.#older = this.#print
       this.#print = best
@@ -535,7 +647,7 @@ export class Atlas {
       this.#dirty = true
     }
     const fading = now - this.#since < FADE
-    const marching = chart.route !== null && !this.#shell.settings.reduced
+    const marching = route !== null && !this.#shell.settings.reduced
     if (marching) this.#clock += dt
     if (!this.#dirty && !fading && !marching) return
     this.#dirty = this.#paint(clamp((now - this.#since) / FADE, 0, 1), now)
@@ -595,17 +707,13 @@ export class Atlas {
     const { view, hidden, goal } = this.#chart
     const sight = { base: this.#base, zoom: this.#zoom, u: this.#u, v: this.#v, wide: this.#wide, high: this.#high, bar: this.#bar }
     const { kept, shifts } = arrange(view, sight, this.#pins, this.#names, { hidden, chosen: [this.#picked?.id, goal?.id], car: this.#at })
-    for (const pin of this.#pins) {
-      pin.shown = kept.has(pin.id)
-      pin.node.hidden = !pin.shown
-    }
+    for (const pin of this.#pins) show(pin, kept.has(pin.id))
     this.#boxes = []
     for (const name of this.#names) {
       const { id, wide, high } = name.tag
       const shift = shifts.get(id)
-      name.shown = shift !== undefined
-      name.node.hidden = !name.shown
-      this.#nodes.get(id)?.classList.toggle('is-named', name.shown)
+      show(name, shift !== undefined)
+      this.#held.get(id)?.node.classList.toggle('is-named', name.shown)
       if (!shift) continue
       Object.assign(name, shift)
       this.#boxes.push({ x: 0, y: 0, wide, high })
@@ -671,8 +779,7 @@ export class Atlas {
     const tall = across / view.aspect
     const sheet: Window = { left: this.#wide / 2 - this.#u * across, top: this.#high / 2 - this.#v * tall, across, tall, wide: this.#wide, high: this.#high, ratio: this.#ratio }
     const fading = paintSheet(pen, sheet, { under: this.#older, best: this.#print, share, closer: this.#print === pictures.view ? pictures.closer : null }, now)
-    if (!route || route.count < 2) return fading
-    if (this.#wayOf !== route) this.#embrace(route)
+    if (!route || route.count < 2 || this.#wayOf !== route) return fading
     paintLine(pen, sheet, { points: this.#way!, first: route.first, count: route.count, u: this.#at.u, v: this.#at.v, tone: goal?.tone ?? '#fafafa', clock: this.#clock * MARCH })
     return fading
   }

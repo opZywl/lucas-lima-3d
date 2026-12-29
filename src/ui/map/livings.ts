@@ -20,13 +20,14 @@ interface Living {
 export interface Lens {
   place(u: number, v: number): { x: number; y: number }
   names(): readonly Box[]
-  still: boolean
+  still(): boolean
 }
 
 const NEAR = 0.42
 const APART = 0.54
 const BOB = 1.7
 const TELLS = 'breu'
+const LABEL = { letter: 8, high: 15 }
 const BEATS: Partial<Record<Look, number>> = { cub: 0.34, dragon: 0.62, shade: 0.8 }
 
 const css = (x: number, y: number) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
@@ -40,7 +41,7 @@ export class Livings {
   readonly #lens: Lens
   readonly #all = new Map<string, Living>()
   readonly #crew: Living[] = []
-  readonly #label = { x: 0, y: 0, wide: 0, high: 0 }
+  readonly #label = { x: 0, y: 0, wide: 0, high: LABEL.high }
 
   constructor(layer: HTMLElement, chart: Chart, locale: Locale, lens: Lens) {
     this.#layer = layer
@@ -49,18 +50,13 @@ export class Livings {
     this.#lens = lens
   }
 
-  reset() {
-    this.#all.clear()
-    this.#crew.length = 0
-  }
-
   nodeOf(soul: Soul) {
     return this.#find(soul).node
   }
 
   update(now: number, ...kept: (string | undefined)[]) {
     const { souls, view, hidden, height } = this.#chart
-    const { still } = this.#lens
+    const still = this.#lens.still()
     const { small } = this
     const off = hidden.has('alive')
     for (const soul of souls) if (soul.on && !off) this.#find(soul)
@@ -104,10 +100,7 @@ export class Livings {
   #tell(one: Living) {
     const label = this.#label
     const name = one.name!
-    if (!label.wide) {
-      label.wide = name.offsetWidth
-      label.high = name.offsetHeight
-    }
+    label.wide = name.textContent!.length * LABEL.letter
     label.x = one.x
     label.y = one.y + one.soul.size / 2 + label.high / 2
     let told = true
@@ -124,11 +117,11 @@ export class Livings {
     const title = this.#locale.t(soul.name)
     const body = h('i', null, drawing(figure(soul.look, soul.tone, soul.size)))
     const name = soul.kin === TELLS ? h('span', { class: 'map-name is-soul', text: title }) : null
-    const node = h('span', { class: `map-soul is-${soul.look}`, 'aria-hidden': 'true', style: `--tone:${soul.tone};--side:${soul.size}px;--beat:${BEATS[soul.look] ?? 0.7}s;--wait:${(-soul.order * 0.37).toFixed(2)}s` }, body, name, h('span', { class: 'tip' }, h('b', { text: title })))
+    const node = h('span', { class: `map-soul is-${soul.look}`, 'aria-hidden': 'true', style: `--tone:${soul.tone};--side:${soul.size}px;--beat:${BEATS[soul.look] ?? 0.7}s;--wait:${(-soul.order * 0.37).toFixed(2)}s` }, body, name)
+    node.addEventListener('pointerenter', () => node.append(h('span', { class: 'tip' }, h('b', { text: title }))), { once: true })
     const id = `soul:${soul.id}`
     node.addEventListener('click', () => this.onPick(id))
     const one: Living = { id, soul, node, body, name, x: 0, y: 0, yaw: NaN, shown: false, told: true }
-    if (name) this.#label.wide = 0
     node.hidden = true
     this.#all.set(soul.id, one)
     this.#layer.append(node)
