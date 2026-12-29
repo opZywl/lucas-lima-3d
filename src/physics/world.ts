@@ -71,6 +71,7 @@ export class Physics {
   readonly impacts: Impacts
   readonly focus = vec()
   readonly scope: Scope
+  roads: number[][][] = []
   time = 0
   step = STEP
   steps = 0

@@ -40,6 +40,11 @@ const ELBOW = 2.3
 const VIEW = 14
 const KEEL = 1.6
 const RINGS = [5, 8, 12, 17, 24, 32]
+const STEPS = 4
+const BUMPY = 2.4
+const BESIDE = 3.5
+const DETOUR = 14
+const HALTS = 10
 
 export class Escape {
   leaps = 0
@@ -158,6 +163,10 @@ export class Escape {
     const near = Number.isFinite(at.x + at.z) ? at : safe
     const away = (spot: Haven) => Math.hypot(spot.x - near.x, spot.z - near.z)
     const far = (spot: Haven) => away(spot) >= APARTED && away(spot) < NEARBY
+    if (soon || this.#wild(physics, safe)) {
+      const lane = this.#lane(physics, near, safe.yaw, soon ? APARTED : 0, ignore)
+      if (lane) return lane
+    }
     if (soon && havens.length > 1) havens.pop()
     else if (!(away(safe) < APARTED) && this.#clear(physics, safe, ignore)) return this.#facing(physics, safe, ignore)
     for (let i = havens.length - 1; i >= 0; i--) if (far(havens[i]) && this.#clear(physics, havens[i], ignore)) return this.#facing(physics, havens[i], ignore)
@@ -171,6 +180,48 @@ export class Escape {
         if (ground.water(x, z) < spot.y && this.#clear(physics, spot, ignore)) return this.#facing(physics, spot, ignore)
       }
     return havens[0] ?? safe
+  }
+
+  #wild({ ground, roads }: Physics, { x, y, z }: Haven) {
+    let low = Infinity
+    let high = -Infinity
+    for (let i = 0; i < ROUND; i++) {
+      const angle = (i / ROUND) * Math.PI * 2
+      const height = ground.height(x + Math.cos(angle) * STEPS, z + Math.sin(angle) * STEPS)
+      low = Math.min(low, height)
+      high = Math.max(high, height)
+    }
+    if (high - low < BUMPY) return false
+    for (const points of roads) for (const [px, py, pz] of points) if (Math.hypot(px - x, pz - z) < BESIDE && Math.abs(py - y) < STEPS) return false
+    return true
+  }
+
+  #lane(physics: Physics, at: Vec, yaw: number, least: number, ignore: number): Haven | null {
+    let from = least
+    for (let halt = 0; halt < HALTS; halt++) {
+      let best = Infinity
+      let spot: Haven | null = null
+      for (const points of physics.roads)
+        for (let i = 2; i < points.length - 2; i++) {
+          const [x, y, z] = points[i]
+          const away = Math.hypot(x - at.x, z - at.z) + Math.abs(y - at.y) * 0.5
+          if (away < from || away >= best) continue
+          best = away
+          spot = { x, y, z, yaw: this.#along(points, i, yaw) }
+        }
+      if (!spot) return null
+      if (this.#clear(physics, spot, ignore)) return spot
+      from = best + STEPS
+      if (best > DETOUR * HALTS) return null
+    }
+    return null
+  }
+
+  #along(points: number[][], i: number, yaw: number) {
+    const [ax, , az] = points[Math.max(0, i - 2)]
+    const [bx, , bz] = points[Math.min(points.length - 1, i + 2)]
+    const turn = Math.atan2(ax - bx, az - bz)
+    return Math.cos(turn - yaw) < 0 ? Math.atan2(-Math.sin(turn), -Math.cos(turn)) : turn
   }
 
   forget() {
@@ -200,6 +251,8 @@ export class Escape {
   }
 
   #facing(physics: Physics, { x, y, z, yaw }: Haven, ignore: number): Haven {
+    for (const points of physics.roads)
+      for (let i = 1; i < points.length - 1; i++) if (Math.hypot(points[i][0] - x, points[i][2] - z) < BESIDE && Math.abs(points[i][1] - y) < STEPS / 2) return { x, y, z, yaw: this.#along(points, i, yaw) }
     const from = vec(x, y + 0.9, z)
     const way = vec()
     let best = -Infinity

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createIsland } from '../dev/fisica.island.ts'
+import { createIsland, layout } from '../dev/fisica.island.ts'
 import { upright } from '../dev/fisica.rig.ts'
 
 const DT = 1 / 60
@@ -87,4 +87,39 @@ test('two hundred random poses, and the car drives again within four seconds', (
   assert.ok(slow.length < 3, `${slow.length} of 200 need more than four seconds: ${slow.join(', ')}`)
   assert.ok(times.at(-1) < 6, `the slowest needs ${times.at(-1).toFixed(1)} s`)
   assert.ok(times[100] < 1.2, `half of them need ${times[100].toFixed(2)} s`)
+})
+
+const lanes = Object.values(layout.roads).flatMap(({ points }) => points)
+const offRoad = ({ position: p }) => Math.min(...lanes.map(([x, y, z]) => Math.hypot(x - p.x, y - p.y, z - p.z)))
+const settle = (seconds) => {
+  vehicle.setInput({ throttle: 0, brake: 0, steer: 0, handbrake: 1, boost: false })
+  for (let t = 0; t < seconds; t += DT) physics.update(DT)
+}
+
+test('a ledge on the mountain is no place to come back to: the road is', () => {
+  home()
+  vehicle.respawn({ x: -385, y: 73.9, z: -60.9, yaw: 0 })
+  assert.ok(offRoad(state) > 9, 'the ledge is far from every road')
+  vehicle.body.setTranslation({ x: -392, y: 66, z: -66 }, true)
+  physics.update(DT)
+  vehicle.respawn(vehicle.safe)
+  settle(0.5)
+  assert.ok(offRoad(state) < 1.5, `${offRoad(state).toFixed(1)} m from the road`)
+  assert.ok(upright(state) > 0.85, 'on its wheels')
+})
+
+test('asking twice brings the car to another piece of road', () => {
+  home()
+  vehicle.respawn({ x: -80, y: ground.height(-80, 95), z: 95, yaw: 0 })
+  settle(0.3)
+  vehicle.body.setTranslation({ x: -72, y: ground.height(-72, 90) + 0.4, z: 90 }, true)
+  physics.update(DT)
+  vehicle.respawn(vehicle.safe)
+  const first = state.position.clone()
+  vehicle.body.setTranslation({ x: first.x + 1.5, y: first.y + 0.3, z: first.z }, true)
+  physics.update(DT)
+  vehicle.respawn(vehicle.safe)
+  settle(0.3)
+  assert.ok(first.distanceTo(state.position) > 5, 'not the same place again')
+  assert.ok(offRoad(state) < 1.5, `${offRoad(state).toFixed(1)} m from the road`)
 })

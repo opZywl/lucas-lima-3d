@@ -112,6 +112,7 @@ export const createIsland = async ({ regions = REGIONS, loose = false, solids = 
   const events = new Events()
   const physics = await Physics.create({ ground, events })
   physics.setTerrain({ heights, columns: n, rows: n, sizeX: 1024, sizeZ: 1024 })
+  physics.roads = Object.values(layout.roads).map(({ points }) => points)
   const statics: StaticSpec[] = []
   const owners: { region: string; index: number; spec: StaticSpec; handle: number }[] = []
   const made = JSON.parse(file('src/physics/solids.json').toString()) as Record<string, SolidPack>

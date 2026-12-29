@@ -190,6 +190,7 @@ export class World {
     this.rig.cabin = car.body.matrix
     this.pace = new Pace(engine)
     physics.setWaves((x, z) => water.height(x, z, uTime.value) - ground.water(x, z), riverCurrent(layout))
+    physics.roads = Object.values(layout.roads).map(({ points }) => points)
     this.rig.tide = (x, z) => physics.water.height(x, z)
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
     this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels })
