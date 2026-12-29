@@ -22,6 +22,7 @@ export interface Landmark {
 
 export const CRESTS: readonly Landmark[] = [
   { id: 'sanctuary', x: -606, z: -40, top: 196, tip: 84, wide: 156, up: 118, down: 52, icon: 'crown', name: { en: 'SANCTUARY.', pt: 'SANTUÁRIO.' }, line: { en: 'a crown of blades around something asleep', pt: 'uma coroa de lâminas em volta de algo que dorme' }, reach: 60, tone: BLADE, place: 'sanctuary' },
+  { id: 'lair', x: 270, z: -332, top: 201, tip: 80, wide: 150, up: 128, down: 22, icon: 'snow', name: { en: 'SKULL PEAK.', pt: 'PICO DA CAVEIRA.' }, line: { en: 'eyes lit: he is in there', pt: 'olho aceso: ele está lá dentro' }, reach: 60, tone: '#b9a8ff', place: 'lair' },
   { id: 'ilheu', x: -512, z: 140, top: 62, tip: 30, wide: 66, up: 78, down: 70, icon: 'islet', name: { en: 'ILHÉU.', pt: 'ILHÉU.' }, line: { en: 'an islet that breathes', pt: 'uma ilhota que respira' }, reach: 60, tone: '#8dff9e' },
   { id: 'fleet', x: -545, z: -189, top: 58, tip: 33, wide: 84, up: 58, down: 34, icon: 'hook', name: { en: 'HOOK FLEET.', pt: 'FROTA DO GANCHO.' }, line: { en: 'they hunt dragons from this barge', pt: 'caçam dragões a partir desta barcaça' }, reach: 46, tone: '#ff8a3d' },
   { id: 'hunters', x: -97, z: -272, top: 26, tip: 12, wide: 64, up: 36, down: 28, icon: 'tent', name: { en: 'HOOK CAMP.', pt: 'CAMPO DO GANCHO.' }, line: { en: 'cages, watchtowers and a dragon to set free', pt: 'jaulas, torres de vigia e um dragão para soltar' }, reach: 30, tone: '#ff8a3d' },

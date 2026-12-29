@@ -204,6 +204,7 @@ export class Escape {
   }
 
   #wild({ ground, roads }: Physics, { x, y, z }: Haven) {
+    if (y - ground.height(x, z) > STEPS) return false
     let low = Infinity
     let high = -Infinity
     for (let i = 0; i < ROUND; i++) {

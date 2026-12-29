@@ -26,6 +26,8 @@ import { Physics } from '../physics/world'
 import type { Progress } from '../progress/progress'
 import { CLEARINGS as GLADE, LAWNS as YARD } from '../hunt/camp/site'
 import type { Hunt } from '../hunt/hunt'
+import type { Lair } from '../lair/lair'
+import { clearPeak } from '../lair/woods'
 import type { Sanctuary } from '../sanctuary/sanctuary'
 import { CLEARINGS, LAWNS } from '../shores/rules/lawns'
 import type { Shores } from '../shores/shores'
@@ -119,6 +121,7 @@ export class World {
   shores: Shores | null = null
   hunt: Hunt | null = null
   sanctuary: Sanctuary | null = null
+  lair: Lair | null = null
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
@@ -232,6 +235,7 @@ export class World {
     const placed = mergePlacements(wild as Record<string, Float32Array>, ...packs.map((data) => data.plants))
     clearVerge(placed, SPECIES, layout, (x, z) => ground.height(x, z))
     clearLanes(placed, SPECIES, runways(ramps))
+    clearPeak(placed, SPECIES)
     const plants = await Vegetation.create(ctx, placed, { snow: (x, z) => ground.snow(x, z), tone: (name, x, z, dice, warmth) => leafTone(engine.climate.lean(x, z, dice), name, (dice * 7.31) % 1, warmth) })
     await engine.enter(plants.group, 0)
     this.plants = plants
@@ -332,8 +336,13 @@ export class World {
     this.sanctuary = await this.#join(Sanctuary.create(this))
   }
 
+  async #loom() {
+    const { Lair } = await again(() => import('../lair/lair'))
+    this.lair = await this.#join(Lair.create(this), 0)
+  }
+
   async #voyage() {
-    for (const run of [() => this.#sail(), () => this.#shelter()]) {
+    for (const run of [async () => this.lair?.open(), () => this.#sail(), () => this.#shelter()]) {
       if (this.started) await this.#calm
       await run().catch((error) => console.warn('sea', error))
     }
@@ -349,6 +358,7 @@ export class World {
     return this.#share(0, LATE, [
       { label: { en: 'hanging the signs', pt: 'pendurando as placas' }, weight: 4, run: () => this.#furnish() },
       { label: { en: 'planting the trees', pt: 'plantando as árvores' }, weight: 4, run: () => this.#plant() },
+      { label: { en: 'raising the skull', pt: 'erguendo a caveira' }, weight: 1, run: () => this.#loom() },
       { label: { en: 'hiding the bombs', pt: 'escondendo as bombas' }, weight: 2, run: () => this.#blow() }
     ])
   }
