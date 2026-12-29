@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { createIsland, REGIONS } from './fisica.island.ts'
 import { EXITS } from '../src/shores/rules/exits.ts'
 import { BEACH } from '../src/shores/rules/doors.ts'
+import { withRing } from '../src/shores/rules/current.ts'
 import { GROUND, OFFSETS, Ways, cellOf, isSea } from '../src/ui/map/ways.ts'
+import { SIGHTS } from './mapa.mira.mjs'
 
 const root = new URL('../', import.meta.url)
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
@@ -14,10 +16,11 @@ export const VIEW = 7.5
 const NEARBY = 30
 const TAIL = 2.4
 const VEIL = 3
+const DRIFT = 0.4
 const LAND = new Set([GROUND.asphalt, GROUND.dirt, GROUND.open, GROUND.sand, GROUND.meadow, GROUND.light])
 
 export const CRESTS = [
-  { id: 'sanctuary', at: [-606, -40], sea: true, fixed: { x: -518, z: -34, yaw: Math.PI / 2 } },
+  { id: 'sanctuary', at: [-606, -40], sea: true },
   { id: 'ilheu', at: [-512, 140], sea: true, near: 76, side: [0.62, 0.78] },
   { id: 'fleet', at: [-545, -189], sea: true, near: 58, side: [0.9, 0.43] },
   { id: 'hunters', at: [-97, -272], near: 27, side: [-0.1, -0.99] },
@@ -34,7 +37,7 @@ const away = (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)]
 export const packs = Object.fromEntries(REGIONS.map((id) => [id, read(`public/assets/biomes/${id}.json`)]))
 export const places = read('shared/places.json')
 const lanes = read('dev/margens.lanes.json')
-const { species } = read('shared/vegetation.json')
+export const { species } = read('shared/vegetation.json')
 
 export const targets = [
   ...CRESTS,
@@ -48,7 +51,7 @@ export const targets = [
     return { id: `door ramp ${id}`, at: [mouth[0], mouth[2]], sea: true, near: 24, fixed: { x: mouth[0] - dx * 22, z: mouth[2] - dz * 22, yaw: Math.atan2(-dx, -dz) } }
   }),
   { id: 'door beach', at: [BEACH.x, BEACH.z], sea: true, near: 28, side: [0, 1] }
-]
+].map((target) => ({ ...target, ...SIGHTS[target.id] }))
 
 const flood = (ways, start, want) => {
   const seen = new Uint8Array(ways.cells.length)
@@ -96,6 +99,13 @@ export const createJudge = async (wild = []) => {
     return !physics.occupied({ x: x + fx * shift, y, z: z + fz * shift }, turn(yaw), half)
   }
 
+  const ring = withRing(null)
+  const drift = (x, z) => {
+    const flow = { x: 0, z: 0 }
+    ring(x, z, flow)
+    return Math.hypot(flow.x, flow.z)
+  }
+
   const open = (from, to) => physics.clearance(from, to) * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
 
   const deck = (x, z) => {
@@ -131,6 +141,7 @@ export const createJudge = async (wild = []) => {
     if (afloat) {
       if (!sea[cell]) wrong.push('fora do mar aberto')
       if (ground.height(x, z) > -1) wrong.push('raso')
+      if (drift(x, z) > DRIFT) wrong.push('corrente')
       for (const shift of [-6, 0, 6]) if (!free(spot, 0.9, shift, { x: 2.4, y: 0.7, z: 3.4 })) wrong.push(`pedra a ${shift} m`)
       return wrong
     }

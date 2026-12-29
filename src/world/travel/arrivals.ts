@@ -8,6 +8,7 @@ export interface Arrival {
   yaw: number
   y?: number
   afloat?: boolean
+  look?: readonly number[]
 }
 
 const ARRIVALS = table as readonly Arrival[]
