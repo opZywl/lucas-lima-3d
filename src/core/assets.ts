@@ -8,6 +8,7 @@ import { assetUrl } from './url'
 export { assetUrl }
 
 export const PATCHES = ['tex/patches.webp', 1, 3] as const
+const HANDS = 2
 
 export interface TextureOptions {
   srgb?: boolean
@@ -24,6 +25,7 @@ export class Assets {
   #image = new TextureLoader()
 
   constructor() {
+    if (typeof Worker === 'function') MeshoptDecoder.useWorkers(HANDS)
     this.#gltf.setMeshoptDecoder(MeshoptDecoder)
   }
 
