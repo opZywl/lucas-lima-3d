@@ -1,4 +1,9 @@
 import type { Animal } from './animal.ts'
+import type { Senses, Speeds } from './mind.ts'
+
+export interface Keeper {
+  live(animal: Animal, dt: number, senses: Senses, speeds: Speeds, time: number): void
+}
 
 export class Herd {
   readonly animals: Animal[]
@@ -12,6 +17,7 @@ export class Herd {
   alarmX = 0
   alarmZ = 0
   skipped = 0
+  keeper: Keeper | null = null
 
   constructor(animals: Animal[], region: string) {
     this.animals = animals

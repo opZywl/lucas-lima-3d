@@ -1,3 +1,5 @@
+from life_goat import RIG as GOAT, TIP as HOOVES
+
 RIGS = {
     'capybara': [
         ('hips', -1, 0, 0.37, 0.22), ('spine', 0, 0, 0.4, 0.04), ('chest', 1, 0, 0.4, -0.12), ('neck', 2, 0, 0.42, -0.215), ('head', 3, 0, 0.505, -0.315), ('jaw', 4, 0, 0.4771, -0.3772),
@@ -73,3 +75,6 @@ TIPS = {
     'reindeer': {'footL': (-0.116, 0, 0.328), 'footR': (0.116, 0, 0.328), 'handL': (-0.112, 0, -0.316), 'handR': (0.112, 0, -0.316)},
     'sheep': {'footL': (-0.122, 0, 0.246), 'footR': (0.122, 0, 0.246), 'handL': (-0.118, 0, -0.228), 'handR': (0.118, 0, -0.228)}
 }
+
+RIGS['goat'] = GOAT
+TIPS['goat'] = HOOVES

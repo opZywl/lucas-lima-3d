@@ -262,6 +262,7 @@ export class World {
     const { Life } = await again(() => import('../life/life'))
     const life = await Life.create({ ctx: engine.ctx, engine })
     life.company = () => this.people?.bodies() ?? []
+    if (life.prey) life.prey.hunter = () => this.wings?.beasts?.breu ?? null
     this.life = life
     parts.push(life)
     await regions.invite((biome) => life.add(biome))
@@ -350,17 +351,17 @@ export class World {
   }
 
   #gathering(): Job[] {
-    const { engine, game, audio } = this
+    const { engine, game } = this
     return [
       { label: { en: 'calling everyone', pt: 'chamando a turma' }, weight: 3, run: () => this.#populate() },
-      { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) },
-      { label: { en: 'tuning the engine', pt: 'afinando o motor' }, weight: 1, run: async () => (await rest(), audio.prepare()) }
+      { label: { en: 'opening the gates', pt: 'abrindo os portões' }, weight: 2, run: () => engine.enter(game.group) }
     ]
   }
 
   #following(): Job[] {
-    const { engine, regions } = this
+    const { engine, regions, audio } = this
     return [
+      { label: { en: 'tuning the engine', pt: 'afinando o motor' }, weight: 1, run: async () => (await rest(), audio.prepare()) },
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
       { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
       { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },

@@ -1,0 +1,671 @@
+import type { Ground } from '../../types.ts'
+import { clamp, dice, follow, TAU, wrap, type Dice } from '../mind/dice.ts'
+import { Footing } from '../mind/footing.ts'
+import type { Fence } from '../mind/fence.ts'
+import { Herd, type Keeper } from '../mind/herd.ts'
+import { move, shove, stand } from '../mind/legs.ts'
+import { consider, type Senses, type Speeds } from '../mind/mind.ts'
+import { Goat } from './goat.ts'
+import { DENS, HOMES, PEAK, PERCHES } from './spots.ts'
+
+export interface Hunter {
+  readonly about: boolean
+  readonly x: number
+  readonly y: number
+  readonly z: number
+}
+
+export type Cry = 'bleat' | 'clack' | 'thud'
+
+const SHADOW = 75
+const TALL = 95
+const SLOW = 14
+const BACK = 0.98
+const WEIGHT = 19
+const STEEP = 1.85
+const LEAN = [0, 0.35, -0.35, 0.8, -0.8, 1.3, -1.3]
+const FEWEST = 5
+const LONELY = 1
+const CHILD = 0.55
+const GROW = 260
+const RUSH = 1.35
+const FACED = 1.62
+
+export class Prey implements Keeper {
+  readonly goats: Goat[]
+  readonly herd: Herd
+  hunter: (() => Hunter | null) | null = null
+  cry: ((goat: Goat, name: Cry, volume: number, rate: number) => void) | null = null
+  x = 0
+  y = 0
+  z = 0
+  dread = 0
+  #ground: Ground
+  #footing: Footing
+  #random: Dice
+  #known = false
+  #from = { x: 0, y: -1e4, z: 0 }
+  #swift = 0
+  #threatX = PEAK.x
+  #threatY = 0
+  #threatZ = PEAK.z
+  #due = 0
+
+  constructor(ground: Ground, fence: Fence, count = HOMES.length) {
+    this.#ground = ground
+    this.#footing = new Footing(ground, fence, STEEP)
+    this.#random = dice(733)
+    this.goats = HOMES.slice(0, count).map(({ at: [x, z], roam, cliff = false, kid }, i) => {
+      const goat = new Goat({ id: 'goat', x, z, pose: i % 3 === 1 ? 'stand' : 'graze', radius: roam, crown: !kid, young: kid }, i, cliff)
+      goat.y = ground.height(x, z)
+      return goat
+    })
+    for (const goat of this.goats) if (goat.young) goat.mother = this.goats[0]
+    this.herd = new Herd(this.goats, 'prey')
+    this.herd.keeper = this
+    this.#gather()
+  }
+
+  get ready() {
+    let free = 0
+    for (const goat of this.goats) {
+      if (goat.held) return false
+      if (!goat.gone && !goat.young) free++
+    }
+    return free > FEWEST
+  }
+
+  nearest(x: number, z: number, radius = 60): Goat | null {
+    let best: Goat | null = null
+    let score = Infinity
+    for (const goat of this.goats) {
+      if (goat.held || goat.gone || goat.young || goat.cliff || goat.state === 'fall') continue
+      const far = Math.hypot(goat.x - x, goat.z - z)
+      if (far > radius) continue
+      const own = far - (goat.slow ? 40 : 0) + (goat.state === 'hide' ? 14 : 0) + this.#footing.slope(goat.x, goat.z) * 45
+      if (own >= score) continue
+      score = own
+      best = goat
+    }
+    if (!best) return null
+    best.slow = SLOW
+    if (best.state === 'hide' || best.state === 'bolt') {
+      best.state = 'dither'
+      best.timer = 0
+    }
+    return best
+  }
+
+  take(goat: Goat): boolean {
+    if (goat.held || goat.gone) return false
+    this.#calm(goat)
+    goat.state = 'held'
+    goat.mode = 'wary'
+    goat.still = 'kick'
+    goat.loose = true
+    goat.idleHands = 0
+    goat.leap.time = -1
+    goat.vx = goat.vy = goat.vz = goat.swing = goat.swingSpeed = goat.tip = goat.tipSpeed = 0
+    this.cry?.(goat, 'bleat', 1, 1.2)
+    this.scare(goat.x, goat.z, 9)
+    return true
+  }
+
+  carry(goat: Goat, x: number, y: number, z: number, yaw: number, size = 1): void {
+    if (!goat.held) return
+    goat.idleHands = 0
+    goat.leap.tx = x
+    goat.leap.ty = y
+    goat.leap.tz = z
+    goat.yaw = wrap(yaw)
+    goat.shrink = clamp(size, 0, 1)
+    this.#hang(goat)
+  }
+
+  done(goat: Goat): void {
+    if (goat.gone) return
+    this.#calm(goat)
+    goat.state = 'gone'
+    goat.shrink = 0
+    goat.slow = 0
+    goat.timer = 60 + this.#random() * 60
+  }
+
+  drop(goat: Goat): void {
+    if (!goat.held) return
+    goat.state = 'fall'
+    goat.shrink = 1
+    goat.hops = 0
+    goat.slow = 0
+    goat.swingSpeed = (this.#random() - 0.5) * 9
+    goat.tipSpeed = 5
+    goat.vy = Math.min(goat.vy, 4)
+  }
+
+  scare(x: number, z: number, seconds = 8): void {
+    this.#threatX = x
+    this.#threatZ = z
+    this.#threatY = this.#ground.height(x, z)
+    if (!this.dread) this.#startle()
+    this.dread = Math.max(this.dread, seconds)
+  }
+
+  tick(dt: number): void {
+    this.#watch(dt)
+    for (const goat of this.goats) {
+      goat.slow = Math.max(0, goat.slow - dt)
+      if (goat.gone) {
+        goat.timer -= dt
+        if (goat.timer <= 0 && !this.dread) this.#born(goat)
+      } else if (goat.held) {
+        goat.idleHands += dt
+        if (goat.idleHands > LONELY) this.drop(goat)
+      } else if (goat.scale < goat.full) goat.scale = Math.min(goat.full, goat.scale + ((goat.full * (1 - CHILD)) / GROW) * dt)
+    }
+    this.#due -= dt
+    if (this.#due < 0) this.#gather()
+  }
+
+  live(animal: Goat, dt: number, senses: Senses, speeds: Speeds, time: number): void {
+    const { state } = animal
+    if (state === 'gone') return
+    if (state === 'held') return this.#dangle(animal, dt)
+    if (state === 'fall') return this.#drop(animal, dt)
+    if (animal.flying) return this.#fly(animal, dt, senses)
+    if (state === 'freeze') this.#stare(animal, dt)
+    else if (state === 'bolt') this.#bolt(animal, dt, speeds)
+    else if (state === 'dither') this.#dither(animal, dt, speeds)
+    else if (state === 'hide') this.#hide(animal, dt)
+    else if (state === 'duel') this.#duel(animal, dt, senses, speeds)
+    else if (state === 'emerge') this.#emerge(animal, dt)
+    else this.#graze(animal, dt, senses, speeds)
+    if (animal.flying) return
+    move(animal, dt, this.#footing, this.herd)
+    shove(animal, senses.danger, dt)
+    stand(animal, dt, this.#footing, time)
+  }
+
+  #gather() {
+    this.#due = 0.4
+    const { herd } = this
+    let n = 0
+    let x = 0
+    let y = 0
+    let z = 0
+    for (const goat of this.goats) {
+      if (goat.gone || goat.held || goat.cliff) continue
+      x += goat.x
+      y += goat.y
+      z += goat.z
+      n++
+    }
+    if (n) {
+      this.x = herd.x = x / n
+      this.y = herd.y = y / n
+      this.z = herd.z = z / n
+    }
+    herd.reach = 0
+    for (const goat of this.goats) if (!goat.gone) herd.reach = Math.max(herd.reach, Math.hypot(goat.x - herd.x, goat.y - herd.y, goat.z - herd.z) + 4)
+  }
+
+  #watch(dt: number) {
+    const hunter = this.hunter?.()
+    this.dread = Math.max(0, this.dread - dt)
+    if (!hunter?.about || dt <= 0) {
+      this.#known = false
+      this.#from.y = -1e4
+      return
+    }
+    const { x, y, z } = hunter
+    const past = this.#from
+    const pace = past.y < -1e3 ? 20 : Math.hypot(x - past.x, y - past.y, z - past.z) / dt
+    this.#swift = follow(this.#swift, Math.min(pace, 60), 4, dt)
+    past.x = x
+    past.y = y
+    past.z = z
+    if (Math.hypot(x - this.x, z - this.z) > SHADOW || y - this.y > TALL) {
+      this.#known = false
+      return
+    }
+    if (this.#swift < 3 && !this.dread) this.#known = true
+    if (this.#known && this.#swift < 7) return
+    this.#known = false
+    this.scare(x, z)
+    this.#threatY = y
+  }
+
+  #startle() {
+    for (const goat of this.goats) {
+      if (goat.held || goat.gone || goat.state === 'fall' || goat.flying) continue
+      this.#calm(goat)
+      goat.state = 'freeze'
+      goat.timer = 0.75 + this.#random() * 0.6 + (goat.slow ? 0.7 : 0)
+      goat.den = -1
+    }
+  }
+
+  #calm(goat: Goat) {
+    goat.leap.length = 0
+    goat.loose = false
+    goat.tempo = 1
+    goat.act = null
+    goat.next = null
+    goat.going = false
+    goat.air = goat.airSpeed = 0
+    goat.startle = -1
+    goat.rival = null
+  }
+
+  #free(goat: Goat) {
+    this.#calm(goat)
+    goat.state = 'free'
+    goat.mode = 'wary'
+    goat.still = goat.deed = 'idle'
+    goat.clock = goat.between(0.6, 3)
+    goat.whim = goat.between(6, 18)
+  }
+
+  #look(goat: Goat, x: number, y: number, z: number, dt: number, rate = 8) {
+    const dx = x - goat.x
+    const dz = z - goat.z
+    goat.gazeYaw = follow(goat.gazeYaw, clamp(wrap(Math.atan2(-dx, -dz) - goat.yaw), -1.25, 1.25), rate, dt)
+    goat.gazePitch = follow(goat.gazePitch, clamp(Math.atan2(y - goat.y - 1.4, Math.hypot(dx, dz)), -0.35, 0.8), rate, dt)
+  }
+
+  #face(goat: Goat, x: number, z: number, dt: number, rate = 5) {
+    const off = wrap(Math.atan2(-(x - goat.x), -(z - goat.z)) - goat.yaw)
+    goat.yaw = wrap(goat.yaw + clamp(off * 6, -rate, rate) * dt)
+    return Math.abs(off)
+  }
+
+  #stare(goat: Goat, dt: number) {
+    goat.mode = 'wary'
+    goat.still = 'freeze'
+    this.#look(goat, this.#threatX, this.#threatY + 4, this.#threatZ, dt)
+    goat.timer -= dt
+    if (goat.timer > 0) return
+    goat.still = 'idle'
+    goat.timer = 0
+    goat.state = goat.slow ? 'dither' : 'bolt'
+    goat.den = this.#shelter(goat)
+    if (this.#random() < 0.6) this.cry?.(goat, 'bleat', 0.8, 1.05 + this.#random() * 0.25)
+  }
+
+  #shelter(goat: Goat) {
+    let best = 0
+    let score = Infinity
+    DENS.forEach(([x, z], i) => {
+      let own = Math.hypot(x - goat.x, z - goat.z) - Math.min(24, Math.hypot(x - this.#threatX, z - this.#threatZ)) * 0.4
+      for (const other of this.goats) if (other !== goat && other.den === i) own += 7
+      if (own >= score) return
+      score = own
+      best = i
+    })
+    return best
+  }
+
+  #clear(x: number, z: number, goat: Goat) {
+    const ground = this.#ground
+    if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.radius || ground.surface(x, z) === 'asphalt') return false
+    return this.#footing.depth(x, z) < 0.1 && !this.#footing.fence.hit(x, ground.height(x, z), z, goat.trait.half)
+  }
+
+  #bounce(goat: Goat, tx: number, tz: number, step: number) {
+    const dx = tx - goat.x
+    const dz = tz - goat.z
+    const left = Math.hypot(dx, dz)
+    const base = Math.atan2(dx, dz)
+    const reach = Math.min(left, step)
+    let best = Infinity
+    let bx = tx
+    let bz = tz
+    for (const turn of LEAN) {
+      const far = reach * (1 - Math.abs(turn) * 0.22)
+      const x = goat.x + Math.sin(base + turn) * far
+      const z = goat.z + Math.cos(base + turn) * far
+      if (!this.#clear(x, z, goat)) continue
+      const own = Math.hypot(tx - x, tz - z) + this.#footing.slope(x, z) * (left > step ? 1.6 : 0.4) + Math.abs(this.#ground.height(x, z) - goat.y) * 0.25
+      if (own >= best) continue
+      best = own
+      bx = x
+      bz = z
+    }
+    const y = this.#ground.height(bx, bz)
+    const far = Math.hypot(bx - goat.x, bz - goat.z)
+    const up = Math.max(0, y - goat.y)
+    goat.jump(bx, y, bz, 0.4 + far * 0.1 + up * 0.18, clamp(0.42 + far * 0.045 + Math.abs(y - goat.y) * 0.035, 0.44, 0.92))
+  }
+
+  #fly(goat: Goat, dt: number, senses: Senses) {
+    const { leap } = goat
+    const { danger } = senses
+    leap.time += dt
+    const t = Math.min(1, leap.time / leap.length)
+    const u = clamp((t - 0.13) / 0.74, 0, 1)
+    const dx = leap.tx - leap.x
+    const dz = leap.tz - leap.z
+    goat.x = leap.x + dx * u
+    goat.z = leap.z + dz * u
+    goat.y = leap.y + (leap.ty - leap.y) * u + 4 * leap.high * u * (1 - u)
+    const off = wrap(Math.atan2(-dx, -dz) - goat.yaw)
+    goat.yaw = wrap(goat.yaw + clamp(off * 10, -9, 9) * dt)
+    const climb = leap.ty - leap.y + 4 * leap.high * (1 - 2 * u)
+    const air = u > 0 && u < 1
+    goat.pitch = follow(goat.pitch, air ? clamp(Math.atan2(climb, Math.hypot(dx, dz) + 0.5) * 0.7, -0.75, 0.75) : goat.pitch, 12, dt)
+    goat.roll = follow(goat.roll, 0, 8, dt)
+    goat.settled = true
+    if (danger.distance < 6 && shove(goat, danger, dt)) {
+      leap.x = goat.x - dx * u
+      leap.z = goat.z - dz * u
+      leap.tx = leap.x + dx
+      leap.tz = leap.z + dz
+    }
+    if (t < 1) return
+    this.#land(goat)
+  }
+
+  #land(goat: Goat) {
+    goat.leap.length = 0
+    goat.loose = false
+    goat.tempo = 1
+    goat.act = null
+    goat.clock = goat.between(1.5, 5)
+    this.cry?.(goat, 'thud', 0.35, 1 + this.#random() * 0.3)
+  }
+
+  #bolt(goat: Goat, dt: number, speeds: Speeds) {
+    goat.mode = 'flee'
+    goat.still = 'idle'
+    const [x, z] = DENS[goat.den]
+    const left = Math.hypot(x - goat.x, z - goat.z)
+    if (left < 1.4) {
+      this.#calm(goat)
+      goat.state = 'hide'
+      goat.timer = goat.between(5, 11)
+      return
+    }
+    goat.timer -= dt
+    if (goat.timer > 0) return
+    if (left > 5.5 && this.#footing.path(goat.x, goat.z, x, z, goat.trait.half)) {
+      goat.go(x, z, speeds[2] * RUSH, 0.8)
+      goat.timer = 0.35
+      if (goat.air === 0 && this.#random() < 0.5) goat.airSpeed = 3 + this.#random()
+    } else if (left > 7 && this.#footing.open(goat.x + ((x - goat.x) / left) * 4, goat.z + ((z - goat.z) / left) * 4, goat.trait.half, 0.4) && this.#random() < 0.6) {
+      goat.go(goat.x + ((x - goat.x) / left) * 4, goat.z + ((z - goat.z) / left) * 4, speeds[2] * RUSH, 0.8)
+      goat.timer = 0.4
+    } else {
+      this.#bounce(goat, x, z, goat.between(4, 6))
+      goat.timer = goat.between(0.02, 0.16)
+    }
+  }
+
+  #dither(goat: Goat, dt: number, speeds: Speeds) {
+    goat.mode = 'flee'
+    goat.still = 'idle'
+    goat.timer -= dt
+    if (!goat.slow) {
+      goat.state = 'bolt'
+      return
+    }
+    if (goat.timer > 0 && goat.going) return
+    if (goat.timer > 0) return
+    goat.timer = goat.between(0.6, 1.3)
+    goat.side = -goat.side
+    const base = Math.atan2(goat.x - this.#threatX, goat.z - this.#threatZ) + goat.side * goat.between(0.8, 1.5)
+    const far = goat.between(3, 5.5)
+    for (const turn of LEAN) {
+      const x = goat.x + Math.sin(base + turn) * far
+      const z = goat.z + Math.cos(base + turn) * far
+      if (this.#footing.slope(x, z) > 0.7 || !this.#footing.path(goat.x, goat.z, x, z, goat.trait.half)) continue
+      goat.go(x, z, speeds[2] * goat.between(0.75, 1), 0.5)
+      break
+    }
+    if (this.#random() < 0.5) this.cry?.(goat, 'bleat', 0.9, 1.15 + this.#random() * 0.2)
+  }
+
+  #hide(goat: Goat, dt: number) {
+    goat.mode = 'wary'
+    goat.still = 'freeze'
+    this.#face(goat, this.x, this.z, dt, 3)
+    this.#look(goat, this.#threatX, this.#threatY + 4, this.#threatZ, dt, 4)
+    if (this.dread) return
+    goat.timer -= dt
+    if (goat.timer < 0) this.#free(goat)
+  }
+
+  #graze(goat: Goat, dt: number, senses: Senses, speeds: Speeds) {
+    const wary = goat.mode === 'flee'
+    if (goat.mother && !goat.mother.gone) {
+      goat.homeX = goat.mother.x + 1.6
+      goat.homeZ = goat.mother.z + 1.1
+      if (goat.scale > goat.full * 0.9) goat.mother = null
+    }
+    consider(goat, dt, this.herd, senses, speeds)
+    if (goat.mode === 'flee' && !wary) {
+      const far = Math.hypot(goat.tx - goat.x, goat.tz - goat.z)
+      if (far < 7) this.#bounce(goat, goat.tx, goat.tz, 7)
+      if (this.#random() < 0.7) this.cry?.(goat, 'bleat', 0.9, 1.1 + this.#random() * 0.2)
+      return
+    }
+    if (goat.mode !== 'calm' || goat.act || goat.going) return
+    if (Math.hypot(goat.x - goat.homeX, goat.z - goat.homeZ) > goat.radius + 9) return this.#return(goat)
+    goat.whim -= dt
+    if (goat.whim > 0) return
+    goat.whim = goat.cliff ? goat.between(4, 11) : goat.between(9, 26)
+    if (goat.cliff) return this.#wander(goat)
+    if (goat.young || this.#random() < 0.35) return this.#prance(goat)
+    this.#challenge(goat)
+  }
+
+  #return(goat: Goat) {
+    this.#bounce(goat, goat.homeX, goat.homeZ, goat.between(2.6, 4.4))
+  }
+
+  #wander(goat: Goat) {
+    const near = PERCHES.filter(([x, z], i) => i !== goat.perch && Math.hypot(x - goat.homeX, z - goat.homeZ) < 16 && this.goats.every((other) => other === goat || Math.hypot(other.x - x, other.z - z) > 2.4))
+    if (!near.length) return
+    const [x, z] = near[Math.floor(this.#random() * near.length)]
+    goat.perch = PERCHES.findIndex((spot) => spot[0] === x && spot[1] === z)
+    goat.homeX = x
+    goat.homeZ = z
+    this.#bounce(goat, x, z, goat.between(2.6, 4.2))
+  }
+
+  #prance(goat: Goat) {
+    const turn = this.#random() * TAU
+    const far = goat.between(1.6, 3.2)
+    const x = goat.x + Math.sin(turn) * far
+    const z = goat.z + Math.cos(turn) * far
+    if (Math.hypot(x - goat.homeX, z - goat.homeZ) > goat.radius + 2 || this.#footing.slope(x, z) > 0.8) return
+    this.#bounce(goat, x, z, far)
+    goat.leap.high += 0.5
+    if (goat.young) goat.whim = goat.between(0.4, 6)
+  }
+
+  #challenge(goat: Goat) {
+    let rival: Goat | null = null
+    let near = 9
+    for (const other of this.goats) {
+      if (other === goat || other.state !== 'free' || other.mode !== 'calm' || other.flying || other.act || other.going || other.young || other.cliff) continue
+      const far = Math.hypot(other.x - goat.x, other.z - goat.z)
+      if (far > near || far < 1) continue
+      near = far
+      rival = other
+    }
+    if (!rival) return
+    const mx = (goat.x + rival.x) / 2
+    const mz = (goat.z + rival.z) / 2
+    if (this.#footing.slope(mx, mz) > 0.5) return
+    const ux = (goat.x - rival.x) / near
+    const uz = (goat.z - rival.z) / near
+    const rounds = this.#random() < 0.5 ? 2 : 3
+    for (const [one, other, side] of [[goat, rival, 1], [rival, goat, -1]] as const) {
+      const x = mx + ux * FACED * side
+      const z = mz + uz * FACED * side
+      if (!this.#footing.open(x, z, one.trait.half)) return
+      this.#calm(one)
+      one.state = 'duel'
+      one.rival = other
+      one.side = side
+      one.rounds = rounds
+      one.hops = 0
+      one.timer = 5
+      one.still = 'idle'
+      one.go(x, z, 1.5, 0.2)
+    }
+  }
+
+  #duel(goat: Goat, dt: number, senses: Senses, speeds: Speeds) {
+    const { rival } = goat
+    const { danger } = senses
+    danger.meet(goat.x, goat.y, goat.z)
+    if (!rival || rival.rival !== goat || (danger.time < 1.6 && Math.abs(danger.miss) < 3)) return this.#free(goat)
+    goat.mode = 'calm'
+    goat.timer -= dt
+    this.#look(goat, rival.x, rival.y + 1.4, rival.z, dt)
+    if (goat.hops === 0) {
+      if (goat.timer < 0) return this.#free(goat)
+      if (goat.going) return
+      const off = this.#face(goat, rival.x, rival.z, dt)
+      if (goat.side < 0 || off > 0.12 || rival.going || goat.timer > 4.6) return
+      this.#play(goat, rival, 'stamp', 1.4)
+      return
+    }
+    this.#face(goat, rival.x, rival.z, dt)
+    if (goat.hops === 2 && goat.timer < 0.95 && goat.whim < 0) {
+      goat.whim = 9
+      goat.airSpeed = 1.5
+      if (goat.side > 0) this.cry?.(goat, 'clack', 1, 0.95 + this.#random() * 0.15)
+    }
+    if (goat.timer > 0 || goat.side < 0) return
+    if (goat.hops === 1) return this.#play(goat, rival, 'butt', 1.9)
+    if (--goat.rounds > 0) return this.#play(goat, rival, 'stamp', 1.2)
+    const winner = this.#random() < 0.5 ? goat : rival
+    const loser = winner === goat ? rival : goat
+    const dx = loser.x - winner.x
+    const dz = loser.z - winner.z
+    const far = Math.hypot(dx, dz) || 1
+    this.#free(winner)
+    this.#free(loser)
+    winner.deed = winner.act = 'bleat'
+    winner.clock = 6
+    this.cry?.(winner, 'bleat', 1, 0.86)
+    loser.mode = 'flee'
+    loser.go(loser.x + (dx / far) * 5, loser.z + (dz / far) * 5, speeds[1] * RUSH, 0.4)
+  }
+
+  #play(goat: Goat, rival: Goat, act: 'stamp' | 'butt', seconds: number) {
+    for (const one of [goat, rival]) {
+      one.act = act
+      one.actTime = 0
+      one.clock = seconds + 1
+      one.timer = seconds
+      one.hops = act === 'butt' ? 2 : 1
+      one.whim = act === 'butt' ? -1 : 9
+    }
+  }
+
+  #emerge(goat: Goat, dt: number) {
+    goat.mode = 'calm'
+    goat.still = 'idle'
+    goat.timer -= dt
+    this.#look(goat, this.x, this.y + 1, this.z, dt)
+    if (goat.timer > 0) return
+    if (goat.hops <= 0 || Math.hypot(goat.homeX - goat.x, goat.homeZ - goat.z) < 3) return this.#free(goat)
+    goat.hops--
+    this.#bounce(goat, goat.homeX, goat.homeZ, goat.between(1.8, 2.8))
+    goat.leap.high += 0.45
+    goat.timer = goat.between(0.05, 0.3)
+    if (goat.hops % 3 === 0) this.cry?.(goat, 'bleat', 0.8, 1.5)
+  }
+
+  #born(goat: Goat) {
+    const [x, z] = DENS[Math.floor(this.#random() * 6)]
+    this.#calm(goat)
+    goat.x = x
+    goat.z = z
+    goat.y = this.#ground.height(x, z)
+    goat.scale = goat.full * CHILD
+    goat.shrink = 1
+    goat.pitch = goat.roll = 0
+    goat.settled = false
+    goat.young = true
+    goat.crown = false
+    goat.state = 'emerge'
+    goat.hops = 24
+    goat.timer = 1.2
+    const [hx, hz] = HOMES[this.goats.indexOf(goat)].at
+    goat.homeX = hx
+    goat.homeZ = hz
+    goat.yaw = Math.atan2(-(hx - x), -(hz - z))
+    this.cry?.(goat, 'bleat', 0.9, 1.5)
+  }
+
+  #hang(goat: Goat) {
+    const { leap } = goat
+    const long = BACK * goat.scale * goat.shrink
+    const { yaw, tip: pitch, swing: roll } = goat
+    const x = -Math.sin(roll)
+    const y = Math.cos(roll) * Math.cos(pitch)
+    const z = Math.cos(roll) * Math.sin(pitch)
+    goat.x = leap.tx - (x * Math.cos(yaw) + z * Math.sin(yaw)) * long
+    goat.y = leap.ty - y * long
+    goat.z = leap.tz - (z * Math.cos(yaw) - x * Math.sin(yaw)) * long
+    goat.pitch = pitch
+    goat.roll = roll
+    goat.air = 0
+  }
+
+  #dangle(goat: Goat, dt: number) {
+    const { leap } = goat
+    goat.still = 'kick'
+    const fresh = leap.time < 0
+    const vx = fresh ? 0 : clamp((leap.tx - leap.x) / dt, -60, 60)
+    const vz = fresh ? 0 : clamp((leap.tz - leap.z) / dt, -60, 60)
+    const vy = fresh ? 0 : clamp((leap.ty - leap.y) / dt, -60, 60)
+    const ax = clamp((vx - goat.vx) / dt, -40, 40)
+    const az = clamp((vz - goat.vz) / dt, -40, 40)
+    leap.time = 1
+    leap.x = leap.tx
+    leap.y = leap.ty
+    leap.z = leap.tz
+    goat.vx = vx
+    goat.vy = vy
+    goat.vz = vz
+    const ahead = -Math.sin(goat.yaw) * ax - Math.cos(goat.yaw) * az
+    const aside = Math.cos(goat.yaw) * ax - Math.sin(goat.yaw) * az
+    goat.tipSpeed += (-goat.tip * 34 - goat.tipSpeed * 3.2 + ahead * 0.7) * dt
+    goat.swingSpeed += (-goat.swing * 34 - goat.swingSpeed * 3.2 + aside * 0.7) * dt
+    goat.tip = clamp(goat.tip + goat.tipSpeed * dt, -1, 1)
+    goat.swing = clamp(goat.swing + goat.swingSpeed * dt, -1, 1)
+    goat.gazeYaw = goat.gazePitch = 0
+    this.#hang(goat)
+  }
+
+  #drop(goat: Goat, dt: number) {
+    goat.vy -= WEIGHT * dt
+    goat.x += goat.vx * dt
+    goat.y += goat.vy * dt
+    goat.z += goat.vz * dt
+    goat.pitch += goat.tipSpeed * dt
+    goat.roll += goat.swingSpeed * dt
+    const floor = this.#ground.height(goat.x, goat.z)
+    if (goat.y > floor) return
+    goat.y = floor
+    this.cry?.(goat, 'thud', 1, 0.9)
+    if (goat.vy < -5 && goat.hops++ < 1) {
+      goat.vy *= -0.32
+      goat.vx *= 0.5
+      goat.vz *= 0.5
+      return
+    }
+    this.#calm(goat)
+    goat.pitch = wrap(goat.pitch) * 0.4
+    goat.roll = wrap(goat.roll) * 0.4
+    goat.settled = true
+    goat.state = 'freeze'
+    goat.act = 'shake'
+    goat.clock = 2
+    goat.timer = 1.7
+  }
+}

@@ -6,10 +6,12 @@ const STEEP = 0.62
 export class Footing {
   readonly ground: Ground
   readonly fence: Fence
+  readonly steep: number
 
-  constructor(ground: Ground, fence: Fence) {
+  constructor(ground: Ground, fence: Fence, steep = STEEP) {
     this.ground = ground
     this.fence = fence
+    this.steep = steep
   }
 
   depth(x: number, z: number) {
@@ -23,7 +25,7 @@ export class Footing {
   }
 
   open(x: number, z: number, radius: number, wade = 0.06) {
-    return this.depth(x, z) <= wade && this.slope(x, z) < STEEP && !this.fence.hit(x, this.ground.height(x, z), z, radius)
+    return this.depth(x, z) <= wade && this.slope(x, z) < this.steep && !this.fence.hit(x, this.ground.height(x, z), z, radius)
   }
 
   calm(x: number, z: number, radius: number) {

@@ -11,13 +11,17 @@ export class Animal {
   readonly trait: Trait
   readonly pose: AnimalPose
   readonly random: Dice
-  readonly scale: number
   readonly tint: Triple
-  readonly crown: boolean
+  crown: boolean
+  young: boolean
   readonly swims: boolean
   readonly tied: boolean
-  readonly deck: number
   readonly radius: number
+  scale: number
+  shrink = 1
+  tempo = 1
+  loose = false
+  deck: number
   homeX: number
   homeZ: number
   homeYaw: number
@@ -73,6 +77,7 @@ export class Animal {
     const warm = (this.random() - 0.5) * 0.1
     this.tint = [shade * (1 + warm), shade, shade * (1 - warm)]
     this.crown = !!seed.crown
+    this.young = !!seed.young
     this.swims = seed.pose === 'swim'
     this.tied = seed.radius < 1 && !this.swims
     this.deck = deck

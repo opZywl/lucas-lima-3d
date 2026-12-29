@@ -1,5 +1,6 @@
 import math
 import numpy as np
+from life_goat import MOUTH as GOATEE, goat
 from life_rigs import RIGS, TIPS
 from life_shape import TAU, Beast, unit
 
@@ -291,10 +292,10 @@ def crab(b):
     cheeks(b, (0.088, 0.148, -0.13), 0.021, (0.35, 0, -0.92), 'hips')
 
 
-ZOO = {'capybara': capybara, 'sheep': sheep, 'reindeer': reindeer, 'dog': dog, 'cat': cat, 'fox': fox, 'hare': hare, 'crab': crab}
+ZOO = {'capybara': capybara, 'sheep': sheep, 'reindeer': reindeer, 'dog': dog, 'cat': cat, 'fox': fox, 'hare': hare, 'crab': crab, 'goat': goat}
 MOUTH = {
     'capybara': (0, 0.53, -0.67), 'sheep': (0, 0.63, -0.655), 'reindeer': (0, 1.19, -1.05), 'dog': (0, 0.64, -0.62),
-    'cat': (0, 0.315, -0.3), 'fox': (0, 0.41, -0.455), 'hare': (0, 0.255, -0.262), 'crab': (0, 0.1, -0.122)
+    'cat': (0, 0.315, -0.3), 'fox': (0, 0.41, -0.455), 'hare': (0, 0.255, -0.262), 'crab': (0, 0.1, -0.122), 'goat': GOATEE
 }
 
 

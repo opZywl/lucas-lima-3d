@@ -105,7 +105,7 @@ export class Acting {
       }
       show.clip = clip
     }
-    const hurry = clip.name === 'swim' ? 0.42 + a.speed * 1.3 : 1
+    const hurry = clip.name === 'swim' ? 0.42 + a.speed * 1.3 : a.tempo
     show.time += (dt / clip.seconds) * hurry
     if (clip.loop) show.time -= Math.floor(show.time)
     else if (show.time >= 1) {
@@ -127,8 +127,8 @@ export class Acting {
   #travel(a: Animal, show: Show, dt: number) {
     const { gaits, puppet } = this
     const turning = a.speed < 0.12 ? Math.min(1, Math.abs(a.spin) * 0.8) : 0
-    const moving = a.afloat || a.swims ? 0 : a.speed > 0.06 ? 1 : turning > 0.25 ? turning : 0
-    show.motion = follow(show.motion, moving, moving > show.motion ? (a.mode === 'flee' ? 16 : 7) : 5, dt)
+    const moving = a.afloat || a.swims || a.loose ? 0 : a.speed > 0.06 ? 1 : turning > 0.25 ? turning : 0
+    show.motion = follow(show.motion, moving, moving > show.motion ? (a.mode === 'flee' ? 16 : 7) : a.loose ? 18 : 5, dt)
     if (show.motion < 0.01) return
     const size = a.scale
     const speed = Math.max(a.speed / size, turning * gaits[0].speed * 0.55)

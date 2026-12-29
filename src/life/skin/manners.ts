@@ -49,6 +49,19 @@ export const MANNERS: Record<string, Manner> = {
     tail: stub(0.3),
     breath: 1
   },
+  goat: {
+    gaits: [
+      walk({ seconds: 0.92, speed: 0.74, lift: [0.11, 0.09], sway: 0.02, roll: 0.06, nod: 2.2, bounce: 0.6, crouch: 0.016, curl: [1.1, 0.6] }),
+      trot({ seconds: 0.46, speed: 2.3, lift: [0.15, 0.12], roll: 0.05, bounce: 1.35, neck: 0.12, nod: 1, curl: [1.4, 0.8] }),
+      run({ seconds: 0.46, speed: 5.6, duty: [0.24, 0.25], phase: [0, 0.42, 0.06, 0.5], lift: [0.2, 0.18], bounce: 1.5, rock: 1.15, flex: 0.16, neck: 0.1, nod: 0.5, curl: [1.5, 1.05] })
+    ],
+    flab: 2.2,
+    graze: { neck: 1.8, chest: 0.24, stoop: 0.09, step: 0.18, longer: 0.8 },
+    rest: { drop: 0.36, neck: 0.06, head: -0.02, front: 'under', back: 0.42, spread: 1.3, roll: 0.05 },
+    acts: ['shake', 'stamp', 'bleat', 'butt', 'bound', 'freeze', 'kick'],
+    tail: stub(0.35),
+    breath: 1.1
+  },
   reindeer: {
     gaits: [
       walk({ seconds: 1.2, speed: 0.95, lift: [0.15, 0.12], sway: 0.022, roll: 0.045, nod: 1.6, bounce: 0.42, crouch: 0.02, curl: [1.15, 0.6] }),

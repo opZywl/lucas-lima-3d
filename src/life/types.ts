@@ -1,4 +1,4 @@
-export const SPECIES = ['capybara', 'sheep', 'reindeer', 'dog', 'cat', 'fox', 'hare', 'crab'] as const
+export const SPECIES = ['capybara', 'sheep', 'reindeer', 'dog', 'cat', 'fox', 'hare', 'crab', 'goat'] as const
 export type SpeciesId = (typeof SPECIES)[number]
 
 export const POSES = ['stand', 'graze', 'rest', 'sit', 'swim'] as const

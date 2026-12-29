@@ -5,7 +5,7 @@ import type { Ctx } from '../core/context.ts'
 import type { Engine } from '../core/engine.ts'
 import { rest } from '../core/rest.ts'
 import { Sight } from '../core/sight.ts'
-import type { Frame, Tier } from '../types.ts'
+import type { Frame, Tier, Vec3Like } from '../types.ts'
 import { loadPlacements } from '../vegetation/placements.ts'
 import { SPECIES as PLANTS } from '../vegetation/species.ts'
 import { dyed } from './data/coats.ts'
@@ -23,6 +23,7 @@ import { Herd } from './mind/herd.ts'
 import { move, shove, stand } from './mind/legs.ts'
 import { consider, type Senses, type Speeds } from './mind/mind.ts'
 import { TRAITS } from './mind/traits.ts'
+import { Prey } from './prey/prey.ts'
 import { Acting, Show } from './skin/acting.ts'
 import { POSES, SPECIES, type AnimalPose, type Seed, type SpeciesId, type Walker } from './types.ts'
 
@@ -36,6 +37,7 @@ const TERRITORY = 75
 const RAISED = 0.45
 const FROST = -190
 const DRY = -1e5
+const GOATS: Record<Tier, number> = { low: 9, medium: 11, high: 13, ultra: 14 }
 
 const picked = (i: number, share: number) => i === 0 || Math.floor((i + 1) * share) > Math.floor(i * share)
 
@@ -54,6 +56,7 @@ export class Life {
   readonly herds: Herd[] = []
   readonly animals: Animal[] = []
   readonly flock: Flock
+  prey: Prey | null = null
   #ctx: Ctx
   #zoo: Zoo
   #root: Group
@@ -71,7 +74,7 @@ export class Life {
   #close = 1
   #crowd = 0
   #known = new Set<string>()
-  #off: () => void
+  #off: (() => void)[]
   #gone = false
 
   static async create({ ctx, engine }: LifeOptions): Promise<Life> {
@@ -93,7 +96,11 @@ export class Life {
     this.flock = new Flock(zoo, this.#board, root, SHADE[tier] > 0)
     this.#footing = new Footing(ctx.ground, this.#fence)
     this.#senses = { danger: this.#danger, footing: this.#footing, company: null }
-    this.#off = ctx.events.on('horn', () => (this.#danger.horn = 2.2))
+    this.#off = [
+      ctx.events.on('horn', () => (this.#danger.horn = 2.2)),
+      ctx.events.on('dragon', ({ act, position }) => act === 'roar' && this.#fright(position, 170, 9)),
+      ctx.events.on('boom', ({ position, radius }) => this.#fright(position, 16 + radius * 3, 3))
+    ]
   }
 
   async #open() {
@@ -105,6 +112,9 @@ export class Life {
       await rest()
     }
     await this.#trunks()
+    this.prey = new Prey(this.#ctx.ground, this.#fence, GOATS[quality.tier])
+    this.animals.push(...this.prey.goats)
+    this.herds.push(this.prey.herd)
     const brought = packs.flatMap((pack) => pack.points.filter((point) => point.name === 'animal'))
     const random = dice(41)
     const share = SHARE[quality.tier]
@@ -115,6 +125,11 @@ export class Life {
       this.#gather(settle({ ...band, poses }, this.#footing, random), 'wild')
       await rest()
     }
+  }
+
+  #fright(at: Vec3Like, reach: number, seconds: number) {
+    const { prey } = this
+    if (prey && Math.hypot(prey.x - at.x, prey.z - at.z) < reach) prey.scare(at.x, at.z, seconds)
   }
 
   async #trunks() {
@@ -177,6 +192,7 @@ export class Life {
   }
 
   #live(a: Animal, dt: number, herd: Herd, speeds: Speeds, time: number) {
+    if (herd.keeper) return herd.keeper.live(a, dt, this.#senses, speeds, time)
     consider(a, dt, herd, this.#senses, speeds)
     move(a, dt, this.#footing, herd)
     shove(a, this.#danger, dt)
@@ -217,7 +233,7 @@ export class Life {
     data[at] = a.x
     data[at + 1] = a.y + a.air
     data[at + 2] = a.z
-    data[at + 3] = a.scale * fade
+    data[at + 3] = a.scale * a.shrink * fade
     at = start + SPIN_AT * 4
     data[at] = cy * sx * cz + sy * cx * sz
     data[at + 1] = sy * cx * cz - cy * sx * sz
@@ -240,6 +256,7 @@ export class Life {
     const { dt, time } = frame
     this.#tick++
     this.#danger.read(car, dt)
+    this.prey?.tick(dt)
     this.#senses.company = this.company
     this.#sight.aim(camera)
     this.#crowd = 0
@@ -265,7 +282,7 @@ export class Life {
       for (let i = 0; i < herd.animals.length; i++) {
         const a = herd.animals[i]
         this.#live(a, step, herd, actor.acting.speeds, time)
-        if (!seen) continue
+        if (!seen || a.shrink <= 0) continue
         const distance = Math.hypot(a.x - eye.x, a.y - eye.y, a.z - eye.z)
         const fade = Math.min(1, (view - distance) / (view * 0.08))
         if (fade <= 0 || !this.#sight.sees(a.x, a.y + 0.4, a.z, distance < 60 ? 6 : 1.5)) continue
@@ -297,7 +314,7 @@ export class Life {
 
   dispose(): void {
     this.#gone = true
-    this.#off()
+    for (const off of this.#off) off()
     this.flock.dispose()
     this.#board.dispose()
     this.#root.removeFromParent()

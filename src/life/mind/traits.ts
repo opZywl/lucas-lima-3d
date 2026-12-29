@@ -1,8 +1,8 @@
 import type { ActId } from '../skin/acts.ts'
 import type { AnimalPose, SpeciesId } from '../types.ts'
 
-export type Still = 'idle' | 'graze' | 'rest' | 'sit' | 'swim' | 'alert' | 'wave'
-export type Deed = Still | Exclude<ActId, 'alert'> | 'wander'
+export type Still = 'idle' | 'graze' | 'rest' | 'sit' | 'swim' | 'alert' | 'wave' | 'freeze' | 'kick'
+export type Deed = Still | Exclude<ActId, 'alert' | 'freeze' | 'kick'> | 'wander'
 export type Habit = readonly [deed: Deed, weight: number, least: number, most: number]
 
 export interface Trait {
@@ -25,7 +25,7 @@ export interface Trait {
 }
 
 export const SEATED = new Set<Deed>(['scratch', 'groom'])
-export const LOOPS = new Set<Deed>(['idle', 'graze', 'rest', 'sit', 'swim', 'alert', 'wave'])
+export const LOOPS = new Set<Deed>(['idle', 'graze', 'rest', 'sit', 'swim', 'alert', 'wave', 'freeze', 'kick'])
 export const LYING = new Set<Deed>(['rest', 'swim'])
 
 export const TRAITS: Record<SpeciesId, Trait> = {
@@ -183,6 +183,28 @@ export const TRAITS: Record<SpeciesId, Trait> = {
       stand: [['idle', 2.6, 3, 8], ['graze', 3.6, 6, 14], ['wander', 2.6, 0, 0], ['alert', 1.4, 4, 9], ['wash', 0.8, 0, 0], ['rest', 0.6, 20, 40]],
       graze: [['graze', 6, 6, 15], ['idle', 1.4, 3, 6], ['wander', 2.4, 0, 0], ['alert', 1, 3, 7]],
       rest: [['rest', 9, 30, 80], ['wash', 0.5, 0, 0], ['idle', 0.6, 3, 7]]
+    }
+  },
+  goat: {
+    size: 1.55,
+    half: 0.46,
+    long: 0.95,
+    turn: 2.4,
+    roam: 'walk',
+    shy: 0.3,
+    nerve: 0.95,
+    flight: 0,
+    escape: 4,
+    notice: 48,
+    patience: 9,
+    view: 300,
+    spread: 2.1,
+    ears: 1.2,
+    wag: 0.5,
+    habits: {
+      stand: [['idle', 3.4, 4, 9], ['graze', 4, 7, 16], ['wander', 2.6, 0, 0], ['stamp', 0.7, 0, 0], ['shake', 0.5, 0, 0], ['bleat', 1.1, 0, 0]],
+      graze: [['graze', 7, 8, 20], ['idle', 2, 4, 8], ['wander', 2.6, 0, 0], ['shake', 0.3, 0, 0], ['bleat', 0.8, 0, 0]],
+      rest: [['rest', 8, 30, 70], ['idle', 0.8, 5, 10], ['bleat', 0.5, 0, 0]]
     }
   },
   crab: {

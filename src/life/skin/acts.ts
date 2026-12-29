@@ -6,7 +6,7 @@ import { plant } from './gaits.ts'
 import type { Manner } from './quadruped.ts'
 import { foldHind, straight } from './seat.ts'
 
-export type ActId = 'wash' | 'shake' | 'stamp' | 'dig' | 'yawn' | 'scratch' | 'bark' | 'groom' | 'stretch' | 'pounce' | 'alert' | 'leap'
+export type ActId = 'wash' | 'shake' | 'stamp' | 'dig' | 'yawn' | 'scratch' | 'bark' | 'groom' | 'stretch' | 'pounce' | 'alert' | 'leap' | 'bleat' | 'butt' | 'bound' | 'freeze' | 'kick'
 type Author = (body: Body, manner: Manner) => Clip
 
 const once = (body: Body, name: ActId, seconds: number, pose: (t: number, size: number) => void) => body.record({ name, frames: Math.round(seconds * 30), seconds, loop: false, speed: 0 }, (t) => pose(t, body.joints[0].y))
@@ -327,4 +327,120 @@ const leap: Author = (body, manner) =>
     }
   })
 
-export const ACTS: Record<ActId, Author> = { wash, shake, stamp, dig, yawn, scratch, bark, groom, stretch, pounce, alert, leap }
+const bleat: Author = (body, manner) =>
+  once(body, 'bleat', 1.5, (t, size) => {
+    const on = hold(t, 0.04, 0.2, 0.74, 0.95)
+    const shiver = Math.sin(t * 15 * TAU) * on
+    body.root.set(0, 0.015 * size * on, -0.05 * size * on)
+    body.turn('hips', -0.03 * on)
+    body.turn('chest', 0.05 * on, 0, shiver * 0.012)
+    body.turn('neck', 0.16 * on - bump(t, 0.08, 0.08) * 0.2)
+    body.turn('head', 0.2 * on, 0, shiver * 0.03)
+    body.turn('jaw', -(0.27 + shiver * 0.09) * on)
+    body.turn('earR', 0.1 * on, 0, -0.3 * on)
+    body.turn('earL', 0.1 * on, 0, 0.3 * on)
+    body.lids(on * 0.55)
+    manner.tail?.(body, t, 'still')
+    plant(body)
+  })
+
+const butt: Author = (body, manner) =>
+  once(body, 'butt', 1.9, (t, size) => {
+    const rear = hold(t, 0.06, 0.3, 0.36, 0.46)
+    const drive = hold(t, 0.36, 0.47, 0.5, 0.72)
+    const jolt = bump(t, 0.5, 0.07)
+    const daze = Math.sin((t - 0.55) * 7 * TAU) * hold(t, 0.55, 0.64, 0.78, 0.96)
+    body.root.set(0, (0.12 * rear - 0.1 * drive - 0.05 * jolt) * size, (0.3 * rear - 0.55 * drive + 0.32 * jolt) * size)
+    body.turn('hips', 0.72 * rear - 0.1 * drive)
+    body.turn('spine', 0.06 * rear)
+    body.turn('chest', 0.05 * rear - 0.16 * drive)
+    body.turn('neck', -0.5 * rear - 0.72 * drive, 0, daze * 0.12)
+    body.turn('head', -0.62 * rear - 0.66 * drive, 0, daze * 0.26)
+    body.turn('earR', 0.4 * drive + 0.2 * rear)
+    body.turn('earL', 0.4 * drive + 0.2 * rear)
+    body.lids(hold(t, 0.42, 0.48, 0.56, 0.66))
+    manner.tail?.(body, t, 'still')
+    body.solve()
+    for (const leg of body.legs) {
+      spot.copy(leg.rest)
+      if (leg.hind) spot.z += 0.08 * size * (rear - drive)
+      else {
+        const joint = body.wp[leg.bones[0]]
+        spot.lerp(new Vector3(leg.rest.x, joint.y - 0.5 * size, joint.z - 0.34 * size), rear)
+        spot.z -= 0.34 * size * drive
+      }
+      body.reach(leg, spot, leg.hind ? 0 : -1.05 * rear)
+    }
+  })
+
+const bound: Author = (body, manner) =>
+  once(body, 'bound', 0.8, (t, size) => {
+    const coil = hold(t, 0, 0.1, 0.12, 0.2)
+    const rise = hold(t, 0.1, 0.22, 0.36, 0.58)
+    const fall = hold(t, 0.5, 0.72, 0.82, 0.92)
+    const air = hold(t, 0.13, 0.26, 0.74, 0.86)
+    const land = bump(t, 0.9, 0.1)
+    body.root.set(0, (-0.2 * coil - 0.17 * land) * size, 0)
+    body.turn('hips', 0.32 * rise - 0.36 * fall)
+    body.turn('spine', 0.06 * rise - 0.12 * air)
+    body.turn('chest', 0.04 * rise + 0.05 * fall)
+    body.turn('neck', 0.12 * rise + 0.24 * fall - 0.3 * land - 0.1 * coil)
+    body.turn('head', -0.12 * rise + 0.12 * fall)
+    body.turn('earR', 0.5 * fall - 0.4 * rise)
+    body.turn('earL', 0.5 * fall - 0.4 * rise)
+    manner.tail?.(body, t, 'fast')
+    body.solve()
+    for (const leg of body.legs) {
+      const joint = body.wp[leg.bones[0]]
+      spot.copy(leg.rest)
+      const long = leg.hind ? 0.92 * rise + 0.62 * (1 - rise) : 0.55 + 0.36 * fall
+      const swing = leg.hind ? 0.62 * rise - 0.1 : -0.26 * rise - 0.38 * fall
+      spot.lerp(new Vector3(leg.rest.x, joint.y - long * size * 0.92, joint.z + swing * size), air)
+      body.reach(leg, spot, air * (leg.hind ? -0.8 * rise : -0.9 * (1 - fall)))
+    }
+  })
+
+const freeze: Author = (body, manner) =>
+  body.record({ name: 'freeze', frames: 72, seconds: 2.4, loop: true, speed: 0 }, (phase) => {
+    const size = body.joints[0].y
+    const shiver = wave(phase, 24)
+    body.root.set(shiver * 0.007 * size, -0.035 * size, 0.03 * size)
+    body.turn('hips', -0.02)
+    body.turn('chest', 0.05)
+    body.turn('neck', 0.3 + wave(phase, 1) * 0.02, wave(phase, 1, 0.2) * 0.08)
+    body.turn('head', -0.06, wave(phase, 1, 0.1) * 0.1, shiver * 0.02)
+    body.turn('jaw', -0.06 - Math.max(0, wave(phase, 12)) * 0.07)
+    body.turn('earR', 0.42, 0, shiver * 0.05)
+    body.turn('earL', 0.42, 0, -shiver * 0.05)
+    body.turn('belly', 0, 0, shiver * 0.03)
+    manner.tail?.(body, phase, 'fast')
+    plant(body, (leg, target) => {
+      target.x *= 1.28
+      target.z += (leg.hind ? 0.09 : -0.07) * size
+    })
+  })
+
+const kick: Author = (body, manner) =>
+  body.record({ name: 'kick', frames: 60, seconds: 1.5, loop: true, speed: 0 }, (phase) => {
+    const size = body.joints[0].y
+    const beat = (cycles: number, shift = 0) => wave(phase, cycles, shift)
+    body.root.set(0, 0, 0)
+    body.turn('hips', -0.3 + beat(3) * 0.12, beat(2) * 0.16, beat(2, 0.2) * 0.12)
+    body.turn('spine', -0.1, -beat(2, 0.1) * 0.14, 0)
+    body.turn('chest', -0.12 + beat(3, 0.4) * 0.08, 0, beat(2, 0.5) * 0.1)
+    body.turn('neck', 0.22 + beat(2, 0.3) * 0.2, beat(3, 0.1) * 0.24)
+    body.turn('head', 0.18, beat(3, 0.3) * 0.26, beat(2, 0.1) * 0.2)
+    body.turn('jaw', -0.17 - beat(4) * 0.1)
+    body.turn('earR', 0.2, 0, -0.5 + beat(6) * 0.25)
+    body.turn('earL', 0.2, 0, 0.5 - beat(6, 0.3) * 0.25)
+    manner.tail?.(body, phase, 'fast')
+    body.solve()
+    for (const leg of body.legs) {
+      const turn = (phase * 3 + (leg.hind ? 0.25 : 0) + (leg.side < 0 ? 0.5 : 0)) * TAU
+      const joint = body.wp[leg.bones[0]]
+      spot.set(leg.rest.x * 1.5, joint.y - (0.64 + Math.sin(turn) * 0.24) * size, joint.z + (Math.cos(turn) * 0.52 + (leg.hind ? 0.16 : -0.12)) * size)
+      body.reach(leg, spot, -0.55 + Math.sin(turn + 0.8) * 0.75)
+    }
+  })
+
+export const ACTS: Record<ActId, Author> = { wash, shake, stamp, dig, yawn, scratch, bark, groom, stretch, pounce, alert, leap, bleat, butt, bound, freeze, kick }

@@ -1,0 +1,139 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+globalThis.self ??= globalThis
+const { Prey } = await import('../src/life/prey/prey.ts')
+const { DENS, HOMES, PEAK, PERCHES } = await import('../src/life/prey/spots.ts')
+const { Fence } = await import('../src/life/mind/fence.ts')
+const { Footing } = await import('../src/life/mind/footing.ts')
+const { Danger } = await import('../src/life/mind/danger.ts')
+const { Rig } = await import('../src/life/skin/rig.ts')
+const { Body } = await import('../src/life/skin/body.ts')
+const { clipsOf } = await import('../src/life/skin/clips.ts')
+const { createIsland } = await import('../dev/fisica.island.ts')
+
+const { species } = JSON.parse(fs.readFileSync(new URL('../public/assets/life/zoo.json', import.meta.url), 'utf8'))
+const films = new Map([...clipsOf(new Body(new Rig('goat', species.goat)))].map((clip) => [clip.name, clip]))
+const speeds = ['walk', 'trot', 'run'].map((name) => films.get(name).speed)
+const island = await createIsland({ regions: [], solids: false })
+const ground = island.ground ?? island.physics.ground
+
+const field = () => {
+  const fence = new Fence()
+  const prey = new Prey(ground, fence)
+  const danger = new Danger()
+  const senses = { danger, footing: new Footing(ground, fence), company: null }
+  const car = { position: { x: 900, y: 0, z: 0 }, velocity: { x: 0, z: 0 }, forward: { x: 0, z: -1 } }
+  const hunter = { about: false, x: 0, y: 200, z: 0 }
+  prey.hunter = () => hunter
+  let time = 0
+  const run = (seconds, each) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      time += 1 / 60
+      danger.read(car, 1 / 60)
+      each?.(i / 60)
+      prey.tick(1 / 60)
+      for (const goat of prey.goats) {
+        if (goat.act && goat.state === 'free' && (goat.clock -= 1 / 4) < 0) goat.act = null
+        prey.live(goat, 1 / 60, senses, speeds, time)
+      }
+    }
+  }
+  return { prey, run, hunter, car }
+}
+
+const sound = (goat) => [goat.x, goat.y, goat.z, goat.yaw, goat.pitch, goat.roll, goat.scale, goat.speed].every(Number.isFinite)
+
+test('prey: every home, perch and den is dry, off the road and outside the mountain', () => {
+  for (const [x, z] of [...HOMES.map((home) => home.at), ...PERCHES, ...DENS]) {
+    assert.ok(Math.hypot(x - PEAK.x, z - PEAK.z) > PEAK.radius, `${x} ${z}`)
+    assert.notEqual(ground.surface(x, z), 'asphalt', `${x} ${z}`)
+    assert.ok(ground.height(x, z) > 30, `${x} ${z}`)
+  }
+})
+
+test('prey: left alone, the herd lives on its meadow and stays on the ground', () => {
+  const { prey, run } = field()
+  let flights = 0
+  run(240, () => {
+    for (const goat of prey.goats) {
+      assert.ok(sound(goat))
+      if (goat.flying) flights++
+      else assert.ok(Math.abs(goat.y - ground.height(goat.x, goat.z)) < 1.2, `${goat.y} against ${ground.height(goat.x, goat.z)}`)
+      assert.ok(Math.hypot(goat.x - goat.homeX, goat.z - goat.homeZ) < 26)
+      assert.notEqual(ground.surface(goat.x, goat.z), 'asphalt')
+    }
+  })
+  assert.ok(flights > 60)
+  assert.ok(prey.ready)
+})
+
+test('prey: a shadow freezes the herd, then all of it runs and hides, then all of it comes back', () => {
+  const { prey, run, hunter } = field()
+  run(5)
+  hunter.about = true
+  const seen = new Set()
+  run(8, (t) => {
+    hunter.x = prey.x - 60 + t * 15
+    hunter.y = prey.y + 40
+    hunter.z = prey.z
+    for (const goat of prey.goats) seen.add(goat.state)
+  })
+  assert.ok(seen.has('freeze') && seen.has('bolt'))
+  assert.ok(prey.goats.filter((goat) => goat.state === 'hide').length > prey.goats.length * 0.6)
+  hunter.about = false
+  run(60)
+  assert.ok(prey.goats.every((goat) => goat.state === 'free' || goat.state === 'duel'))
+})
+
+test('prey: take, carry, done: one goat less, and a kid later', () => {
+  const { prey, run } = field()
+  run(3)
+  assert.equal(prey.nearest(-400, 300, 40), null)
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  assert.ok(goat && goat.slow > 10)
+  assert.ok(prey.take(goat))
+  assert.equal(prey.take(goat), false)
+  assert.equal(prey.ready, false)
+  run(4, (t) => prey.carry(goat, 200 + t * 9, 62 + t * 6 + Math.sin(t * 7), -322, Math.sin(t)))
+  assert.ok(goat.held && sound(goat))
+  assert.ok(Math.hypot(goat.x - 236, goat.z + 322) < 3 && goat.y > 82)
+  prey.done(goat)
+  assert.ok(goat.gone && goat.shrink === 0)
+  run(58)
+  assert.ok(goat.gone)
+  run(75)
+  assert.ok(!goat.gone && goat.young && goat.scale < goat.full * 0.9)
+  assert.ok(prey.ready)
+})
+
+test('prey: a goat that is let go, or forgotten in the air, falls and runs home', () => {
+  const { prey, run } = field()
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  prey.take(goat)
+  run(1, () => prey.carry(goat, 190, 92, -326, 0))
+  run(1.2)
+  assert.equal(goat.state, 'fall')
+  run(4)
+  assert.ok(Math.abs(goat.y - ground.height(goat.x, goat.z)) < 2)
+  run(40)
+  assert.equal(goat.state, 'free')
+})
+
+test('prey: a car crossing the herd never ends inside a goat', () => {
+  const { prey, run, car } = field()
+  run(2)
+  let inside = 0
+  for (const speed of [8, 16, 26]) {
+    run(70 / speed, (t) => {
+      car.position.x = 160 + t * speed
+      car.position.z = -313
+      car.position.y = ground.height(car.position.x, -313) + 0.6
+      car.velocity.x = speed
+      car.forward.x = 1
+      car.forward.z = 0
+      for (const goat of prey.goats) if (!goat.flying && Math.abs(goat.x - car.position.x) < 1.6 && Math.abs(goat.z - car.position.z) < 0.7) inside++
+    })
+  }
+  assert.ok(inside < 12, `${inside}`)
+})

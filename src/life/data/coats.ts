@@ -46,6 +46,13 @@ export const COATS: Record<SpeciesId, readonly Coat[]> = {
     { fur: '#e6cfae', soft: '#fff6ea' },
     { fur: '#ab8d7c', soft: '#ffeeda' }
   ],
+  goat: [
+    { fur: '#fff6e4', soft: '#f6dcb6', dark: '#7a5f86', mark: '#3d3152', horn: '#d8a968' },
+    { fur: '#d88d4e', soft: '#ffe2b2', dark: '#7a4a4c', mark: '#3a2740', horn: '#f0cf94' },
+    { fur: '#c3c8de', soft: '#fff1e2', dark: '#66608e', mark: '#352b50', horn: '#caa27c' },
+    { fur: '#fff6e4', soft: '#a27a66', dark: '#6d5068', mark: '#33263f', horn: '#d6a566' },
+    { fur: '#a8683f', soft: '#fff0d2', dark: '#5d3a47', mark: '#33223a', horn: '#f0cf94' }
+  ],
   crab: [
     { fur: '#ff5a45', soft: '#ffc9a0', mark: '#ffa98a' },
     { fur: '#ff8436', soft: '#ffe0a8', mark: '#ffc27a' },
