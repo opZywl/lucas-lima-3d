@@ -19,6 +19,7 @@ const PAINTED = 420
 declare global {
   interface Window {
     __ahead?: Record<string, Promise<Response>>
+    __later?: string[]
   }
 }
 
@@ -44,7 +45,8 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
       sketch?.progress(share * FETCHED)
       tell(share * SHOWN)
     },
-    import.meta.env.PROD ? streamed() : undefined
+    import.meta.env.PROD ? streamed : undefined,
+    window.__later
   )
   setTimeout(openEarly, 60)
   const portfolio = await loadPortfolio()
