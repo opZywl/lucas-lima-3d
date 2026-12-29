@@ -145,6 +145,7 @@ export class Pipeline {
     const main: Stage = { camera: this.#camera, target: scenePass.renderTarget, mrt: scenePass._mrt, context, depth: SCENE_DEPTH }
     if (!this.#shadows.stages().length) await this.#warmer.warm(object, [main], rank)
     const shades = this.#shadows.stages().map((stage) => ({ ...stage, context, depth: SHADE_DEPTH }))
+    for (const { dress } of shades) (dress as any).colorNode = (shades[0].dress as any).colorNode
     this.#shadows.sweep(object)
     await this.#warmer.warm(object, [main, ...shades], rank)
   }
