@@ -1,4 +1,5 @@
-import { DEEP_SEA, type Pictures } from './pictures'
+import type { Closer } from './closer'
+import { DEEP_SEA } from './pictures'
 
 export interface Window {
   left: number
@@ -8,6 +9,13 @@ export interface Window {
   wide: number
   high: number
   ratio: number
+}
+
+export interface Print {
+  under: ImageBitmap | null
+  best: ImageBitmap | null
+  share: number
+  closer: Closer | null
 }
 
 export interface Line {
@@ -25,19 +33,20 @@ const FADE = 220
 const CASING = '#110f10'
 export const DASH = [13, 9]
 
-export function paintSheet(pen: CanvasRenderingContext2D, { left, top, across, tall, wide, high, ratio }: Window, { preview, view, closer }: Pictures, share: number, now: number): boolean {
+export function paintSheet(pen: CanvasRenderingContext2D, { left, top, across, tall, wide, high, ratio }: Window, { under, best, share, closer }: Print, now: number): boolean {
   pen.setTransform(ratio, 0, 0, ratio, 0, 0)
   pen.globalAlpha = 1
   pen.fillStyle = DEEP_SEA
   pen.fillRect(0, 0, wide, high)
   pen.imageSmoothingEnabled = true
   pen.imageSmoothingQuality = 'medium'
-  if (share < 1 && preview) pen.drawImage(preview, left, top, across, tall)
-  if (!view || share <= 0) return false
-  pen.globalAlpha = share
-  pen.drawImage(view, left, top, across, tall)
+  const known = !!under && share < 1
+  if (known) pen.drawImage(under, left, top, across, tall)
+  if (!best) return false
+  pen.globalAlpha = known ? share : 1
+  pen.drawImage(best, left, top, across, tall)
   pen.globalAlpha = 1
-  if (across * ratio < view.width * SHARP) return false
+  if (!closer || across * ratio < best.width * SHARP) return false
   const { rows, columns } = closer
   const stepX = across / columns
   const stepY = tall / rows

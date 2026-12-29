@@ -98,9 +98,10 @@ export class Atlas {
   #moved = false
   #clock = 0
   #edition = -1
-  #since = 0
+  #since = -Infinity
   #told = 0
-  #pictured = false
+  #print: ImageBitmap | null = null
+  #older: ImageBitmap | null = null
   #way: Float32Array | null = null
   #wayOf: Route | null = null
   #loop = 0
@@ -152,7 +153,8 @@ export class Atlas {
     this.#fit()
     this.#watch.observe(this.#frame)
     const { pictures } = this.#chart
-    void pictures.load('view')
+    pictures.show()
+    this.#print = pictures.best
     pictures.closer.onChange = () => (this.#dirty = true)
     let before = performance.now()
     const run = (now: number) => {
@@ -525,16 +527,18 @@ export class Atlas {
     this.#livings.update(now, this.#picked?.mark.id, chart.goal?.id)
     this.#duel?.classList.toggle('is-live', chart.duel)
     this.#track(now)
-    const { view } = chart.pictures
-    if (view && !this.#pictured) {
-      this.#pictured = true
+    const { best } = chart.pictures
+    if (best !== this.#print) {
+      this.#older = this.#print
+      this.#print = best
       this.#since = now
+      this.#dirty = true
     }
-    const fading = this.#pictured && now - this.#since < FADE
+    const fading = now - this.#since < FADE
     const marching = chart.route !== null && !this.#shell.settings.reduced
     if (marching) this.#clock += dt
     if (!this.#dirty && !fading && !marching) return
-    this.#dirty = this.#paint(this.#pictured ? clamp((now - this.#since) / FADE, 0, 1) : 0, now)
+    this.#dirty = this.#paint(clamp((now - this.#since) / FADE, 0, 1), now)
   }
 
   #embrace(route: Route) {
@@ -666,7 +670,7 @@ export class Atlas {
     const across = this.#base * this.#zoom
     const tall = across / view.aspect
     const sheet: Window = { left: this.#wide / 2 - this.#u * across, top: this.#high / 2 - this.#v * tall, across, tall, wide: this.#wide, high: this.#high, ratio: this.#ratio }
-    const fading = paintSheet(pen, sheet, pictures, share, now)
+    const fading = paintSheet(pen, sheet, { under: this.#older, best: this.#print, share, closer: this.#print === pictures.view ? pictures.closer : null }, now)
     if (!route || route.count < 2) return fading
     if (this.#wayOf !== route) this.#embrace(route)
     paintLine(pen, sheet, { points: this.#way!, first: route.first, count: route.count, u: this.#at.u, v: this.#at.v, tone: goal?.tone ?? '#fafafa', clock: this.#clock * MARCH })

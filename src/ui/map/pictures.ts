@@ -5,7 +5,7 @@ import preview from './preview.json'
 
 export const DEEP_SEA = preview.sea
 
-const LATER = 3500
+const LATER = 1500
 
 const fetched = (path: string, priority: RequestPriority) =>
   again(async () => {
@@ -14,10 +14,14 @@ const fetched = (path: string, priority: RequestPriority) =>
     return answer.blob()
   })
 
-export type Sheets = 'top' | 'view'
+export type Sheets = 'top' | 'mid' | 'view'
+
+const NAMES: Record<Sheets, string> = { top: 'top', mid: 'view_mid', view: 'view' }
+const SMALL: readonly Sheets[] = ['top', 'view']
 
 export class Pictures {
   top: ImageBitmap | null = null
+  mid: ImageBitmap | null = null
   view: ImageBitmap | null = null
   preview: ImageBitmap | null = null
   readonly closer: Closer
@@ -37,22 +41,34 @@ export class Pictures {
     }, () => {})
   }
 
+  get best() {
+    return this.view ?? this.mid ?? this.preview
+  }
+
+  show() {
+    if (this.view) return
+    const near = this.#files.has('view') || !!this.mid
+    const middle = this.load('mid', 'high')
+    if (near) void this.load('view', 'high')
+    else void middle.then(() => this.load('view', 'high'))
+  }
+
   bring(name: Sheets, priority: RequestPriority = 'auto') {
     let file = this.#files.get(name)
-    if (!file) this.#files.set(name, (file = fetched(`terrain/map_${name}${this.#small ? '_small' : ''}.webp`, priority)))
+    if (!file) this.#files.set(name, (file = fetched(`terrain/map_${NAMES[name]}${this.#small && SMALL.includes(name) ? '_small' : ''}.webp`, priority)))
     file.catch(() => this.#files.delete(name))
     return file
   }
 
-  load(name: Sheets) {
+  load(name: Sheets, priority: RequestPriority = 'auto') {
     let job = this.#jobs.get(name)
     if (!job) {
-      job = this.bring(name).then(createImageBitmap).then(
+      job = this.bring(name, priority).then(createImageBitmap).then(
         (picture) => {
           this[name] = picture
           this.#files.delete(name)
           this.onChange()
-          if (name === 'top') setTimeout(() => !this.view && void this.bring('view', 'low').catch(() => {}), LATER)
+          if (name === 'top') void this.#ahead()
         },
         () => {
           this.#jobs.delete(name)
@@ -62,5 +78,11 @@ export class Pictures {
       this.#jobs.set(name, job)
     }
     return job
+  }
+
+  async #ahead() {
+    await this.load('mid', 'low')
+    await new Promise((done) => setTimeout(done, LATER))
+    if (!this.view) await this.bring('view', 'low').catch(() => {})
   }
 }

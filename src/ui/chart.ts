@@ -118,7 +118,7 @@ export class Chart {
   constructor(world: WorldMap, small: boolean) {
     this.world = world
     this.pictures = new Pictures(small)
-    this.pictures.onChange = () => this.#changed()
+    this.pictures.onChange = () => this.onReady()
     this.planner = new Planner(world.roads)
     this.planner.onChange = () => this.#changed()
     this.#gather()

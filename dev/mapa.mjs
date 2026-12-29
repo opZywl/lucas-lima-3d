@@ -62,6 +62,7 @@ const COPIES = {
   view: [
     { file: 'map_view.webp', width: 3072, weight: 900 },
     { file: 'map_view_small.webp', width: 1664, weight: 380 },
+    { file: 'map_view_mid.webp', width: 1000, weight: 60 },
     { file: 'map_board.webp', width: 1024, weight: 130, cut: BOARD }
   ]
 }
@@ -197,7 +198,7 @@ async function picture(tab, name) {
 
 async function encoded(source, width, weight) {
   const small = await source.resize(width, null, { kernel: 'lanczos3' }).png({ compressionLevel: 1 }).toBuffer()
-  let low = 20
+  let low = 14
   let high = 84
   let best = null
   while (low <= high) {
