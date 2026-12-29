@@ -29,6 +29,8 @@ const FIELD = 11
 const JAMMED = 0.5
 const LEAPS = 2
 const AFLOAT = 2.5
+const SHUT = 2.4
+const SAILING = 0.2
 const TRIES = 3
 const KEPT = 6
 const APART = 14
@@ -43,8 +45,10 @@ const RINGS = [5, 8, 12, 17, 24, 32]
 const STEPS = 4
 const BUMPY = 2.4
 const BESIDE = 3.5
-const DETOUR = 14
 const HALTS = 10
+const WADES = 8
+const SKY = 40
+const SHELF = 1.5
 
 export class Escape {
   leaps = 0
@@ -78,9 +82,9 @@ export class Escape {
       if (this.#rest === 0 && this.#far < JAMMED) return 'return'
     }
     const flat = wheels > 2 && up > LEVEL
-    this.#calm = flat && pace > PACE ? this.#calm + dt : 0
+    this.#calm = flat && pace > PACE ? this.#calm + (afloat ? dt * SAILING : dt) : 0
     if (this.#calm > CALM) this.leaps = 0
-    if (this.#late(at, way, this.leaps > 0 || (!flat && (wheels > 0 || touching)), afloat ? dt / AFLOAT : dt)) return 'return'
+    if (this.#late(at, way, afloat || this.leaps > 0 || (!flat && (wheels > 0 || touching)), afloat ? dt / AFLOAT : dt)) return 'return'
     if (this.#rest > 0) return 'none'
     if (this.#gone(this.#pocket, at, POCKET)) this.#ahead = this.#back = 0
     if (way && pace < BLOCKED) {
@@ -97,7 +101,8 @@ export class Escape {
     this.#tilted = up < LEVEL ? this.#tilted + dt * (up < STEEP ? 2 : 1) : 0
     const haste = this.leaps ? AGAIN : 1
     const both = this.#ahead > BOTH && this.#back > BOTH
-    const stubborn = this.#pushing > STUBBORN * (this.leaps ? SOONER : 1)
+    const shut = afloat && this.#ahead + this.#back > SHUT
+    const stubborn = shut || this.#pushing > STUBBORN * (this.leaps ? SOONER : 1)
     const hanging = this.#hanging > HANGING * haste
     if (!(both || stubborn || hanging || this.#tilted > TILTED * haste)) return 'none'
     this.gentle = hanging && !this.leaps
@@ -150,10 +155,26 @@ export class Escape {
     this.#since = 0
     for (let i = list.length - 1; i >= 0; i--) {
       const spot = list[i]
-      const deep = physics.water.still(spot.x, spot.z) - physics.ground.height(spot.x, spot.z) > KEEL
-      if (deep && near(spot) >= APARTED && near(spot) < NEARBY && this.#roomy(physics, spot, ignore)) return this.#facing(physics, spot, ignore)
+      if (this.#deep(physics, spot.x, spot.z) && near(spot) >= APARTED && near(spot) < NEARBY && this.#roomy(physics, spot, ignore)) return this.#facing(physics, spot, ignore)
     }
+    for (const radius of RINGS)
+      for (let i = 0; i < 12; i++) {
+        const angle = (i * Math.PI) / 6 + radius
+        const x = at.x + Math.cos(angle) * radius
+        const z = at.z + Math.sin(angle) * radius
+        const spot = { x, y: physics.water.still(x, z), z, yaw: Math.atan2(-Math.cos(angle), -Math.sin(angle)) }
+        if (!this.#deep(physics, x, z) || physics.cast(vec(x, spot.y + SKY, z), vec(0, -1, 0), SKY, 'solid', ignore)) continue
+        if (this.#roomy(physics, spot, ignore)) return spot
+      }
     return null
+  }
+
+  adrift(physics: Physics, { x, y, z }: Vec) {
+    return this.#deep(physics, x, z) && y - physics.water.still(x, z) < SHELF
+  }
+
+  #deep({ water, ground }: Physics, x: number, z: number) {
+    return water.still(x, z) - ground.height(x, z) > KEEL
   }
 
   refuge(physics: Physics, at: Vec, safe: Haven, ignore: number): Haven {
@@ -209,12 +230,17 @@ export class Escape {
           best = away
           spot = { x, y, z, yaw: this.#along(points, i, yaw) }
         }
-      if (!spot) return null
-      if (this.#clear(physics, spot, ignore)) return spot
+      if (!spot || best > NEARBY) return null
+      if (this.#ashore(physics, at, spot) && this.#clear(physics, spot, ignore)) return spot
       from = best + STEPS
-      if (best > DETOUR * HALTS) return null
     }
     return null
+  }
+
+  #ashore(physics: Physics, from: Vec, to: Haven) {
+    let wet = 0
+    for (let i = 1; i < WADES; i++) if (this.#deep(physics, from.x + ((to.x - from.x) * i) / WADES, from.z + ((to.z - from.z) * i) / WADES)) wet++
+    return wet < 2
   }
 
   #along(points: number[][], i: number, yaw: number) {

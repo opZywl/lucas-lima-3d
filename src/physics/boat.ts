@@ -2,7 +2,7 @@ import type { Collider, RigidBody } from '@dimforge/rapier3d-compat'
 import type { BodyState } from './body.ts'
 import { GRAVITY, MASS, SWING } from './car.ts'
 import { GROUPS } from './groups.ts'
-import { approach, mix, unit, vec } from './math.ts'
+import { approach, mix, unit, vec, type Vec } from './math.ts'
 import { PACE } from './pace.ts'
 import type { Physics } from './world.ts'
 
@@ -61,6 +61,14 @@ const RIGHT = 9000
 const SLIP = 7
 const LEAP = 4.6
 const STEADY = 0.25
+const PINNED = 0.55
+const PATIENT = 0.3
+const STAYS = 0.75
+const SHEER = 1.05
+const GLIDE = 5
+const FEELER = 8
+const FEELERS = [0.5, 0.95, 1.4]
+const HULL = 0.7
 
 export class Boat {
   afloat = false
@@ -74,7 +82,10 @@ export class Boat {
   #shoal = 0
   #dry = 0
   #since = 0
+  #pinned = 0
+  #turn = 0
   #from = vec()
+  #feeler = vec()
   #down = vec(0, -1, 0)
   #point = vec()
   #velocity = vec()
@@ -117,7 +128,7 @@ export class Boat {
   reset(afloat = false) {
     this.afloat = afloat
     this.ring = Number(afloat)
-    this.share = this.along = this.#shoal = this.#dry = this.#since = 0
+    this.share = this.along = this.#shoal = this.#dry = this.#since = this.#pinned = this.#turn = 0
     this.#hoop()
   }
 
@@ -199,7 +210,9 @@ export class Boat {
     const pace = Math.abs(along)
     const turning = spin.x * up.x + spin.y * up.y + spin.z * up.z
     const reach = 0.3 + 0.7 * unit(Math.max(pace / 2.4, Math.abs(go) * 0.6))
-    const wanted = -helm.steer * TURN * reach * (1 + slide * 0.5) * (along < -0.4 ? -1 : 1)
+    const sheer = this.#sheer(own, helm, way * fx, way * fz, dt / PACE) * hold
+    own.push(way * fz * sheer * MASS * GLIDE, 0, -way * fx * sheer * MASS * GLIDE)
+    const wanted = sheer * SHEER - helm.steer * TURN * reach * (1 + slide * 0.5) * (along < -0.4 ? -1 : 1)
     const yaw = (wanted - turning) * SWING * (touching ? PRY : ANSWER * hold)
     const roll = -helm.steer * LEAN * unit(pace / 5) * hold
     const pitch = (MASS * thrust * NOSE + PLANE * unit(along / 6)) * hold
@@ -209,6 +222,37 @@ export class Boat {
       up.z * yaw + back.z * roll + right.z * pitch - spin.z * CALM * hold
     )
     if (leaping && this.share > 0.12) v.y = Math.max(v.y, 0) + LEAP
+  }
+
+  #sheer(own: BodyState, helm: Helm, x: number, z: number, real: number) {
+    const { velocity: v } = own
+    const idle = (!x && !z) || helm.handbrake > 0.5
+    const pinned = !idle && v.x * v.x + v.z * v.z < PINNED * PINNED
+    this.#pinned = idle ? 0 : approach(this.#pinned, pinned ? STAYS : 0, real)
+    if (this.#pinned === 0) this.#turn = 0
+    if (!this.#turn && this.#pinned > PATIENT) this.#turn = this.#freer(own.position, x, z)
+    return Math.abs(helm.steer) > 0.3 && this.#turn ? -Math.sign(helm.steer) : this.#turn
+  }
+
+  #freer(at: Vec, x: number, z: number) {
+    const { water } = this.#physics
+    const from = this.#from
+    const way = this.#feeler
+    from.x = at.x
+    from.y = Math.max(at.y, water.height(at.x, at.z)) + HULL
+    from.z = at.z
+    let left = 0
+    for (const angle of FEELERS) {
+      for (const side of [1, -1]) {
+        const sin = Math.sin(angle) * side
+        const cos = Math.cos(angle)
+        way.x = x * cos + z * sin
+        way.y = 0
+        way.z = z * cos - x * sin
+        left += side * (this.#physics.cast(from, way, FEELER, 'solid', this.#ignore)?.distance ?? FEELER)
+      }
+    }
+    return left < 0 ? -1 : 1
   }
 
   #right(own: BodyState) {

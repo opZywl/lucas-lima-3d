@@ -123,3 +123,24 @@ test('asking twice brings the car to another piece of road', () => {
   assert.ok(first.distanceTo(state.position) > 5, 'not the same place again')
   assert.ok(offRoad(state) < 1.5, `${offRoad(state).toFixed(1)} m from the road`)
 })
+
+test('stranded on a rock out at sea, the rescue puts the boat back on the water beside it', () => {
+  const [x, z] = [-560, 130]
+  const wall = (dx, dz, wide, long) => ({ shape: 'box', at: [x + dx, 1, z + dz], half: [wide, 4, long], surface: 'stone' })
+  physics.addStatics([{ shape: 'box', at: [x, -0.4, z], half: [4, 0.6, 4], surface: 'stone' }, wall(-3.4, 0, 0.6, 4), wall(3.4, 0, 0.6, 4), wall(0, -4.2, 4, 0.6), wall(0, 4.2, 4, 0.6)])
+  home()
+  vehicle.respawn({ x: x - 20, y: 0.4, z, yaw: 0, afloat: true })
+  settle(1)
+  vehicle.body.setTranslation({ x, y: 0.9, z }, true)
+  settle(1.4)
+  assert.equal(state.afloat, false, 'it stands on the rock')
+  let far = 0
+  vehicle.setInput({ throttle: 1, brake: 0, steer: 0, handbrake: 0, boost: false })
+  for (let t = 0; t < 7; t += DT) {
+    physics.update(DT)
+    far = Math.max(far, Math.hypot(state.position.x - x, state.position.z - z))
+  }
+  assert.ok(far > 8, `still on the rock, ${far.toFixed(1)} m`)
+  assert.ok(far < 140, `sent ${far.toFixed(0)} m away`)
+  assert.equal(state.afloat, true)
+})

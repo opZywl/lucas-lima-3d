@@ -1020,7 +1020,8 @@ export class Vehicle implements PhysicsPart {
   }
 
   #fetch() {
-    const spot = this.#abroad ? this.#escape.mooring(this.physics, this.#frame.position, this.#body.handle) : null
+    const adrift = this.#abroad || (!this.#home && this.#escape.adrift(this.physics, this.safe))
+    const spot = adrift ? this.#escape.mooring(this.physics, this.#frame.position, this.#body.handle) : null
     this.respawn(spot ? { ...spot, afloat: true } : this.safe)
     this.#news.back = true
   }
