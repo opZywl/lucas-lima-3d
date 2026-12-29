@@ -43,7 +43,7 @@ def cargo(b):
         q.lathe(ROPE, [(0.05, 1.7), (0.55, 1.25), (0.95, 0.7), (0.85, 0.2), (0.3, -0.05)], 7, 0.08)
         q.lathe(DARK, [(0.40, 0.95), (0.46, 1.4), (0.36, 1.8), (0.0, 1.8)], 6)
     b.proto('rede_carga', q.objects('rede_carga'), slice=0)
-    b.mover('redes de carga', ['rede_carga'], 'swing', angle=0.09, period=4.9, axis='x')
+    b.mover('redes de carga', ['rede_carga'], 'swing', angle=0.09, period=4.9, axis='x', solid=[{'shape': 'ball', 'at': [0.03, -5.15, 0.04], 'radius': 0.92}])
 
 
 def lantern(b):

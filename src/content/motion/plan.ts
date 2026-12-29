@@ -96,7 +96,7 @@ function unitOf(mover: MoverData, home: Home, size: Size): Unit {
     case 'spin': {
       const axis = axisOf(mover.axis, 'y')
       const speed = num(mover.speed, 0.6)
-      return new Spinner(home, axis, speed, axis !== 'y' && Math.abs(speed) < 4 && mover.steady !== true)
+      return new Spinner(home, axis, speed, axis !== 'y' && Math.abs(speed) < 4 && mover.steady !== true, Array.isArray(mover.waits) ? (mover.waits as number[]) : null)
     }
     case 'bob':
       return new Bobber(home, num(mover.lift, 0.06), num(mover.roll, 0.05), num(mover.period, 3), long, wide, size.rim ?? 0)

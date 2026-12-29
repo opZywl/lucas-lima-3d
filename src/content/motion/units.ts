@@ -149,19 +149,36 @@ export class Spinner extends Unit {
   readonly #axis: Axis
   readonly #speed: number
   readonly #windy: boolean
+  readonly #waits: readonly number[] | null
   #angle: number
   #rush = 0
+  #going = 1
 
-  constructor(home: Home, axis: Axis, speed: number, windy: boolean) {
+  constructor(home: Home, axis: Axis, speed: number, windy: boolean, waits: readonly number[] | null = null) {
     super(home)
     this.#axis = axis
     this.#speed = speed
     this.#windy = windy
+    this.#waits = waits
     this.#angle = home.seed * Math.PI * 2
+  }
+
+  #clear({ carX, carY, carZ }: Stage, [wide, deep]: readonly number[]) {
+    const { x, y, z, yaw } = this.home
+    const dx = carX - x
+    const dz = carZ - z
+    const c = Math.cos(yaw)
+    const s = Math.sin(yaw)
+    return carY > y || Math.abs(dx * c - dz * s) > wide || Math.abs(dx * s + dz * c) > deep
   }
 
   step(dt: number, time: number, stage: Stage) {
     let pace = 1
+    if (this.#waits) {
+      const wish = this.#clear(stage, this.#waits) ? 1 : 0
+      this.#going += clamp(wish - this.#going, -dt * 4, dt * 0.7)
+      pace = this.#going
+    }
     if (this.#windy) {
       const { x, z } = this.home
       const dx = x - stage.carX

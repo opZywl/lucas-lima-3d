@@ -115,7 +115,8 @@ def ferris(hub, angle=245.0):
     with c.at(house_[0] + 2.2, 0, house_[1]):
         c.lathe([(0.02, 4.6), (1.0, 3.9), (2.1, 3.0), (2.15, 2.8)], RED, 10)
         window(c, 0, 1.2, 1.2, 1.2, IVORY, 'flat', 1.2, 0.2, 0.24)
-    s.mover('roda', ['roda'], 'spin', (0, high, 0), axis='z', speed=0.16)
+    cabins = [{'shape': 'ball', 'at': [round(-math.sin(q * TAU / 10) * 11.5, 3), round(math.cos(q * TAU / 10) * 11.5, 3), 0], 'radius': 1.8} for q in range(10)]
+    s.mover('roda', ['roda'], 'spin', (0, high, 0), axis='z', speed=0.16, steady=True, waits=[6.6, 4.4], solid=cabins)
     s.solid((3.0, 9, 5.4), (-5.4, 0, 0))
     s.solid((3.0, 9, 5.4), (5.4, 0, 0))
     s.solid((2.6, 3, 2.4), (house_[0] + 2.2, 0, house_[1]))
