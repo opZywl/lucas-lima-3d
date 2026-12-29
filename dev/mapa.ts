@@ -8,6 +8,7 @@ import { MOODS, tone, type Mood } from '../src/sky/moods'
 import { Projection, TOP, VIEW, type Sheet } from '../src/ui/map/projection'
 import { Balloon } from '../src/shores/balloon'
 import { WorldMaps } from '../src/terrain/maps'
+import { Regions } from '../src/world/regions'
 import type { World } from '../src/world/world'
 import { SPECIES } from '../src/vegetation/species'
 import lanes from './margens.lanes.json'
@@ -33,6 +34,8 @@ const GAP = 15
 const TICK = { dt: 1 / 30, time: 0 }
 const MOORED = 420
 const CALM = 20
+const COARSE = 4
+const SHADE = 0.42
 const SWELL = 0.3
 const BAY = [40, 440]
 const NOON = { lucas: 0, natal: 0, praia: 1, serra: 0 }
@@ -53,6 +56,14 @@ maker.create = async (...args: unknown[]) => {
   })
   maps.ambient = (Fn as any)(() => mix(open(), float(1), afloat()))
   return maps
+}
+
+const atlas = Regions as any
+const gather = atlas.create.bind(atlas)
+atlas.create = async (...args: unknown[]) => {
+  const regions: Regions = await gather(...args)
+  for (const data of regions.data.values()) data.movers = data.movers.filter(({ kind, solid }) => kind !== 'path' || !solid)
+  return regions
 }
 
 const MOOD: Mood = {
@@ -245,6 +256,28 @@ const island = (land: Uint8Array, size: number) => {
   const own = new Uint8Array(land.length)
   region(land, size, (size >> 1) * size + (size >> 1), own)
   return own
+}
+
+const shaded = (heights: Float32Array, own: Uint8Array, size: number, { x, y, z }: THREE.Vector3) => {
+  const cells = Math.ceil(size / COARSE)
+  const out = new Uint8Array(cells * cells)
+  const flat = Math.hypot(x, z)
+  const [dx, dz, rise] = [(x / flat) * COARSE, (z / flat) * COARSE, (y / flat) * COARSE]
+  const peak = heights.reduce((most, one) => Math.max(most, one), 0)
+  for (let row = 0; row < cells; row++) for (let column = 0; column < cells; column++) {
+    let [u, v, up] = [column * COARSE, row * COARSE, 0]
+    while (up < peak) {
+      u += dx
+      v += dz
+      up += rise
+      if (u < 0 || v < 0 || u >= size || v >= size) break
+      const at = Math.floor(v) * size + Math.floor(u)
+      if (own[at] || heights[at] <= up) continue
+      out[row * cells + column] = 1
+      break
+    }
+  }
+  return { cells, out }
 }
 
 const uncrumbed = (land: Uint8Array, size: number) => {
@@ -660,19 +693,21 @@ class Studio {
   #flood(heights: Float32Array, size: number, sheet: Sheet) {
     const land = uncrumbed(Uint8Array.from(heights, (y) => (y > 0.1 ? 1 : 0)), size)
     const away = spread(land, size)
-    const home = spread(island(land, size), size)
+    const own = island(land, size)
+    const { engine } = this.world
+    const { cells, out: cast } = shaded(heights, own, size, engine.sun.position.clone().sub(engine.sun.target.position))
     const soft = blurred(Float32Array.from(land), size, 26)
     const data = new Float32Array(size * size * 4)
     for (let i = 0; i < size * size; i++) {
       data[i * 4] = Math.sqrt(away[i])
       data[i * 4 + 1] = soft[i]
-      data[i * 4 + 2] = Math.sqrt(home[i])
+      const [column, row] = [Math.floor((i % size) / COARSE), Math.floor(i / size / COARSE)]
+      for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (cast[Math.min(cells - 1, Math.max(0, row + j)) * cells + Math.min(cells - 1, Math.max(0, column + k))]) data[i * 4 + 2] = 1
       data[i * 4 + 3] = 1
     }
     const map = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.FloatType)
     map.minFilter = map.magFilter = THREE.LinearFilter
     map.needsUpdate = true
-    const { engine } = this.world
     const noise = (engine.maps as any).noise
     const edges = this.#edges as any
     const calm = () => {
@@ -714,7 +749,7 @@ class Studio {
     })()
     ;(material as any).receivedShadowNode = (Fn as any)(([shade]: any) => {
       const at = positionWorld.xz.sub(vec2(sheet.west, sheet.north)).div(size)
-      return mix(shade, float(1), max(smoothstep(150, 96, (texture as any)(map, at).b), calm().oneMinus()))
+      return mix(float(1), shade, (texture as any)(map, at).b.mul(calm()).mul(SHADE))
     })
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), material)
     sea.name = 'map sea'
