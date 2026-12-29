@@ -19,7 +19,7 @@
     {
       "id": "1",
       "title": "FDP CLIENT",
-      "description": "Advanced Minecraft client built with Java and Kotlin, featuring OpenGL rendering and Mixin.",
+      "description": "Open-source Minecraft 1.8.9 client with an interface of its own: a custom main menu, six styles of module menu, 60+ color themes, and a HUD you drag into place. Behind it, 350+ modules change how the game looks and plays while it runs. Written in Kotlin and Java, it patches the game with Mixin, draws its interface in OpenGL, and ships every release through GitHub Actions.",
       "image": "data/projects/1.webp",
       "liveUrl": "https://github.com/SkidderMC/FDPClient",
       "githubUrl": "https://github.com/SkidderMC/FDPClient"
