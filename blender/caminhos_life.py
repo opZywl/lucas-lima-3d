@@ -1,5 +1,7 @@
 from caminhos_signs import *
 
+GREEN = json.load(open(os.path.join(ROOT, 'blender', 'caminhos_green.json'), encoding='utf8'))
+
 
 def spin(yaw, p):
     c, s = math.cos(yaw), math.sin(yaw)
@@ -112,6 +114,9 @@ def verge(b, net, pavement):
         b.place('stone_a' if r.random() < 0.5 else 'stone_b', (x, net.terrain.height(x, z) + 0.02, z), r.uniform(0, TAU), size, r.uniform(0.75, 1.15))
     for name, x, z, size in pavement.tufts:
         b.plant(name, x, z, scale=size)
+    for species, spots in GREEN.items():
+        for x, z, yaw, size, tint in spots:
+            b.plant(species, x, z, yaw=yaw, scale=size, tint=tint)
     for name in ('north', 'south', 'west', 'east', 'ring_nw', 'coast'):
         road = net[name]
         a, z = net.range[name]
