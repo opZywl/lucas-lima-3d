@@ -115,8 +115,8 @@ def verge(b, net, pavement):
     for name, x, z, size in pavement.tufts:
         b.plant(name, x, z, scale=size)
     for species, spots in GREEN.items():
-        for x, z, yaw, size, tint in spots:
-            b.plant(species, x, z, yaw=yaw, scale=size, tint=tint)
+        for x, z, yaw, size, tint, *sink in spots:
+            b.plant(species, x, z, yaw=yaw, scale=size, tint=tint, y=net.terrain.height(x, z) - sink[0] if sink else None)
     for name in ('north', 'south', 'west', 'east', 'ring_nw', 'coast'):
         road = net[name]
         a, z = net.range[name]
