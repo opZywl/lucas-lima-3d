@@ -11,7 +11,7 @@ export function map(shell: Shell): View {
   const { locale, device } = shell
   const atlas = new Atlas(shell)
   const list = placeList(shell, (id) => atlas.see(id))
-  atlas.onPick = (mark) => mark && list.reveal(mark)
+  atlas.onPick = (mark) => list.reveal(mark)
   atlas.onAim = () => list.refresh()
   const side = h('div', { class: 'map-side', 'data-scroll': true }, heading('map', locale), list.node, h('p', { class: 'mono map-hint', text: locale.t(mapHints[device]) }))
   const node = h('div', { class: 'map', 'data-scroll': true }, atlas.node, side)

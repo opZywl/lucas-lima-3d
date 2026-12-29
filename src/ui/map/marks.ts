@@ -56,6 +56,10 @@ const biomeAt = (world: WorldMap, x: number, z: number) => {
 
 export const isStand = (id: string, kind: Mark['kind']) => kind === 'project' && id.startsWith('stop:')
 
+const WHOLE: Partial<Record<PanelRequest['kind'], PanelRequest['kind']>> = { project: 'projects', social: 'socials' }
+
+export const wholeOf = ({ kind }: PanelRequest) => WHOLE[kind] ?? kind
+
 const isProject = ({ request }: { request?: PanelRequest }) => request?.kind === 'project' || request?.kind === 'projects'
 
 export function marksOf(world: WorldMap, places: PlaceBook | null, exits: readonly MapExit[]): Mark[] {

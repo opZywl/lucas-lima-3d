@@ -5,7 +5,7 @@ import { biomeIcons } from '../chart'
 import { drawing, h, setText } from '../dom'
 import { icon, type IconName } from '../icons'
 import { L, biomes } from '../labels'
-import { isStand, type Mark } from '../map/marks'
+import { isStand, wholeOf, type Mark } from '../map/marks'
 import { CRESTS } from '../map/sites'
 import { M, tally } from '../map/words'
 import type { Shell } from '../shell'
@@ -26,8 +26,11 @@ interface Entry {
 interface Row {
   node: HTMLButtonElement
   area: Area
+  mark: string | null
   place: string | null
 }
+
+const named = new Map(CRESTS.flatMap((crest) => (crest.place ? [[crest.place, crest] as const] : [])))
 
 const tidy = (gap: number, exact: boolean) => (exact ? Math.max(5, Math.round(gap / 5) * 5) : Math.max(50, Math.round(gap / 50) * 50))
 
@@ -36,7 +39,7 @@ export function placeList(shell: Shell, see: (id: string) => void) {
   const { places } = achievements
   const { t } = locale
   const areas = new Map<Area, { toggle: HTMLButtonElement; list: HTMLElement }>()
-  const rows = new Map<string, Row>()
+  const rows: Row[] = []
 
   const expand = (id: Area | null) => {
     for (const [area, { toggle, list }] of areas) {
@@ -46,9 +49,14 @@ export function placeList(shell: Shell, see: (id: string) => void) {
     }
   }
 
+  const rowsOf = ({ id, place, request }: Mark) => {
+    const own = rows.filter((row) => row.mark === id || (!!place && row.place === place))
+    return own.length || !request ? own : rows.filter(({ mark }) => mark === `group:${wholeOf(request)}`)
+  }
+
   const refresh = () => {
-    for (const [id, { node, place }] of rows) {
-      const followed = place ? places.target?.id === place : chart?.goal?.id === id
+    for (const { node, mark, place } of rows) {
+      const followed = place ? places.target?.id === place : chart?.goal?.id === mark
       node.classList.toggle('is-followed', followed)
       if (!place) continue
       node.setAttribute('aria-pressed', String(followed))
@@ -59,7 +67,10 @@ export function placeList(shell: Shell, see: (id: string) => void) {
   const wayTo = (x: number, z: number, exact: boolean) => `${tidy(Math.hypot(x - spot.x, z - spot.z), exact)} m ${t(winds[compass(x - spot.x, z - spot.z)])}`
 
   const row = (place: PlaceState) => {
-    const way = wayTo(place.x, place.z, place.found)
+    const crest = named.get(place.id)
+    const told = place.found || !!crest
+    const name = crest?.name ?? place.name
+    const way = wayTo(place.x, place.z, told)
     const node = h(
       'button',
       {
@@ -73,12 +84,12 @@ export function placeList(shell: Shell, see: (id: string) => void) {
           else refresh()
         }
       },
-      drawing(icon(place.found ? 'pin' : 'question', { size: 17, stroke: place.found ? 2 : 2.8 }), 'place-icon'),
-      h('span', { class: 'place-text' }, h('b', { text: place.found ? t(place.name) : '???', 'aria-label': !place.found && t(W.unknown) }), h('span', { text: t(place.found ? place.line : place.hint) }), h('span', { class: 'mono', text: way })),
+      drawing(icon(place.found ? 'pin' : (crest?.icon ?? 'question'), { size: 17, stroke: told ? 2 : 2.8 }), 'place-icon'),
+      h('span', { class: 'place-text' }, h('b', { text: told ? t(name) : '???', 'aria-label': !told && t(W.unknown) }), h('span', { text: t(place.found ? place.line : place.hint) }), h('span', { class: 'mono', text: way })),
       h('span', { class: 'place-do' })
     )
-    rows.set(place.id, { node, area: place.biome, place: place.id })
-    const eye = h('button', { type: 'button', class: 'place-see', 'aria-label': `${t(M.see)}: ${t(place.found ? place.name : W.unknown)}`, onclick: () => see(place.id) }, drawing(icon('locate', { size: 16, stroke: 2.2 })))
+    rows.push({ node, area: place.biome, mark: null, place: place.id })
+    const eye = h('button', { type: 'button', class: 'place-see', 'aria-label': `${t(M.see)}: ${t(told ? name : W.unknown)}`, onclick: () => see(place.id) }, drawing(icon('locate', { size: 16, stroke: 2.2 })))
     return h('li', { class: 'place' }, node, eye)
   }
 
@@ -113,7 +124,7 @@ export function placeList(shell: Shell, see: (id: string) => void) {
         h('span', { class: 'place-text' }, h('b', { text: t(name) }), line && h('span', { text: t(line) }), h('span', { class: 'mono', text: wayTo(x, z, true) })),
         h('span', { class: 'place-do', text: t(M.see) })
       )
-      rows.set(id, { node, area, place: null })
+      rows.push({ node, area, mark: id, place: null })
       return h('li', { class: 'place' }, node)
     }
     return entries.length ? section(area, look, title, `${entries.length}`, null, entries.map(rowOf)) : false
@@ -123,21 +134,24 @@ export function placeList(shell: Shell, see: (id: string) => void) {
   const stands = marks.filter(({ id, kind }) => isStand(id, kind)).map(({ line, ...mark }) => mark)
   const about = marks.filter(({ id, kind }) => kind === 'contact' && id.startsWith('group:')).map((mark) => ({ ...mark, line: tally(mark.request, portfolio) }))
   const node = h('ul', { class: 'map-list' }, known('crests', 'crown', M.crests, CRESTS), known('projects', 'projects', M.portfolio, stands), known('about', 'about', M.about, about), ...BIOMES.map(region))
-  const goal = chart?.goal
-  expand((goal && rows.get(goal.id)?.area) ?? places.target?.biome ?? 'crests')
+  const aimed = marks.find(({ id }) => id === chart?.goal?.id)
+  expand((aimed && rowsOf(aimed)[0]?.area) ?? places.target?.biome ?? 'crests')
   refresh()
 
   return {
     node,
     refresh,
-    reveal(mark: Mark) {
-      const id = rows.has(mark.id) ? mark.id : mark.place && rows.has(mark.place) ? mark.place : null
-      for (const [key, { node }] of rows) node.classList.toggle('is-picked', key === id)
-      if (!id) return
-      const { area, node: row } = rows.get(id)!
-      expand(area)
+    reveal(mark: Mark | null) {
+      const own = mark ? rowsOf(mark) : []
+      for (const row of rows) row.node.classList.toggle('is-picked', own.includes(row))
+      const shown = own.find(({ area }) => !areas.get(area)!.list.hidden) ?? own[0]
+      if (!shown) {
+        if (mark?.kind === 'project') expand('projects')
+        return
+      }
+      expand(shown.area)
       const side = node.parentElement
-      if (side && getComputedStyle(side).overflowY === 'auto') row.scrollIntoView({ block: 'nearest' })
+      if (side && getComputedStyle(side).overflowY === 'auto') shown.node.scrollIntoView({ block: 'nearest' })
     }
   }
 }
