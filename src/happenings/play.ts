@@ -1,10 +1,11 @@
 import { Group } from 'three/webgpu'
-import type { BiomeId } from '../types'
+import type { BiomeId, Text } from '../types'
 import type { Kit } from './kit'
 import type { Spot3 } from './reach'
 import type { Entry } from './roster'
 
 export type Verdict = 'won' | 'lost'
+export type Words = readonly [title: Text, detail?: Text]
 
 export abstract class Play {
   readonly group = new Group()
@@ -45,6 +46,10 @@ export abstract class Play {
 
   fade(_dt: number): boolean {
     return true
+  }
+
+  words(_verdict: Verdict): Words | null {
+    return null
   }
 
   get score(): string {

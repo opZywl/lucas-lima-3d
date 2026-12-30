@@ -3,6 +3,7 @@ import type { Text } from '../types'
 import { h, setText } from '../ui/dom'
 import type { Ui } from '../ui/ui'
 import { happeningIcon } from './icons'
+import type { Words } from './play'
 import type { HappeningId } from './roster'
 
 export type BannerPhase = 'soon' | 'run' | 'done'
@@ -85,9 +86,9 @@ export class Banner {
     this.#enter('run')
   }
 
-  done(won: boolean, wins: number, score: string) {
-    this.#title = won ? says.won : says.lost
-    this.#detail = won ? (wins <= 1 ? says.first : says.times(wins)) : { en: score, pt: score }
+  done(won: boolean, wins: number, score: string, words: Words | null = null) {
+    this.#title = words?.[0] ?? (won ? says.won : says.lost)
+    this.#detail = words?.[1] ?? (won ? (wins <= 1 ? says.first : says.times(wins)) : { en: score, pt: score })
     this.element.classList.toggle('is-won', won)
     this.write()
     this.#enter('done')

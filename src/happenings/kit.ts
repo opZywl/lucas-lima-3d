@@ -14,6 +14,7 @@ import places from '@shared/happenings.json'
 const DOWN = { x: 0, y: -1, z: 0 }
 const SPOKES = 14
 const SIDES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
+const SIDEWAYS = [0, 1, -1]
 
 export class Kit {
   readonly world: World
@@ -34,6 +35,7 @@ export class Kit {
   #push = { x: 0, y: 0, z: 0 }
   #ray = { x: 0, y: 0, z: 0 }
   #middle = new Vector3()
+  #start = new Vector3()
 
   constructor(world: World, root: Group) {
     this.world = world
@@ -147,6 +149,15 @@ export class Kit {
     ray.y /= long
     ray.z /= long
     return !this.world.physics.raycast(eye, ray, long, 'solid')
+  }
+
+  lane(from: { x: number; y: number; z: number }, x: number, y: number, z: number, half = 1.3) {
+    const dx = x - from.x
+    const dz = z - from.z
+    const long = Math.hypot(dx, dz) || 1
+    const ox = (-dz / long) * half
+    const oz = (dx / long) * half
+    return SIDEWAYS.every((side) => this.sees(this.#start.set(from.x + ox * side, from.y, from.z + oz * side), x + ox * side, y, z + oz * side))
   }
 
   #openness(middle: Vector3, reach: number) {

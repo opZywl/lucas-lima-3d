@@ -223,7 +223,7 @@ export class Happenings {
     }
     const won = verdict === 'won'
     const wins = won ? this.trophies.win(id) : this.trophies.won(id)
-    this.banner.done(won, wins, play.score)
+    this.banner.done(won, wins, play.score, play.words(verdict))
     this.kit.voice.say(won ? 'won' : 'lost')
     if (won) {
       const { position } = this.kit.car

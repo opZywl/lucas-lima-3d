@@ -17,6 +17,7 @@ import { semitone } from '../voice'
 const FLAKES = { low: 130, medium: 240, high: 380, ultra: 520 }
 const NEAR = 3.7
 const STEP = 21
+const EASY = 20
 const LAMP = { x: 0.95 * 1.25, y: 2.62 * 1.25 }
 const SIZE = 1.25
 const AMBER = tone('#ffb43c')
@@ -65,7 +66,12 @@ export default class Blizzard extends Play {
     const spot = home[this.biome]
     if (!spot || kit.away(spot[0], spot[2]) > 210) return false
     const { position } = kit.car
-    this.#way = trail(position, { x: spot[0], y: spot[1], z: spot[2] }, this.entry.goal, STEP, (x, z) => kit.free(x, z, 1.5, 14), Math.random)
+    const { ground } = kit.ctx
+    const settle = (x: number, z: number, from: { x: number; z: number }, tries: number) => {
+      const y = kit.free(x, z, tries < EASY ? 2.6 : 1.5, 14)
+      return tries < EASY && !kit.lane({ x: from.x, y: ground.height(from.x, from.z), z: from.z }, x, y, z) ? NaN : y
+    }
+    this.#way = trail(position, { x: spot[0], y: spot[1], z: spot[2] }, this.entry.goal, STEP, settle, Math.random)
     this.goal = this.#way.length
     if (this.goal < 5) return false
     this.#way.forEach((_, i) => (this.#yaw[i] = Math.random() * Math.PI * 2))

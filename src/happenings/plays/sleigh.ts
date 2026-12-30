@@ -20,8 +20,13 @@ const TRIES = 8
 const DOWN = { x: 0, y: -1, z: 0 }
 const REACH = 92
 const PACE = 17
-const GAP = 0.44
+const GAP = 0.34
 const STAY = 24
+const HIT = 1.6
+const ROOMS = [3, 2, 1.2]
+const EARLY = 3.6
+const PAUSE = 2.2
+const CASTS = 14
 const FUSE = 7
 const GREEN = tone('#57e08c')
 const ALARM = tone('#ff4058')
@@ -152,7 +157,8 @@ export default class Sleigh extends Play {
     this.#team.visible = true
   }
 
-  soon(dt: number) {
+  soon(dt: number, left: number) {
+    if (!this.#passes && left < EARLY) this.#depart()
     this.#fly(dt, false)
   }
 
@@ -197,20 +203,21 @@ export default class Sleigh extends Play {
     if (k < 1) return
     this.#flying = false
     this.#team.visible = false
-    this.#rest = 3.4
+    this.#rest = PAUSE
   }
 
   #throw(x: number, y: number, z: number) {
     const { kit } = this
     const gift = this.#gifts.find(({ state }) => state === 'gone')
     if (!gift) return
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < CASTS * ROOMS.length; i++) {
       const angle = Math.random() * Math.PI * 2
-      const far = 2 + i * 1.1
+      const far = 2 + (i % CASTS) * 1.1
       const tx = x + Math.cos(angle) * far
       const tz = z + Math.sin(angle) * far
-      const ty = kit.free(tx, tz, 1.2, 16)
-      if (Number.isNaN(ty) || this.#gifts.some((other) => other.state !== 'gone' && Math.hypot(other.to.x - tx, other.to.z - tz) < 3)) continue
+      const tier = Math.floor(i / CASTS)
+      const ty = kit.free(tx, tz, ROOMS[tier], 16)
+      if (Number.isNaN(ty) || (tier < 2 && !kit.lane(kit.car.position, tx, ty, tz)) || this.#gifts.some((other) => other.state !== 'gone' && Math.hypot(other.to.x - tx, other.to.z - tz) < 3)) continue
       const index = this.#sent++
       gift.kind = loaded(index) ? 2 : ((index % 2) as 0 | 1)
       Object.assign(gift.from, { x, y: y - 1, z })
@@ -263,7 +270,7 @@ export default class Sleigh extends Play {
           if (k >= 1) return this.#boom(gift, i)
         } else if (gift.rest > STAY) return this.#drop(gift)
       }
-      const touched = live && kit.gap(seat.x, seat.y + 0.6 * SIZE * 0.6, seat.z) < 0.72
+      const touched = live && kit.gap(seat.x, seat.y + 0.6 * SIZE * 0.6, seat.z) < (gift.kind === 2 ? 0.7 : HIT)
       if (touched) {
         if (gift.kind === 2) return this.#boom(gift, i)
         news = this.#smash(gift, i) ?? news

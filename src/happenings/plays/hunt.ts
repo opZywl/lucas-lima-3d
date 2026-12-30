@@ -1,7 +1,6 @@
 import type { Hunt } from '../../hunt/hunt'
-import type { Text } from '../../types'
 import type { Mark } from '../marks'
-import { Play, type Verdict } from '../play'
+import { Play, type Verdict, type Words } from '../play'
 import { GOLD, tone } from '../tones'
 import { Ram } from '../rules/ram'
 import { rung } from '../rules/slalom'
@@ -10,9 +9,10 @@ import { semitone } from '../voice'
 const RUST = tone('#ff8a4a')
 const PALE = tone('#fff3c4')
 const FOAM = [tone('#ffffff'), tone('#bfe9f4'), ...GOLD]
-const HAIR: Text = { en: 'It got away by a hair!', pt: 'Escapou por um triz!' }
-const NERVE: Text = { en: 'The fleet lost its nerve at the fog', pt: 'A frota perdeu a coragem na névoa' }
-const SAFE: Text = { en: 'The dragon is free', pt: 'O dragão está livre' }
+const WORDS: Record<Verdict, Words> = {
+  won: [{ en: 'THE DRAGON IS FREE.', pt: 'O DRAGÃO ESTÁ LIVRE.' }],
+  lost: [{ en: 'IT GOT AWAY BY A HAIR.', pt: 'ESCAPOU POR UM TRIZ.' }, { en: 'the fleet lost its nerve at the fog', pt: 'a frota perdeu a coragem na névoa' }]
+}
 
 export default class HuntPlay extends Play {
   within = 340
@@ -64,11 +64,13 @@ export default class HuntPlay extends Play {
     return pursuit.state === 'run' ? null : 'lost'
   }
 
-  leave(verdict: Verdict | null) {
+  words(verdict: Verdict) {
+    return WORDS[verdict]
+  }
+
+  leave() {
     this.#clear()
     this.#hunt?.pursuit.finish()
-    if (verdict === 'won') this.kit.world.ui.toast(SAFE)
-    else if (verdict === 'lost') this.kit.world.ui.toast(HAIR, NERVE)
   }
 
   shut() {

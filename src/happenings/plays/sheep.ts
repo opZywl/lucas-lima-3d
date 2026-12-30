@@ -1,11 +1,10 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import places from '@shared/happenings.json'
 import type { StaticSpec } from '../../physics/shapes'
-import type { Text } from '../../types'
 import type { Crowd } from '../crowd'
 import { clamp, damp, elastic, mix, smooth } from '../ease'
 import type { Mark } from '../marks'
-import { Play, type Verdict } from '../play'
+import { Play, type Verdict, type Words } from '../play'
 import { Flock, SEATS, ewe, type Ewe, type Pen, type Step } from '../rules/flock'
 import { rung } from '../rules/slalom'
 import { PARTY, WHITE, tone, tones, type Tone } from '../tones'
@@ -28,8 +27,7 @@ const FLUFF = tones('#ffffff', '#fff2d8')
 const FRONT = new Vector3(0, 0, 1)
 const LOVE = [tone('#ff6fa8'), WHITE]
 const GREEN = tone('#63e08a')
-const COUNTED: Text = { en: 'All the sheep are counted', pt: 'Carneirinhos contados' }
-const AWAKE: Text = { en: 'and now nobody can sleep', pt: 'e agora ninguém dorme' }
+const COUNTED: Words = [{ en: 'SHEEP COUNTED.', pt: 'CARNEIRINHOS CONTADOS.' }, { en: 'and now nobody can sleep', pt: 'e agora ninguém dorme' }]
 
 export default class Sheep extends Play {
   within = 260
@@ -282,9 +280,12 @@ export default class Sheep extends Play {
     return flock.all.filter(({ mood }) => mood === 'loose').map(({ x, y, z }) => ({ x, y, z }))
   }
 
+  words(verdict: Verdict) {
+    return verdict === 'won' ? COUNTED : null
+  }
+
   leave(verdict: Verdict | null) {
     this.#won = verdict === 'won'
-    if (this.#won) this.kit.world.ui.toast(COUNTED, AWAKE)
     this.#clear()
   }
 

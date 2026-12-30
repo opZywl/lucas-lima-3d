@@ -1,6 +1,6 @@
 import type { Spot3 } from '../reach.ts'
 
-export type Settle = (x: number, z: number) => number
+export type Settle = (x: number, z: number, from: { x: number; z: number }, tries: number) => number
 
 export function trail(start: { x: number; z: number }, home: Spot3, count: number, gap: number, settle: Settle, random: () => number): Spot3[] {
   const away = Math.hypot(start.x - home.x, start.z - home.z)
@@ -21,7 +21,7 @@ export function trail(start: { x: number; z: number }, home: Spot3, count: numbe
       const px = x + Math.sin(angle) * reach
       const pz = z + Math.cos(angle) * reach
       if (points.some((p) => Math.hypot(p.x - px, p.z - pz) < gap * 0.6)) continue
-      const y = settle(px, pz)
+      const y = settle(px, pz, points[points.length - 1] ?? start, tries)
       if (Number.isNaN(y)) continue
       found = { x: px, y, z: pz }
       heading = angle + (random() - 0.5) * 1.5
