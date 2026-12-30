@@ -798,15 +798,7 @@ export class Self {
 
   sightly(x: number, y: number, z: number) {
     const { position } = this.car
-    const dx = x - position.x
-    const dy = y - position.y - 1.6
-    const dz = z - position.z
-    const n = Math.floor(Math.hypot(dx, dy, dz) / 4)
-    for (let i = 2; i < n - 1; i++) {
-      const t = i / n
-      if (this.realm.field.shuts(position.x + dx * t, position.y + 1.6 + dy * t, position.z + dz * t)) return false
-    }
-    return true
+    return this.realm.field.open(position.x, position.y + 1.6, position.z, x, y, z)
   }
 
   hidden(round = FACE) {

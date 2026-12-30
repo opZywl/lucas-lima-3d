@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import '../dev/dragoes.hook.mjs'
 
 const { Driver, follow, openWorld, wrap } = await import('../dev/dragoes.world.mjs')
@@ -193,7 +194,7 @@ test('by day both of them raid, and one attack keeps one attacker', () => {
   for (let k = 0; k < 24; k++) {
     const all = cast()
     for (let i = 0; i < k; i++) all.breu.body.random()
-    const target = ship(-20, 560, 5, -1.5)
+    const target = ship(150, 640, 5, -1.5)
     target.id = `fake${k}`
     let who = null
     let again = null
@@ -211,6 +212,42 @@ test('by day both of them raid, and one attack keeps one attacker', () => {
   console.log('atacantes de dia', JSON.stringify(count))
   assert.ok(count.breu >= 8, `the dark one came ${count.breu} times`)
   assert.ok(count.brasa >= 1, `a Brasa came ${count.brasa} times`)
+})
+
+test('nobody fights a ship that the player cannot see, and no red one is sent through the rock', () => {
+  const north = JSON.parse(readFileSync(new URL('../src/hunt/data/routes.json', import.meta.url), 'utf8')).north
+  const ask = (x, z, afloat, facing = 1) => {
+    const all = cast()
+    car.afloat = afloat
+    car.airborne = false
+    car.position.set(x, field.floor(x, z) + 0.6, z)
+    car.velocity.set(0, 0, 0)
+    let raids = 0
+    let runs = 0
+    for (const [tx, tz] of north) {
+      const long = Math.hypot(tx - x, tz - z)
+      car.forward.set((facing * (tx - x)) / long, 0, (facing * (tz - z)) / long)
+      follow(studio.camera, car, 0)
+      studio.stage.sight.aim(studio.camera)
+      const { position: eye } = studio.camera
+      const target = ship(tx, tz, 0, 0)
+      all.breu.leave()
+      if (all.pack.assault(target)) raids++
+      const from = { x: eye.x - car.forward.x * 42, y: 0, z: eye.z - car.forward.z * 42 }
+      from.y = Math.max(27, field.floor(from.x, from.z) + 24)
+      const one = all.pack.fugitive('brasa', from, Math.atan2(-car.forward.x, -car.forward.z))
+      if (!one) continue
+      runs++
+      all.pack.runaways.length = 0
+    }
+    all.breu.dispose()
+    all.trio.dispose()
+    return { raids, runs, tries: north.length }
+  }
+  for (const [x, z] of [[-62, -326], [-189, -289], [70, -324]]) assert.deepEqual(ask(x, z, false), { raids: 0, runs: 0, tries: north.length }, `${x},${z}`)
+  const sea = ask(-20, -535, true)
+  assert.ok(sea.raids >= sea.tries * 0.8 && sea.runs === sea.tries, JSON.stringify(sea))
+  assert.equal(ask(-20, -535, true, -1).raids, 0, 'a fight behind the back of the player')
 })
 
 test('a Brasa still spits her coals at a ship by day', () => {

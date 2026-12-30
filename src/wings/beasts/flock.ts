@@ -8,6 +8,8 @@ import type { Trio } from './trio.ts'
 const CAPTIVES = 8
 const FUGITIVES = 3
 const LEAD = 14
+const RUNWAY = 200
+const WAVES = 8
 
 export class Pack implements Flock {
   readonly prey: Prey[]
@@ -33,6 +35,8 @@ export class Pack implements Flock {
   }
 
   fugitive(kin: Small, from: Spot, yaw: number) {
+    const { ctx, field } = this.#realm
+    if (!ctx.car.afloat && !field.open(from.x, from.y, from.z, from.x - Math.sin(yaw) * RUNWAY, WAVES, from.z - Math.cos(yaw) * RUNWAY)) return null
     if (this.runaways.filter(({ act }) => act !== 'caged').length >= FUGITIVES + CAPTIVES || this.runaways.filter(({ free }) => free).length >= FUGITIVES) return null
     const one = new Runaway(this.#realm, kin, 211 + this.#runs++, 'flee')
     one.start(from, yaw)
@@ -42,7 +46,7 @@ export class Pack implements Flock {
   }
 
   assault(target: Quarry) {
-    if (!target.sound) return null
+    if (!target.sound || !this.#shown(target)) return null
     const { time } = this.#realm
     const lead = this.#lead
     const same = lead.id === target.id && time < lead.until
@@ -54,6 +58,12 @@ export class Pack implements Flock {
     lead.kin = kin
     lead.until = time + LEAD
     return kin
+  }
+
+  #shown({ x, y, z, mast, radius }: Quarry) {
+    const { ctx, field } = this.#realm
+    const { position: eye } = ctx.camera
+    return !this.#realm.hidden(x, y + mast, z, radius) && field.open(eye.x, eye.y, eye.z, x, y + mast, z)
   }
 
   alarm(x: number, z: number, reach: number) {

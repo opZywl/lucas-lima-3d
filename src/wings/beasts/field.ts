@@ -97,6 +97,15 @@ export class Field {
     return this.hits(x, y, z, 0.3, 0.3) && y - this.floor(x, z) < this.cover(x, z, 0.3)
   }
 
+  open(x: number, y: number, z: number, tx: number, ty: number, tz: number) {
+    const n = Math.floor(Math.hypot(tx - x, ty - y, tz - z) / CELL)
+    for (let i = 2; i < n - 1; i++) {
+      const t = i / n
+      if (this.shuts(x + (tx - x) * t, y + (ty - y) * t, z + (tz - z) * t)) return false
+    }
+    return true
+  }
+
   lowest(x: number, z: number, radius: number, room: number, from = 0) {
     let y = Math.max(this.floor(x, z) + room, from)
     while (y < SKY && this.hits(x, y, z, radius, room)) y += CELL / 2
