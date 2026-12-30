@@ -15,7 +15,7 @@ import { GOLD, SNOW, WHITE, tone } from '../tones'
 import { semitone } from '../voice'
 
 const FLAKES = { low: 130, medium: 240, high: 380, ultra: 520 }
-const NEAR = 3.7
+const NEAR = 5
 const STEP = 21
 const EASY = 20
 const LAMP = { x: 0.95 * 1.25, y: 2.62 * 1.25 }
