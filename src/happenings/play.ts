@@ -13,6 +13,7 @@ export abstract class Play {
   biome: BiomeId = 'lucas'
   goal: number
   seconds: number
+  within = 150
   left = 0
   done = 0
   time = 0

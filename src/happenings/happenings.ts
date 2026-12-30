@@ -32,7 +32,6 @@ const PLAYS: Partial<Record<HappeningId, () => Promise<{ default: Maker }>>> = {
 const NOTICE: Record<Caller, number> = { director: 9, bell: 5, call: 5 }
 const TRAVEL = 8
 const HERE = 16
-const MISSED = 150
 const LAST = 3
 
 export class Happenings {
@@ -194,7 +193,7 @@ export class Happenings {
   }
 
   #begin(play: Play) {
-    if (play.place && this.kit.away(play.place.x, play.place.z) > MISSED) return this.#finish(null)
+    if (play.place && this.kit.away(play.place.x, play.place.z) > play.within) return this.#finish(null)
     this.#phase = 'run'
     this.#total = this.#left = play.left = play.seconds
     this.#beat = 99
