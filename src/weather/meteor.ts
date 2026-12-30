@@ -30,7 +30,7 @@ export class Meteor {
       const y = uv().y.mul(2).sub(1)
       const line = exp(y.mul(y).mul(-9))
       const head = exp(x.oneMinus().mul(-70)).mul(3.2)
-      const trail = smoothstep(0, 1, x).pow(2.6)
+      const trail = smoothstep(0, 1, x).max(0).pow(2.6)
       return vec4(vec3(0.82, 0.9, 1).mul(line.mul(trail.add(head))).mul(this.#glow).mul(smoothstep(1, 0.985, x)), 0)
     })()
     this.mesh = staged(cards(1, {}, 5), material, 'meteor', -49)

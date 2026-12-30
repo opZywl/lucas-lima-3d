@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, attribute, cameraPosition, float, mix, normalize, positionLocal, pow, sin, smoothstep, texture, uv, varyingProperty, vec2, vec3, vec4, uniform } from './tsl'
+import { Fn, attribute, cameraPosition, float, mix, normalize, positionLocal, sin, smoothstep, texture, uv, varyingProperty, vec2, vec3, vec4, uniform } from './tsl'
 import { uTime } from '../core/uniforms'
 import { staged, uCalm, veil, type Air } from './air'
 
@@ -83,7 +83,7 @@ export class Aurora {
       const streak = smoothstep(0.28, 0.8, rays).mul(0.75).add(smoothstep(0.35, 0.85, fine).mul(0.5)).add(0.12).toVar()
       const reach = mix(float(0.35), float(1), rays).toVar()
       const foot = smoothstep(0, 0.055, h.sub(fine.mul(0.03)))
-      const fall = pow(smoothstep(reach, 0.02, h), 1.7).mul(foot)
+      const fall = smoothstep(reach, 0.02, h).max(0).pow(1.7).mul(foot)
       const hem = smoothstep(0.02, 0.06, h).mul(smoothstep(0.17, 0.07, h)).mul(0.9)
       const green = vec3(0.09, 0.95, 0.44)
       const teal = vec3(0.05, 0.62, 0.72)

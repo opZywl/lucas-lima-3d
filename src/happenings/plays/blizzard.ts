@@ -1,5 +1,5 @@
 import { AdditiveBlending, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu'
-import { length, pow, uv, varyingProperty, vec4 } from 'three/tsl'
+import { length, uv, varyingProperty, vec4 } from 'three/tsl'
 import places from '@shared/happenings.json'
 import { Crowd } from '../crowd'
 import { clamp, damp, elastic, smooth } from '../ease'
@@ -50,7 +50,7 @@ export default class Blizzard extends Play {
     this.#lamps = new Crowd('lamps', kit.models.get('lamp'), hot, goal, { tinted: true })
     const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending })
     const away: any = length((uv() as any).sub(0.5)).mul(2)
-    glow.colorNode = vec4((varyingProperty as any)('vec3', 'vInstanceColor').mul(pow(away.oneMinus().max(0), 2.2)).mul(0.9), 1)
+    glow.colorNode = vec4((varyingProperty as any)('vec3', 'vInstanceColor').mul(away.oneMinus().max(0).pow(2.2)).mul(0.9), 1)
     this.#halos = new Crowd('halos', new PlaneGeometry(1, 1), glow, goal, { tinted: true, order: 5 })
     group.add(this.#snow.mesh, this.#posts.mesh, this.#lamps.mesh, this.#halos.mesh)
     this.#sky = new Spell(kit.world.engine.sky, WHITEOUT)

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, pow, reflect, screenUV, sin, smoothstep, step, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, reflect, screenUV, sin, smoothstep, step, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { PATCHES, solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
@@ -107,7 +107,7 @@ export class Water {
     const back = smoothstep(0.98, 0.5, turn)
     const swell = coast.y.mul(smoothstep(70, 34, coast.x)).mul(smoothstep(1, 13, coast.x))
     const crest = front.mul(back).mul(swell).mul(size)
-    const froth = smoothstep(0.4, 0.5, turn).mul((pow as any)(smoothstep(1.16, 0.46, turn), 1.5)).mul(smoothstep(36, 20, coast.x)).mul(coast.y).mul(size)
+    const froth = smoothstep(0.4, 0.5, turn).mul((smoothstep(1.16, 0.46, turn) as any).max(0).pow(1.5)).mul(smoothstep(36, 20, coast.x)).mul(coast.y).mul(size)
     return vec2(crest as any, froth as any)
   }
 
@@ -176,7 +176,7 @@ export class Water {
       const facing = max(dot(normal, view), 0.02).toVar()
       const loose = clamp(look.loose, 0, 0.25).toVar()
       const rough = clamp(loose.mul(2).sqrt(), 0.055, 0.6).toVar()
-      const fresnel = float(0.02).add(pow(facing.oneMinus(), exp(rough.mul(-2.69)).mul(5)).mul(0.98).div(pow(rough, 1.5).mul(22.7).add(1))).toVar()
+      const fresnel = float(0.02).add(facing.oneMinus().max(0).pow(exp(rough.mul(-2.69)).mul(5)).mul(0.98).div(rough.max(0).pow(1.5).mul(22.7).add(1))).toVar()
       const sun = (maps.sunlight as any)().toVar()
       const key = (uSunColor as any).mul(sun).toVar()
       const light = key.mul(0.82).add((uShadeHigh as any).mul(Math.PI)).toVar()
@@ -200,7 +200,7 @@ export class Water {
       const wide = (texture as any)(this.#noise, positionWorld.xz.div(640).add(uTime.mul(0.0011))).r
       const tint = mix(abyss, body, exp(look.depth.max(0).mul(-0.13))).mul(mix(float(0.88), float(1.12), smoothstep(0.42, 0.58, wide))).toVar()
       const milk = tint.mul(light).div(Math.PI)
-      const across = pow(max(dot(view.negate(), normalize(uSunDirection.add(normal.mul(0.35)))), 0), 4).mul(max(look.lift.add(0.15), 0)).mul(2.6)
+      const across = max(dot(view.negate(), normalize(uSunDirection.add(normal.mul(0.35)))), 0).pow4().mul(max(look.lift.add(0.15), 0)).mul(2.6)
       const glowing = milk.add(tint.mul(key).mul(across))
       const clear: any = (exp as any)(murk.mul(thick.negate())).toVar()
       const under = glowing.mul(vec3(1).sub(exp(thick.mul(-0.3)))).toVar()

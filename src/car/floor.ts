@@ -32,7 +32,7 @@ export class Floor {
     material.blendDst = THREE.OneMinusSrcAlphaFactor
     const at = varying(positionGeometry)
     const level = (name: LampName) => levels.element(lampOf(name)).sub(0.16).max(0)
-    const pool = (x: number, z: number, wide: number) => smoothstep(1, 0, length(at.xz.sub(vec2(x, z)).div(vec2(wide * 0.8, wide)))).pow(1.7)
+    const pool = (x: number, z: number, wide: number) => smoothstep(1, 0, length(at.xz.sub(vec2(x, z)).div(vec2(wide * 0.8, wide)))).max(0).pow(1.7)
     const rear = max(pool(-0.6, 2.7, 1.9), pool(0.6, 2.7, 1.9))
     const lit = RED.mul(rear).mul(level('tail'))
       .add(WARM.mul(rear).mul(level('reverse')).mul(0.5))

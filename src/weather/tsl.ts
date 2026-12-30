@@ -41,7 +41,6 @@ export const {
   positionPrevious,
   positionView,
   positionWorld,
-  pow,
   reflect,
   screenUV,
   select,

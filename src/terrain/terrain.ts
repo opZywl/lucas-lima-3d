@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, abs, attribute, clamp, dFdx, dFdy, exp2, float, floor, fract, hash, int, length, max, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, pow, property, sin, smoothstep, texture, transformNormalToView, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, abs, attribute, clamp, dFdx, dFdy, exp2, float, floor, fract, hash, int, length, max, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, property, sin, smoothstep, texture, transformNormalToView, vec2, vec3, vec4 } from 'three/tsl'
 import type { Ctx } from '../core/context'
 import { growing } from '../core/grow'
 import { GROUND, SOIL, chalkOf, inkOf } from '../core/palette'
@@ -139,7 +139,7 @@ export class Terrain {
           const read = (spot: any, across: any, down: any) => (texture as any)(strokes, spot.div(span)).depth(int(page)).grad(across.div(span), down.div(span)).r
           const mark = float(0).toVar()
           if (layer === ROCK) {
-            const side: any = (pow as any)((abs as any)(smooth), vec3(5)).toVar()
+            const side: any = (abs as any)(smooth).max(0).pow(vec3(5)).toVar()
             side.divAssign(side.x.add(side.y).add(side.z))
             const p = positionWorld
             mark.assign(read(p.zy, dx.zy, dy.zy).mul(side.x).add(read(p.xz, dx.xz, dy.xz).mul(side.y)).add(read(p.xy, dx.xy, dy.xy).mul(side.z)))

@@ -88,7 +88,7 @@ export class Flags {
       const side = vec3(blown.z.negate(), 0, blown.x)
       const wavelength = form.x.mul(0.42).add(0.5)
       const angle = run.div(wavelength).mul(6.283).sub(beat.mul(1.7)).add(row.mul(1.1)).add(phase)
-      const grow = u.pow(0.8).mul(mix(float(0.55), float(1), stiff))
+      const grow = u.max(0).pow(0.8).mul(mix(float(0.55), float(1), stiff))
       const ripple = sin(angle).mul(0.62).add(sin(angle.mul(1.73).add(1.9).add(row.mul(2.3))).mul(0.3)).add(sin(angle.mul(3.1).sub(row.mul(3.1))).mul(0.09))
       const sway = ripple.mul(grow).mul(form.x.mul(0.075).add(0.055)).mul(mix(float(0.75), float(1), uCalm))
       const slack = cos(angle).mul(0.05).mul(grow).mul(form.x)

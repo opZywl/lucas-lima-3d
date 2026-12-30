@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, atan, attribute, cameraPosition, clamp, cos, dot, exp, float, fract, fwidth, length, max, mix, normalize, normalLocal, positionGeometry, positionWorld, pow, sin, smoothstep, step, uv, varyingProperty, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, atan, attribute, cameraPosition, clamp, cos, dot, exp, float, fract, fwidth, length, max, mix, normalize, normalLocal, positionGeometry, positionWorld, sin, smoothstep, step, uv, varyingProperty, vec3, vec4 } from 'three/tsl'
 import type { Ctx } from '../core/context'
 import { uNight } from '../core/uniforms'
 import { moving, now, past } from '../weather/air'
@@ -125,7 +125,7 @@ export class Sparks {
       const away = cameraPosition.sub(seat.xyz).toVar()
       const spin = atan(away.x, away.z).add(wind).add(whirl).add(smoothstep(0, 0.5, age).mul(13)).toVar()
       const leap = abs(sin(time.mul(2.5).add(seat.w.mul(19)))).toVar()
-      const flat = pow(max(float(1).sub(leap.div(0.3)), 0), 2).toVar()
+      const flat = max(float(1).sub(leap.div(0.3)), 0).pow2().toVar()
       const taken = step(0, age).toVar()
       const swell = mix(float(1), smoothstep(0, 0.17, age).mul(0.7).add(1).mul(smoothstep(0.17, 0.46, age).oneMinus()), taken).mul(smoothstep(FAR, FAR * 0.8, length(away)))
       const crouch = smoothstep(0, 0.05, age).mul(smoothstep(0.12, 0.05, age)).mul(0.4).mul(taken)
@@ -144,7 +144,7 @@ export class Sparks {
     material.colorNode = tint(GOLD)
     material.emissiveNode = (Fn as any)(() => {
       const view = normalize(cameraPosition.sub(positionWorld))
-      const rim = pow(float(1).sub(max(dot(normalize(facing), view), 0)), 2.5)
+      const rim = max(float(1).sub(max(dot(normalize(facing), view), 0)), 0).pow(2.5)
       return mix(tint('#ff9d0a').mul(mix(float(0.18), float(0.42), uNight)), vec3(1), clamp(rim.mul(0.7).add(flare), 0, 1))
     })()
     return material

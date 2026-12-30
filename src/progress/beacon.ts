@@ -74,7 +74,7 @@ export class Beacon {
       const body = smoothstep(1, 0.8, across)
       const core = smoothstep(0.42, 0.3, across)
       const climb = (smoothstep as any)(0.4, 0.46, (fract as any)(spot.y.mul(11).sub((uTime as any).mul(0.55))).sub(0.5).abs())
-      const fade = spot.y.oneMinus().pow(1.2).mul(smoothstep(0, 0.012, spot.y))
+      const fade = spot.y.oneMinus().max(0).pow(1.2).mul(smoothstep(0, 0.012, spot.y))
       const tone = mix(this.#tone as any, vec3(1), core.mul(0.72).add(climb.mul(0.16)))
       const alpha = body.mul(fade).mul(mix(float(0.86), float(1), core)).mul(this.#show as any).mul(burst.oneMinus())
       return (vec4 as any)(tone.mul(mix(float(1.5), float(1.1), uNight as any)), alpha.clamp(0, 1))

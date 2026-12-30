@@ -34,7 +34,7 @@ export class Funnel {
     material.positionNode = anchored(() => {
       const angle: any = positionGeometry.x.mul(TURN).sub((time as any).mul(mix(2.6, 1.7, which)))
       const h: any = positionGeometry.y.mul(grow)
-      const wide = h.pow(1.55).mul(7.2).add(0.7).mul(mix(1, 0.62, which)).mul(sin(angle.mul(3).add(h.mul(14))).mul(0.06).add(1)).mul(mix(0.35, 1, grow as any))
+      const wide = h.max(0).pow(1.55).mul(7.2).add(0.7).mul(mix(1, 0.62, which)).mul(sin(angle.mul(3).add(h.mul(14))).mul(0.06).add(1)).mul(mix(0.35, 1, grow as any))
       const bend = vec2(sin(h.mul(4.2).sub((time as any).mul(1.5))), cos(h.mul(3.4).sub((time as any).mul(1.2)))).mul(h.mul(3.1))
       return (vec3 as any)(cos(angle).mul(wide).add(bend.x), h.mul(TALL).add(0.1), sin(angle).mul(wide).add(bend.y))
     })

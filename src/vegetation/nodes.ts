@@ -1,5 +1,5 @@
 import { Vector2, Vector4 } from 'three/webgpu'
-import { attribute, cos, dot, float, floor, length, max, mix, pow, sin, smoothstep, uniform, varyingProperty, vec3 } from 'three/tsl'
+import { attribute, cos, dot, float, floor, length, max, mix, sin, smoothstep, uniform, varyingProperty, vec3 } from 'three/tsl'
 import { uCar, uEye, uZoom } from '../core/uniforms'
 
 export { uEye, uZoom }
@@ -23,7 +23,7 @@ export const unpackTone = (code: any): any => {
   const r = (floor as any)(code.div(65536)).toVar()
   const rest = code.sub(r.mul(65536)).toVar()
   const g = (floor as any)(rest.div(256)).toVar()
-  return (pow as any)(vec3(r, g, rest.sub(g.mul(256))).div(255), vec3(2.2))
+  return (vec3(r, g, rest.sub(g.mul(256))) as any).div(255).max(0).pow(vec3(2.2))
 }
 
 export const spin = (v: any, yaw: any) => {

@@ -22,7 +22,7 @@ const beam = (power: any) =>
     const y = at.y.mul(2).sub(1)
     const aside = x.abs().toVar()
     const drop = float(DIP).sub(y.mul(Math.tan(SPREAD))).sub(smoothstep(0.16, 0.9, aside).mul(0.17)).toVar()
-    const even = float(0.062).div(drop.max(0.02)).pow(2).min(mix(1.1, 0.14, smoothstep(0.12, 0.5, aside)))
+    const even = float(0.062).div(drop.max(0.02)).pow2().min(mix(1.1, 0.14, smoothstep(0.12, 0.5, aside)))
     const top = smoothstep(-0.03, 0.045, drop)
     const apart = drop.max(0).mul(HEAD[0] / Math.tan(SPREAD)).toVar()
     const narrow = smoothstep(0.05, 0.4, drop).mul(0.12)

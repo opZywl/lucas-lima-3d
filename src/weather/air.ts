@@ -175,7 +175,7 @@ export class Air {
 
   phase(towards: any, focus = 6) {
     const facing = max(dot(towards, uSunDirection), 0)
-    return (facing as any).pow(focus).mul(3).add((facing as any).pow(2).mul(0.6)).add(0.7)
+    return (facing as any).max(0).pow(focus).mul(3).add((facing as any).pow2().mul(0.6)).add(0.7)
   }
 
   key(point: any) {

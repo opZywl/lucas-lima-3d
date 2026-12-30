@@ -80,7 +80,7 @@ export class Burst {
     const material = puffy('puff', (time) => {
       const age = ageAt(time).toVar()
       const at = path(time, 0.5).toVar()
-      const girth = mix(form.x, form.y, clamp(age, 0, 1).pow(0.5)).mul(pop(age)).mul(alive(age)).toVar()
+      const girth = mix(form.x, form.y, clamp(age, 0, 1).max(0).pow(0.5)).mul(pop(age)).mul(alive(age)).toVar()
       at.y.assign(max(at.y, air.heightAt(at.xz).add(girth.mul(0.62))))
       const size = girth.mul(smoothstep(girth.mul(0.7), girth.mul(1.7).add(0.5), length(at.sub(cameraPosition))))
       return { at, size, tone: tone.rgb, glow: tone.w, turn: seed.x.mul(6.28).add(age.mul(seed.y.sub(0.5)).mul(2.4)) }

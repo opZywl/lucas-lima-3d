@@ -1,5 +1,5 @@
 import { Color, PhysicalLightingModel, MeshStandardNodeMaterial } from 'three/webgpu'
-import { dot, float, normalView, positionViewDirection, pow, property, specularColor, specularColorBlended, specularF90, vec3 } from 'three/tsl'
+import { dot, float, normalView, positionViewDirection, property, specularColor, specularColorBlended, specularF90, vec3 } from 'three/tsl'
 import { shared } from '../core/uniforms'
 
 export const glowColor = property('vec3', 'leafGlow') as any
@@ -12,7 +12,7 @@ class LeafLighting extends (PhysicalLightingModel as any) {
     super.direct(input, builder)
     const { lightDirection, lightColor, reflectedLight } = input
     const beam = lightDirection.add((normalView as any).mul(0.3)).normalize()
-    const behind = pow(dot(positionViewDirection, beam.negate()).clamp(0, 1), 3)
+    const behind = dot(positionViewDirection, beam.negate()).clamp(0, 1).pow3()
     const through = behind.mul(0.7).add(dot(normalView, lightDirection).negate().clamp(0, 1).mul(0.22))
     reflectedLight.directDiffuse.addAssign(glowColor.mul(through).mul(lightColor).mul(float(1 / Math.PI)))
   }

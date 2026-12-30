@@ -72,7 +72,7 @@ export const makeHalos = (levels: any, night: any) => {
   const spot = center.add(toward.mul(nearer)).add(vec3(corner.mul(grown).mul(nearer.div(center.length()).oneMinus()), 0))
   material.vertexNode = cameraProjectionMatrix.mul(vec4(spot, 1))
   const reach = corner.length().toVar()
-  const shape = smoothstep(1, 0, reach).pow(2.4).mul(0.85).add(smoothstep(0.62, 0.5, reach).mul(0.12))
+  const shape = smoothstep(1, 0, reach).max(0).pow(2.4).mul(0.85).add(smoothstep(0.62, 0.5, reach).mul(0.12))
   material.colorNode = varying(lamp.rgb.mul(level)).mul(shape).mul(night.mul(0.75).add(0.25))
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = 'car_halos'
@@ -95,7 +95,7 @@ export const makeCones = (haze: any) => {
   const facing = abs(normalView.dot(positionViewDirection))
   const level = varying(haze.x.mul(attribute('lamp', 'float').oneMinus()).add(haze.y.mul(attribute('lamp', 'float'))))
   material.colorNode = vec3(1, 0.84, 0.58)
-  material.opacityNode = along.oneMinus().pow(1.35).mul(smoothstep(0, 0.02, along)).mul(smoothstep(0.02, 0.62, facing)).mul(level).mul(0.085)
+  material.opacityNode = along.oneMinus().max(0).pow(1.35).mul(smoothstep(0, 0.02, along)).mul(smoothstep(0.02, 0.62, facing)).mul(level).mul(0.085)
   const mesh = new THREE.Mesh(pair, material)
   mesh.name = 'car_cones'
   mesh.renderOrder = 6

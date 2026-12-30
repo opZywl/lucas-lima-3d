@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, output, positionWorld, pow, sign, sin, smoothstep, step, uint, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, acos, cross, dot, exp, float, floor, fract, hash, int, length, max, mix, normalize, output, positionWorld, sign, sin, smoothstep, step, uint, uv, vec2, vec3, vec4 } from 'three/tsl'
 import type { Layout } from '../core/layout'
 import { uCrease, uLift, uRim, uShadeHigh, uShadeLow, uVeil, uVivid } from '../core/paint'
 import { hold } from '../core/held'
@@ -151,11 +151,11 @@ export class Sky {
     const chance = roll(0)
     const spot = (vec2 as any)(roll(1), roll(2)).mul(0.6).add(0.2)
     const gap = (abs as any)(fract(grid).sub(spot)).div(cells).toVar()
-    const size = mix(float(0.002), float(0.0042), pow(roll(3), 6)).toVar()
+    const size = mix(float(0.002), float(0.0042), roll(3).max(0).pow(6)).toVar()
     const beat = sin(uTime.mul(chance.mul(6).add(0.6)).add(chance.mul(700))).mul(0.1).add(0.95)
     const grown = size.mul(beat)
     const body = smoothstep(1, 0.7, length(gap).div(grown.mul(0.62)))
-    const spikes = smoothstep(1, 0.25, pow(gap.x.div(grown), 0.55).add(pow(gap.y.div(grown), 0.55))).mul(step(0.0024, size))
+    const spikes = smoothstep(1, 0.25, gap.x.div(grown).max(0).pow(0.55).add(gap.y.div(grown).max(0).pow(0.55))).mul(step(0.0024, size))
     return mix(vec3(1, 0.93, 0.8), vec3(0.82, 0.9, 1), roll(4)).mul(max(body, spikes)).mul(chance.lessThan(0.16).select(1, 0)).mul(1.5)
   }
 
@@ -178,7 +178,7 @@ export class Sky {
       const direction = vec3(turn.cos().mul(rise.cos()), rise.sin(), turn.sin().mul(rise.cos())).toVar()
       const flat = new THREE.Vector2(sun.x, sun.z).normalize()
       const shades = { zenith: vec3(...mood.zenith), middle: vec3(...mood.middle), skyline: vec3(...mood.skyline), halo: vec3(...mood.halo), below: vec3(...mood.below).mul(0.5), towards: vec2(flat.x, flat.y) }
-      const spot = pow(dot(direction, vec3(sun.x, sun.y, sun.z)).max(0), 60).mul(3)
+      const spot = dot(direction, vec3(sun.x, sun.y, sun.z)).max(0).pow(60).mul(3)
       return skyTone(direction, shades).add(vec3(...mood.orb).mul(spot).mul(0.5))
     })()
     const quad = new THREE.QuadMesh(material)

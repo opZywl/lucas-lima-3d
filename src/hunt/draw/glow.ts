@@ -93,8 +93,8 @@ export class Glow {
       const isBeam = kind.lessThan(0.5)
       const isHalo = kind.lessThan(1.5)
       const body = isBeam.select(
-        along.oneMinus().pow(1.7).mul(smoothstep(0.08, 0.95, facing)).mul(0.24),
-        isHalo.select(along.oneMinus().pow(2.4).mul(0.85), (smoothstep(1, 0.15, along) as any).pow(1.6).mul(0.42))
+        along.oneMinus().max(0).pow(1.7).mul(smoothstep(0.08, 0.95, facing)).mul(0.24),
+        isHalo.select(along.oneMinus().max(0).pow(2.4).mul(0.85), (smoothstep(1, 0.15, along) as any).max(0).pow(1.6).mul(0.42))
       )
       const flicker = sin((uTime as any).mul(9.4).add(attribute('glowAt', 'vec4').x as any)).mul(0.05).add(0.97)
       return vec4(dye.xyz.mul(body).mul(flicker).mul(max(uNight as any, uLamp as any).mul(0.86).add(0.14)).div(THIN), THIN)

@@ -43,10 +43,10 @@ export class Ripples {
       const age = time.sub(origin.w).div(form.z).toVar()
       const a = clamp(age, 0, 1).toVar()
       const turn = positionLocal.x
-      const reach = mix(form.x, form.y, a.oneMinus().pow(2.2).oneMinus()).mul(sin(turn.mul(5).add(seed.mul(40))).mul(0.035).add(1)).toVar()
+      const reach = mix(form.x, form.y, a.oneMinus().max(0).pow(2.2).oneMinus()).mul(sin(turn.mul(5).add(seed.mul(40))).mul(0.035).add(1)).toVar()
       const cut = smoothstep(0.45, 1, a).mul(2.6).sub(1.6)
       const arc = smoothstep(cut.sub(0.3), cut.add(0.3), cos(turn.mul(3).add(seed.mul(60))))
-      const thick = form.w.mul(smoothstep(0, 0.12, a)).mul(a.oneMinus().pow(0.7)).mul(arc).mul(alive(age)).toVar()
+      const thick = form.w.mul(smoothstep(0, 0.12, a)).mul(a.oneMinus().max(0).pow(0.7)).mul(arc).mul(alive(age)).toVar()
       const spoke = max(reach.add(positionLocal.z.mul(thick)), 0)
       const flat = origin.xz.add(vec2(cos(turn), sin(turn)).mul(spoke)).toVar()
       const lift = swellAt(flat, origin.y, air.heightAt(flat).negate())

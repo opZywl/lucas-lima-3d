@@ -56,7 +56,7 @@ export class Foam {
     material.positionNode = Fn(() => {
       const age = (uTime as any).sub(by.x).div(by.y).toVar()
       const alive = age.greaterThanEqual(0).and(age.lessThan(1))
-      const grown = mix(float(0.35), float(1), age.oneMinus().pow(2.2).oneMinus()).mul(at.z).toVar()
+      const grown = mix(float(0.35), float(1), age.oneMinus().max(0).pow(2.2).oneMinus()).mul(at.z).toVar()
       const c = cos(at.w)
       const s = sin(at.w)
       const local = vec2(corner.x.mul(by.z), corner.z).mul(grown).toVar()

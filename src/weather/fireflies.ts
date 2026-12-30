@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Discard, Fn, attribute, cameraPosition, cos, float, length, max, mix, positionLocal, pow, sin, smoothstep, uv, varyingProperty, vec3, vec4 } from './tsl'
+import { Discard, Fn, attribute, cameraPosition, cos, float, length, max, mix, positionLocal, sin, smoothstep, uv, varyingProperty, vec3, vec4 } from './tsl'
 import type { Layout } from '../core/layout'
 import { uDelta, uNight } from '../core/uniforms'
 import { cards, moving, now, past, seeded, seedOf, smeared, staged, uCalm, uSteady, veil, type Air } from './air'
@@ -51,7 +51,7 @@ export class Fireflies {
         const at = path(now).toVar()
         const velocity = at.sub(path(past)).div(max(uDelta, 0.001)).toVar()
         const beat = sin(now.mul(seed.y.mul(0.9).add(0.8)).add(home.w.mul(7))).mul(0.5).add(0.5)
-        const pulse = mix(float(0.6), pow(beat, 2.2).mul(1.05).add(0.04), uCalm)
+        const pulse = mix(float(0.6), beat.max(0).pow(2.2).mul(1.05).add(0.04), uCalm)
         const away = length(at.sub(cameraPosition))
         tone.assign(vec4(mix(vec3(0.72, 1, 0.22), vec3(1, 0.78, 0.2), seed.w).mul(8).mul(uSteady), pulse.mul(smoothstep(0.5, 0.85, uNight)).mul(smoothstep(0.8, 2, away))))
         return spread(at, velocity)
@@ -65,7 +65,7 @@ export class Fireflies {
       const r = length(uv().mul(2).sub(1)).toVar()
       Discard(r.greaterThan(1))
       const core = smoothstep(0.3, 0.26, r)
-      const halo = r.oneMinus().pow(2.6).mul(0.16)
+      const halo = r.oneMinus().max(0).pow(2.6).mul(0.16)
       return vec4(tone.rgb.mul(core.mul(0.55).add(halo)).mul(tone.a), 0)
     })()
     this.mesh = staged(cards(made, { home: new THREE.InstancedBufferAttribute(homes.subarray(0, made * 4), 4) }, 47), material, 'fireflies', 5)

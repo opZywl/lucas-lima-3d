@@ -1,5 +1,5 @@
 import { Color, LightingNode, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PhysicalLightingModel, Vector2 } from 'three/webgpu'
-import { attribute, cameraWorldMatrix, diffuseColor, diffuseContribution, dot, float, isolate, materialEnvIntensity, max, mix, normalView, normalWorld, positionViewDirection, pow, reflect, roughness, smoothstep, vec3, uniform } from 'three/tsl'
+import { attribute, cameraWorldMatrix, diffuseColor, diffuseContribution, dot, float, isolate, materialEnvIntensity, max, mix, normalView, normalWorld, positionViewDirection, reflect, roughness, smoothstep, vec3, uniform } from 'three/tsl'
 import { shared, uSunColor } from './uniforms'
 
 export const uShadeLow = shared(new Color(0.2, 0.16, 0.5))
@@ -16,7 +16,7 @@ const LUMA = vec3(0.2126, 0.7152, 0.0722)
 
 export const enliven = (tone: any) => {
   const grey: any = dot(tone, LUMA).max(0.0004).toVar()
-  const lifted = pow(grey, uLift as any).toVar()
+  const lifted = grey.max(0).pow(uLift).toVar()
   return mix(vec3(lifted), tone.mul(lifted.div(grey)), uVivid as any).clamp(0, 0.96)
 }
 
@@ -33,7 +33,7 @@ class GlossNode extends (LightingNode as any) {
   setup(builder: any) {
     let ray: any = null
     const mirrored = {
-      getUV: () => (ray ??= mix(reflect((positionViewDirection as any).negate(), normalView), normalView, pow(roughness as any, 4) as any).normalize().transformDirection(cameraWorldMatrix)),
+      getUV: () => (ray ??= mix(reflect((positionViewDirection as any).negate(), normalView), normalView, (roughness as any).pow4()).normalize().transformDirection(cameraWorldMatrix)),
       getTextureLevel: () => roughness
     }
     const radiance = (isolate as any)(this.environment.context(mirrored).mul(materialEnvIntensity))

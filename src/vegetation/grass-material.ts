@@ -165,7 +165,7 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
       return placed
     }
     const petal = (t.greaterThan(0.91).and(t.lessThan(0.95)) as any).select(max(float(0.04), thin.mul(2.1)), float(0.0035))
-    const taper = (bloom as any).select(petal.div(wide.max(0.0005)), float(1).sub(t.pow(1.6)).mul(0.96).add(0.04))
+    const taper = (bloom as any).select(petal.div(wide.max(0.0005)), float(1).sub(t.max(0).pow(1.6)).mul(0.96).add(0.04))
     const world = base.add(spine).add(vec3(across.x, 0, across.y).mul(side.mul(wide).mul(taper))).sub(vec3(0, 0.03, 0)).toVar()
 
     const face = normalize((cross as any)(vec3(across.x, 0, across.y), stem.add(vec3(pull.x, 0, pull.y).mul(t.mul(1.2)))))
@@ -191,7 +191,7 @@ export function grassMaterial(field: GrassField, trample: Trample, part: 'blade'
     material.colorNode = (Fn as any)(() => {
       const r = length(vInfo.xy).toVar()
       const turn = (atan as any)(vInfo.y, vInfo.x).add(vInfo.z)
-      const rim = abs(cos(turn.mul(vTone.w.floor().mul(0.5)))).pow(0.55).mul(0.42).add(0.56)
+      const rim = abs(cos(turn.mul(vTone.w.floor().mul(0.5)))).max(0).pow(0.55).mul(0.42).add(0.56)
       If(r.greaterThan(rim), () => {
         Discard()
       })

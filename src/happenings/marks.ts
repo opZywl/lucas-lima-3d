@@ -1,5 +1,5 @@
 import { AdditiveBlending, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Shape, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
-import { Fn, atan, attribute, cameraPosition, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, pow, sin, smoothstep, step, uv, varying, varyingProperty, vec3, vec4 } from 'three/tsl'
+import { Fn, atan, attribute, cameraPosition, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, step, uv, varying, varyingProperty, vec3, vec4 } from 'three/tsl'
 import type { Engine } from '../core/engine'
 import { painted } from '../core/paint'
 import { uTime } from '../core/uniforms'
@@ -178,8 +178,8 @@ export class Marks {
     material.colorNode = (Fn as any)(() => {
       const at: any = uv()
       const across = at.x.sub(0.5).mul(2).abs().oneMinus()
-      const core = pow(across, 2.2)
-      const fade = pow(at.y.oneMinus(), 1.5)
+      const core = across.max(0).pow(2.2)
+      const fade = at.y.oneMinus().max(0).pow(1.5)
       const wave = sin(at.y.mul(26).sub(uTime.mul(5))).mul(0.16).add(0.84)
       return vec4(look.rgb.mul(core).mul(fade).mul(wave).mul(look.a), 1)
     })()
