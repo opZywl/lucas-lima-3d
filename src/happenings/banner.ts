@@ -30,7 +30,7 @@ export class Banner {
   #phase: BannerPhase | null = null
   #icon = h('span', { class: 'hap-icon', 'aria-hidden': 'true' })
   #name = h('b', { class: 'hap-name' })
-  #task = h('span', { class: 'mono' })
+  #task = h('span', { class: 'hap-task' })
   #count = h('b', { class: 'hap-count' })
   #clock = h('b', { class: 'hap-clock' })
   #far = h('span', { class: 'mono hap-far' })
