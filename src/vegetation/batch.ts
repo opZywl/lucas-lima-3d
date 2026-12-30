@@ -7,6 +7,7 @@ export class Batch {
   readonly capacity: number
   readonly meshes: THREE.Mesh[] = []
   count = 0
+  close = 0
   #buffer: THREE.InstancedInterleavedBuffer
   #range = { start: 0, count: 0 }
   #place: THREE.InterleavedBufferAttribute
@@ -50,6 +51,21 @@ export class Batch {
     data[to++] = source[at + 5]
     data[to++] = source[at + 6]
     data[to] = source[at + 7]
+  }
+
+  lead(source: Float32Array, at: number) {
+    const { data } = this
+    if (this.count >= this.capacity) return
+    const from = this.close++ * STRIDE
+    const to = this.count++ * STRIDE
+    for (let k = 0; k < STRIDE; k++) {
+      data[to + k] = data[from + k]
+      data[from + k] = source[at + k]
+    }
+  }
+
+  clear() {
+    this.count = this.close = 0
   }
 
   flush() {

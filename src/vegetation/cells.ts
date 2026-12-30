@@ -128,6 +128,18 @@ export class View {
     return true
   }
 
+  within(cell: Cell) {
+    const { planes } = this
+    const { min, max } = cell
+    for (let i = 0; i < 16; i += 4) {
+      const nx = planes[i]
+      const ny = planes[i + 1]
+      const nz = planes[i + 2]
+      if (nx * (nx > 0 ? min.x : max.x) + ny * (ny > 0 ? min.y : max.y) + nz * (nz > 0 ? min.z : max.z) + planes[i + 3] < 0) return false
+    }
+    return true
+  }
+
   ball(x: number, y: number, z: number, radius: number) {
     const { planes } = this
     for (let i = 0; i < 16; i += 4) if (planes[i] * x + planes[i + 1] * y + planes[i + 2] * z + planes[i + 3] < -radius) return false
