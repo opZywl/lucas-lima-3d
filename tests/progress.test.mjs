@@ -147,6 +147,18 @@ test('events feed the right goals', () => {
   assert.ok(log.includes('witness') && log.includes('won'))
 })
 
+test('every act a dragon goal waits for is still told by that beast', () => {
+  const read = (folder) => fs.readdirSync(new URL(folder, import.meta.url), { recursive: true }).filter((name) => name.endsWith('.ts')).map((name) => fs.readFileSync(new URL(`${folder}${name.replaceAll('\\', '/')}`, import.meta.url), 'utf8')).join('\n')
+  const breu = read('../src/wings/beasts/breu/')
+  const all = read('../src/wings/') + read('../src/sanctuary/')
+  const waited = goals.filter(({ stat }) => /^(breu|brasa|ilheu|marulho|fossa|abrolhos):/.test(stat))
+  assert.ok(waited.length >= 10, String(waited.length))
+  for (const { id, stat } of waited) {
+    const [kin, act] = stat.split(':')
+    assert.match(kin === 'breu' ? breu : all, new RegExp(`(?:tell|cue)\\((?:'${kin}', )?'${act}'`), `${id} waits for ${stat}`)
+  }
+})
+
 test('a dragon far away does not count as met', () => {
   const { ledger, board } = make()
   const bus = new Bus()
