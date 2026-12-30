@@ -27,3 +27,9 @@ export function hours(minutes: number) {
   if (whole < 60) return `${whole} min`
   return `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, '0')}`
 }
+
+export function clock(seconds: number, lang: Lang = 'en') {
+  const total = Math.max(0, Math.round(seconds * 1000))
+  const [minutes, rest] = [Math.floor(total / 60000), total % 60000]
+  return `${String(minutes).padStart(2, '0')}:${String(Math.floor(rest / 1000)).padStart(2, '0')}${lang === 'pt' ? ',' : '.'}${String(rest % 1000).padStart(3, '0')}`
+}

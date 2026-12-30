@@ -1,10 +1,9 @@
 import '../styles/achievements.css'
 import { groupOf } from '../../progress/catalogue'
 import type { GroupReading } from '../achievements'
-import { amount, hours, kilometres } from '../amounts'
+import { amount, clock, hours, kilometres } from '../amounts'
 import { cup } from '../art/cup'
 import { drawing, h, type Child } from '../dom'
-import { clock } from '../hud'
 import { icon, type IconName } from '../icons'
 import { sections } from '../labels'
 import { split, type Shell, type View } from '../shell'
@@ -21,7 +20,7 @@ export function achievements(shell: Shell): View {
   const facts: [string, string | false][] = [
     [t(W.time), hours(tally.minutes)],
     [t(W.distance), kilometres(tally.km, lang)],
-    [t(W.lap), tally.best > 0 && clock(tally.best)],
+    [t(W.lap), tally.best > 0 && clock(tally.best, lang)],
     [t(W.jump), tally.jump > 0 && `${tally.jump} m`],
     [t(W.speed), tally.speed > 0 && `${tally.speed} km/h`],
     [t(W.finished), finished > 0 && hours(finished)]

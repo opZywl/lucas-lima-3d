@@ -2,7 +2,7 @@ import './styles/hud.css'
 import { controls, hints, sailing, stuckHint, tricks, type Hint } from '../input/guide'
 import type { Device } from '../input/mapping'
 import type { BiomeId, CarState, Prompt, Text } from '../types'
-import { amount } from './amounts'
+import { amount, clock } from './amounts'
 import { biomeIcons, type Chart } from './chart'
 import { drawing, h, setText } from './dom'
 import { drawGlyph } from './glyphs'
@@ -10,6 +10,8 @@ import { icon, type IconName } from './icons'
 import type { Locale } from './i18n'
 import { L, biomes, count, placeName, sections } from './labels'
 import { Minimap } from './minimap'
+
+export { clock }
 
 const TOP_SPEED = 200
 const BAR_STEPS = 120
@@ -24,13 +26,6 @@ const FAINT = { duration: 260 }
 const PATIENCE = 1500
 
 const INTERACT = controls.find((control) => control.id === 'interact')!
-
-export const clock = (seconds: number) => {
-  const total = Math.max(0, Math.round(seconds * 1000))
-  const minutes = Math.floor(total / 60000)
-  const rest = total - minutes * 60000
-  return `${String(minutes).padStart(2, '0')}:${String(Math.floor(rest / 1000)).padStart(2, '0')}.${String(rest % 1000).padStart(3, '0')}`
-}
 
 export interface HudActions {
   map(): void
@@ -210,7 +205,7 @@ export class Hud {
       this.#lapNote.textContent = this.#bestLine()
     }
     this.#lapSeconds = seconds
-    this.#lapTime.textContent = clock(seconds)
+    this.#lapTime.textContent = clock(seconds, this.#locale.lang)
   }
 
   setGate(passed: number, total: number) {
@@ -224,7 +219,7 @@ export class Hud {
     this.#lapHold = 5
     this.#lap.hidden = false
     this.#lap.classList.add('is-done')
-    this.#lapTime.textContent = clock(seconds)
+    this.#lapTime.textContent = clock(seconds, this.#locale.lang)
     this.#lapNote.textContent = record ? this.#locale.t(L.record) : this.#bestLine()
   }
 
@@ -292,7 +287,7 @@ export class Hud {
   }
 
   #bestLine() {
-    return this.#best > 0 ? `${this.#locale.t(L.best)} ${clock(this.#best)}` : this.#locale.t(L.lap)
+    return this.#best > 0 ? `${this.#locale.t(L.best)} ${clock(this.#best, this.#locale.lang)}` : this.#locale.t(L.lap)
   }
 
   #tile(name: IconName, label: Text, action: () => void, key = '') {
