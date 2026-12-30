@@ -9,7 +9,7 @@
   .panel[data-layout='menu'] .panel-bar > :not(.panel-close) { display: none; }
   .panel[data-layout='menu'] .panel-close { width: var(--door); height: 100%; border-radius: 12px; }
   .bento-actions { margin-right: calc(var(--door) + 8px); }
-  .bento .bento-intro > .split-art { display: block; }
+  .bento .bento-intro > .split-art, .bento .bento-intro > .split-art > svg { display: block; }
   .ui:not([data-device='keyboard']) .panel[data-layout='menu'] { --door: 52px; }
 }
 
@@ -117,7 +117,7 @@
 .bento-action { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; height: 52px; padding: 0 12px; border: 1px solid var(--outer); border-radius: 12px; background: var(--canvas); font-weight: 700; white-space: nowrap; transition: background 150ms var(--ease); }
 .bento-action:hover { background: var(--surface); }
 
-@media (max-height: 800px) {
+@media (max-height: 720px) {
   .bento-job:nth-child(n + 5) { display: none; }
   .bento-facts > span > span:last-child { -webkit-line-clamp: 1; line-clamp: 1; }
 }
