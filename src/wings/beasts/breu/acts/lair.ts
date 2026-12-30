@@ -31,7 +31,7 @@ const CRANE = { high: 2.7, low: 0.4, aside: 3 }
 const STAGE = { close: 46, near: 74, far: 240, wide: 1.05, still: 3, slow: 13, rise: 0.29, lift: 0.5, tilt: 0.66, eye: 2.8 }
 const STANDING = TALL + 0.02
 const ASLEEP = { stand: 1, crouch: 0, spread: 0, cloak: 0, power: 0, slant: 1, squint: 0.5, pupil: 0, perk: -0.3, night: 0 }
-const PROWL = { stand: 1, crouch: 0.1, bow: 0.75, spread: 0, cloak: 0, glow: 1.9, slant: 1, squint: 0.35, snarl: 0.8, pupil: 0, perk: -0.4, hunt: 1 }
+export const PROWL = { stand: 1, crouch: 0.1, bow: 0.75, spread: 0, cloak: 0, glow: 1.9, slant: 1, squint: 0.35, snarl: 0.8, pupil: 0, perk: -0.4, hunt: 1 }
 
 const stone: Floor = (x, z) => {
   const [u, v] = inward(x, z)
@@ -333,7 +333,7 @@ function* wrath(me: Self, hit: boolean): Script {
   return true
 }
 
-function* stride(me: Self, goal: number, pace: number, pose: object, each?: () => unknown): Script {
+export function* stride(me: Self, goal: number, pace: number, pose: object, each?: () => unknown): Script {
   const { body } = me
   let u = 0
   return yield* hold(me, 14, () => {
@@ -515,7 +515,7 @@ function* over(me: Self): Script {
   return true
 }
 
-function* bed(me: Self): Script {
+export function* bed(me: Self): Script {
   const { body } = me
   const { wish } = body
   yield* stride(me, BED[1], 6.4, { ...PROWL, bow: 0.55, snarl: 0.3, glow: 1.2 }, () => {
@@ -535,9 +535,6 @@ function* bed(me: Self): Script {
 }
 
 function* alight(me: Self): Script {
-  const { body, realm } = me
-  const { flyer, wish } = body
-  const { spot, velocity } = flyer
   const { soon } = me
   soon.look()
   const [near, off] = [1, -1].map((side) => {
@@ -550,6 +547,16 @@ function* alight(me: Self): Script {
   me.enter('landing')
   me.grand = true
   yield* me.arrive(sx, 146, sz, Math.atan2(sx - px, sz - pz), { standing: 0, speed: 24 })
+  yield* descend(me, side)
+  yield* bed(me)
+  return true
+}
+
+export function* descend(me: Self, side: number): Script {
+  const { body, realm } = me
+  const { flyer, wish } = body
+  const { spot, velocity } = flyer
+  const [px, pz] = outward(side * 5 - 3, 96)
   const [ax, az] = outward(0, 1)
   const [bx, bz] = outward(0, 0)
   const ix = bx - ax
@@ -563,7 +570,7 @@ function* alight(me: Self): Script {
     me.flap(1)
   }
   const reach = Math.hypot(spot[0] - px, spot[2] - pz) / 22
-  for (let left = reach; left > 0; left -= me.dt) {
+  for (let left = reach; left > 0.33; left -= me.dt) {
     flyer.trusted = true
     flyer.swoop(px, 113, pz, ix * 19, -9, iz * 19, left, me.dt, 40)
     Object.assign(wish, { power: 0.5, glow: 1.6, hunt: 0.6 })
@@ -611,7 +618,6 @@ function* alight(me: Self): Script {
   body.charge = me.hum = 0
   body.extra.force = false
   me.tell('landing')
-  yield* bed(me)
   return true
 }
 

@@ -2,20 +2,20 @@ export type Spot = readonly [x: number, z: number]
 
 export const PEAK = { x: 270, z: -320, radius: 61 }
 
-export const HOMES: readonly { at: Spot; roam: number; cliff?: boolean; kid?: boolean }[] = [
-  { at: [189, -314.5], roam: 4.5 },
-  { at: [201, -305.5], roam: 4 },
+export const HOMES: readonly { at: Spot; roam: number; cliff?: boolean; kid?: boolean; coat?: number }[] = [
+  { at: [189, -314.5], roam: 4.5, coat: 1 },
+  { at: [201, -305.5], roam: 4, coat: 4 },
   { at: [175.7, -305.9], roam: 0.3, cliff: true },
-  { at: [195.5, -308], roam: 4.5 },
-  { at: [195, -324], roam: 7 },
+  { at: [195.5, -308], roam: 4.5, coat: 1 },
+  { at: [167, -323.5], roam: 4 },
   { at: [185, -301.4], roam: 0.3, cliff: true },
-  { at: [207, -298.5], roam: 3.5 },
+  { at: [207, -298.5], roam: 3.5, coat: 3 },
   { at: [185, -331], roam: 7 },
   { at: [167.4, -313.1], roam: 0.3, cliff: true },
   { at: [191.5, -315.5], roam: 3, kid: true },
   { at: [203, -329], roam: 5 },
   { at: [160, -352], roam: 0.5, cliff: true },
-  { at: [167, -323.5], roam: 4 },
+  { at: [195, -324], roam: 7 },
   { at: [191.2, -300.4], roam: 0.3, cliff: true }
 ]
 

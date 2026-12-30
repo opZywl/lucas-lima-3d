@@ -23,6 +23,7 @@ import { Herd } from './mind/herd.ts'
 import { move, shove, stand } from './mind/legs.ts'
 import { consider, type Senses, type Speeds } from './mind/mind.ts'
 import { TRAITS } from './mind/traits.ts'
+import { Goat } from './prey/goat.ts'
 import { Prey } from './prey/prey.ts'
 import { Acting, Show } from './skin/acting.ts'
 import { POSES, SPECIES, type AnimalPose, type Seed, type SpeciesId, type Walker } from './types.ts'
@@ -117,6 +118,10 @@ export class Life {
     this.animals.push(...this.prey.goats)
     this.herds.push(this.prey.herd)
     this.prey.seen = (x, y, z) => this.#watched(x, y, z)
+    this.prey.moved = (goat) => {
+      const show = this.#shows.get(goat)
+      if (show && show.row >= 0) this.#place(goat, this.#board.start(show.row))
+    }
     const brought = packs.flatMap((pack) => pack.points.filter((point) => point.name === 'animal'))
     const random = dice(41)
     const share = SHARE[quality.tier]
@@ -210,7 +215,8 @@ export class Life {
   #show(a: Animal, index: number, bones: number) {
     let show = this.#shows.get(a)
     if (!show) {
-      show = new Show(bones, a.random(), dyed(a.id, a.id === 'dog' ? this.#dogs++ : index, a.tint, a.homeZ < FROST, a.random))
+      const coat = a instanceof Goat ? a.coat : a.id === 'dog' ? this.#dogs++ : index
+      show = new Show(bones, a.random(), dyed(a.id, coat, a.tint, a.homeZ < FROST, a.random))
       this.#shows.set(a, show)
     }
     if (show.row < 0) show.row = this.#board.take(show.tones)
@@ -230,6 +236,21 @@ export class Life {
       acting.puppet.solve(data, start)
     }
     show.seen = this.#tick
+    this.#place(a, start)
+    data[start + PLACE_AT * 4 + 3] = a.scale * a.shrink * fade
+    const at = start + LOOKS_AT * 4
+    data[at] = show.shut
+    data[at + 1] = a.wet > 0.05 ? Math.max(DRY, this.#ctx.ground.water(a.x, a.z)) : DRY
+    data[at + 2] = a.wet
+    data[at + 3] = distance < SHADE[this.#ctx.quality.tier] ? 1 : 0
+    if (show.near) this.#crowd++
+    const level = show.near ? 0 : 1
+    this.flock.push(show.row, parts.body[level])
+    this.flock.push(show.row, parts[a.crown ? 'crown' : 'plain'][level])
+  }
+
+  #place(a: Animal, start: number) {
+    const { data } = this.#board
     const cy = Math.cos(a.yaw / 2)
     const sy = Math.sin(a.yaw / 2)
     const cx = Math.cos(a.pitch / 2)
@@ -241,21 +262,11 @@ export class Life {
     data[at] = a.x
     data[at + 1] = a.y + a.air
     data[at + 2] = a.z
-    data[at + 3] = a.scale * a.shrink * fade
     at = start + SPIN_AT * 4
     data[at] = cy * sx * cz + sy * cx * sz
     data[at + 1] = sy * cx * cz - cy * sx * sz
     data[at + 2] = cy * cx * sz - sy * sx * cz
     data[at + 3] = cy * cx * cz + sy * sx * sz
-    at = start + LOOKS_AT * 4
-    data[at] = show.shut
-    data[at + 1] = a.wet > 0.05 ? Math.max(DRY, this.#ctx.ground.water(a.x, a.z)) : DRY
-    data[at + 2] = a.wet
-    data[at + 3] = distance < SHADE[this.#ctx.quality.tier] ? 1 : 0
-    if (show.near) this.#crowd++
-    const level = show.near ? 0 : 1
-    this.flock.push(show.row, parts.body[level])
-    this.flock.push(show.row, parts[a.crown ? 'crown' : 'plain'][level])
   }
 
   update(frame: Frame): void {

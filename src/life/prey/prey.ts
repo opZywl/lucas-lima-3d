@@ -34,12 +34,13 @@ const EYES = 112
 const LIT = 5
 const TALL = 95
 const SLOW = 14
+const PETRIFIED = 46
 const BACK = 0.98
 const WEIGHT = 19
 const STEEP = 1.85
 const LEAN = [0, 0.35, -0.35, 0.8, -0.8, 1.3, -1.3]
 const FEWEST = 5
-const LONELY = 1
+const LONELY = 0.12
 const CHILD = 0.55
 const GROW = 260
 const RUSH = 1.35
@@ -62,6 +63,7 @@ export class Prey implements Keeper {
   hunter: (() => Hunter | null) | null = null
   cry: ((goat: Goat, name: Cry, volume: number, rate: number) => void) | null = null
   seen: ((x: number, y: number, z: number) => boolean) | null = null
+  moved: ((goat: Goat) => void) | null = null
   x = 0
   y = 0
   z = 0
@@ -95,14 +97,15 @@ export class Prey implements Keeper {
       ...STONES.map((stone) => ({ x: stone.x, z: stone.z, top: topOf(stone, ground), yaw: stone.yaw, wall: stone.shape === 'slab' || stone.shape === 'shelf' }))
     ]
     for (const stone of STONES) {
-      const top = topOf(stone, ground)
-      fence.post(stone.x, top - 2.4, stone.z, SHAPES[stone.shape].radius * stone.size, 2.38)
+      const { radius, tall } = SHAPES[stone.shape]
+      const height = Math.max(2.4, tall * stone.size + 1)
+      fence.post(stone.x, topOf(stone, ground) - height, stone.z, radius * stone.size, height - 0.02)
     }
     for (const { x, z, r } of WALL) fence.post(x, ground.height(x, z) - 0.8, z, r, 2)
     for (const { kind, at: [x, z], size } of TRACES) if (REACH[kind].post) fence.post(x, ground.height(x, z) - 0.8, z, REACH[kind].post * size, 0.8 + REACH[kind].tall * size)
     this.#random = dice(733)
-    this.goats = HOMES.slice(0, count).map(({ at: [x, z], roam, cliff = false, kid }, i) => {
-      const goat = new Goat({ id: 'goat', x, z, pose: i % 3 === 1 ? 'stand' : 'graze', radius: roam, crown: !kid, young: kid }, i, cliff)
+    this.goats = HOMES.slice(0, count).map(({ at: [x, z], roam, cliff = false, kid, coat }, i) => {
+      const goat = new Goat({ id: 'goat', x, z, pose: i % 3 === 1 ? 'stand' : 'graze', radius: roam, crown: !kid, young: kid }, i, cliff, coat)
       goat.y = ground.height(x, z)
       this.#settle(goat)
       return goat
@@ -172,6 +175,7 @@ export class Prey implements Keeper {
     goat.yaw = wrap(yaw)
     goat.shrink = clamp(size, 0, 1)
     this.#hang(goat)
+    this.moved?.(goat)
   }
 
   done(goat: Goat): void {
@@ -536,6 +540,16 @@ export class Prey implements Keeper {
     if (!goat.slow) {
       goat.state = 'bolt'
       return
+    }
+    const { x: hx, y: hy, z: hz } = this.#from
+    if (!goat.high && Math.hypot(hx - goat.x, hy - goat.y, hz - goat.z) < PETRIFIED) {
+      goat.mode = goat.speed > 0.3 ? 'flee' : 'wary'
+      goat.still = 'freeze'
+      goat.going = false
+      goat.tx = goat.x
+      goat.tz = goat.z
+      goat.timer = 0.5
+      return this.#look(goat, hx, hy, hz, dt, 10)
     }
     if (goat.timer > 0 && goat.going) return
     if (goat.timer > 0) return
@@ -961,6 +975,11 @@ export class Prey implements Keeper {
   #dangle(goat: Goat, dt: number) {
     const { leap } = goat
     goat.still = 'kick'
+    if (goat.idleHands > dt * 1.5) {
+      leap.tx += goat.vx * dt
+      leap.ty += goat.vy * dt
+      leap.tz += goat.vz * dt
+    }
     const fresh = leap.time < 0
     const vx = fresh ? 0 : clamp((leap.tx - leap.x) / dt, -60, 60)
     const vz = fresh ? 0 : clamp((leap.tz - leap.z) / dt, -60, 60)

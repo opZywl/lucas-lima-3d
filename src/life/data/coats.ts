@@ -68,6 +68,12 @@ const SNOWY: Partial<Record<SpeciesId, Coat>> = {
 
 const COLLARED = new Set<SpeciesId>(['dog', 'cat'])
 
+export const ruddy = (id: SpeciesId, pick: number) => {
+  const { fur = BASE.fur } = COATS[id][pick % COATS[id].length]
+  const [red, , blue] = tone(fur)
+  return red > blue * 2
+}
+
 export function dyed(id: SpeciesId, pick: number, tint: Triple, snow: boolean, random: Dice): Float32Array {
   const coats = COATS[id]
   const coat = { ...BASE, ...((snow && SNOWY[id]) || coats[pick % coats.length]) }

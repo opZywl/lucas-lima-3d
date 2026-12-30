@@ -42,7 +42,7 @@ test('every act of his can be seen somewhere, and none of them breaks', () => {
   car.lights = false
   const missing = []
   for (const { name } of IDEAS) {
-    if (['home', 'launch', 'landing'].includes(name)) continue
+    if (['home', 'launch', 'landing', 'snatch'].includes(name)) continue
     realm.storm = name === 'storm' ? 1 : 0
     const found = tryout(name, [...ROADS, ...SEAS], {}, 3, undefined, ['loom', 'peak'].includes(name) ? FINE : SPOTS)
     if (!found.length) missing.push(name)

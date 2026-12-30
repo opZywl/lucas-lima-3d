@@ -162,6 +162,43 @@ test('prey: take, carry, done: one goat less, and a kid later', () => {
   assert.ok(prey.ready)
 })
 
+test('prey: the one he dives at runs back and forth, then freezes and looks up when he is almost on it', () => {
+  const { prey, run, hunter } = field()
+  run(5)
+  const { x, z } = prey.goats.find(({ high, cliff, young, flying }) => !high && !cliff && !young && !flying)
+  const goat = prey.nearest(x, z, 0.5)
+  hunter.about = true
+  const from = { x: goat.x + 20, y: goat.y + 74, z: goat.z - 60 }
+  let paced = 0
+  run(3.4, (t) => {
+    Object.assign(hunter, from, { x: from.x + Math.cos(t * 8) * 3, z: from.z + Math.sin(t * 8) * 3 })
+    if (goat.state === 'dither') paced = Math.max(paced, goat.speed)
+  })
+  assert.ok(paced > 1.5, `nao correu de um lado para o outro (${paced.toFixed(1)})`)
+  run(1.2, (t) => {
+    const k = 1 - t / 1.2
+    Object.assign(hunter, { x: goat.x + 9 * k, y: goat.y + 5 + 34 * k, z: goat.z - 26 * k })
+  })
+  assert.ok(goat.state === 'dither' && goat.still === 'freeze' && goat.speed < 0.05, `${goat.state} ${goat.still} ${goat.speed.toFixed(2)}`)
+  assert.ok(goat.gazePitch > 0.3, 'nao olhou para cima')
+})
+
+test('prey: what he carries is where the claw is in the same frame, not one frame behind', () => {
+  const { prey, run } = field()
+  run(3)
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  prey.take(goat)
+  let last = null
+  prey.moved = ({ x, y, z }) => (last = [x, y, z])
+  run(2, (t) => {
+    last = null
+    prey.carry(goat, 200 + t * 22, 70, -300, 0)
+    const [x, y, z] = last
+    const long = 0.98 * goat.scale
+    assert.ok(Math.abs(Math.hypot(x - 200 - t * 22, y - 70, z + 300) - long) < 1e-3)
+  })
+})
+
 test('prey: after a loss the others close a ring, horns out and the kid inside, and go back to graze', () => {
   const { prey, run } = field()
   run(10)
@@ -270,10 +307,11 @@ test('prey: a goat that is let go, or forgotten in the air, falls and runs home'
   const { prey, run } = field()
   const goat = prey.nearest(prey.x, prey.z, 60)
   prey.take(goat)
-  run(1, () => prey.carry(goat, 190, 92, -326, 0))
-  run(1.2)
+  run(1, (t) => prey.carry(goat, 178 + 12 * t, 92, -326, 0))
+  run(0.2)
   assert.equal(goat.state, 'fall')
-  run(4)
+  assert.ok(Math.abs(goat.x - 192.4) < 0.5, `it keeps its way when he lets go: ${goat.x}`)
+  run(5)
   assert.ok(Math.abs(goat.y - ground.height(goat.x, goat.z)) < 2)
   run(40)
   assert.equal(goat.state, 'free')

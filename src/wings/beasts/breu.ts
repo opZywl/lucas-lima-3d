@@ -4,6 +4,7 @@ import { attend, climbs, gaze, guest, lair, visits } from './breu/acts/lair.ts'
 import { rouse, snared } from './breu/acts/net.ts'
 import { raid } from './breu/acts/ships.ts'
 import { race } from './breu/acts/sky.ts'
+import { cling } from './breu/acts/snatch.ts'
 import { FLIGHTS, soar } from './breu/acts/soar.ts'
 import { debut } from './breu/acts/strike.ts'
 import { BREU_BONES } from './breu/body.ts'
@@ -25,7 +26,7 @@ const FULL = 2.6
 const GONE = 420
 const BORED = 7.5
 const LOST = 1.3
-const HOMELY = new Set(['home', 'raid', 'lair', 'launch', 'landing'])
+const HOMELY = new Set(['home', 'raid', 'lair', 'launch', 'landing', 'snatch'])
 const NEARBY = new Set(['debut', 'block', 'loom'])
 const RESERVE = new Set<string>(FLIGHTS)
 const MIEN = { grin: 0, slant: 1, squint: 0.35, pupil: 0, lids: 0.1, glow: 1, perk: -0.2, brow: 0 }
@@ -130,7 +131,7 @@ export class Breu implements Prey {
   }
 
   get home() {
-    return this.#script ? this.me.inside : !this.#taken && this.#rested > RETURN && this.wait > LEAVE
+    return this.#script ? this.me.inside : !this.#taken && this.#rested >= RETURN && this.wait > LEAVE
   }
 
   get bolting() {
@@ -395,6 +396,7 @@ export class Breu implements Prey {
     if (this.#script) {
       me.snare.show(stage)
       shown = me.body.show(stage)
+      if (this.name === 'snatch') cling(me)
     }
     me.draw(shown)
     return shown

@@ -1,3 +1,4 @@
+import { ruddy } from '../data/coats.ts'
 import type { Seed } from '../types.ts'
 import { Animal } from '../mind/animal.ts'
 
@@ -20,6 +21,8 @@ export class Goat extends Animal {
   readonly cliff: boolean
   readonly kid: boolean
   readonly roam: number
+  readonly coat: number
+  readonly ruddy: boolean
   baseX: number
   baseZ: number
   goal = -1
@@ -48,11 +51,13 @@ export class Goat extends Animal {
   lag = 0
   readonly leap: Leap = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, high: 0, time: 0, length: 0 }
 
-  constructor(seed: Seed, index: number, cliff: boolean) {
+  constructor(seed: Seed, index: number, cliff: boolean, coat = index) {
     super(seed, index, NaN)
     this.cliff = cliff
     this.kid = this.young
     this.roam = this.radius
+    this.coat = coat
+    this.ruddy = ruddy('goat', coat)
     this.baseX = this.homeX
     this.baseZ = this.homeZ
     this.full = this.kid ? this.scale : this.trait.size * (0.93 + this.random() * 0.15)
