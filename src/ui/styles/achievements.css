@@ -1,4 +1,4 @@
-.tally { display: grid; gap: 14px; margin-top: 20px; padding-right: 24px; }
+.tally { display: grid; gap: 14px; margin-top: 20px; }
 .tally-count { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
 .tally-count b { font-size: 56px; line-height: 52px; font-weight: 700; letter-spacing: -0.04em; }
 .tally-count > span { font-size: 22px; line-height: 28px; font-weight: 700; color: var(--muted); }
@@ -14,7 +14,7 @@
 .eraser.is-asking { border-color: var(--ink); }
 
 .goals + .goals { margin-top: 26px; }
-.goals h3 { position: sticky; top: -32px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 9px 0 10px; background: var(--canvas); font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: 0.01em; }
+.goals h3 { position: sticky; top: -28px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 9px 0 10px; background: var(--canvas); font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: 0.01em; }
 .goals h3 .mono { margin-left: auto; font-weight: 400; }
 .goals h3 i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(var(--ink) 0 0) 0 / calc(var(--share) * 100%) 100% no-repeat var(--outer); }
 .goals ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -32,20 +32,20 @@
 .goal-line { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ink); transform: scaleX(var(--share)); transform-origin: 0 50%; }
 
 @media (max-width: 1000px) {
-  .tally { padding-right: 12px; }
-  .goals h3 { top: -24px; }
+  .goals h3 { top: -22px; }
+}
+@media (max-height: 480px) {
+  .goals h3 { top: -14px; }
 }
 @media (max-width: 860px) {
   .goals ul { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) and (max-height: 480px) {
-  .tally { padding-right: 0; }
   .tally-count { flex-wrap: wrap; }
   .tally-count > .mono { margin-left: 0; }
   .tally-buttons .button { padding: 0 8px; font-size: 13px; }
 }
 @media (max-width: 640px) and (min-height: 481px) {
-  .tally { padding: 0; }
   .tally-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
   .tally-facts > div { display: grid; gap: 0; }
   .tally-facts > div:nth-child(2) { border-top: 0; }

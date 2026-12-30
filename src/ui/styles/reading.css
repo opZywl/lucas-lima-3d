@@ -36,6 +36,7 @@ a.row:hover { background: #27272a66; }
 .row-text span { color: var(--meta); font-size: 14px; line-height: 20px; }
 .is-current > .row { background: #27272a99; }
 
+.split-about .split-body { min-height: min(500px, var(--inside)); }
 .about-bio { max-width: 24ch; font-size: 30px; line-height: 1.24; letter-spacing: -0.02em; font-weight: 500; }
 .facts { display: grid; gap: 20px; margin-top: 34px; }
 .fact { display: grid; grid-template-columns: 116px 1fr; gap: 16px; }

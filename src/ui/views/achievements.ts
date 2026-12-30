@@ -2,6 +2,7 @@ import '../styles/achievements.css'
 import { groupOf } from '../../progress/catalogue'
 import type { GroupReading } from '../achievements'
 import { amount, hours, kilometres } from '../amounts'
+import { cup } from '../art/cup'
 import { drawing, h, type Child } from '../dom'
 import { clock } from '../hud'
 import { icon, type IconName } from '../icons'
@@ -39,7 +40,8 @@ export function achievements(shell: Shell): View {
         h('button', { type: 'button', class: 'button solid', 'aria-label': t(sections.wardrobe), onclick: () => shell.open({ kind: 'achievements', part: 'wardrobe' }) }, drawing(icon('hat', { size: 17 })), h('span', { text: t(W.wardrobe) }), h('span', { class: 'tally-share', text: `${worn.filter((reward) => wardrobe.open(reward.id)).length}/${worn.length}` })),
         eraser(shell, () => setTimeout(() => shell.swap({ kind: 'achievements' }), 900))
       )
-    )
+    ),
+    cup(share).node
   ]
 
   const item = (goal: GroupReading['goals'][number]) => {
@@ -65,5 +67,5 @@ export function achievements(shell: Shell): View {
       h('ul', null, ...group.goals.map(item))
     )
   )
-  return { node: split(shell, 'achievements', null, body, side), layout: 'split' }
+  return { node: split(shell, 'achievements', body, side), layout: 'split' }
 }

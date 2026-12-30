@@ -8,19 +8,19 @@ const both = (...lines: [string, string?]): Title => ({ en: lines, pt: lines })
 
 export const titles = {
   menu: both('LUCAS', 'LIMA 3D.'),
-  projects: { en: ['PROJECT', 'SSS'], pt: ['PROJE', 'TOS.'] },
-  socials: both('LIN', 'KS.'),
-  jobs: { en: ['EXPERI', 'ENCE.'], pt: ['EXPERIÊN', 'CIA.'] },
-  stack: both('TECH', 'STACK'),
-  certificates: { en: ['CERTIFI', 'CATES.'], pt: ['CERTIFI', 'CADOS.'] },
-  downloads: both('DOWN', 'LOADS.'),
+  projects: { en: ['PROJECTS.'], pt: ['PROJETOS.'] },
+  socials: both('LINKS.'),
+  jobs: { en: ['EXPERIENCE.'], pt: ['EXPERIÊNCIA.'] },
+  stack: both('TECH', 'STACK.'),
+  certificates: { en: ['CERTIFICATES.'], pt: ['CERTIFICADOS.'] },
+  downloads: both('DOWNLOADS.'),
   about: both('LUCAS', 'LIMA.'),
-  now: { en: ['RIGHT', 'NOW.'], pt: ['AGO', 'RA.'] },
+  now: { en: ['RIGHT', 'NOW.'], pt: ['AGORA.'] },
   map: { en: ['WORLD', 'MAP.'], pt: ['MAPA', 'GERAL.'] },
-  settings: { en: ['SET', 'TINGS.'], pt: ['AJUS', 'TES.'] },
-  controls: { en: ['CON', 'TROLS.'], pt: ['CONTRO', 'LES.'] },
-  achievements: { en: ['ACHIEVE', 'MENTS.'], pt: ['CONQUIS', 'TAS.'] },
-  wardrobe: { en: ['WARD', 'ROBE.'], pt: ['GUARDA', 'ROUPA.'] }
+  settings: { en: ['SETTINGS.'], pt: ['AJUSTES.'] },
+  controls: { en: ['CONTROLS.'], pt: ['CONTROLES.'] },
+  achievements: { en: ['ACHIEVEMENTS.'], pt: ['CONQUISTAS.'] },
+  wardrobe: { en: ['WARDROBE.'], pt: ['GUARDA-ROUPA.'] }
 } satisfies Record<string, Title>
 
 export type Section = keyof typeof titles

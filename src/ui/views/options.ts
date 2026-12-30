@@ -2,6 +2,8 @@ import '../styles/options.css'
 import type { Device } from '../../input/mapping'
 import type { Lang, Text } from '../../types'
 import { controls as table } from '../../input/guide'
+import { mixer } from '../art/mixer'
+import { wheel } from '../art/wheel'
 import { drawing, h, type Child } from '../dom'
 import { drawGlyph } from '../glyphs'
 import { icon, type IconName } from '../icons'
@@ -43,12 +45,23 @@ export function settings(shell: Shell): View {
   const { t } = locale
   const { values } = store
   const languages: Record<Lang, Text> = { en: same('English'), pt: same('Português') }
+  const steps = Object.keys(tiers)
+  const art = mixer([values.music, values.effects, steps.indexOf(values.quality) / (steps.length - 1)])
   const body: Child[] = [
     line(t(L.language), choice(shell, t(L.language), languages, values.lang, (lang) => shell.setLang(lang))),
     line(t(L.audio), choice(shell, t(L.audio), { on: L.on, off: L.off }, values.muted ? 'off' : 'on', (value) => store.set('muted', value === 'off'))),
-    line(t(L.music), slider(t(L.music), values.music, (value) => store.set('music', value))),
-    line(t(L.effects), slider(t(L.effects), values.effects, (value) => store.set('effects', value))),
-    line(t(L.quality), choice(shell, t(L.quality), tiers, values.quality, (value) => store.set('quality', value))),
+    line(t(L.music), slider(t(L.music), values.music, (value) => {
+      store.set('music', value)
+      art.set(0, value)
+    })),
+    line(t(L.effects), slider(t(L.effects), values.effects, (value) => {
+      store.set('effects', value)
+      art.set(1, value)
+    })),
+    line(t(L.quality), choice(shell, t(L.quality), tiers, values.quality, (value) => {
+      store.set('quality', value)
+      art.set(2, steps.indexOf(value) / (steps.length - 1))
+    })),
     line(t(L.distance), choice(shell, t(L.distance), distances, values.camera, (value) => store.set('camera', value))),
     line(t(L.motion), choice(shell, t(L.motion), motions, values.motion, (value) => store.set('motion', value)))
   ]
@@ -62,7 +75,7 @@ export function settings(shell: Shell): View {
     body.push(line(t(L.screen), button))
   }
   body.push(line(t(L.progress), eraser(shell), `${achievements.done}/${achievements.list.length}`))
-  return { node: split(shell, 'settings', null, [h('div', { class: 'options' }, ...body)]), layout: 'split' }
+  return { node: split(shell, 'settings', [h('div', { class: 'options' }, ...body)], art), layout: 'split' }
 }
 
 const devices: Record<Device, { label: Text; icon: IconName }> = {
@@ -77,5 +90,5 @@ export function controls(shell: Shell): View {
   const show = (device: Device) => list.replaceChildren(...table.map((control) => h('div', null, h('dt', { text: t(control.label) }), h('dd', null, ...control[device].map((glyph) => drawGlyph(glyph, t))))))
   show(shell.device)
   const labels = { keyboard: devices.keyboard.label, gamepad: devices.gamepad.label, touch: devices.touch.label }
-  return { node: split(shell, 'controls', null, [h('div', { class: 'keys-choice' }, choice(shell, t(L.driving), labels, shell.device, show)), list]), layout: 'split' }
+  return { node: split(shell, 'controls', [h('div', { class: 'keys-choice' }, choice(shell, t(L.driving), labels, shell.device, show)), list], wheel()), layout: 'split' }
 }

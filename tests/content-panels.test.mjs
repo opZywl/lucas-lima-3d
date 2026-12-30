@@ -7,7 +7,7 @@ const portfolio = JSON.parse(readFileSync(new URL('../public/assets/data/portfol
 const both = (text) => ({ en: text, pt: text })
 const title = (...lines) => ({ en: lines, pt: lines })
 const words = {
-  titles: { projects: title('PROJECT', 'SSS'), jobs: title('EXPERI', 'ENCE.'), stack: title('TECH', 'STACK'), certificates: title('CERTIFI', 'CATES.'), downloads: title('DOWN', 'LOADS.'), socials: title('LIN', 'KS.'), about: title('LUCAS', 'LIMA.'), now: { en: ['RIGHT', 'NOW.'], pt: ['AGO', 'RA.'] }, map: title('WORLD', 'MAP.') },
+  titles: { projects: title('PROJECTS.'), jobs: title('EXPERIENCE.'), stack: title('TECH', 'STACK.'), certificates: title('CERTIFICATES.'), downloads: title('DOWNLOADS.'), socials: title('LINKS.'), about: title('LUCAS', 'LIMA.'), now: { en: ['RIGHT', 'NOW.'], pt: ['AGORA.'] }, map: title('WORLD', 'MAP.') },
   sections: Object.fromEntries(['projects', 'jobs', 'stack', 'certificates', 'downloads', 'socials'].map((key) => [key, both(key)])),
   biomes: { lucas: { name: both('LUCAS LIMA') } },
   count: Object.fromEntries(['projects', 'certificates', 'downloads', 'links', 'jobs', 'tools'].map((key) => [key, (n) => both(`${n} ${key}`)])),
@@ -46,7 +46,7 @@ test('a project shows its number, a loud title and one line', () => {
 test('an index beyond the list falls back to the title card of the section', () => {
   const panel = panelOf(screen({ kind: 'project', index: 99 }), portfolio, 'en', words)
   assert.equal(panel.kind, 'section')
-  assert.deepEqual(panel.lines, ['PROJECT', 'SSS'])
+  assert.deepEqual(panel.lines, ['PROJECTS.'])
   assert.equal(panel.text, `${portfolio.projects.length} projects`)
 })
 

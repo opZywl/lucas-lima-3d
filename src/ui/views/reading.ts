@@ -1,4 +1,12 @@
 import '../styles/reading.css'
+import { box } from '../art/box'
+import { clock } from '../art/clock'
+import { follow } from '../art/draw'
+import { links } from '../art/links'
+import { logo } from '../art/logo'
+import { medal } from '../art/medal'
+import { plates } from '../art/plates'
+import { trail } from '../art/trail'
 import { drawing, external, h, type Child } from '../dom'
 import { icon, socialIcon } from '../icons'
 import { L, count, socialLines } from '../labels'
@@ -18,8 +26,9 @@ const nothing = (shell: Shell) => h('p', { class: 'mono', text: shell.locale.t(L
 export function socials(shell: Shell, id?: string): View {
   const { portfolio, locale } = shell
   const { t } = locale
+  const art = links(portfolio.socials)
   let focus: HTMLElement | undefined
-  const items = portfolio.socials.map((social) => {
+  const items = portfolio.socials.map((social, at) => {
     const name = socialIcon(social)
     const link = h(
       'a',
@@ -31,33 +40,41 @@ export function socials(shell: Shell, id?: string): View {
       h('span', { class: 'sr', text: `, ${t(L.newTab)}` })
     )
     if (social.id === id) focus = link
-    return h('li', null, link)
+    return h('li', null, follow(link, art, at))
   })
-  return { node: split(shell, 'socials', count.links(items.length), items.length ? [h('ul', { class: 'socials' }, ...items)] : [nothing(shell)]), layout: 'split', focus, grid: true }
+  return { node: split(shell, 'socials', items.length ? [h('ul', { class: 'socials' }, ...items)] : [nothing(shell)], art), note: t(count.links(items.length)), layout: 'split', focus, grid: true }
 }
 
 export function jobs(shell: Shell, index?: number): View {
-  const { portfolio } = shell
+  const { portfolio, locale } = shell
+  const art = trail(portfolio.jobs)
   let focus: HTMLElement | undefined
   const items = portfolio.jobs.map((job, at) => {
     const node = h(
       'li',
-      { class: at === index ? 'is-current' : '', tabindex: at === index ? '-1' : null, lang: 'en' },
+      { class: at === index ? 'is-current' : '', tabindex: at === index ? '-1' : null },
       h('h3', { text: job.role }),
       job.company && h('p', { text: job.company }),
-      h('p', { class: 'timeline-date', text: [job.start, job.end].filter(Boolean).join(' - ') })
+      h('p', { class: 'timeline-date', text: [job.start, job.end].filter(Boolean).join(' – ') })
     )
     if (at === index) focus = node
-    return node
+    return follow(node, art, at)
   })
-  return { node: split(shell, 'jobs', count.jobs(items.length), items.length ? [h('ol', { class: 'timeline' }, ...items)] : [nothing(shell)]), layout: 'split', focus, mounted: () => focus?.scrollIntoView({ block: 'center' }) }
+  return {
+    node: split(shell, 'jobs', items.length ? [h('ol', { class: 'timeline' }, ...items)] : [nothing(shell)], art),
+    note: locale.t(count.jobs(items.length)),
+    layout: 'split',
+    focus,
+    mounted: () => focus?.scrollIntoView({ block: 'center' })
+  }
 }
 
 export function stack(shell: Shell): View {
-  const { portfolio } = shell
+  const { portfolio, locale } = shell
+  const art = plates(portfolio.stack)
   const total = new Set(portfolio.stack.flatMap((group) => group.items)).size
-  const groups = portfolio.stack.map((group) => h('section', { class: 'stack-group' }, h('h3', { text: group.title }), h('ul', { class: 'pills' }, ...group.items.map((item) => h('li', { class: 'pill', text: item })))))
-  return { node: split(shell, 'stack', count.tools(total), groups.length ? groups : [nothing(shell)]), layout: 'split' }
+  const groups = portfolio.stack.map((group, at) => follow(h('section', { class: 'stack-group' }, h('h3', { text: group.title }), h('ul', { class: 'pills' }, ...group.items.map((item) => h('li', { class: 'pill', text: item })))), art, at))
+  return { node: split(shell, 'stack', groups.length ? groups : [nothing(shell)], art), note: locale.t(count.tools(total)), layout: 'split' }
 }
 
 const row = (href: string, content: Child[], newTab: string, className = '') =>
@@ -65,31 +82,40 @@ const row = (href: string, content: Child[], newTab: string, className = '') =>
 
 export function certificates(shell: Shell): View {
   const { portfolio, locale } = shell
-  const items = portfolio.certificates.map((item) => row(item.url, [h('b', { lang: 'en', text: item.title }), h('span', { class: 'mono', text: item.institution })], locale.t(L.newTab), 'row-certificate'))
-  return { node: split(shell, 'certificates', count.certificates(items.length), items.length ? [h('ul', { class: 'rows' }, ...items)] : [nothing(shell)]), layout: 'split' }
+  const art = medal(portfolio.certificates)
+  const items = portfolio.certificates.map((item, at) => follow(row(item.url, [h('b', { text: item.title }), h('span', { class: 'mono', text: item.institution })], locale.t(L.newTab), 'row-certificate'), art, at))
+  return { node: split(shell, 'certificates', items.length ? [h('ul', { class: 'rows' }, ...items)] : [nothing(shell)], art), note: locale.t(count.certificates(items.length)), layout: 'split' }
 }
 
 export function downloads(shell: Shell, id?: string): View {
   const { portfolio, locale } = shell
+  const art = box(portfolio.downloads)
   let focus: HTMLElement | undefined
-  const items = portfolio.downloads.map((item) => {
-    const node = row(item.url, [drawing(icon(item.id === id ? 'gift' : 'download', { size: 22 })), h('span', { class: 'row-text' }, h('b', { text: item.name }), h('span', { lang: 'en', text: item.description }))], locale.t(L.newTab), 'row-download')
+  const items = portfolio.downloads.map((item, at) => {
+    const node = row(item.url, [drawing(icon(item.id === id ? 'gift' : 'download', { size: 22 })), h('span', { class: 'row-text' }, h('b', { text: item.name }), h('span', { text: item.description }))], locale.t(L.newTab), 'row-download')
     if (item.id === id) {
       node.classList.add('is-current')
       focus = node.querySelector('a') ?? undefined
     }
-    return node
+    return follow(node, art, at)
   })
-  return { node: split(shell, 'downloads', count.downloads(items.length), items.length ? [h('ul', { class: 'rows' }, ...items)] : [nothing(shell)]), layout: 'split', focus, mounted: () => focus?.scrollIntoView({ block: 'nearest' }) }
+  return {
+    node: split(shell, 'downloads', items.length ? [h('ul', { class: 'rows' }, ...items)] : [nothing(shell)], art),
+    note: locale.t(count.downloads(items.length)),
+    layout: 'split',
+    focus,
+    mounted: () => focus?.scrollIntoView({ block: 'nearest' })
+  }
 }
 
-const fact = (label: string, ...values: Child[]) => values.some(Boolean) && h('div', { class: 'fact' }, h('dt', { class: 'mono', text: label }), h('dd', { lang: 'en' }, ...values))
+const fact = (label: string, ...values: Child[]) => values.some(Boolean) && h('div', { class: 'fact' }, h('dt', { class: 'mono', text: label }), h('dd', null, ...values))
 
 export function about(shell: Shell): View {
   const { portfolio, locale } = shell
   const { t } = locale
+  const art = logo()
   const body = [
-    portfolio.bio && h('p', { class: 'about-bio', lang: 'en', text: portfolio.bio }),
+    portfolio.bio && h('p', { class: 'about-bio', text: portfolio.bio }),
     h('dl', { class: 'facts' }, fact(t(L.location), portfolio.location), fact(t(L.status), portfolio.status)),
     h('p', { class: 'mono available' }, h('i', null), h('span', { text: t(L.available) })),
     h(
@@ -99,12 +125,13 @@ export function about(shell: Shell): View {
       h('a', { class: 'button', href: REPOSITORY, ...external }, drawing(icon('github', { size: 16 })), h('span', { text: t(L.source) }))
     )
   ]
-  return { node: split(shell, 'about', { en: portfolio.handle, pt: portfolio.handle }, body), layout: 'split' }
+  return { node: split(shell, 'about', body, art), note: portfolio.handle, layout: 'split', dispose: art.dispose }
 }
 
 export function now(shell: Shell): View {
   const { portfolio, locale } = shell
   const { t } = locale
+  const art = clock()
   const list = (items: string[]) => items.map((item) => h('p', { text: item }))
   const body = [
     h(
@@ -116,5 +143,5 @@ export function now(shell: Shell): View {
       fact(t(L.location), ...(portfolio.location ? list([portfolio.location]) : []))
     )
   ]
-  return { node: split(shell, 'now', portfolio.status ? { en: portfolio.status, pt: portfolio.status } : null, body), layout: 'split' }
+  return { node: split(shell, 'now', body, art), note: portfolio.status, layout: 'split', dispose: art.dispose }
 }
