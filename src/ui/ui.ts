@@ -111,6 +111,7 @@ export class Ui implements Shell {
   attach(input: Input) {
     this.#input = input
     input.setLang(this.locale.lang)
+    for (const node of [this.#hud.element, this.#toasts.element, this.#toasts.side]) input.touch.share(node)
     const on = (action: Parameters<Input['on']>[0], run: () => void) => this.#offs.push(input.on(action, run))
     on('menu', () => (this.#shooting ? this.#leavePhoto() : this.modal ? this.#panel.back() : this.started && this.open({ kind: 'menu' })))
     on('map', () => {

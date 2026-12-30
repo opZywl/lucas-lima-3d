@@ -23,6 +23,7 @@
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --edge: 20px;
+  --cluster: 196px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -139,6 +140,9 @@
 
 @media (max-width: 640px), (max-height: 480px) {
   .ui { --edge: 12px; }
+}
+@media (max-width: 379px) {
+  .ui { --cluster: 178px; }
 }
 .ui[data-motion='reduced'] *, .ui[data-motion='reduced'] *::before, .ui[data-motion='reduced'] *::after {
   animation: none !important;

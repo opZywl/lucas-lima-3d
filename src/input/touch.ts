@@ -6,10 +6,12 @@ import { Locale } from '../ui/i18n'
 import { L } from '../ui/labels'
 import { clamp, createDrive, fromTouch, pulled, type Action, type Corners, type Drive } from './mapping'
 import { mark } from './marks'
+import { Taps } from './taps'
 
 const REACH = 56
 const BLEED = 12
 const LINGER = 420
+const BUTTONS = 'button, .note'
 
 interface Finger {
   gas: boolean
@@ -84,6 +86,22 @@ export class TouchControls {
     this.#locale.set(lang)
   }
 
+  share(root: HTMLElement) {
+    const taps = new Taps<HTMLElement>((x, y) => this.#steers(x, y))
+    const button = (event: Event) => (event.target instanceof Element ? event.target.closest<HTMLElement>(BUTTONS) : null)
+    root.addEventListener('touchstart', (event) => event.cancelable && button(event) && event.preventDefault(), { passive: false })
+    root.addEventListener('pointerdown', (event) => {
+      const found = event.pointerType === 'mouse' ? null : button(event)
+      if (found) taps.press(event.pointerId, found, event.clientX, event.clientY, event.timeStamp)
+    })
+    root.addEventListener('pointermove', (event) => {
+      const press = taps.slide(event.pointerId, event.clientX, event.clientY)
+      if (press && this.#thumb < 0) this.#grab(event.pointerId, press.x, press.y, event.clientX)
+    })
+    root.addEventListener('pointerup', (event) => taps.lift(event.pointerId, event.timeStamp)?.click())
+    root.addEventListener('pointercancel', (event) => taps.drop(event.pointerId))
+  }
+
   release() {
     this.#thumb = -1
     this.#fingers.clear()
@@ -154,31 +172,38 @@ export class TouchControls {
     this.#knob.style.transform = `translateX(${(offset * REACH).toFixed(1)}px)`
   }
 
+  #steers(x: number, y: number) {
+    const area = this.#zone.getBoundingClientRect()
+    return x > area.left && x < area.right && y > area.top && y < area.bottom
+  }
+
+  #grab(finger: number, x: number, y: number, now = x) {
+    const zone = this.#zone
+    this.onUse()
+    this.#thumb = finger
+    zone.setPointerCapture(finger)
+    this.#base.style.transform = ''
+    const base = this.#base.getBoundingClientRect()
+    const area = zone.getBoundingClientRect()
+    const home = base.left + base.width / 2
+    this.#center = clamp(x, area.left + base.width / 2, area.right - base.width / 2)
+    const lift = clamp(y - (base.top + base.height / 2), area.top - base.top, area.bottom - base.bottom)
+    this.#base.style.transform = `translate(${(this.#center - home).toFixed(1)}px, ${lift.toFixed(1)}px)`
+    this.#base.classList.add('is-held')
+    this.#slide(now)
+  }
+
+  #slide(x: number) {
+    const away = x - this.#center
+    if (Math.abs(away) > REACH) this.#center = x - Math.sign(away) * REACH
+    this.#moveKnob(clamp((x - this.#center) / REACH, -1, 1))
+    this.#publish()
+  }
+
   #listenSteer() {
     const zone = this.#zone
-    zone.addEventListener('pointerdown', (event) => {
-      if (this.#thumb >= 0) return
-      this.onUse()
-      this.#thumb = event.pointerId
-      zone.setPointerCapture(event.pointerId)
-      this.#base.style.transform = ''
-      const base = this.#base.getBoundingClientRect()
-      const area = zone.getBoundingClientRect()
-      const home = base.left + base.width / 2
-      this.#center = clamp(event.clientX, area.left + base.width / 2, area.right - base.width / 2)
-      const lift = clamp(event.clientY - (base.top + base.height / 2), area.top - base.top, area.bottom - base.bottom)
-      this.#base.style.transform = `translate(${(this.#center - home).toFixed(1)}px, ${lift.toFixed(1)}px)`
-      this.#base.classList.add('is-held')
-      this.#moveKnob(clamp((event.clientX - this.#center) / REACH, -1, 1))
-      this.#publish()
-    })
-    zone.addEventListener('pointermove', (event) => {
-      if (event.pointerId !== this.#thumb) return
-      const away = event.clientX - this.#center
-      if (Math.abs(away) > REACH) this.#center = event.clientX - Math.sign(away) * REACH
-      this.#moveKnob(clamp((event.clientX - this.#center) / REACH, -1, 1))
-      this.#publish()
-    })
+    zone.addEventListener('pointerdown', (event) => this.#thumb < 0 && this.#grab(event.pointerId, event.clientX, event.clientY))
+    zone.addEventListener('pointermove', (event) => event.pointerId === this.#thumb && this.#slide(event.clientX))
     const end = (event: PointerEvent) => {
       if (event.pointerId !== this.#thumb) return
       this.#thumb = -1
