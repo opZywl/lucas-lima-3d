@@ -1,7 +1,7 @@
 import type { BiomeId } from '../../types.ts'
 import { STYLES, type StyleId } from '../acting/index.ts'
 import { makeLook, type Age, type Look } from '../draw/wardrobe.ts'
-import type { GamePlan, Pace, PeoplePlan, Point, PoseId, RidePlan, SeatPlan, SpotPlan } from '../types.ts'
+import type { GamePlan, Pace, Part, PeoplePlan, Point, PoseId, RidePlan, SeatPlan, SpotPlan } from '../types.ts'
 import { clamp, dice, span, type Luck } from './dice.ts'
 import { habitsOf, type Habit } from './habits.ts'
 import type { Person } from './person.ts'
@@ -74,6 +74,7 @@ export interface Home {
   asked: number
   shut: number
   masked: boolean
+  part: Part | null
 }
 
 export const styleFor = (age: Age, pace: Pace, luck: Luck): StyleId => {
@@ -122,6 +123,7 @@ export class Homes {
         lead.gift = walk.biome === 'natal' && !bunch && lead.age !== 'child' && lead.age !== 'tot' && luck() < 0.4
         lead.start = start
         lead.dir = dir
+        lead.part = walk.part ?? null
         if (pace !== 'run' && pace !== 'skip' && i + 1 < walk.count && luck() < PAIRED) {
           i++
           const mate = this.#add(walk.biome, 'idle', luck() < 0.42 ? 'child' : undefined, pace)
@@ -174,7 +176,7 @@ export class Homes {
     const style = styleFor(look.age, pace, luck)
     const home: Home = {
       id, biome, pose, x: 0, y: 0, z: 0, yaw: 0, seat: -1, front: STEP, chair: null, lost: false, stay: false, ride: null, view: null, pull: 1, radius: 0, route: null, start: 0, dir: 1,
-      cruise: cruiseOf(style, look, luck), style, lead: null, mate: null, scene: null, chatty: CHATTY.has(pose), age: look.age, look, seed: luck(), gift: false, habits: [], person: null, rank: REAL, asked: -9.5, shut: REAL, masked: false
+      cruise: cruiseOf(style, look, luck), style, lead: null, mate: null, scene: null, chatty: CHATTY.has(pose), age: look.age, look, seed: luck(), gift: false, habits: [], person: null, rank: REAL, asked: -9.5, shut: REAL, masked: false, part: null
     }
     this.list.push(home)
     return home
@@ -190,7 +192,7 @@ export class Homes {
   }
 
   #place(spot: SpotPlan, fires: Point[], age?: Age) {
-    const { at, yaw, biome, seat = -1, radius, view = null, ride = null, chair = null, stay = false, pull = 0 } = spot
+    const { at, yaw, biome, seat = -1, radius, view = null, ride = null, chair = null, stay = false, pull = 0, part = null } = spot
     const luck = this.#luck
     let { pose } = spot
     const fire = pose === 'sit' ? fires.findIndex((one) => span(one[0] - at[0], one[2] - at[2]) < FIRESIDE) : -1
@@ -200,7 +202,7 @@ export class Homes {
     }
     const young = !GROWN.has(pose) && luck() < 0.17
     const home = this.#add(biome, pose, age ?? spot.age ?? (young && pose !== 'ball' ? 'child' : pose === 'guitar' || pose === 'ball' ? 'adult' : undefined), 'walk')
-    Object.assign(home, { view, ride, chair, stay, pull, front: chair?.front ?? STEP })
+    Object.assign(home, { view, ride, chair, stay, pull, part, front: chair?.front ?? STEP })
     home.x = at[0]
     home.y = at[1]
     home.z = at[2]

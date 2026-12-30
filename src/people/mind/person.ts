@@ -164,6 +164,10 @@ export class Person {
     return this.home !== null && this.home.stay
   }
 
+  get rooted() {
+    return this.home !== null && (this.home.stay || this.home.part !== null)
+  }
+
   get floored() {
     return this.actor.act.low
   }

@@ -117,7 +117,7 @@ export class People implements View {
       persons.push(new Person(i, list[i].look, list[i].seed))
       await rest()
     }
-    const mind = new Mind(ctx.ground, solids, ctx.car, persons, homes.scenes)
+    const mind = new Mind(ctx.ground, solids, ctx.car, persons, homes.scenes, 7, list)
     if (things) mind.seat(list, things, heaps)
     const people = new People(ctx, root, crowd, folk.partOf, mind, list)
     await rest()

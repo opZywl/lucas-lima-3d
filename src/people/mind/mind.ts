@@ -2,6 +2,7 @@ import { ACTS } from '../acting/index.ts'
 import type { Floor } from '../body/steps.ts'
 import type { CarState, Ground } from '../../types.ts'
 import type { Heap } from '../surroundings.ts'
+import { Brink } from './brink.ts'
 import { Chairs } from './chairs.ts'
 import { Clutter } from './clutter.ts'
 import { clamp, dice, span, type Luck } from './dice.ts'
@@ -51,6 +52,7 @@ export class Mind implements Town {
   readonly near: Person[] = []
   readonly news: News
   readonly shows: Shows
+  readonly brink: Brink
   time = REAL
   beat = REAL
   effort = EFFORT
@@ -67,7 +69,7 @@ export class Mind implements Town {
   clutter: Clutter | null = null
   readonly games: (Rally | SnowFight)[] = []
 
-  constructor(ground: Ground, solids: Solids, car: CarState, people: Person[], scenes: Scene[], seed = 7) {
+  constructor(ground: Ground, solids: Solids, car: CarState, people: Person[], scenes: Scene[], seed = 7, homes: readonly Home[] = scenes.flatMap((scene) => scene.homes)) {
     this.ground = ground
     this.solids = solids
     this.finder = new Finder(solids, this.threat)
@@ -77,6 +79,7 @@ export class Mind implements Town {
     this.#talks = scenes.filter(({ chatty }) => chatty)
     this.news = new News(this)
     this.shows = new Shows(this)
+    this.brink = new Brink(this, homes.filter(({ part }) => part))
     this.threat.update(car, 0)
     for (const scene of scenes) if (scene.game) this.games.push(scene.game.kind === 'snow' ? new SnowFight(scene, this) : new Rally(scene, scene.game, this))
   }
@@ -117,6 +120,7 @@ export class Mind implements Town {
     this.clutter?.update(this, dt)
     this.#chairs?.update(this)
     this.shows.update(dt)
+    this.brink.update(dt)
     if (threat.still > PARKED && this.time > this.#invited) {
       this.#invited = this.time + (threat.still < PARKED + 1 ? 0.2 : 0.7 + this.luck() * 1.2)
       this.news.flock(Math.min(5, 2 + (this.people.length >> 5)))

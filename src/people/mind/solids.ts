@@ -1,5 +1,6 @@
 import type { ColliderData } from '../../biomes/data.ts'
 import type { Ground } from '../../types.ts'
+import { barred } from '../places/ban.ts'
 import { span } from './dice.ts'
 
 const CELL = 4
@@ -297,7 +298,7 @@ export class Solids {
 
   hit(x: number, y: number, z: number, pad = BODY) {
     const at = cellOf(x, z)
-    if (at < 0) return true
+    if (at < 0 || barred(x, z)) return true
     const slabs = this.#slabs[at]
     if (!slabs) return false
     for (let i = 0; i < slabs.length; i++) {

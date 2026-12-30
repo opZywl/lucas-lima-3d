@@ -46,7 +46,7 @@ export const createTown = async ({ capacity = 60, ground, packs, ids = PLACES, p
   await homes.settle(plan ? { floor: (x, z) => solids.floor(x, z, ground.height(x, z) + 0.3), ...plan, fires: plan.fires ?? fires } : await furnish({ ...planOf(packs), fires }, packs, solids, { chairs, bombs }))
   const people = Array.from({ length: Math.min(capacity, homes.list.length) }, (_, i) => new Person(i, homes.list[i].look, homes.list[i].seed))
   const car = state ?? { position: point(), velocity: point(), forward: point(0, 0, -1) }
-  const mind = new Mind(ground, solids, car, people, homes.scenes, seed)
+  const mind = new Mind(ground, solids, car, people, homes.scenes, seed, homes.list)
   if (things) mind.seat(homes.list, things, heaps)
   const stream = new Stream(homes.list, mind, (person, home) => person.actor.dress(home.look, home.seed))
   const nowhere = { x: 0, z: 0, toX: 0, toZ: 0, sees: () => false }

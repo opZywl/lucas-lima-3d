@@ -7,6 +7,8 @@ import type { Flat, PeoplePlan, Point, PoseId, SpotPlan } from '../types.ts'
 import { surround } from './around.ts'
 import { welcome } from './arrival.ts'
 import { seats } from './chairs.ts'
+import { barred } from './ban.ts'
+import { brink } from './brink.ts'
 import { attract } from './draws.ts'
 import { fill } from './fill.ts'
 import { ahead, Scout } from './scout.ts'
@@ -115,9 +117,10 @@ const raised = ([x, z]: Flat, y: number): Point => [x, y, z]
 export const furnish = async (plan: PeoplePlan, packs: readonly BiomeData[], solids: Solids, { chairs = false, bombs = [] }: Wishes = {}, rest: Rest = () => null): Promise<PeoplePlan> => {
   const scout = new Scout(solids)
   const finder = new Finder(solids)
-  const cast: Cast = { spots: [], walks: [...plan.walks], games: [...(plan.games ?? [])] }
+  const cast: Cast = { spots: [], walks: plan.walks.filter(({ path }) => !path.some(([x, z]) => barred(x, z))), games: [...(plan.games ?? [])] }
   for (const [i, spot] of plan.spots.entries()) {
     if (i % BATCH === 0) await rest()
+    if (barred(spot.at[0], spot.at[2])) continue
     const flat = level(scout, spot)
     const free = flat && release(scout, flat)
     if (free) cast.spots.push(free)
@@ -130,6 +133,7 @@ export const furnish = async (plan: PeoplePlan, packs: readonly BiomeData[], sol
   for (const [i, pack] of packs.entries()) {
     if (!PLACES.has(pack.id)) continue
     const stage = new Stage(scout, cast, pack.id as BiomeId, dice(i * 53 + 29))
+    if (pack.id === 'natal') brink(stage)
     const spawn = pack.points.find(({ name }) => name === 'spawn')
     stage.pull = 0.72
     if (spawn) welcome(stage, spawn.at, spawn.yaw)

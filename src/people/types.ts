@@ -5,6 +5,7 @@ export type PoseId =
   | 'watch' | 'queue' | 'warm' | 'map' | 'sing' | 'train' | 'ride'
 export type Pace = 'stroll' | 'walk' | 'brisk' | 'run' | 'skip'
 export type AgeId = 'tot' | 'child' | 'teen' | 'adult' | 'elder'
+export type Part = 'tale' | 'friend' | 'child' | 'omen'
 export type Flat = [x: number, z: number]
 export type Point = [x: number, y: number, z: number]
 
@@ -16,6 +17,7 @@ export interface WalkPlan {
   pace?: Pace
   pull?: number
   high?: number
+  part?: Part
 }
 
 export interface RidePlan {
@@ -45,6 +47,7 @@ export interface SpotPlan {
   ride?: RidePlan
   chair?: SeatPlan
   stay?: boolean
+  part?: Part
 }
 
 export interface GamePlan {

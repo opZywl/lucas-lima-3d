@@ -37,7 +37,7 @@ const gapTo = (p: Person, x: number, z: number) => Math.sqrt((p.actor.x - x) ** 
 
 export const nearest = ({ near }: Town, x: number, z: number, reach: number, most: number, least = 0) =>
   near
-    .filter((p) => !p.kept && calm(p) && gapTo(p, x, z) < reach && gapTo(p, x, z) > least)
+    .filter((p) => !p.rooted && calm(p) && gapTo(p, x, z) < reach && gapTo(p, x, z) > least)
     .sort((a, b) => gapTo(a, x, z) - gapTo(b, x, z))
     .slice(0, most)
 
@@ -186,7 +186,7 @@ export class News {
       const bound = this.#bound(p)
       const d = gapTo(p, x, z)
       if (bound || d < round) here += bound || (actor.x - x) * fx + (actor.z - z) * fz > 0.5 ? 1 : 0
-      else if (d < best && p.fan < EAGER && !p.kept && !p.cue && p.mode !== 'play' && calm(p) && Math.abs(p.base - y) < FLAT * 2) {
+      else if (d < best && p.fan < EAGER && !p.rooted && !p.cue && p.mode !== 'play' && calm(p) && Math.abs(p.base - y) < FLAT * 2) {
         guest = p
         best = d
       }
