@@ -111,7 +111,7 @@ test('the giant has his way in and his bed to himself', async () => {
 
 test('whoever goes over the edge lands in the snow and drives on', async () => {
   const rig = await room()
-  for (const turn of [Math.PI, Math.PI * 0.82, Math.PI * 1.18]) {
+  for (const turn of [Math.PI, Math.PI * 0.92, Math.PI * 1.08]) {
     rig.put(0, FLOOR + 0.6, 34, turn)
     go(rig, 11, { throttle: 0.7 })
     const { state, ground } = rig

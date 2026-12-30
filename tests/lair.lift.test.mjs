@@ -117,6 +117,19 @@ test('the car lands on the ledge and drives into the mouth, lands on the road si
   assert.equal(vehicle.damage, 0)
 })
 
+test('asking for the way back on the ledge never throws the car down the rock', () => {
+  const [mouthX, mouthZ] = outward(4, 40)
+  for (const seconds of [0, 1, 2]) {
+    park(LIFT)
+    go(seconds, toward(mouthX, mouthZ))
+    go(1, { handbrake: 1 })
+    vehicle.respawn(vehicle.safe)
+    go(2)
+    const { x, y, z } = state.position
+    assert.ok(Math.abs(y - FLOOR) < 1, `after ${seconds} s of driving the way back leads to ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`)
+  }
+})
+
 test('whoever falls from the station lands alive in the snow and drives on', () => {
   for (const turn of [0, 0.9, -0.9, Math.PI]) {
     vehicle.respawn({ x: deckX, y: deckY + 0.05, z: deckZ, yaw: LIFT.yaw + Math.PI + turn })

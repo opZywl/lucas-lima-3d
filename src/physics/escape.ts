@@ -49,6 +49,9 @@ const HALTS = 10
 const WADES = 8
 const SKY = 40
 const SHELF = 1.5
+const DECK = 0.8
+const PLUNGE = 16
+const FLAT = 0.94
 
 export class Escape {
   leaps = 0
@@ -184,23 +187,33 @@ export class Escape {
     const near = Number.isFinite(at.x + at.z) ? at : safe
     const away = (spot: Haven) => Math.hypot(spot.x - near.x, spot.z - near.z)
     const far = (spot: Haven) => away(spot) >= APARTED && away(spot) < NEARBY
+    const { ground } = physics
+    const aloft = ({ x, y, z }: Vec) => y - ground.height(x, z) > STEPS
     if (soon || this.#wild(physics, safe)) {
       const lane = this.#lane(physics, near, safe.yaw, soon ? APARTED : 0, ignore)
-      if (lane) return lane
+      if (lane && !(aloft(near) && near.y - lane.y > PLUNGE)) return lane
     }
     if (soon && havens.length > 1) havens.pop()
     else if (!(away(safe) < APARTED) && this.#clear(physics, safe, ignore)) return this.#facing(physics, safe, ignore)
     for (let i = havens.length - 1; i >= 0; i--) if (far(havens[i]) && this.#clear(physics, havens[i], ignore)) return this.#facing(physics, havens[i], ignore)
-    const { ground } = physics
-    for (const radius of RINGS)
-      for (let i = 0; i < 12; i++) {
-        const angle = (i * Math.PI) / 6 + radius
-        const x = safe.x + Math.cos(angle) * radius
-        const z = safe.z + Math.sin(angle) * radius
-        const spot = { x, y: ground.height(x, z), z, yaw: safe.yaw }
-        if (ground.water(x, z) < spot.y && this.#clear(physics, spot, ignore)) return this.#facing(physics, spot, ignore)
-      }
+    for (const above of aloft(safe) ? [true, false] : [false])
+      for (const radius of RINGS)
+        for (let i = 0; i < 12; i++) {
+          const angle = (i * Math.PI) / 6 + radius
+          const x = safe.x + Math.cos(angle) * radius
+          const z = safe.z + Math.sin(angle) * radius
+          const y = above ? this.#deck(physics, x, safe.y, z, ignore) : ground.height(x, z)
+          if (y === null) continue
+          const spot = { x, y, z, yaw: safe.yaw }
+          if (ground.water(x, z) < y && this.#clear(physics, spot, ignore)) return this.#facing(physics, spot, ignore)
+        }
     return havens[0] ?? safe
+  }
+
+  #deck(physics: Physics, x: number, y: number, z: number, ignore: number) {
+    const hit = physics.cast(vec(x, y + 2.4, z), vec(0, -1, 0), 3.4, 'solid', ignore)
+    const floor = hit ? y + 2.4 - hit.distance : 0
+    return hit && Math.abs(floor - y) <= DECK && hit.normal.y >= FLAT ? floor : null
   }
 
   #wild({ ground, roads }: Physics, { x, y, z }: Haven) {
