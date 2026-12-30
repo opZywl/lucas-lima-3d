@@ -68,7 +68,9 @@ export function createSkin(heap: Heap, { meta, woven }: Pack) {
         const flicker = sin((uTime as any).mul(11).add(place.x)).mul(sin((uTime as any).mul(7.3).add(place.z))).mul(0.07).add(0.95)
         tone.assign(vec4(dye.xyz.mul(soot), byte(a.z, 3).div(255)))
         state.assign(vec4(sea.y.add(arm.x.mul(sea.z)).add(arm.z.mul(sea.w)).sub(out.y), dye.w.mul(looks.w).mul(flicker), byte(a.w, 2).div(255).mul(looks.w).mul(flicker), min(burnt, torn)))
-        If(looks.z.lessThan(0), () => state.w.assign(smoothstep(GONE, WHOLE, out.distance(cameraPosition)).add(SHEER)))
+        If(looks.z.lessThan(0), () => {
+          state.w.assign(smoothstep(GONE, WHOLE, out.distance(cameraPosition)).add(SHEER))
+        })
       }
       if (shadow) If(place.w.greaterThan(0), draw)
       else draw()
