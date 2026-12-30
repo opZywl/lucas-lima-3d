@@ -80,9 +80,14 @@ test('lying down and on a computer the view is the same as ever', () => {
     }
 })
 
-test('held upright, the seat and the photo keep the opening they had', () => {
-  for (const [view, fov] of [['hood', 64], ['photo', 38]]) {
-    const { camera } = arrive(PHONES.pixel, view)
-    assert.ok(Math.abs(camera.fov - fov - (1 - PHONES.pixel) * 26) < 0.01, `${view}: ${camera.fov} degrees`)
+test('held upright, the seat moves up to the windscreen, and the photo keeps the opening it had', () => {
+  const flat = arrive(16 / 9, 'hood')
+  assert.ok(Math.abs(flat.eye.z - START.z + 0.05) < 0.02 && Math.abs(flat.camera.fov - 64) < 0.01, 'on a computer the seat is where it was')
+  for (const [phone, aspect] of Object.entries(PHONES)) {
+    const { camera, eye } = arrive(aspect, 'hood')
+    assert.ok(eye.z < START.z - 0.35, `${phone}: ${(START.z - eye.z).toFixed(2)} m ahead of the middle of the car`)
+    assert.ok(camera.getWorldDirection(new Vector3()).y > -0.115, `${phone}: the eyes are on the road, not on the dashboard`)
   }
+  const { camera } = arrive(PHONES.pixel, 'photo')
+  assert.ok(Math.abs(camera.fov - 38 - (1 - PHONES.pixel) * 26) < 0.01, `photo: ${camera.fov} degrees`)
 })

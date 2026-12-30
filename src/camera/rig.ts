@@ -38,9 +38,20 @@ const AWE = 0.3
 const MOURN = 2.6
 const LAUNCH = 6
 const FILM = 0.12
+const WALK = 5
 const SIDES = [-1, 0, 1]
 const SEAT = new Vector3(-0.3, 1.66, -0.05)
 const GAZE = new Vector3(0.6, -2.7, -20)
+const FRONT = new Vector3(-0.3, 1.72, -0.5)
+const LEVEL = new Vector3(0.6, -2, -20)
+const SKYWARD = new Vector3(0, 1, 0)
+const TURN = 1.7
+const WIDEST = 100
+const HANDS = {
+  drive: { low: -0.22, high: 0.95, near: 0.55, far: 2.4 },
+  photo: { low: -0.3, high: 1.35, near: 0.35, far: 6 },
+  seat: { low: -0.5, high: 0.5, near: 0.6, far: 1.2 }
+}
 const NOD = 0.5
 const NECK = 9
 const BROW = 0.12
@@ -55,6 +66,7 @@ const BEHIND = [1.2, 2]
 
 const { clamp, damp, lerp, euclideanModulo, smootherstep } = MathUtils
 const turnOf = (angle: number) => euclideanModulo(angle + Math.PI, Math.PI * 2) - Math.PI
+const handOf = (view: View): keyof typeof HANDS => (view === 'photo' ? 'photo' : view === 'hood' ? 'seat' : 'drive')
 
 export class CameraRig {
   view: View = 'chase'
@@ -81,7 +93,7 @@ export class CameraRig {
   #yaw = 0
   #orbit = 0
   #tilt = 0
-  #zoom = 1
+  #zooms = { drive: 1, photo: 1, seat: 1 }
   #touched = -10
   #look = new Vector3()
   #wish = new Vector3()
@@ -155,11 +167,13 @@ export class CameraRig {
       this.#diorama.turn(azimuth, polar, zoom)
       return
     }
-    const photo = this.view === 'photo'
+    if (this.view === 'free') return
+    const hand = handOf(this.view)
+    const { low, high, near, far } = HANDS[hand]
     if (azimuth || polar) this.#touched = time
-    this.#orbit = turnOf(this.#orbit + azimuth)
-    this.#tilt = clamp(this.#tilt - polar, photo ? -0.3 : -0.22, photo ? 1.35 : 0.95)
-    if (zoom !== 1) this.#zoom = clamp(this.#zoom * zoom, photo ? 0.35 : 0.55, photo ? 6 : 2.4)
+    this.#orbit = hand === 'seat' ? clamp(this.#orbit + azimuth, -TURN, TURN) : turnOf(this.#orbit + azimuth)
+    this.#tilt = clamp(this.#tilt - polar, low, high)
+    if (zoom !== 1) this.#zooms[hand] = clamp(this.#zooms[hand] * zoom, near, far)
   }
 
   kick(force: number) {
@@ -355,6 +369,12 @@ export class CameraRig {
   #place(car: CarState, dt: number) {
     const upside = car.wrecked === true || this.#watching > 0
     const view = this.view === 'hood' && upside ? 'chase' : this.view
+    const hand = handOf(view)
+    const held = handOf(this.#shown)
+    if (hand !== held) {
+      this.#zooms.photo = this.#zooms.drive
+      if (hand !== 'photo' || held === 'seat') this.#orbit = this.#tilt = 0
+    }
     this.#shown = view
     const { sheltered, early } = this.#diorama
     if (view === 'diorama' && sheltered !== this.#inside && dt > 0) this.glide(sheltered && !early ? 0.25 : 0.55)
@@ -386,7 +406,7 @@ export class CameraRig {
     const angle = this.#yaw + this.#orbit
     const slim = photo ? 0 : 1 - clamp(this.#camera.aspect, 0.45, 1)
     const fov = shape.fov + this.#upright(!photo)
-    const zoom = this.#zoom * (photo ? 1 : this.stretch) * this.#back * (1 + slim * SLENDER)
+    const zoom = (photo ? this.#zooms.photo : this.#zooms.drive * this.stretch) * this.#back * (1 + slim * SLENDER)
     const surge = clamp((this.#pace - this.#slow) * 0.1, -0.8, SURGE) * calm
     const distance = (shape.distance + (photo ? 0 : pace * TRAIL) + surge) * zoom
     const flat = Math.cos(this.#tilt) * distance
@@ -442,8 +462,11 @@ export class CameraRig {
   #hood(car: CarState, dt: number) {
     const { cabin, eye, target } = this
     const up = this.#wish.set(0, 1, 0)
-    eye.copy(SEAT)
-    target.copy(GAZE)
+    const slim = clamp((1 - this.#camera.aspect) * 2, 0, 1)
+    eye.lerpVectors(SEAT, FRONT, slim)
+    target.lerpVectors(GAZE, LEVEL, slim)
+    target.y += Math.tan(this.#tilt) * target.z
+    target.applyAxisAngle(SKYWARD, this.#orbit)
     if (cabin) {
       eye.applyMatrix4(cabin)
       this.#lean.lerp(this.#probe.copy(up).transformDirection(cabin), dt === 0 ? 1 : 1 - Math.exp(-dt * NECK))
@@ -454,7 +477,7 @@ export class CameraRig {
     target.applyQuaternion(car.quaternion).add(eye)
     if (!this.still) up.applyQuaternion(car.quaternion)
     this.#up.lerp(up, dt === 0 ? 1 : 1 - Math.exp(-dt * 16)).normalize()
-    this.#fov = (cabin ? 52 : 64) + this.#upright(false) + (this.still ? 0 : Math.min(this.#pace, FAST) * 0.3 + this.#open * 6)
+    this.#fov = Math.min(WIDEST, ((cabin ? 52 : 64) + this.#upright(true)) * this.#zooms.seat + (this.still ? 0 : Math.min(this.#pace, FAST) * 0.3 + this.#open * 6))
   }
 
   #keepUp(eye: Vector3, dt: number) {
@@ -539,9 +562,15 @@ export class CameraRig {
       const bz = e[2] * tall * aspect * side - e[6] * tall - e[10]
       if (by > -0.05) continue
       const toward = nx * bx + ny * by + nz * bz
-      for (let k = 0; k < 3; k++) {
-        const far = deep / toward
-        deep = Math.min(deep, ((position.y - this.#floor(position.x + bx * far, position.y, position.z + bz * far) - FILM) / -by) * toward)
+      const end = deep / toward
+      let near = 0
+      let room = position.y - this.#floor(position.x, position.y, position.z) - FILM
+      for (let k = 1; k <= WALK && room > 0; k++) {
+        const far = (end * k) / WALK
+        const left = position.y + by * far - this.#floor(position.x + bx * far, position.y, position.z + bz * far) - FILM
+        if (left < 0) deep = (near + ((far - near) * room) / (room - left)) * toward
+        near = far
+        room = left
       }
     }
     if (deep > LEAST) slant(camera, nx, ny, nz, deep)

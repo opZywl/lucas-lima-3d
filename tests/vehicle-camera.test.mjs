@@ -564,6 +564,20 @@ test('posts, awnings and hills: the cut opens them and never touches the car or 
   within(step, 0, 20, 'metres per second around the car')
 })
 
+test('a steep bank beside the road does not keep the posts in front of the car', async () => {
+  const stage = await film({ height: (x) => Math.min(7, Math.max(0, x - 2.6) * 1.7), cell: 1, size: 400 }, { x: 0, z: 120 })
+  const { rig, state } = stage
+  rig.veils.add(packVeil(Array.from({ length: 24 }, (_, k) => [placeOf(0, 110 - k * 9), -1, 0b1111111111]).sort((a, b) => a[0] - b[0])), true)
+  let hidden = 0
+  let longest = 0
+  stage.shoot(12, () => ({ throttle: state.speed < 12 ? 0.7 : 0, steer: Math.max(-0.6, Math.min(0.6, state.position.x * -0.2 - state.forward.x * 1.4)) }), (_, dt) => {
+    hidden = covered(stage) ? hidden + dt : 0
+    longest = Math.max(longest, hidden)
+  })
+  assert.ok(state.position.z < 20, 'the car went past a dozen posts')
+  within(longest, 0, 0.25, 'seconds a post stays in front of the car')
+})
+
 test('the diorama stays up over a row of awnings and comes down once for two halls', async () => {
   const drops = async (roofs) => {
     const stage = await film({}, { x: 0, z: 300 })
@@ -628,6 +642,58 @@ test('a crest never covers the camera, even when the player looks from right abo
     assert.ok(stage.state.afloat, 'afloat')
     assert.ok(least > 0.2, `${view}: camera ${least.toFixed(2)} m above the water at the worst moment`)
   }
+})
+
+test('leaving photo mode gives back the distance and the angle the driver had', async () => {
+  const stage = await film()
+  const { rig, camera, state } = stage
+  rig.look(0, 0, 1.3, 0)
+  stage.shoot(1.5)
+  const own = camera.position.clone().sub(state.position)
+  for (const [turn, rise, zoom] of [[1.2, -0.6, 0.3], [-2.4, -0.4, 5]]) {
+    rig.view = 'photo'
+    rig.glide(0.7)
+    stage.shoot(0.2)
+    rig.look(turn, rise, zoom, 2)
+    stage.shoot(1.5)
+    const far = camera.position.distanceTo(state.position)
+    assert.ok(zoom < 1 ? far < 5 : far > 12, `the picture is taken from ${far.toFixed(1)} m`)
+    rig.view = 'chase'
+    rig.glide(0.7)
+    stage.shoot(2)
+    within(camera.position.clone().sub(state.position).distanceTo(own), 0, 0.1, 'metres away from where the driver had the camera')
+  }
+})
+
+test('in the seat a drag turns the head and a pinch narrows the view, and the other views know nothing of it', async () => {
+  const stage = await film()
+  const { rig, camera, state } = stage
+  stage.shoot(1.5)
+  const own = camera.position.clone().sub(state.position)
+  const ahead = new Vector3()
+  const seen = new Vector3()
+  rig.view = 'hood'
+  stage.shoot(1)
+  camera.getWorldDirection(ahead)
+  const { fov } = camera
+  rig.look(-0.8, 0, 0.7, 3)
+  stage.shoot(1)
+  camera.getWorldDirection(seen)
+  within(degrees(ahead.angleTo(seen)), 42, 48, 'degrees the head turned')
+  assert.ok(seen.x > 0.5, 'to the right')
+  within(camera.fov / fov, 0.69, 0.71, 'share of the opening left')
+  rig.look(-9, -9, 1, 4)
+  stage.shoot(1)
+  camera.getWorldDirection(seen)
+  within(degrees(ahead.angleTo(seen)), 80, 110, 'degrees at most')
+  rig.cycle()
+  stage.shoot(2)
+  within(camera.position.clone().sub(state.position).distanceTo(own), 0, 0.1, 'metres away from the usual view')
+  rig.view = 'free'
+  rig.look(1, 0.4, 2, 9)
+  rig.view = 'chase'
+  stage.shoot(1)
+  within(camera.position.clone().sub(state.position).distanceTo(own), 0, 0.1, 'metres away after a pinch during a ride')
 })
 
 test('the camera glances up at something in the sky, keeps the car in view and comes back', async () => {
