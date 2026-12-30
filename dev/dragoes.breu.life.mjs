@@ -49,6 +49,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
   const breu = new Breu(realm)
   const tales = {}
   events.on('dragon', ({ kin, act }) => kin === 'breu' && (tales[act] = (tales[act] ?? 0) + 1))
+  const spends = []
   const found = { scenes: [], met: [], acts: {}, twice: [], pace: 0, where: '', turn: 0, spun: '', near: 1e9, close: '', touch: 0, spots: new Map(), solid: [], rover: 0, cost: 0, worst: 0, frames: 0, tales, line: 1e9, crossed: '', block: 0, blocked: '' }
   const eye = new Eye()
   let time = 0
@@ -104,7 +105,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
     breu.update(DT)
     breu.show()
     const spent = performance.now() - from
-    found.cost += spent
+    spends.push(spent)
     if (time > 5) found.worst = Math.max(found.worst, spent)
     found.frames++
     busy?.(kit, breu, time, DT)
@@ -201,7 +202,9 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
     watch?.(found, breu, time)
   }
   breu.dispose()
-  found.cost /= found.frames
+  spends.sort((a, b) => a - b)
+  const calm = spends.slice(0, Math.ceil(spends.length * 0.99))
+  found.cost = calm.reduce((sum, one) => sum + one, 0) / calm.length
   found.shown = shown
   found.first = found.met[0] ?? 1e9
   found.wait = Math.max(...found.met, minutes * 60 - last)
