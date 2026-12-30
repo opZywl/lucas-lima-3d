@@ -163,15 +163,17 @@ async function page() {
   requestAnimationFrame(loop)
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-  const drive = () => {
+  const started = new Promise<void>((resolve) => events.on('start', () => resolve()))
+  const drive = async () => {
     ui.ready()
     ui.start()
+    await started
     events.emit('biome', { id: biome })
     ui.counter(7, 24)
   }
   const prompt = { id: 'p1', label: { en: 'View project', pt: 'Ver projeto' }, hint: { en: 'lucas-lima.xyz', pt: 'lucas-lima.xyz' } }
-  const open = (request: Request) => {
-    drive()
+  const open = async (request: Request) => {
+    await drive()
     ui.open(request)
   }
 
@@ -191,11 +193,11 @@ async function page() {
     })
   } else if (screen === 'arrival') {
     if (query.has('lap')) ui.lap((lap = 41.2), 68.112)
-    drive()
+    await drive()
     if (query.has('toast')) ui.toast({ en: 'FOUR CORNERS.', pt: 'QUATRO CANTOS.' }, { en: 'achievement: Drive into all four biomes.', pt: 'conquista: Passe pelos quatro biomas.' }, 'trophy')
   }
   else if (['drive', 'prompt', 'lap', 'lapdone', 'toast', 'photo'].includes(screen)) {
-    drive()
+    await drive()
     await wait(3400)
     if (screen === 'prompt' || screen === 'toast') ui.prompt(prompt)
     if (screen === 'lap') lap = 41.2
@@ -206,19 +208,19 @@ async function page() {
       ui.toast({ en: 'UNWRAPPED.', pt: 'DESEMBRULHADO.' }, { en: 'achievement: Open a gift in the village.', pt: 'conquista: Abra um presente na vila.' }, 'trophy')
     }
     if (screen === 'photo') ui.photo()
-  } else if (screen === 'project') open({ kind: 'project', index: Number(get('index', '2')) })
-  else if (screen === 'jobs') open({ kind: 'jobs', index: query.has('index') ? Number(get('index', '3')) : undefined })
-  else if (screen === 'social') open({ kind: 'social', id: get('id', 'gmail') })
-  else if (screen === 'downloads') open({ kind: 'downloads', id: query.get('id') ?? undefined })
+  } else if (screen === 'project') await open({ kind: 'project', index: Number(get('index', '2')) })
+  else if (screen === 'jobs') await open({ kind: 'jobs', index: query.has('index') ? Number(get('index', '3')) : undefined })
+  else if (screen === 'social') await open({ kind: 'social', id: get('id', 'gmail') })
+  else if (screen === 'downloads') await open({ kind: 'downloads', id: query.get('id') ?? undefined })
   else if (screen === 'early') {
     ui.progress(0.3)
     ui.open({ kind: 'menu' })
   } else {
-    if (query.has('from')) open({ kind: 'menu' })
-    open({ kind: screen } as Request)
+    if (query.has('from')) await open({ kind: 'menu' })
+    await open({ kind: screen } as Request)
   }
 
-  await Promise.all([...document.images].map((image) => image.decode().catch(() => {})))
+  await Promise.race([Promise.all([...document.images].map((image) => image.decode().catch(() => {}))), wait(4000)])
   await document.fonts.ready
   await wait(Number(get('settle', '500')))
   window.__ready = true
