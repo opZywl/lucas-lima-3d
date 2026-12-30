@@ -88,12 +88,12 @@ export default class Fireworks extends Play {
     if (!spots) return false
     const [x, y, z] = [...spots].sort((a, b) => kit.away(a[0], a[2]) - kit.away(b[0], b[2])).find((spot) => kit.away(spot[0], spot[2]) > 6) ?? spots[0]
     if (kit.away(x, z) > 190) return false
-    const { body } = { body: this.#body }
+    const body = this.#body
     const still = { x: 0, y: 0, z: 0 }
     body.setEnabled(true)
     body.setTranslation({ x, y: y + HALF[1] + 5, z }, true)
     body.setRotation({ x: 0, y: 0.13, z: 0, w: 0.99 }, true)
-    body.setLinvel(still, true)
+    body.setLinvel({ ...still, y: -4 }, true)
     body.setAngvel(still, true)
     this.#score = new Score()
     this.#queue = []

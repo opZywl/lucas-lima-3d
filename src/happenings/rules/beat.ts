@@ -30,11 +30,11 @@ export interface Tile {
   z: number
 }
 
-export function nextTile(tiles: readonly Tile[], last: number, x: number, z: number, random: () => number) {
+export function nextTile(tiles: readonly Tile[], busy: readonly number[], x: number, z: number, random: () => number) {
   let best = -1
   let score = -Infinity
   tiles.forEach((tile, i) => {
-    if (i === last) return
+    if (busy.includes(i)) return
     const away = Math.hypot(tile.x - x, tile.z - z)
     const value = -Math.abs(away - 13) + random() * 9 - (away < 6 ? 30 : 0)
     if (value > score) [score, best] = [value, i]

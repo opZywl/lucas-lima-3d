@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { seeded } from '../src/happenings/ease.ts'
 import { Beat, nextTile } from '../src/happenings/rules/beat.ts'
 import { Chase } from '../src/happenings/rules/chase.ts'
-import { ewe, stepFlock } from '../src/happenings/rules/flock.ts'
+import { Flock, ewe } from '../src/happenings/rules/flock.ts'
 import { chute, glide, glideTime, loaded, pass } from '../src/happenings/rules/glide.ts'
 import { Lives, aim } from '../src/happenings/rules/raid.ts'
 import { FACING, SHELLS, Score, shell, volley } from '../src/happenings/rules/shells.ts'
@@ -207,53 +207,69 @@ test('the beat keeps time and the next tile is never the same nor under the car'
   const tiles = Array.from({ length: 12 }, (_, i) => ({ x: Math.cos(i) * (6 + i), y: 0, z: Math.sin(i) * (6 + i) }))
   let last = -1
   for (let i = 0; i < 200; i++) {
-    const next = nextTile(tiles, last, 0, 0, random)
+    const next = nextTile(tiles, [last], 0, 0, random)
     assert.notEqual(next, last)
     assert.ok(Math.hypot(tiles[next].x, tiles[next].z) >= 6)
     last = next
   }
 })
 
-const herd = (seed, seconds = 90) => {
-  const random = seeded(seed)
-  const pen = { x: 0, z: 0, radius: 5.6, dx: 0.5, dz: 0.866 }
-  const flock = Array.from({ length: 8 }, () => ewe(14 + random() * 22, 26 + random() * 22, random))
-  const car = { x: 34, z: 56, pace: 0 }
-  let yaw = 0
-  let came = 0
-  for (let i = 0; i < seconds * 60 && came < 6; i++) {
-    const loose = flock.filter(({ home, fly }) => !home && fly <= 0)
-    let goal = null
-    let gap = Infinity
-    for (const own of loose) {
-      const gx = pen.x + pen.dx * 7.6 - own.x
-      const gz = pen.z + pen.dz * 7.6 - own.z
-      const long = Math.hypot(gx, gz) || 1
-      const spot = { x: own.x - (gx / long) * 3.4, z: own.z - (gz / long) * 3.4 }
-      const away = Math.hypot(spot.x - car.x, spot.z - car.z)
-      if (away < gap) [gap, goal] = [away, spot]
-    }
-    if (goal) {
-      const wanted = Math.atan2(goal.x - car.x, goal.z - car.z)
-      const turn = Math.atan2(Math.sin(wanted - yaw), Math.cos(wanted - yaw))
-      yaw += Math.max(-1.7 * DT, Math.min(1.7 * DT, turn))
-      car.pace = Math.min(6.4, 2 + gap)
-      car.x += Math.sin(yaw) * car.pace * DT
-      car.z += Math.cos(yaw) * car.pace * DT
-    }
-    came += stepFlock(flock, car, pen, DT)
-    for (const own of flock) assert.ok(Number.isFinite(own.x) && Number.isFinite(own.z))
-  }
-  return came
+const flat = () => 0
+const stroll = (car, goal, pace) => {
+  const long = Math.hypot(goal.x - car.x, goal.z - car.z) || 1
+  const go = Math.min(long, pace * DT)
+  car.x += ((goal.x - car.x) / long) * go
+  car.z += ((goal.z - car.z) / long) * go
 }
+const roof = (car) => (seat, out) => Object.assign(out, { x: car.x + (seat % 3) - 1, y: 2.3 + Math.floor(seat / 3), z: car.z, yaw: 0 })
 
-test('sheep run from the car, and a patient driver brings six of them home', () => {
-  const pen = { x: 0, z: -100, radius: 5.6, dx: 0, dz: 1 }
-  const own = ewe(0, 0, seeded(1))
-  for (let i = 0; i < 120; i++) stepFlock([own], { x: 0, z: 5, pace: 3 }, pen, DT)
-  assert.ok(own.z < -4)
-  const wins = Array.from({ length: 12 }, (_, seed) => herd(seed + 1)).filter((came) => came >= 6).length
-  assert.ok(wins >= 7, `${wins} of 12`)
+test('sheep near the car somersault onto its roof, six at most, and leap over the fence one by one', () => {
+  const random = seeded(3)
+  const pen = { x: 0, y: 0, z: -60, radius: 5.6 }
+  const car = { x: -34, z: 14 }
+  const flock = new Flock(Array.from({ length: 8 }, (_, i) => ewe(-20 + i * 6, 0, 10 + random() * 12, random)), pen, flat, roof(car))
+  const told = []
+  const landed = []
+  for (let i = 0; i < 60 * 40 && flock.home < 8; i++) {
+    const near = flock.riders.length < 6 && flock.all.filter(({ mood }) => mood === 'loose').sort((a, b) => Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z))[0]
+    stroll(car, near || pen, 22)
+    const before = flock.all.map(({ x, y, z }) => [x, y, z])
+    flock.step(DT, car)
+    assert.ok(flock.riders.length <= 6)
+    for (const { kind } of flock.news) {
+      told.push(kind)
+      if (kind === 'land') landed.push(i * DT)
+    }
+    flock.all.forEach(({ x, y, z, mood }, k) => {
+      assert.ok([x, y, z].every(Number.isFinite))
+      assert.ok(Math.hypot(x - before[k][0], y - before[k][1], z - before[k][2]) < 1.4, `a jump of ${k} while ${mood}`)
+    })
+  }
+  assert.equal(told.filter((kind) => kind === 'join').length, 8)
+  assert.equal(flock.home, 8)
+  for (let i = 1; i < landed.length; i++) assert.ok(landed[i] - landed[i - 1] > 0.05, 'they land one after the other')
+  for (const { x, z, mood } of flock.all) assert.ok(mood === 'home' && Math.hypot(x - pen.x, z - pen.z) < pen.radius - 0.8)
+})
+
+test('riders jump to the horn, fall off a car on its back and can be picked up again', () => {
+  const random = seeded(5)
+  const car = { x: -4, z: 1 }
+  const flock = new Flock(Array.from({ length: 5 }, (_, i) => ewe(i * 3, 0, 0, random)), { x: 500, y: 0, z: 0, radius: 5.6 }, flat, roof(car))
+  for (let i = 0; i < 240; i++) (stroll(car, { x: 60, z: 1 }, 14), flock.step(DT, car))
+  assert.equal(flock.riders.length, 5)
+  flock.honk()
+  let high = 0
+  for (let i = 0; i < 60; i++) {
+    flock.step(DT, car)
+    high = Math.max(high, ...flock.all.map(({ air }) => air))
+  }
+  assert.ok(high > 1 && flock.all.every(({ air }) => air === 0), `${high}`)
+  flock.scatter((who) => ({ x: car.x + 9 + who, z: car.z + 4 }))
+  for (let i = 0; i < 90; i++) flock.step(DT, car)
+  assert.equal(flock.riders.length, 0)
+  for (const { mood, y } of flock.all) assert.ok(mood === 'loose' && y === 0)
+  for (let i = 0; i < 120; i++) (stroll(car, { x: car.x + 9, z: car.z + 1 }, 14), flock.step(DT, car))
+  assert.equal(flock.riders.length, 5)
 })
 
 test('the bell rings when the car goes under it, never flips over and falls quiet', () => {

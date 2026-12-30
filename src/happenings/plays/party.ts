@@ -11,9 +11,11 @@ import { PARTY, WHITE, type Tone } from '../tones'
 import { semitone } from '../voice'
 
 const TILES = 13
+const LIT = 3
+const ROOMS = [3, 2.3, 1.7]
 const RAYS = 6
 const HIGH = 10
-const HIT = 2.3
+const HIT = 1.2
 const HOPS = 26
 const POSE = 7
 const DOWN = new Vector3(0, -1, 0)
@@ -31,7 +33,8 @@ export default class Party extends Play {
   #tiles: Tile[] = []
   #marks: (Mark | null)[] = []
   #glow = new Float32Array(TILES)
-  #lit = -1
+  readonly #lit: number[] = []
+  readonly #aim = { x: 0, y: 0, z: 0 }
   #seats: { x: number; y: number; z: number; yaw: number }[] = []
   #walls: number[] = []
   #spot = new Vector3()
@@ -66,15 +69,18 @@ export default class Party extends Play {
     const { x, y, z } = this.#spot
     this.place = { x, y, z }
     this.#tiles = []
-    for (let i = 0; i < 140 && this.#tiles.length < TILES; i++) {
-      const angle = i * 2.4
-      const far = 5 + (i % 9) * 1.9 + Math.random()
-      const tx = x + Math.cos(angle) * far
-      const tz = z + Math.sin(angle) * far
-      if (this.#tiles.some((tile) => Math.hypot(tile.x - tx, tile.z - tz) < 4.6)) continue
-      const ty = kit.free(tx, tz, 1.7, 9)
-      if (Number.isNaN(ty) || Math.abs(ty - y) > 3 || !kit.sees(this.#spot, tx, ty, tz)) continue
-      this.#tiles.push({ x: tx, y: ty, z: tz })
+    for (const room of ROOMS) {
+      for (let i = 0; i < 140 && this.#tiles.length < TILES; i++) {
+        const angle = i * 2.4
+        const far = 5 + (i % 8) * 1.8 + Math.random()
+        const tx = x + Math.cos(angle) * far
+        const tz = z + Math.sin(angle) * far
+        if (this.#tiles.some((tile) => Math.hypot(tile.x - tx, tile.z - tz) < 4.6)) continue
+        const ty = kit.free(tx, tz, room, 9)
+        if (Number.isNaN(ty) || Math.abs(ty - y) > 3 || !kit.sees(this.#spot, tx, ty, tz)) continue
+        this.#tiles.push({ x: tx, y: ty, z: tz })
+      }
+      if (this.#tiles.length > 8) break
     }
     if (this.#tiles.length < 6) return false
     this.#marks = this.#tiles.map((tile, i) => kit.marks.take()?.set({ ...tile, kind: 'tile', radius: 0.01, color: PARTY[i % PARTY.length], alpha: 0.5, turn: (i * 0.7) % 1.5 }) ?? null)
@@ -93,7 +99,7 @@ export default class Party extends Play {
     }
     this.#walls = kit.world.physics.addStatics(this.#seats.map((seat) => ({ shape: 'box' as const, at: [seat.x, seat.y + 1.25, seat.z], half: [0.85, 1.25, 0.65], yaw: seat.yaw, surface: 'wood' as const })))
     this.#beat = new Beat()
-    this.#lit = -1
+    this.#lit.length = 0
     this.#age = this.#gone = this.#hue = 0
     this.#glow.fill(0)
     for (const sky of this.#skies) sky.rate = SLOW
@@ -107,14 +113,23 @@ export default class Party extends Play {
   }
 
   go() {
-    this.#light()
+    const { position } = this.kit.car
+    while (this.#lit.length < Math.min(LIT, this.#tiles.length - 2)) this.#lit.push(nextTile(this.#tiles, this.#lit, position.x, position.z, Math.random))
+    this.place = this.#aim
+    this.#point()
   }
 
-  #light() {
-    const { position } = this.kit.car
-    this.#lit = nextTile(this.#tiles, this.#lit, position.x, position.z, Math.random)
-    const tile = this.#tiles[this.#lit]
-    if (tile) this.place = { ...tile }
+  #point() {
+    let gap = Infinity
+    for (const i of this.#lit) {
+      const { x, y, z } = this.#tiles[i]
+      const away = this.kit.away(x, z)
+      if (away >= gap) continue
+      gap = away
+      this.#aim.x = x
+      this.#aim.y = y
+      this.#aim.z = z
+    }
   }
 
   #dance(dt: number, live: boolean) {
@@ -150,7 +165,7 @@ export default class Party extends Play {
     this.#tiles.forEach((_, i) => {
       const mark = this.#marks[i]
       if (!mark) return
-      const lit = live && i === this.#lit
+      const lit = live && this.#lit.includes(i)
       this.#glow[i] = damp(this.#glow[i], lit ? 1 : 0, 9, dt)
       const on = this.#glow[i]
       mark.radius = (1.95 + on * (0.45 + punch * 0.3)) * rise
@@ -190,25 +205,29 @@ export default class Party extends Play {
   step(dt: number): Verdict | null {
     this.#dance(dt, true)
     const { kit } = this
-    const tile = this.#tiles[this.#lit]
-    if (!tile || kit.away(tile.x, tile.z) > HIT) return null
-    const color: Tone = PARTY[this.done % PARTY.length]
-    kit.bits.toss({ shape: 'paper', count: 12, x: tile.x, y: tile.y + 0.5, z: tile.z, colors: [color, WHITE], out: 6, up: 7, size: 0.4, life: 1.1, gravity: 9, drag: 1.2, spin: 9, vx: kit.flow.x * 0.6, vz: kit.flow.z * 0.6 })
-    kit.bits.toss({ shape: 'star*', count: 5, x: tile.x, y: tile.y + 0.6, z: tile.z, colors: [color], out: 5, up: 6, size: 0.5, life: 0.7, gravity: 8 })
-    kit.wave(tile.x, tile.y, tile.z, 5, color)
-    kit.voice.say('star', { rate: semitone(melody(this.done + 1)) })
-    const news = this.count()
-    if (!news) this.#light()
-    return news
+    const at = this.#lit.findIndex((i) => kit.gap(this.#tiles[i].x, this.#tiles[i].y + 0.6, this.#tiles[i].z) <= HIT)
+    if (at >= 0) {
+      const { x, y, z } = this.#tiles[this.#lit[at]]
+      const color: Tone = PARTY[this.done % PARTY.length]
+      kit.bits.toss({ shape: 'paper', count: 12, x, y: y + 0.5, z, colors: [color, WHITE], out: 6, up: 7, size: 0.4, life: 1.1, gravity: 9, drag: 1.2, spin: 9, vx: kit.flow.x * 0.6, vz: kit.flow.z * 0.6 })
+      kit.bits.toss({ shape: 'star*', count: 5, x, y: y + 0.6, z, colors: [color], out: 5, up: 6, size: 0.5, life: 0.7, gravity: 8 })
+      kit.wave(x, y, z, 5, color)
+      kit.voice.say('star', { rate: semitone(melody(this.done + 1)) })
+      if (!kit.car.airborne) kit.nudge(0, 2.6, 0)
+      const news = this.count()
+      if (news) return news
+      this.#lit[at] = nextTile(this.#tiles, this.#lit, x, z, Math.random)
+    }
+    this.#point()
+    return null
   }
 
   peek() {
-    const tile = this.#tiles[this.#lit]
-    return tile ? [tile] : []
+    return this.#lit.map((i) => this.#tiles[i])
   }
 
   leave() {
-    this.#lit = -1
+    this.#lit.length = 0
     for (const sky of this.#skies) Object.assign(sky, { goal: 0, rate: QUICK })
     this.kit.world.physics.removeStatics(this.#walls)
     this.#walls = []

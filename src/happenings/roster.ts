@@ -132,11 +132,11 @@ export const ROSTER: readonly Entry[] = [
     id: 'party',
     biomes: ALL,
     seconds: 60,
-    goal: 12,
+    goal: 10,
     weight: 0.9,
     reach: 0,
     name: { en: 'STREET PARTY.', pt: 'FESTA NA RUA.' },
-    task: { en: 'Drive over 12 lit tiles', pt: 'Passe por cima de 12 pisos acesos' }
+    task: { en: 'Drive over 10 lit tiles', pt: 'Passe por cima de 10 pisos acesos' }
   },
   {
     id: 'sheep',
@@ -146,7 +146,7 @@ export const ROSTER: readonly Entry[] = [
     weight: 1.1,
     reach: 240,
     name: { en: 'LOST SHEEP.', pt: 'OVELHAS SOLTAS.' },
-    task: { en: 'Push 6 sheep into the pen', pt: 'Leve 6 ovelhas para o cercado' }
+    task: { en: 'Drive close to 6 sheep, take them to the pen', pt: 'Passe perto de 6 ovelhas e leve ao cercado' }
   }
 ]
 

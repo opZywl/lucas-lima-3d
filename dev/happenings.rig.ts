@@ -92,7 +92,7 @@ export async function openStage({ biome = 'lucas', lang = 'pt', seed = 7, extra,
     audio: { play: (name: string) => said.push(name) },
     input: { on() {} },
     game: { course: null, guide: { nearest: () => -1 } },
-    rig: { kick() {} },
+    rig: quiet,
     progress: { confetti() {} },
     blast: null,
     hunt: null,
@@ -170,7 +170,7 @@ export class Player {
     this.#stage = stage
   }
 
-  drive(aim: { x: number; z: number; pace?: number; ram?: boolean; wait?: boolean } | null, dt = DT) {
+  drive(aim: { x: number; z: number; pace?: number; ram?: boolean; wait?: boolean; stop?: boolean } | null, dt = DT) {
     const { state, physics, clock, input, vehicle } = this.#stage
     if (!aim) return input()
     const { position, forward, velocity } = state as any
@@ -205,12 +205,13 @@ export class Player {
       let dz = aim.z - position.z
       const away = Math.hypot(dx, dz)
       if (this.wary && !aim.ram) {
-        const from = { x: position.x, y: position.y + 1.1, z: position.z }
         const straight = Math.atan2(dx, dz)
+        const reach = Math.min(away, 7 + real * 0.9)
         for (const side of lanes) {
           const angle = straight + side * this.#side
           const ray = { x: Math.sin(angle), y: 0, z: Math.cos(angle) }
-          if (physics.raycast(from as any, ray as any, Math.min(away, 7 + real * 0.9), 'solid')) continue
+          const shut = [0, 1.25, -1.25].some((off) => physics.raycast({ x: position.x + ray.z * off, y: position.y + 0.8, z: position.z - ray.x * off } as any, ray as any, reach, 'solid'))
+          if (shut) continue
           if (side) this.#side *= Math.sign(side)
           dx = ray.x * away
           dz = ray.z * away
@@ -220,10 +221,10 @@ export class Player {
       const turn = Math.atan2(forward.x * dz - forward.z * dx, forward.x * dx + forward.z * dz)
       this.#round = Math.abs(turn) > 0.9 && away < 16 ? this.#round + this.lag : 0
       if (this.#round > 1.5) (this.#round = 0), (this.#loose = 0.9)
-      const wanted = Math.min(aim.pace ?? this.pace, aim.ram ? 99 : 6 + away * 1.5) * (Math.abs(turn) > 1.1 ? 0.5 : 1)
+      const wanted = Math.min(aim.pace ?? this.pace, aim.ram ? 99 : aim.stop ? away * 1.1 - 0.6 : 6 + away * 1.5) * (Math.abs(turn) > 1.1 ? 0.5 : 1)
       this.#wish.steer = turn > 0.07 ? 1 : turn < -0.07 ? -1 : 0
       this.#wish.throttle = real < wanted ? 1 : 0
-      this.#wish.brake = real > wanted + 3 ? 1 : 0
+      this.#wish.brake = real > wanted + (aim.stop ? 1 : 3) ? 1 : 0
       this.#wish.boost = this.boost && Math.abs(turn) < 0.4 && real > 5
     }
     input(this.#wish)

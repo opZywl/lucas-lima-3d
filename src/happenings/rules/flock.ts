@@ -1,123 +1,201 @@
 import { clamp } from '../ease.ts'
 
-export interface Ewe {
+export interface Step {
   x: number
+  y: number
   z: number
-  vx: number
-  vz: number
   yaw: number
+}
+
+export type Mood = 'loose' | 'leap' | 'ride' | 'home'
+
+export interface Ewe extends Step {
+  mood: Mood
+  hx: number
+  hz: number
   hop: number
-  home: boolean
-  fly: number
-  grazing: number
-  wall: number
+  glad: number
+  seat: number
+  k: number
+  span: number
+  high: number
+  from: { x: number; y: number; z: number }
+  next: Exclude<Mood, 'leap'>
+  air: number
+  rise: number
+  wait: number
 }
 
 export interface Pen {
   x: number
+  y: number
   z: number
   radius: number
-  dx: number
-  dz: number
 }
 
-const FEAR = 10
-const RUN = 5.6
-const WALK = 0.7
-const CALL = 16
-
-export const ewe = (x: number, z: number, random: () => number): Ewe => ({ x, z, vx: 0, vz: 0, yaw: random() * Math.PI * 2, hop: random(), home: false, fly: 0, grazing: random() * 4, wall: 0 })
-
-const turnTo = (from: number, to: number, most: number) => {
-  const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from))
-  return from + clamp(gap, -most, most)
+export interface News {
+  kind: 'join' | 'land' | 'vault'
+  who: number
 }
 
-export function stepFlock(flock: readonly Ewe[], car: { x: number; z: number; pace: number }, pen: Pen, dt: number): number {
-  let came = 0
-  for (const own of flock) {
-    if (own.fly > 0) {
-      own.fly -= dt
-      own.x += own.vx * dt
-      own.z += own.vz * dt
-      continue
-    }
-    let ax = 0
-    let az = 0
-    const cx = own.x - car.x
-    const cz = own.z - car.z
-    const away = Math.hypot(cx, cz) || 0.01
-    const fear = FEAR + Math.min(4, car.pace * 0.4)
-    const px = pen.x - own.x
-    const pz = pen.z - own.z
-    const near = Math.hypot(px, pz) || 0.01
-    if (own.home) {
-      const loose = near > pen.radius * 0.55 ? 1 : 0
-      ax += (px / near) * loose * 3
-      az += (pz / near) * loose * 3
-      ax += Math.sin(own.grazing * 1.7 + own.x) * 0.5
-      az += Math.cos(own.grazing * 1.3 + own.z) * 0.5
-    } else {
-      if (away < fear) {
-        const push = (1 - away / fear) ** 0.7 * 8.5
-        ax += (cx / away) * push
-        az += (cz / away) * push
-      }
-      const gateX = pen.x + pen.dx * (pen.radius + 1.5) - own.x
-      const gateZ = pen.z + pen.dz * (pen.radius + 1.5) - own.z
-      const gate = Math.hypot(gateX, gateZ) || 0.01
-      const front = -(px * pen.dx + pz * pen.dz)
-      if (near < pen.radius + CALL && front > pen.radius * 0.6) {
-        const straight = Math.abs(px * pen.dz - pz * pen.dx) < 2.2
-        const tug = away < fear ? 7 : 2.6
-        ax += straight ? (px / near) * tug : (gateX / gate) * tug
-        az += straight ? (pz / near) * tug : (gateZ / gate) * tug
-      } else if (near < pen.radius + 1.6) {
-        ax -= (px / near) * 10
-        az -= (pz / near) * 10
-      }
-      if (own.wall) {
-        ax += Math.sin(own.yaw + own.wall * 1.9) * -7
-        az += Math.cos(own.yaw + own.wall * 1.9) * -7
-      }
-    }
-    for (const other of flock) {
-      if (other === own || other.home !== own.home) continue
-      const ox = own.x - other.x
-      const oz = own.z - other.z
-      const gap = Math.hypot(ox, oz) || 0.01
-      if (gap < 1.9) {
-        ax += (ox / gap) * (1.9 - gap) * 5
-        az += (oz / gap) * (1.9 - gap) * 5
-      } else if (!own.home && gap < 14 && away < fear * 1.4) {
-        ax -= (ox / gap) * 0.8
-        az -= (oz / gap) * 0.8
-      }
-    }
-    own.grazing += dt
-    const hurry = Math.hypot(ax, az)
-    if (hurry < 0.35) {
-      const stroll = Math.sin(own.grazing * 0.9 + own.hop * 9) > 0.3 ? WALK : 0
-      ax = -Math.sin(own.yaw + Math.sin(own.grazing * 0.7) * 0.9) * stroll
-      az = -Math.cos(own.yaw + Math.sin(own.grazing * 0.7) * 0.9) * stroll
-    }
-    const top = own.home ? 1.6 : RUN
-    const keep = Math.exp(-2.6 * dt)
-    own.vx = own.vx * keep + ax * (1 - keep) * 1.25
-    own.vz = own.vz * keep + az * (1 - keep) * 1.25
-    const pace = Math.hypot(own.vx, own.vz)
-    if (pace > top) {
-      own.vx *= top / pace
-      own.vz *= top / pace
-    }
-    own.x += own.vx * dt
-    own.z += own.vz * dt
-    if (pace > 0.25) own.yaw = turnTo(own.yaw, Math.atan2(-own.vx, -own.vz), 9 * dt)
-    own.hop += dt * (1.2 + Math.min(pace, top) * 0.62)
-    if (!own.home && Math.hypot(pen.x - own.x, pen.z - own.z) < pen.radius * 0.62) {
-      own.home = true
-      came++
-    }
+export const SEATS = 6
+export const CALLS = 6.4
+export const PEN = 15
+const SEES = 24
+const TURN = 7
+const BEAT = 0.34
+const FALL = 26
+const WANDER = 0.8
+
+export const ewe = (x: number, y: number, z: number, random: () => number): Ewe => ({ x, y, z, yaw: random() * Math.PI * 2, mood: 'loose', hx: x, hz: z, hop: random(), glad: 0, seat: -1, k: 0, span: 1, high: 0, from: { x, y, z }, next: 'loose', air: 0, rise: 0, wait: 0 })
+
+const turnTo = (from: number, to: number, most: number) => from + clamp(Math.atan2(Math.sin(to - from), Math.cos(to - from)), -most, most)
+
+export class Flock {
+  readonly all: Ewe[]
+  readonly riders: number[] = []
+  readonly news: News[] = []
+  home = 0
+  readonly #pen: Pen
+  readonly #ground: (x: number, z: number) => number
+  readonly #mount: (seat: number, out: Step) => Step
+  readonly #spot: Step = { x: 0, y: 0, z: 0, yaw: 0 }
+  #beat = 0
+  #penned = 0
+
+  constructor(all: Ewe[], pen: Pen, ground: (x: number, z: number) => number, mount: (seat: number, out: Step) => Step) {
+    this.all = all
+    this.#pen = pen
+    this.#ground = ground
+    this.#mount = mount
   }
-  return came
+
+  honk() {
+    this.riders.forEach((who, i) => (this.all[who].wait = 0.05 + i * 0.075))
+  }
+
+  scatter(spot: (who: number) => { x: number; z: number }) {
+    for (const who of this.riders) {
+      const own = this.all[who]
+      const { x, z } = spot(who)
+      own.hx = x
+      own.hz = z
+      own.seat = -1
+      this.#leap(own, 'loose')
+    }
+    this.riders.length = 0
+  }
+
+  step(dt: number, car: { readonly x: number; readonly z: number }, live = true) {
+    this.news.length = 0
+    for (let who = 0; who < this.all.length; who++) {
+      const own = this.all[who]
+      if (own.mood === 'loose') this.#graze(who, own, dt, car, live)
+      else if (own.mood === 'leap') this.#fly(who, own, dt)
+      else if (own.mood === 'ride') this.#ride(own, dt)
+      else this.#rest(own, dt)
+    }
+    this.#vault(dt, car, live)
+  }
+
+  #graze(who: number, own: Ewe, dt: number, car: { readonly x: number; readonly z: number }, live: boolean) {
+    const away = Math.hypot(car.x - own.x, car.z - own.z)
+    const glad = away < SEES
+    own.glad += ((glad ? 1 : 0) - own.glad) * Math.min(1, dt * 6)
+    own.hop += dt * (0.7 + own.glad * 2.1)
+    if (glad) own.yaw = turnTo(own.yaw, Math.atan2(own.x - car.x, own.z - car.z), TURN * dt)
+    else {
+      own.k += dt
+      const tx = own.hx + Math.sin(own.k * 0.31 + who) * WANDER
+      const tz = own.hz + Math.cos(own.k * 0.23 + who * 2) * WANDER
+      if (Math.hypot(tx - own.x, tz - own.z) > 0.12) own.yaw = turnTo(own.yaw, Math.atan2(own.x - tx, own.z - tz), 1.6 * dt)
+      own.x += (tx - own.x) * Math.min(1, dt * 1.2)
+      own.z += (tz - own.z) * Math.min(1, dt * 1.2)
+    }
+    own.y = this.#ground(own.x, own.z)
+    if (!live || away > CALLS || this.riders.length >= SEATS) return
+    own.seat = this.riders.length
+    this.riders.push(who)
+    this.#leap(own, 'ride')
+    this.news.push({ kind: 'join', who })
+  }
+
+  #leap(own: Ewe, next: Exclude<Mood, 'leap'>) {
+    Object.assign(own.from, { x: own.x, y: own.y, z: own.z })
+    own.mood = 'leap'
+    own.next = next
+    own.k = own.air = own.rise = own.wait = 0
+    const to = this.#goal(own)
+    const long = Math.hypot(to.x - own.x, to.z - own.z)
+    own.span = clamp(long / 17, 0.55, 1.05)
+    own.high = 2.4 + long * 0.13
+  }
+
+  #goal(own: Ewe) {
+    const spot = this.#spot
+    if (own.next === 'ride') return this.#mount(own.seat, spot)
+    if (own.next === 'loose') {
+      spot.x = own.hx
+      spot.z = own.hz
+    } else {
+      const { x, z, radius } = this.#pen
+      const angle = own.seat * 2.4
+      const far = Math.sqrt((own.seat + 0.4) / 8) * radius * 0.66
+      spot.x = x + Math.cos(angle) * far
+      spot.z = z + Math.sin(angle) * far
+    }
+    spot.y = this.#ground(spot.x, spot.z)
+    return spot
+  }
+
+  #fly(who: number, own: Ewe, dt: number) {
+    own.k = Math.min(1, own.k + dt / own.span)
+    const to = this.#goal(own)
+    const { from, k } = own
+    own.yaw = turnTo(own.yaw, own.next === 'ride' ? to.yaw : Math.atan2(from.x - to.x, from.z - to.z), 14 * dt)
+    own.x = from.x + (to.x - from.x) * k
+    own.z = from.z + (to.z - from.z) * k
+    own.y = from.y + (to.y - from.y) * k + own.high * 4 * k * (1 - k)
+    if (k < 1) return
+    own.mood = own.next
+    own.k = 0
+    if (own.next !== 'home') return
+    this.home++
+    this.news.push({ kind: 'land', who })
+  }
+
+  #ride(own: Ewe, dt: number) {
+    const { x, y, z, yaw } = this.#mount(own.seat, this.#spot)
+    own.x = x
+    own.y = y
+    own.z = z
+    own.yaw = yaw
+    own.hop += dt * 1.9
+    if (own.wait > 0 && (own.wait -= dt) <= 0) own.rise = 8
+    if (!own.rise && own.air <= 0) return
+    own.rise -= FALL * dt
+    own.air += own.rise * dt
+    if (own.air <= 0) own.air = own.rise = 0
+  }
+
+  #rest(own: Ewe, dt: number) {
+    own.hop += dt * 1.5
+    own.yaw += Math.sin(own.hop * 0.8 + own.seat) * dt * 1.4
+    own.y = this.#ground(own.x, own.z)
+  }
+
+  #vault(dt: number, car: { readonly x: number; readonly z: number }, live: boolean) {
+    this.#beat -= dt
+    if (!live || this.#beat > 0 || !this.riders.length) return
+    const { x, z } = this.#pen
+    if (Math.hypot(car.x - x, car.z - z) > PEN) return
+    const who = this.riders[this.riders.length - 1]
+    const own = this.all[who]
+    if (own.mood !== 'ride') return
+    this.riders.pop()
+    own.seat = this.#penned++
+    this.#leap(own, 'home')
+    this.#beat = BEAT
+    this.news.push({ kind: 'vault', who })
+  }
 }
