@@ -97,7 +97,9 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
     const base = tone.xyz.mul(min(bath.y, 1).mul(0.2).oneMinus()).toVar()
     ownGlow.assign(vec3(0))
     ownShade.assign(tone.w)
-    If(bare.w.greaterThan(0.5), () => own(base))
+    If(bare.w.greaterThan(0.5), () => {
+      own(base)
+    })
     const wide = max(bath.y.sub(1), 0.045).toVar()
     If(bath.x.greaterThan(wide.mul(-1.4)), () => {
       base.assign(mix(base, vec3(0.05, 0.44, 0.47), smoothstep(0, wide.mul(4.4), bath.x).mul(0.4).add(0.45)))
