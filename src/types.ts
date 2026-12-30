@@ -98,6 +98,7 @@ export interface Project {
   id: string
   title: string
   description: string
+  line?: string
   image: string
   liveUrl: string
   githubUrl: string
@@ -134,6 +135,7 @@ export interface Download {
   id: string
   name: string
   description: string
+  line?: string
   url: string
 }
 

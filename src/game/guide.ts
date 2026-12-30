@@ -1,5 +1,6 @@
 import type { Vec3 } from '../biomes/data'
 import { carousel } from '../portfolio/carousel'
+import { localized } from '../portfolio/language'
 import type { PanelRequest, Portfolio, Prompt, Text } from '../types'
 import type { MapPoint } from '../ui/ui'
 import type { IconName } from '../ui/icons'
@@ -52,18 +53,20 @@ const groups: Record<PanelRequest['kind'], { request: PanelRequest; icon: IconNa
   now: { request: { kind: 'now' }, icon: 'now' }
 }
 
+const said = (portfolio: Portfolio, read: (local: Portfolio) => string): Text => ({ en: read(localized(portfolio, 'en')), pt: read(localized(portfolio, 'pt')) })
+
 function named(request: PanelRequest, portfolio: Portfolio): Text | null {
   switch (request.kind) {
     case 'project':
       return portfolio.projects[request.index] ? same(portfolio.projects[request.index].title) : null
     case 'social': {
-      const social = portfolio.socials.find((item) => item.id === request.id)
-      return social ? same(social.label) : null
+      const at = portfolio.socials.findIndex((item) => item.id === request.id)
+      return at < 0 ? null : said(portfolio, (local) => local.socials[at].label)
     }
     case 'jobs': {
       if (request.index === undefined) return sections.jobs
-      const job = portfolio.jobs[request.index]
-      return job ? same(job.company) : null
+      const { index } = request
+      return portfolio.jobs[index] ? said(portfolio, (local) => local.jobs[index].company) : null
     }
     case 'downloads': {
       if (request.id === undefined) return sections.downloads

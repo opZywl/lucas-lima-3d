@@ -121,4 +121,6 @@ if (direct && process.argv.includes('--icons')) {
   const counts = ['projects', 'socials', 'jobs', 'stack', 'certificates', 'downloads'].map((key) => `${portfolio[key].length} ${key}`)
   console.log(counts.join(', '))
   console.log(changes.length ? `changed: ${changes.join(', ')}` : 'nothing changed')
+  const { untranslated } = await source('portfolio/language.ts')
+  for (const text of untranslated(portfolio)) console.log(`${process.env.GITHUB_ACTIONS ? '::warning title=Portuguese missing::' : 'Portuguese missing: '}${text}`)
 }

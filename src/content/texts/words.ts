@@ -70,7 +70,7 @@ export function fitBlock(text: string, width: number | null, measure: Measure, {
   return best!
 }
 
-const STOPS = /[.!?;:](?=\s)|,(?= (?:with|featuring|whatever|built|including|which|where|so)\b)| (?=(?:with|featuring|built with|using)\b)/g
+const STOPS = /[.!?;:](?=\s)|,(?= (?:with|featuring|whatever|built|including|which|where|so|com|que|onde|feito|feita|escrito|escrita|incluindo)\b)| (?=(?:with|featuring|built with|using|com|feito com|feita com|usando)\b)/g
 
 const tidy = (text: string) => text.replace(/[\s,;:–—-]+$/, '')
 

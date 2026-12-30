@@ -1,7 +1,8 @@
 import type { ScreenData } from '../../biomes/data'
 import type { BiomeId, Lang, Portfolio, Social, Text } from '../../types'
 import { CRESTS, NAMES } from '../../ui/map/sites.ts'
-import { gist, hostOf, localDate, pick, shout, twoDigits } from '../texts/words.ts'
+import { localized } from '../../portfolio/language.ts'
+import { gist, hostOf, pick, shout, twoDigits } from '../texts/words.ts'
 
 export type Kind = 'project' | 'now' | 'job' | 'stack' | 'certificate' | 'download' | 'social' | 'map' | 'photo' | 'section' | 'name'
 export type Style = 'led' | 'black' | 'paper' | 'wood' | 'stain'
@@ -60,7 +61,8 @@ function find<T extends { id: string }>(list: T[], data: ScreenData): [T, number
 
 const year = (text: string) => /\d{4}/.exec(text)?.[0] ?? ''
 
-export function panelOf(data: ScreenData, portfolio: Portfolio, lang: Lang, words: Wording): Panel {
+export function panelOf(data: ScreenData, source: Portfolio, lang: Lang, words: Wording): Panel {
+  const portfolio = localized(source, lang)
   const kind = String(data.kind ?? '').toLowerCase()
   const say = (text?: Text) => text?.[lang] ?? ''
   const section = (name: string): Panel => {
@@ -87,21 +89,19 @@ export function panelOf(data: ScreenData, portfolio: Portfolio, lang: Lang, word
       const found = find(portfolio.projects, data)
       if (!found) return section('projects')
       const [item, index] = found
-      return { ...blank('project', lang), title: shout(item.title), mark: say(words.sections.projects).toUpperCase(), number: order(index, portfolio.projects.length), text: gist(item.description, 104), meta: hostOf(item.liveUrl || item.githubUrl), picture: item.image, purple: true }
+      return { ...blank('project', lang), title: shout(item.title), mark: say(words.sections.projects).toUpperCase(), number: order(index, portfolio.projects.length), text: item.line ?? gist(item.description, 104), meta: hostOf(item.liveUrl || item.githubUrl), picture: item.image, purple: true }
     }
     case 'job': {
       const found = find(portfolio.jobs, data)
       if (!found) return section('jobs')
       const [item, index] = found
-      const from = localDate(item.start, lang)
-      const to = localDate(item.end, lang)
       return {
         ...blank('job', lang),
         title: shout(item.role),
         mark: say(words.sections.jobs).toUpperCase(),
         number: order(index, portfolio.jobs.length),
         text: item.company,
-        meta: [from, to].filter(Boolean).join(' – '),
+        meta: [item.start, item.end].filter(Boolean).join(' – '),
         icon: 'job',
         steps: { at: index, labels: portfolio.jobs.map((job) => year(job.start)) }
       }
@@ -122,7 +122,7 @@ export function panelOf(data: ScreenData, portfolio: Portfolio, lang: Lang, word
       const found = find(portfolio.downloads, data)
       if (!found) return section('downloads')
       const [item, index] = found
-      return { ...blank('download', lang), title: shout(item.name), mark: say(words.sections.downloads).toUpperCase(), number: order(index, portfolio.downloads.length), text: gist(item.description, 90), meta: hostOf(item.url), icon: 'download' }
+      return { ...blank('download', lang), title: shout(item.name), mark: say(words.sections.downloads).toUpperCase(), number: order(index, portfolio.downloads.length), text: item.line ?? gist(item.description, 90), meta: hostOf(item.url), icon: 'download' }
     }
     case 'social': {
       const found = find(portfolio.socials, data)

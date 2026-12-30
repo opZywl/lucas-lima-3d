@@ -7,6 +7,7 @@ import { rest } from '../core/rest'
 import type { Physics } from '../physics/world'
 import { assetUrl } from '../core/url'
 import type { BiomeId, Frame, Lang, Portfolio, Text } from '../types'
+import { localized } from '../portfolio/language'
 import { L, biomes, count, sections, titles } from '../ui/labels'
 import { Shelter } from '../weather/shelter'
 import { Loose } from './loose'
@@ -104,7 +105,7 @@ export class Content {
     if (key in biomes) return say(biomes[key as BiomeId].name)
     if (key in sections) return say(sections[key as keyof typeof sections])?.toUpperCase() ?? null
     if (key in L) return say((L as Record<string, Text>)[key])
-    return lookup(this.#portfolio, key)
+    return lookup(localized(this.#portfolio, lang), key)
   }
 
   rehearse(): THREE.Object3D {

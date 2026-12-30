@@ -3,6 +3,7 @@ import type { Events } from '../core/events'
 import type { Input } from '../input/input'
 import type { Device } from '../input/mapping'
 import type { BiomeId, CarState, Frame, Lang, PanelRequest, Portfolio, Prompt, Text } from '../types'
+import { localized } from '../portfolio/language'
 import { Achievements } from './achievements'
 import { Chart, type WorldMap } from './chart'
 import { h } from './dom'
@@ -43,12 +44,12 @@ export class Ui implements Shell {
   readonly settings: SettingsStore
   readonly achievements: Achievements
   readonly spot = { x: 0, z: 0, yaw: 0, biome: null as BiomeId | null }
-  portfolio: Portfolio
   chart: Chart | null = null
   device: Device
   started = false
   onCapture: (() => Promise<Blob | null> | Blob | null) | null = null
   onPhotoMode: (active: boolean) => void = () => {}
+  #portfolio: Portfolio
   #touch: boolean
   #events: Events
   #input: Input | null = null
@@ -67,7 +68,7 @@ export class Ui implements Shell {
 
   constructor(options: UiOptions) {
     const { root, events, portfolio, lang, touch } = options
-    this.portfolio = portfolio
+    this.#portfolio = portfolio
     this.device = touch ? 'touch' : 'keyboard'
     this.#touch = touch
     this.#events = events
@@ -93,6 +94,10 @@ export class Ui implements Shell {
     this.#hud.setMuted(this.settings.values.muted)
     this.#screen()
     this.#listen()
+  }
+
+  get portfolio() {
+    return localized(this.#portfolio, this.locale.lang)
   }
 
   get modal() {
@@ -166,7 +171,7 @@ export class Ui implements Shell {
   }
 
   setPortfolio(portfolio: Portfolio) {
-    this.portfolio = portfolio
+    this.#portfolio = portfolio
     this.achievements.setPortfolio(portfolio)
     this.#panel.refresh()
   }
