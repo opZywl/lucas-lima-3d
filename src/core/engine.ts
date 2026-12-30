@@ -23,6 +23,7 @@ import { Pipeline } from './pipeline'
 import { guessTier, makeQuality, savedTier } from './quality'
 import { watch } from './rescue'
 import { drew, rest } from './rest'
+import { spend } from './spend'
 import { loadStrokes } from './strokes'
 import { Swift } from './swift'
 import { uCar, uCarVelocity, uDelta, uEye, uFocus, uTime } from './uniforms'
@@ -125,6 +126,7 @@ export class Engine {
     const ctx: Ctx = { renderer, scene, camera, assets, quality, events, ground, car: freshCar(), climate }
     const [terrain, water, clouds] = await Promise.all([new Terrain(ctx, maps, noise, strokes), Water.create(ctx, layout, maps, sky), Clouds.create(ctx, layout, sky)])
     const materials = new Materials(ctx, maps, noise, strokes)
+    spend(noise as THREE.DataTexture)
     return new Engine(ctx, layout, ground, maps, sky, terrain, water, clouds, materials, climate)
   }
 

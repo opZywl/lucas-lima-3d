@@ -1,3 +1,4 @@
+import { spend } from '../core/spend'
 import type { Ground } from './ground'
 import { PAINT, type WorldMaps } from './maps'
 
@@ -28,4 +29,5 @@ export function mow(ground: Ground, maps: WorldMaps, size: number, lawns: Lawn[]
     }
   }
   maps.paints.needsUpdate = true
+  spend(maps.paints)
 }
