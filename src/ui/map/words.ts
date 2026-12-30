@@ -44,4 +44,9 @@ export const tally = (request: PanelRequest | undefined, portfolio: Portfolio): 
 
 export const whole = (total: number): Text => ({ en: `See all ${total} projects`, pt: `Ver os ${total} projetos` })
 
+export const tidy = (meters: number, vague = false) => {
+  const step = vague ? 50 : 5
+  return Math.max(step, Math.round(meters / step) * step)
+}
+
 export const way = (meters: number): Text => ({ en: `${meters} m to drive`, pt: `${meters} m de caminho` })

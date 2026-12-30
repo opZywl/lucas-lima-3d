@@ -18,7 +18,7 @@ import { TEMPLE, liftOf, riseOf, sideOf, tailed } from './pose'
 import type { Route } from './search'
 import { paintLine, paintSheet, type Window } from './sheet'
 import { NAMES } from './sites'
-import { M, tally, way } from './words'
+import { M, tally, tidy, way } from './words'
 
 const MAX_ZOOM = 7
 const GLIDE = 11
@@ -43,8 +43,6 @@ const CLOSE = 2.6
 const BRIEF = 0.24
 const CLEARLY = 0.5
 const STEPS: Record<string, readonly [x: number, y: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }
-
-const near = (meters: number) => Math.max(5, Math.round(meters / 5) * 5)
 
 interface Piece {
   node: HTMLElement
@@ -428,7 +426,7 @@ export class Atlas {
 
   #left() {
     const { left } = this.#chart
-    return left ? `${near(left)} m` : ''
+    return left ? `${tidy(left)} m` : ''
   }
 
   #drop() {
@@ -848,10 +846,10 @@ export class Atlas {
   #far(mark: Mark) {
     const { locale, spot } = this.#shell
     const { t } = locale
-    const { goal, left } = this.#chart
+    const { goal, left, places } = this.#chart
     const [dx, dz] = [mark.x - spot.x, mark.z - spot.z]
-    const far = `${near(Math.hypot(dx, dz))} m ${t(winds[compass(dx, dz)])}`
-    return goal?.id === mark.id && left ? `${far}, ${t(way(near(left)))}` : far
+    const far = `${tidy(Math.hypot(dx, dz), kindOf(mark, places) === 'unknown')} m ${t(winds[compass(dx, dz)])}`
+    return goal?.id === mark.id && left ? `${far}, ${t(way(tidy(left)))}` : far
   }
 
   #paint(share: number, now: number) {

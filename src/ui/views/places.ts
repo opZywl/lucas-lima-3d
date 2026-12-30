@@ -7,7 +7,7 @@ import { icon, type IconName } from '../icons'
 import { L, biomes } from '../labels'
 import { isStand, wholeOf, type Mark } from '../map/marks'
 import { CRESTS } from '../map/sites'
-import { M, tally, whole } from '../map/words'
+import { M, tally, tidy, whole } from '../map/words'
 import type { Shell } from '../shell'
 import { W, winds } from '../words'
 
@@ -33,8 +33,6 @@ interface Row {
 type Item = () => HTMLElement
 
 const named = new Map(CRESTS.flatMap((crest) => (crest.place ? [[crest.place, crest] as const] : [])))
-
-const tidy = (gap: number, exact: boolean) => (exact ? Math.max(5, Math.round(gap / 5) * 5) : Math.max(50, Math.round(gap / 50) * 50))
 
 export function placeList(shell: Shell, see: (id: string) => void) {
   const { achievements, chart, locale, portfolio, spot, started } = shell
@@ -71,7 +69,7 @@ export function placeList(shell: Shell, see: (id: string) => void) {
     }
   }
 
-  const wayTo = (x: number, z: number, exact: boolean) => `${tidy(Math.hypot(x - spot.x, z - spot.z), exact)} m ${t(winds[compass(x - spot.x, z - spot.z)])}`
+  const wayTo = (x: number, z: number, vague = false) => `${tidy(Math.hypot(x - spot.x, z - spot.z), vague)} m ${t(winds[compass(x - spot.x, z - spot.z)])}`
 
   const row = (place: PlaceState): Item => {
     const own: Row = { area: place.biome, mark: null, place: place.id, node: null }
@@ -80,7 +78,7 @@ export function placeList(shell: Shell, see: (id: string) => void) {
       const crest = named.get(place.id)
       const told = place.found || !!crest
       const name = crest?.name ?? place.name
-      const way = wayTo(place.x, place.z, told)
+      const way = wayTo(place.x, place.z, !told)
       const node = h(
         'button',
         {
@@ -138,7 +136,7 @@ export function placeList(shell: Shell, see: (id: string) => void) {
           'button',
           { type: 'button', class: 'place-row is-known', style: `--tone:${tone}`, onclick: () => see(id) },
           drawing(icon(mark, { size: 17, stroke: 2.2 }), 'place-icon'),
-          h('span', { class: 'place-text' }, h('b', { text: t(name) }), line && h('span', { text: t(line) }), h('span', { class: 'mono', text: wayTo(x, z, true) })),
+          h('span', { class: 'place-text' }, h('b', { text: t(name) }), line && h('span', { text: t(line) }), h('span', { class: 'mono', text: wayTo(x, z) })),
           h('span', { class: 'place-do', text: t(M.see) })
         )
         own.node = node
