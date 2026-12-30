@@ -184,6 +184,7 @@
 .ui[data-device='touch'] .hud { --name: clamp(40px, 13.4vw, 84px); }
 .ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px + clamp(40px, 13.4vw, 84px) * 0.86 + 80px); }
 .ui[data-device='touch'] .toasts:not(:empty) ~ .shelf { margin-top: 72px; }
+.ui[data-device='touch'] .toasts:has(> :nth-child(2)) ~ .shelf { margin-top: 144px; }
 
 @media (max-width: 640px) {
   .badge, .gems { height: 44px; }

@@ -98,9 +98,9 @@
 .map-stage[data-narrow='true'] .map-chip { padding: 0 5px; }
 .map-stage[data-narrow='true'] .map-chip > span { display: none; }
 .ui[data-device='touch'] .map-legend { left: 0; right: 0; bottom: 0; flex-wrap: nowrap; gap: 5px; max-width: none; padding: 8px 8px 9px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
-.ui[data-device='touch'] .map-chip { flex: none; height: 32px; padding: 0 10px 0 5px; }
+.ui[data-device='touch'] .map-chip { flex: none; height: 44px; padding: 0 10px 0 5px; }
 .ui[data-device='touch'] .map-chip > span { display: inline; }
-.ui[data-device='touch'] .map-tools { bottom: 57px; }
+.ui[data-device='touch'] .map-tools { bottom: 69px; }
 .map-stage[data-narrow='true'] .map-name { font-size: 11px; line-height: 13px; -webkit-text-stroke-width: 3px; }
 .map-stage[data-narrow='true'] .map-name.is-biome { font-size: 15px; line-height: 18px; -webkit-text-stroke-width: 4px; }
 .map-stage[data-narrow='true'] .map-name.is-crest { font-size: 12px; line-height: 14px; }
@@ -156,7 +156,7 @@
   .map-side { padding: 14px 14px 12px; }
   .map-side .title { --cap: 34px; }
   .map-list { margin-top: 12px; }
-  .region-open, .region-go { padding-top: 9px; padding-bottom: 10px; }
+  .region-open, .region-go { padding-top: 10px; padding-bottom: 10px; }
   .region-open { gap: 8px; padding-right: 0; }
   .region-go { padding-left: 8px; padding-right: 8px; font-size: 13px; }
   .region-open .region-arrow { display: none; }
