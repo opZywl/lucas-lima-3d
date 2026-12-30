@@ -53,6 +53,12 @@ const NECK = 9
 const BROW = 0.12
 const UPWARD = 0.2
 const MINDFUL = 0.3
+const CRANE = 2.6
+const PAN = 2.2
+const SHARE = 0.5
+const ASIDE = 0.42
+const ABOVE = [0.22, 0.36]
+const BEHIND = [1.2, 2]
 
 const { clamp, damp, lerp, euclideanModulo, smootherstep } = MathUtils
 const turnOf = (angle: number) => euclideanModulo(angle + Math.PI, Math.PI * 2) - Math.PI
@@ -107,8 +113,18 @@ export class CameraRig {
   #shake = 0
   #awe = 0
   #minded = 0
+  #nearest = Infinity
   #upward = 0
   #notice = new Vector3()
+  #scene = new Vector3()
+  #staged = 0
+  #since = 0
+  #crane = 0
+  #ready = 0
+  #high = 0
+  #aside = 0
+  #tall = ABOVE[0]
+  #facing = false
   #roll = new Spring(400, 9)
   #dip = new Spring(150, 15)
   #fall = 0
@@ -160,18 +176,50 @@ export class CameraRig {
   }
 
   heed({ x, y, z }: { x: number; y: number; z: number }) {
+    const far = this.#before(x, z, this.#yaw + this.#orbit)
+    if (far > this.#nearest || far === Infinity) return
+    this.#nearest = far
     this.#notice.set(x, y, z)
     this.#minded = MINDFUL
+  }
+
+  survey({ x, y, z }: { x: number; y: number; z: number }, high: number, aside: number, dt: number, facing = false) {
+    const k = this.#crane < 0.02 ? 1 : 1 - Math.exp(-PAN * dt)
+    this.#scene.lerp(this.#probe.set(x, y, z), k)
+    this.#high += (high - this.#high) * k
+    this.#aside += (aside - this.#aside) * k
+    this.#tall += (ABOVE[facing ? 1 : 0] - this.#tall) * k
+    this.#staged = MINDFUL
+    this.#facing = facing
+  }
+
+  #regard(share: number) {
+    const { eye, target } = this
+    const { x, y, z } = this.#scene
+    const flat = Math.hypot(target.x - eye.x, target.z - eye.z)
+    const far = Math.hypot(x - eye.x, z - eye.z)
+    if (flat < 0.5 || far < 0.5) return
+    const own = Math.atan2(target.x - eye.x, target.z - eye.z)
+    const low = Math.atan2(target.y - eye.y, flat)
+    const gap = turnOf(Math.atan2(x - eye.x, z - eye.z) - own)
+    share *= 1 - smootherstep(Math.abs(gap), BEHIND[0], BEHIND[1])
+    const side = ASIDE * clamp(this.#camera.aspect / 1.6, 0.35, 1)
+    const turn = own + clamp(gap * SHARE, -side, side) * share
+    const rise = low + clamp((Math.atan2(y - eye.y, far) - low) * SHARE, -this.#tall, this.#tall) * share
+    target.set(eye.x + Math.sin(turn) * flat, eye.y + Math.tan(rise) * flat, eye.z + Math.cos(turn) * flat)
+  }
+
+  #before(x: number, z: number, yaw: number) {
+    const dx = x - this.eye.x
+    const dz = z - this.eye.z
+    const flat = Math.hypot(dx, dz)
+    return -Math.sin(yaw) * dx - Math.cos(yaw) * dz < flat * 0.7 ? Infinity : flat
   }
 
   #heeding(yaw: number) {
     if (this.#minded <= 0 || this.still) return 0
     const { x, y, z } = this.#notice
-    const dx = x - this.eye.x
-    const dz = z - this.eye.z
-    const flat = Math.hypot(dx, dz)
-    if (-Math.sin(yaw) * dx - Math.cos(yaw) * dz < flat * 0.7) return 0
-    return clamp((y - this.eye.y) / Math.max(flat, 1) - BROW, 0, UPWARD)
+    return clamp((y - this.eye.y) / Math.max(this.#before(x, z, yaw), 1) - BROW, 0, UPWARD)
   }
 
   lean(force: number) {
@@ -196,7 +244,7 @@ export class CameraRig {
 
   snap(car: CarState) {
     this.#yaw = Math.atan2(-car.forward.x, -car.forward.z)
-    this.#orbit = this.#tilt = this.#pace = this.#slow = this.#gap = this.#rise = this.#fall = this.#incline = this.#open = this.#shake = this.#awe = this.#watching = this.#minded = this.#upward = 0
+    this.#orbit = this.#tilt = this.#pace = this.#slow = this.#gap = this.#rise = this.#fall = this.#incline = this.#open = this.#shake = this.#awe = this.#watching = this.#minded = this.#upward = this.#staged = this.#crane = this.#ready = 0
     this.#height = car.position.y
     this.#spot.copy(car.position)
     this.#flying = false
@@ -238,8 +286,13 @@ export class CameraRig {
     }
     this.#watching = Math.max(0, this.#watching - dt)
     this.#minded -= dt
+    this.#staged -= dt
+    if (this.#staged <= 0) this.#since = time
+    this.#ready = damp(this.#ready, this.#staged > 0 && this.#touched <= this.#since ? 1 : 0, CRANE, dt)
+    this.#crane = damp(this.#crane, this.#ready, CRANE, dt)
     this.#shake = damp(this.#shake, 0, 7, dt)
     this.#place(car, dt)
+    this.#nearest = Infinity
     this.#apply(time, dt)
   }
 
@@ -287,7 +340,8 @@ export class CameraRig {
     const facing = Math.atan2(-forward.x, -forward.z)
     const lost = car.airborne || up < 0.55 || car.wrecked === true
     let aim = this.#yaw
-    if (!lost) {
+    if (this.#staged > 0 && this.#facing) aim = Math.atan2(car.position.x - this.#scene.x, car.position.z - this.#scene.z)
+    else if (!lost) {
       const drift = turnOf(heading - facing)
       aim = facing + (flat > 6 && !car.reverse && Math.abs(drift) < 1.9 ? drift * 0.42 : 0)
     } else if (flat > 6 && !car.wrecked && Math.abs(turnOf(heading - this.#yaw)) < 1.4) aim = heading
@@ -347,14 +401,21 @@ export class CameraRig {
       y + shape.height * (0.55 + zoom * 0.45) + Math.sin(this.#tilt) * distance - slope * distance * 0.45,
       spot.z + Math.cos(angle) * flat
     )
+    const crane = photo ? 0 : this.#crane
+    if (crane > 0.001) {
+      wish.x += Math.cos(angle) * this.#aside * crane
+      wish.y += this.#high * crane
+      wish.z -= Math.sin(angle) * this.#aside * crane
+    }
     this.#shelter(wish, photo, dt)
     this.eye.copy(wish)
     this.target.copy(look)
+    if (crane > 0.001) this.#regard(crane)
     if (calm) {
       this.eye.y += this.#dip.value * 0.8
       this.target.y += this.#dip.value * 0.45
     }
-    this.#upward = photo ? 0 : damp(this.#upward, this.#heeding(angle), 2.4, dt)
+    this.#upward = photo ? 0 : damp(this.#upward, this.#heeding(angle) * (1 - crane), 2.4, dt)
     this.target.y += this.#upward * distance
     this.#keepUp(this.eye, dt)
     this.#fov = shape.fov + calm * (pace * WIDEN + this.#open * RUSH)

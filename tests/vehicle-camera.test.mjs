@@ -534,4 +534,70 @@ test('the camera glances up at something in the sky, keeps the car in view and c
   within(degrees(pitch() - flat), -0.6, 0.6, 'after')
   stage.shoot(1.5, null, () => stage.rig.heed({ x: position.x - forward.x * 45, y: position.y + 16, z: position.z - forward.z * 45 }))
   within(degrees(pitch() - flat), -0.6, 0.6, 'behind')
+  const others = [{ x: position.x - forward.x * 300, y: position.y + 80, z: position.z - forward.z * 300 }, { x: position.x + forward.x * 400, y: position.y + 20, z: position.z + forward.z * 400 }]
+  for (const all of [[above, ...others], [...others, above]]) {
+    stage.shoot(3)
+    stage.shoot(2, null, () => all.forEach((one) => stage.rig.heed(one)))
+    within(degrees(pitch() - flat), 4, 12, 'the nearest one ahead')
+  }
+})
+
+test('a scene lifts the camera over the car and shows both, and lets go when the player looks around', async () => {
+  const stage = await film()
+  const shown = (spot) => new Vector3(spot.x, spot.y, spot.z).project(stage.camera)
+  stage.shoot(1)
+  const { position, forward } = stage.state
+  const rest = stage.camera.position.clone().sub(position)
+  const scene = { x: position.x + forward.x * 16, y: position.y + 2, z: position.z + forward.z * 16 }
+  let [last, jump] = [stage.camera.position.clone(), 0]
+  const survey = (high, aside) => (_, dt) => {
+    stage.rig.survey(scene, high, aside, dt)
+    jump = Math.max(jump, stage.camera.position.distanceTo(last) / dt)
+    last.copy(stage.camera.position)
+  }
+  stage.shoot(4, null, survey(2.6, 3))
+  const lifted = stage.camera.position.clone().sub(position)
+  within(lifted.y - rest.y, 2.3, 2.7, 'lift')
+  within(Math.hypot(lifted.x - rest.x, lifted.z - rest.z), 2.6, 3.2, 'aside')
+  assert.ok(jump < 5, `the eye runs at ${jump.toFixed(1)} m/s`)
+  for (const spot of [position, scene]) for (const axis of ['x', 'y']) within(shown(spot)[axis], -0.9, 0.9, axis)
+  const roof = shown({ x: position.x, y: position.y + 3.3, z: position.z })
+  assert.ok(shown(scene).y > roof.y, 'the load of the car covers the scene')
+  scene.y = position.y + 40
+  scene.x = position.x + forward.x * 70
+  scene.z = position.z + forward.z * 70
+  stage.shoot(4, null, survey(-1.2, 0))
+  within(shown(scene).y, 0, 0.98, 'high above')
+  assert.ok(shown(position).y > -0.95, 'the car left the picture')
+  stage.rig.look(0.4, 0, 1, 1e9)
+  stage.shoot(4, null, survey(2.6, 3))
+  within(stage.camera.position.y - position.y - rest.y, -0.3, 0.3, 'refused')
+  stage.shoot(4)
+  stage.rig.snap(stage.state)
+  within(stage.camera.position.clone().sub(position).distanceTo(rest), 0, 0.1, 'after')
+})
+
+test('while the car flies backwards the camera turns to what it flies away from', async () => {
+  const stage = await film()
+  stage.shoot(1)
+  const { position, forward } = stage.state
+  const from = { x: position.x - forward.x * 12, y: position.y + 4, z: position.z - forward.z * 12 }
+  const at = { x: position.x, y: position.y, z: position.z }
+  const [fx, fz] = [forward.x, forward.z]
+  let flown = 0
+  stage.vehicle.carry({
+    hang: true,
+    leave: { x: 0, y: 0, z: 0 },
+    carry(real, spot) {
+      flown += real
+      spot.x = at.x + fx * flown * 18
+      spot.y = at.y + 6
+      spot.z = at.z + fz * flown * 18
+      return flown < 3
+    }
+  })
+  stage.shoot(2.6, null, (_, dt) => stage.rig.survey(from, 1, 0, dt, true))
+  const way = stage.camera.getWorldDirection(new Vector3())
+  assert.ok(way.x * fx + way.z * fz < -0.8, 'it still looks ahead')
+  within(new Vector3(from.x, from.y, from.z).project(stage.camera).x, -0.6, 0.6, 'what it left')
 })
