@@ -45,6 +45,7 @@ const shelves = (place: any, near: any, wide: any, up: any, grain: any): any => 
 export class Terrain {
   readonly group = new THREE.Group()
   readonly material: THREE.MeshStandardNodeMaterial
+  readonly cells: number
   readonly #make: (coat: Coat, shade: boolean) => THREE.MeshStandardNodeMaterial
   #focus = shared(new THREE.Vector2())
   #center = shared(new THREE.Vector2())
@@ -55,6 +56,7 @@ export class Terrain {
     this.#maps = maps
     const cells = ctx.quality.tier === 'low' || ctx.quality.mobile ? 128 : 256
     const levels = cells === 256 ? 4 : 5
+    this.cells = cells
     this.#snap = 2 ** levels
     this.#make = (coat, shade) => this.#makeMaterial(strokes, noise, coat, shade)
     this.material = this.#make('terrain', false)

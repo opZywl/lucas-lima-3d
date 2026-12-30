@@ -3,7 +3,7 @@ import type { Rest } from '../core/rest'
 import type { Bolt, Cut } from './grind.ts'
 import { mill, wake } from './mill.ts'
 import { FULL, RULE, notch, onRule } from './ruler.ts'
-import { WORTH } from './slice.ts'
+import { WORTH, type Roof } from './slice.ts'
 import { TILE } from './tile.ts'
 
 export interface Chunk {
@@ -21,10 +21,12 @@ export interface Shape {
   count: number
   matrix: THREE.Matrix4
   center: THREE.Vector3
+  arm: THREE.Vector3
   radius: number
   foot: number
   tail: boolean
   far?: Cut['far']
+  roof?: Roof | null
 }
 
 export interface Fused {
@@ -185,12 +187,12 @@ export async function fuse(molds: Chunk[][], fine: boolean, rest: Rest = () => n
     if (!fine && mold[0]?.wide && corner - start > WORTH * 3) {
       const [middle, low, high] = [center, whole.min, whole.max].map(({ x, y, z }) => ({ x, y, z }))
       pieces.push({ bolt: bolts.push({ start, end: corner, first, last: vertex, unit: half / FULL, middle, low, high, crisp: !!mold[0].crisp }) - 1, matrix, foot })
-    } else pieces.push({ start, count: corner - start, matrix, center, radius, foot, tail: false })
+    } else pieces.push({ start, count: corner - start, matrix, center, arm: arm.clone(), radius, foot, tail: false })
   }
   const own = { positions, normals, marks, paints, codes, index }
   const { cloth, cuts } = bolts.length ? await mill(own, step, bolts, rest) : { cloth: own, cuts: [] }
   for (const piece of pieces) {
-    if ('bolt' in piece) cuts[piece.bolt].forEach((cut, i) => shapes.push({ ...cut, center: new THREE.Vector3(...cut.center), matrix: piece.matrix, foot: piece.foot, tail: i > 0 }))
+    if ('bolt' in piece) cuts[piece.bolt].forEach((cut, i) => shapes.push({ ...cut, center: new THREE.Vector3(...cut.center), arm: new THREE.Vector3(...cut.arm), matrix: piece.matrix, foot: piece.foot, tail: i > 0 }))
     else shapes.push(piece)
     spans.push(shapes.length)
   }

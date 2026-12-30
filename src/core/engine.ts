@@ -8,6 +8,7 @@ import { RingShadows } from '../sky/shadows'
 import { Sky } from '../sky/sky'
 import { Ground } from '../terrain/ground'
 import { WorldMaps } from '../terrain/maps'
+import { Skyline } from '../terrain/skyline'
 import { Terrain } from '../terrain/terrain'
 import { Water } from '../water/water'
 import type { BiomeId, CarState, Frame, Quality, Tier } from '../types'
@@ -80,8 +81,9 @@ export class Engine {
   readonly climate: Climate
   readonly sun: THREE.DirectionalLight
   readonly shadows: RingShadows
+  readonly skyline: Skyline
   readonly biomes = new Map<string, Biome>()
-  readonly focus = new THREE.Vector3()
+  readonly focus = uFocus.value
   pipeline: Pipeline
   #tasks: Task[] = []
   readonly #hurt = new Set<Task>()
@@ -138,7 +140,9 @@ export class Engine {
     this.materials = materials
     materials.coat = (name, shade) => terrain.coat(name, shade)
     this.climate = climate
-    const { scene, quality } = ctx
+    const { scene, quality, events } = ctx
+    this.skyline = Batch.skyline = new Skyline(ground, layout.river, terrain.cells)
+    events.on('start', () => void this.skyline.prepare(rest))
     this.sun = new THREE.DirectionalLight(0xffffff, 1)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize)
@@ -249,7 +253,6 @@ export class Engine {
     sky.update(this.climate, eye)
     uCar.value.copy(ctx.car.position)
     uCarVelocity.value.copy(ctx.car.velocity)
-    uFocus.value.copy(focus)
     sun.color.copy(sky.sunColor)
     sun.intensity = 1
     sun.target.position.copy(focus)
@@ -260,6 +263,7 @@ export class Engine {
     this.clouds.update(eye, frame.time)
     Batch.eye.copy(eye)
     uEye.value.copy(eye)
+    this.skyline.update(eye, dt)
     if (this.blind) return
     ctx.scene.updateMatrixWorld()
     this.pipeline.sync()

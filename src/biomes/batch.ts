@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { NEAR, PLOT, plotsOver, type Skyline } from '../terrain/skyline.ts'
 import type { Fused, Shape } from './fuse'
 
 export interface Seat {
@@ -17,6 +18,7 @@ interface View {
   drawn: number
   groups: number
   edition: number
+  skyline: number
   lens: Float32Array
 }
 
@@ -27,12 +29,18 @@ const lens = new Float32Array(14)
 const STRIDE = 1.6
 const TURN = 0.0004
 const LEAN = 0.034
+const LIFT = 0.9
+const EAVE = 0.6
+const WIDE = 14
+const MANY = 81
+const STILL = new THREE.Matrix4()
 
 export class Batch extends (THREE.BatchedMesh as any) {
   static readonly eye = new THREE.Vector3()
   static thrift = 1
   static haze = Infinity
   static camera: THREE.Camera | null = null
+  static skyline: Skyline | null = null
   static joined = true
   declare name: string
   declare geometry: THREE.BufferGeometry
@@ -53,6 +61,11 @@ export class Batch extends (THREE.BatchedMesh as any) {
   readonly #reach: Float32Array
   readonly #flat: Uint8Array
   readonly #hidden: Uint8Array
+  readonly #moved: Uint8Array
+  readonly #told: Int32Array
+  readonly #first: Uint32Array
+  readonly #plots: Uint16Array
+  readonly #tops: Float32Array
   readonly #order: Uint32Array
   readonly #views = new Map<THREE.Camera, View>()
   #open: number
@@ -78,6 +91,8 @@ export class Batch extends (THREE.BatchedMesh as any) {
     this.#reach = new Float32Array(length)
     this.#flat = new Uint8Array(length)
     this.#hidden = new Uint8Array(length)
+    this.#moved = new Uint8Array(length).fill(1)
+    this.#told = new Int32Array(length)
     this.#open = length
     this.#order = Uint32Array.from(seats, (_, i) => i).sort((a, b) => seats[a].shape - seats[b].shape || a - b)
     this._initColorsTexture()
@@ -91,6 +106,10 @@ export class Batch extends (THREE.BatchedMesh as any) {
       if (matrix) this.#settle(i, matrix)
     })
     this._matricesTexture.needsUpdate = true
+    const { first, plots, tops } = this.#survey()
+    this.#first = first
+    this.#plots = plots
+    this.#tops = tops
     this.onBeforeRender = (_renderer: unknown, _scene: unknown, camera: THREE.Camera) => this.#aim(camera)
   }
 
@@ -104,12 +123,76 @@ export class Batch extends (THREE.BatchedMesh as any) {
     this.#sphere[seat * 4 + 3] = radius * scale
   }
 
+  #survey() {
+    const { seats, shapes } = this
+    const first = new Uint32Array(seats.length + 1)
+    const plots: number[] = []
+    const tops: number[] = []
+    const own: { plot: number; top: number }[] = []
+    seats.forEach(({ matrix }, seat) => {
+      own.length = 0
+      const { roof, arm } = shapes[this.#shape[seat]]
+      if (matrix && roof && matrix.equals(STILL)) {
+        const { x, z, side, tops: heights } = roof
+        plotsOver(x, z, x + (side - 0.5) * PLOT, z + (side - 0.5) * PLOT, (plot, column, row) => {
+          const top = heights[row * side + column]
+          if (top > -Infinity) own.push({ plot, top: top + LIFT })
+        })
+      } else if (matrix) {
+        const m = matrix.elements
+        const reach = (k: number) => Math.abs(m[k]) * arm.x + Math.abs(m[k + 4]) * arm.y + Math.abs(m[k + 8]) * arm.z
+        const [x, y, z] = this.#sphere.subarray(seat * 4, seat * 4 + 3)
+        const [wide, tall, deep] = [reach(0) + EAVE, reach(1) + LIFT, reach(2) + EAVE]
+        plotsOver(x - wide, z - deep, x + wide, z + deep, (plot) => own.push({ plot, top: y + tall }))
+      }
+      if (own.length && own.length <= MANY) {
+        this.#moved[seat] = 0
+        own.sort((a, b) => b.top - a.top)
+        for (const { plot, top } of own) {
+          plots.push(plot)
+          tops.push(top)
+        }
+      }
+      first[seat + 1] = plots.length
+    })
+    return { first, plots: Uint16Array.from(plots), tops: Float32Array.from(tops) }
+  }
+
+  #buried(seat: number, skyline: Skyline) {
+    const { edition } = skyline
+    const told = this.#told
+    if (Math.abs(told[seat]) !== edition) told[seat] = this.#ask(seat, skyline) ? -edition : edition
+    return told[seat] < 0
+  }
+
+  #ask(seat: number, skyline: Skyline) {
+    if (this.#moved[seat]) {
+      const at = seat * 4
+      const sphere = this.#sphere
+      const wide = sphere[at + 3] + EAVE
+      if (wide > WIDE) return false
+      return skyline.hides(sphere[at] - wide, sphere[at + 2] - wide, sphere[at] + wide, sphere[at + 2] + wide, sphere[at + 1] + sphere[at + 3] + LIFT)
+    }
+    const last = this.#first[seat + 1]
+    let at = this.#first[seat]
+    let covered = at < last
+    for (; at < last; at++) {
+      const line = skyline.line(this.#plots[at], this.#tops[at])
+      if (this.#tops[at] < line) continue
+      covered = false
+      if (line === line) break
+    }
+    return covered
+  }
+
   write(first: number, source: Float32Array) {
     const { matrices, shapes } = this
     matrices.set(source, first * 16)
     const { center, radius } = shapes[this.#shape[first]]
     const reach = center.length() + radius
     const sphere = this.#sphere
+    this.#moved.fill(1, first, first + source.length / 16)
+    this.#told.fill(0, first, first + source.length / 16)
     for (let from = 0, to = first * 4; from < source.length; from += 16, to += 4) {
       matrices[to * 4 + 3] = this.#reach[to / 4]
       const x = source[from]
@@ -177,13 +260,14 @@ export class Batch extends (THREE.BatchedMesh as any) {
       drawn: 0,
       groups: 0,
       edition: -1,
+      skyline: 0,
       lens: new Float32Array(14)
     }
     this.#views.set(camera, view)
     return view
   }
 
-  #settled(view: View, camera: THREE.Camera, stride: number) {
+  #settled(view: View, camera: THREE.Camera, stride: number, skyline: number) {
     const { elements } = camera.matrixWorld
     const { elements: shape } = camera.projectionMatrix
     const old = view.lens
@@ -204,6 +288,7 @@ export class Batch extends (THREE.BatchedMesh as any) {
     const near = stride * stride
     if (
       view.edition === this.#edition &&
+      view.skyline === skyline &&
       (lens[0] - old[0]) ** 2 + (lens[1] - old[1]) ** 2 + (lens[2] - old[2]) ** 2 < near &&
       (lens[11] - old[11]) ** 2 + (lens[12] - old[12]) ** 2 + (lens[13] - old[13]) ** 2 < near &&
       lens[3] * old[3] + lens[4] * old[4] + lens[5] * old[5] > 1 - TURN &&
@@ -214,6 +299,7 @@ export class Batch extends (THREE.BatchedMesh as any) {
       return true
     old.set(lens)
     view.edition = this.#edition
+    view.skyline = skyline
     return false
   }
 
@@ -222,7 +308,10 @@ export class Batch extends (THREE.BatchedMesh as any) {
     const shade = camera.userData.shade as { least: number } | undefined
     const span = shade ? (camera as THREE.OrthographicCamera).right : 0
     const stride = shade ? span * 0.05 : STRIDE
-    if (frustum && this.#settled(view, camera, stride)) return view
+    const skyline = shade || !frustum ? null : Batch.skyline
+    const { elements } = camera.matrixWorld
+    const known = skyline ? skyline.stamp(elements[12], elements[13], elements[14]) : -1
+    if (frustum && this.#settled(view, camera, stride, known)) return view
     if (!frustum) view.edition = -1
     for (let i = 0; i < 6 && frustum; i++) {
       const { normal, constant } = frustum.planes[i]
@@ -263,6 +352,7 @@ export class Batch extends (THREE.BatchedMesh as any) {
           planes[20] * x + planes[21] * y + planes[22] * z + planes[23] < room
         )
           continue
+        if (skyline && away - radius > NEAR && this.#buried(seat, skyline) && known > 0) continue
       }
       const shape = this.#shape[seat]
       const { start, count, tail, far } = this.shapes[shape]
