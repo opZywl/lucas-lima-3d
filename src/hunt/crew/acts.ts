@@ -1,7 +1,7 @@
 import type { Player } from '../draw/troupe.ts'
 import { TAU, clamp, ease } from '../maths.ts'
 
-export type Act = 'idle' | 'watch' | 'steer' | 'pull' | 'aim' | 'point' | 'shout' | 'fist' | 'panic' | 'run' | 'jump' | 'swim' | 'cling' | 'row' | 'chase' | 'trip' | 'rise' | 'haul' | 'stir' | 'surrender' | 'bow' | 'jolt'
+export type Act = 'idle' | 'watch' | 'steer' | 'pull' | 'aim' | 'point' | 'shout' | 'fist' | 'panic' | 'run' | 'jump' | 'swim' | 'cling' | 'row' | 'chase' | 'trip' | 'rise' | 'haul' | 'stir' | 'surrender' | 'bow' | 'jolt' | 'sneak' | 'crouch' | 'spy' | 'peer' | 'sketch' | 'count' | 'shiver' | 'nudge' | 'whisper' | 'spot' | 'prone' | 'psst' | 'cower'
 
 export interface Limbs {
   hips: number
@@ -36,9 +36,10 @@ export interface Mood {
   readonly pace: number
   readonly look: number
   readonly lift: number
+  readonly way?: number
 }
 
-export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pace, look, lift }: Mood) {
+export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pace, look, lift, way = 0 }: Mood) {
   const t = time + phase
   const breath = sin(t * 2.1) * 0.03
   let hipX = 0
@@ -78,6 +79,24 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
     chestZ = sin(beat) * 0.09
     hat += sin(beat * 2) * 0.05
     flap = 0.7 + sin(beat * 1.3) * 0.25
+  }
+
+  const squat = (deep: number, lean = 0.2) => {
+    hipX = -lean * deep
+    hipY = -0.17 * deep
+    lL = (0.95 + lean) * deep
+    lR = (0.8 + lean) * deep
+    fL = -1.45 * deep
+    fR = -1.3 * deep
+  }
+
+  const shaky = (much: number) => {
+    const quake = sin(t * 43) * much
+    chestZ += quake
+    aLz += quake * 0.8
+    aRz += quake * 0.8
+    headZ -= quake * 0.6
+    hat += sin(t * 51) * much
   }
 
   switch (act) {
@@ -171,14 +190,14 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
       break
     }
     case 'run':
-      stride(t * (7 + pace * 1.1), 0.5 + pace * 0.09)
+      stride(t * 7 + way * 1.1, 0.5 + pace * 0.09)
       hipX = -0.12 - pace * 0.02
       aLx = -lL * 1.2
       aRx = -lR * 1.2
       hLx = hRx = 1.1
       break
     case 'chase': {
-      stride(t * (7 + pace * 1.1), 0.6 + pace * 0.08)
+      stride(t * 7 + way * 1.1, 0.6 + pace * 0.08)
       hipX = -0.28
       const swipe = sin(t * 3.1)
       aRx = 1.7 + swipe * 0.55
@@ -253,7 +272,7 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
       headY = sin(t * 0.8) * 0.5
       break
     case 'row': {
-      const beat = t * (2.3 + pace * 0.1)
+      const beat = t * 2.3 + way * 0.1
       const pull = sin(beat)
       hipY = -0.34
       lL = lR = 1.35
@@ -322,6 +341,192 @@ export function pose(player: Player, b: Limbs, act: Act, { time, age, phase, pac
       hRx = 1.2 * deep
       break
     }
+    case 'sneak': {
+      const beat = t * 0.9 + way * 4.3
+      const rise = sin(beat)
+      const near = Math.max(0, rise)
+      const off = Math.max(0, -rise)
+      hipX = -0.2
+      hipY = -0.08
+      lL = 0.3 + near * 0.95 - off * 0.5
+      lR = 0.3 + off * 0.95 - near * 0.5
+      fL = -0.35 - near * 0.85
+      fR = -0.35 - off * 0.85
+      hop = Math.abs(rise) * 0.07
+      chestX = -0.14 + Math.abs(rise) * 0.06
+      chestZ = rise * 0.07
+      aLx = 1.05 + off * 0.35
+      aRx = 1.05 + near * 0.35
+      hLx = hRx = 0.95
+      aLz = 0.1
+      aRz = -0.1
+      headX = 0.26 + lift
+      headY = clamp(look, -0.8, 0.8) + clamp(sin(t * 0.62) * 4, -1, 1) * 0.42
+      hat += Math.abs(rise) * 0.05
+      break
+    }
+    case 'crouch':
+      squat(1)
+      chestZ = sin(t * 0.8) * 0.04
+      aLx = aRx = 1.2
+      hLx = hRx = 0.35
+      headX = 0.24 + lift + sin(t * 0.7) * 0.05
+      break
+    case 'spy': {
+      const sweep = sin(t * 0.42) * 0.2
+      squat(0.75, 0.12)
+      chestX = -0.02 + breath
+      chestY = sweep + look * 0.4
+      aRx = 1.62 + lift * 0.6
+      hRx = 1.24
+      aRz = -0.42
+      aLx = 1.72 + lift * 0.6
+      hLx = 0.52
+      aLz = 0.42
+      headX = 0.12 + lift * 0.8
+      headY = look * 0.5
+      break
+    }
+    case 'peer':
+      squat(0.8, 0.5)
+      chestX = -0.12
+      aLx = 1.25
+      aRx = 1.7
+      hLx = 0.5
+      hRx = 0.45 + sin(t * 2.3) * 0.14
+      aLz = 0.2
+      aRz = -0.2
+      headX = 0.58 + sin(t * 1.1) * 0.03
+      headY = 0
+      headZ = 0.16
+      break
+    case 'sketch': {
+      const up = ease(clamp(sin(t * 0.75) * 2.4 - 0.7))
+      const busy = 1 - up
+      squat(0.35)
+      aLx = 0.98
+      hLx = 0.72
+      aLz = 0.12
+      aRx = 1.02 + sin(t * 9.7) * 0.06 * busy + up * 0.35
+      hRx = 0.72 + sin(t * 13.1) * 0.08 * busy
+      aRy = 0.34 + sin(t * 6.3) * 0.1 * busy - up * 0.2
+      headX = -0.42 * busy + up * (0.2 + lift)
+      headY = look * up
+      headZ = busy * 0.12
+      break
+    }
+    case 'count': {
+      const round = (t * 0.17) % 1
+      const lost = ease((round - 0.78) / 0.05) * (1 - ease((round - 0.96) / 0.04))
+      const tick = Math.max(0, sin(t * 7)) * (1 - lost)
+      squat(0.35)
+      aLx = 1.42 - lost * 0.9
+      hLx = 1.05 - lost * 0.6
+      aLz = 0.18 - lost * 0.7
+      aRx = 1.25 + tick * 0.18 - lost * 0.7
+      hRx = 0.95 - tick * 0.12 - lost * 0.5
+      aRy = 0.62 * (1 - lost)
+      aRz = lost * 0.6
+      headX = -0.12 - tick * 0.09
+      headY = 0.12 * (1 - lost) + lost * sin(t * 13) * 0.5
+      break
+    }
+    case 'shiver':
+      squat(0.3)
+      chestX = -0.2
+      aLx = 0.62
+      aRx = 0.72
+      aLy = -0.85
+      aRy = 0.85
+      hLx = 1.5
+      hRx = 1.35
+      headX = -0.02
+      headY = look * 0.6
+      lL += sin(t * 19) * 0.05
+      lR -= sin(t * 19) * 0.05
+      shaky(0.028)
+      break
+    case 'nudge': {
+      const beat = (t * 0.55) % 1
+      const jab = Math.max(0, sin(beat * PI * 6)) * (beat < 0.34 ? 1 : 0)
+      squat(0.5)
+      chestZ = -0.1 - jab * 0.14
+      aRz = 0.55 + jab * 0.5
+      aRx = 0.3
+      hRx = 1.6
+      aLx = 1.1
+      hLx = 0.4
+      headX = 0.14
+      headY = -0.95 + ease((beat - 0.5) / 0.12) * (1 - ease((beat - 0.88) / 0.1)) * 1.1
+      break
+    }
+    case 'whisper': {
+      const word = sin(t * 8.5) * 0.04
+      squat(0.5)
+      chestZ = 0.16
+      aRx = 1.62
+      hRx = 1.42 + word
+      aRz = -0.5
+      aRy = 0.3
+      aLx = 0.9
+      hLx = 0.9
+      headX = 0.08 + word
+      headY = 0.95
+      break
+    }
+    case 'spot': {
+      const side = clamp(sin(t * 0.8) * 5, -1, 1)
+      squat(0.7)
+      aRx = 1.62 + lift + sin(t * 21) * 0.03
+      hRx = 0.02
+      aLx = 1.55
+      hLx = 1.4
+      aLz = 0.42
+      headX = 0.14 + lift * 0.6
+      headY = look * 0.4 + (side > 0 ? side * 0.75 : 0)
+      break
+    }
+    case 'prone': {
+      const down = ease(age / 0.34)
+      const peek = ease(clamp(sin(t * 0.7) * 3 - 2)) * clamp((age - 2) / 2)
+      hipX = -1.47 * down
+      hipY = -0.45 * down
+      hop = sin(clamp(age / 0.34) * PI) * 0.16
+      aLx = aRx = 2.55 * down
+      hLx = hRx = 0.95 * down
+      aLz = 0.3 * down
+      aRz = -0.3 * down
+      lL = -0.12 * down
+      lR = 0.02
+      headX = (0.1 + peek * 0.75) * down
+      headY = look * 0.5 * peek
+      shaky(0.012 * down)
+      break
+    }
+    case 'psst': {
+      const beg = sin(t * 8)
+      squat(0.45)
+      chestX = -0.14
+      aRx = 1.55
+      hRx = 1.42
+      aRz = -0.44
+      aLx = 0.95 + beg * 0.24
+      hLx = 0.35 - beg * 0.1
+      aLz = -0.55
+      headX = 0.2 + Math.max(0, beg) * 0.06
+      flap = 0.4
+      break
+    }
+    case 'cower':
+      squat(1.25, 0.5)
+      chestX = -0.3
+      aLx = aRx = 2.5
+      hLx = hRx = 1.05
+      aLz = 0.28
+      aRz = -0.28
+      headX = -0.2 + ease(clamp(sin(t * 0.6) * 3 - 2)) * 0.5
+      shaky(0.03)
+      break
   }
 
   player.turn(b.hips, hipX, 0, hipZ)

@@ -1,5 +1,5 @@
 import type { DataTexture } from 'three/webgpu'
-import { Discard, Fn, If, attribute, cross, float, int, ivec2, max, min, mix, normalLocal, positionGeometry, sin, smoothstep, textureLoad, uint, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Discard, Fn, If, attribute, cameraPosition, cross, float, int, interleavedGradientNoise, ivec2, max, min, mix, normalLocal, positionGeometry, screenCoordinate, sin, smoothstep, textureLoad, uint, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { painted } from '../../core/paint.ts'
 import { uLamp, uNight, uTime } from '../../core/uniforms.ts'
 import { HEAD, LINE, type Heap } from './heap.ts'
@@ -9,6 +9,9 @@ import { RIP } from './puppet.ts'
 const WARM = [2.7, 1.4, 0.44] as const
 const EMBER = [3.4, 1.1, 0.12] as const
 const SOUND = 2
+const SHEER = 3
+const GONE = 1.6
+const WHOLE = 4.6
 
 const spun = (q: any, v: any) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2))
 
@@ -56,14 +59,16 @@ export function createSkin(heap: Heap, { meta, woven }: Pack) {
         const dye = cell(int(sea.x).add(int(byte(a.w, 0)))).toVar()
         const order = byte(a.w, 3).toVar()
         const cloth = order.lessThan(254.5)
-        const holes = looks.z.div(RIP).floor().toVar()
-        const char = looks.z.sub(holes.mul(RIP)).toVar()
+        const worn = looks.z.max(0).toVar()
+        const holes = worn.div(RIP).floor().toVar()
+        const char = worn.sub(holes.mul(RIP)).toVar()
         const burnt = cloth.and(char.greaterThan(0.001)).select(order.div(250).sub(char), float(SOUND))
         const torn = cloth.and(holes.greaterThan(0.5)).select(order.div(250).sub(holes.mul(0.01)).mul(40).add(0.09), float(SOUND))
         const soot = cloth.select(float(0), char.mul(0.62)).oneMinus()
         const flicker = sin((uTime as any).mul(11).add(place.x)).mul(sin((uTime as any).mul(7.3).add(place.z))).mul(0.07).add(0.95)
         tone.assign(vec4(dye.xyz.mul(soot), byte(a.z, 3).div(255)))
         state.assign(vec4(sea.y.add(arm.x.mul(sea.z)).add(arm.z.mul(sea.w)).sub(out.y), dye.w.mul(looks.w).mul(flicker), byte(a.w, 2).div(255).mul(looks.w).mul(flicker), min(burnt, torn)))
+        If(looks.z.lessThan(0), () => state.w.assign(smoothstep(GONE, WHOLE, out.distance(cameraPosition)).add(SHEER)))
       }
       if (shadow) If(place.w.greaterThan(0), draw)
       else draw()
@@ -75,6 +80,9 @@ export function createSkin(heap: Heap, { meta, woven }: Pack) {
   ;(material as any).castShadowPositionNode = transform(true)
   material.colorNode = Fn(() => {
     Discard(state.w.lessThan(0))
+    If(state.w.greaterThan(SOUND), () => {
+      Discard((interleavedGradientNoise as any)(screenCoordinate.xy).greaterThan(state.w.sub(SHEER)))
+    })
     const base = tone.xyz.toVar()
     base.assign(mix(base, vec3(0.03, 0.02, 0.03), smoothstep(0.2, 0.07, state.w)))
     If(state.x.greaterThan(-0.1), () => {

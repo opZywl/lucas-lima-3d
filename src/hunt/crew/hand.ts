@@ -57,6 +57,7 @@ export class Hand {
   look = 0
   lift = 0
   pace = 0
+  way = 0
   bob = 0
   sink = 0
   scale = 1
@@ -161,10 +162,10 @@ export class Crew {
     return away < SEEN && (away < 6 || this.#troupe.sight.sees(x, y, z, 2.5))
   }
 
-  hire(role: Role, berth: Berth | null = null) {
+  hire(role: Role, berth: Berth | null = null, gear?: readonly string[]) {
     const i = this.hands.length
     const tool = TOOLS[role]
-    const shown = ['body', HATS[(i * 7 + (i >> 2)) % 3], HAIRS[(i * 5 + 1) % 3], ...(tool ? [tool] : [])]
+    const shown = ['body', HATS[(i * 7 + (i >> 2)) % 3], HAIRS[(i * 5 + 1) % 3], ...(gear ?? (tool ? [tool] : []))]
     const hand = new Hand(role, `man${(i * 3 + (i >> 1)) % 5}`, shown, berth, this.#random() * 20)
     this.hands.push(hand)
     this.#order.push(hand)
@@ -231,6 +232,7 @@ export class Crew {
       else if (hand.stay === 'gone') this.#rejoin(hand)
       else if (hand.stay !== 'land') this.#wet(hand, dt, time, sea)
       hand.age += dt
+      hand.way += hand.pace * dt
       hand.away = hand.stay === 'gone' ? Infinity : Math.hypot(hand.x - eye.x, hand.y - eye.y, hand.z - eye.z)
     }
     this.#cast(dt)
@@ -246,7 +248,7 @@ export class Crew {
       player.roll = ship ? ship.roll : 0
       player.line = hand.stay === 'water' || hand.stay === 'drum' ? hand.y + 0.62 : -1e4
       if (player.hidden || hand.away > SEEN) continue
-      pose(player, limbs, act, { time, age: hand.age, phase: act === 'row' ? 0 : hand.phase, pace: hand.pace, look: hand.look, lift: hand.lift })
+      pose(player, limbs, act, { time, age: hand.age, phase: act === 'row' ? 0 : hand.phase, pace: hand.pace, look: hand.look, lift: hand.lift, way: hand.way })
     }
   }
 

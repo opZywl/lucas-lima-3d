@@ -119,7 +119,7 @@ export class Hunt {
     this.barge = new Barge(gear)
     this.pens.total++
     this.camp = new Camp(gear, (x, y, z) => this.#saved('camp-cub', 'cub', x, y, z))
-    this.peak = new Peak({ world, troupe, fx: this.fx })
+    this.peak = new Peak({ world, troupe, fx: this.fx, crew: this.crew, glow: this.glow, random, brake: gear.brake })
     this.fleet = { quarries: this.raids.enlist(this.#ships) }
     this.#off.push(
       ctx.events.on('horn', () => this.#honk()),
@@ -131,7 +131,8 @@ export class Hunt {
 
   static async create(world: World, seed = Math.floor(Math.random() * 2 ** 31)) {
     const troupe = await Troupe.open(world.engine.ctx, new Group())
-    return new Hunt(world, troupe, seed)
+    const hunt = new Hunt(world, troupe, seed)
+    return hunt
   }
 
   meet(flock: Flock) {
@@ -212,7 +213,7 @@ export class Hunt {
     for (const { ship } of this.vessels.list) if (ship.mode === 'away' && ship.age > ship.wait) this.#return(ship)
     this.barge.step(dt, time, prey, boat, camera.position)
     this.camp.step(dt, time, boat, camera.position)
-    this.peak.step()
+    this.peak.step(dt, time, boat, camera.position)
     if (this.kegs.touch(boat)) this.#brake(0.95)
     this.kegs.step(dt, time)
     this.pens.step(dt, time, boat, camera.position)
@@ -290,6 +291,7 @@ export class Hunt {
   #honk() {
     const { x, z } = this.#boat
     this.barge.honk(this.#boat)
+    this.peak.honk(this.#world.engine.ctx.car.position)
     for (const watch of this.watches) if (Math.hypot(watch.vessel.ship.x - x, watch.vessel.ship.z - z) < HONK) watch.honk()
   }
 

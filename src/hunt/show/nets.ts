@@ -46,6 +46,7 @@ export class Net {
     this.player = troupe.cast('net', 'web', { far: 320, fine: 42 })
     this.cord = troupe.cast('cord', 'web', { far: 260, fine: 60 })
     this.player.hidden = this.cord.hidden = true
+    this.player.sheer = this.cord.sheer = true
     this.#rims = Array.from({ length: SPOKES }, (_, k) => this.player.bone(`rim${k}`))
     this.#rings = Array.from({ length: SPOKES }, (_, k) => this.player.bone(`ring${k}`))
     this.#links = Array.from({ length: LINKS }, (_, k) => this.cord.bone(`k${k}`))

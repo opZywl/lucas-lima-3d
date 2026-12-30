@@ -1,8 +1,14 @@
 import type { Cry } from '../../life/prey/prey.ts'
 import type { Goat } from '../../life/prey/goat.ts'
 import type { World } from '../../world/world.ts'
+import type { Crew } from '../crew/hand.ts'
+import type { Glow } from '../draw/glow.ts'
 import type { Troupe } from '../draw/troupe.ts'
+import type { Mover, Random } from '../maths.ts'
 import type { Fx } from '../show/fx.ts'
+import { Dread, type Beast } from './dread.ts'
+import { Patrol } from './patrol.ts'
+import { PEAK } from './plan.ts'
 import { Scenery } from './scenery.ts'
 import VOICE from './voice.json' with { type: 'json' }
 
@@ -10,6 +16,10 @@ export interface Kit {
   readonly world: World
   readonly troupe: Troupe
   readonly fx: Fx
+  readonly crew: Crew
+  readonly glow: Glow
+  readonly random: Random
+  readonly brake: (keep: number) => void
 }
 
 const LOUD: Record<Cry, readonly [volume: number, near: number]> = { bleat: [0.62, 15], clack: [0.9, 18], thud: [0.4, 8] }
@@ -17,16 +27,32 @@ const HOOF = 60
 
 export class Peak {
   readonly scenery: Scenery
+  readonly dread: Dread
+  readonly patrol: Patrol
   readonly #kit: Kit
   #herd = false
 
   constructor(kit: Kit) {
     this.#kit = kit
-    this.scenery = new Scenery(kit.world, kit.troupe)
-    kit.world.audio.learn?.({ ...VOICE, file: `../sky/${VOICE.file}` })
+    const { world, troupe, crew, fx, random } = kit
+    this.scenery = new Scenery(world, troupe)
+    this.dread = new Dread(world.engine.ctx.events, PEAK, () => (world.wings as { beasts?: { breu?: Beast } } | null)?.beasts?.breu)
+    this.patrol = new Patrol(world, crew, fx, this.dread, random)
+    world.audio.learn?.({ ...VOICE, file: `../sky/${VOICE.file}` })
   }
 
-  step() {
+  honk(car: { readonly x: number; readonly y: number; readonly z: number }) {
+    this.patrol.honk(car)
+  }
+
+  step(dt: number, time: number, car: Mover & { readonly y: number; readonly speed: number }, eye: { readonly x: number; readonly y: number; readonly z: number }) {
+    this.dread.step(dt)
+    this.patrol.step(dt, time, car, eye)
+    this.scenery.shine(this.#kit.glow, this.patrol.away)
+    this.#listen()
+  }
+
+  #listen() {
     const { prey } = this.#kit.world.life ?? {}
     if (this.#herd || !prey) return
     this.#herd = true
@@ -43,6 +69,7 @@ export class Peak {
   }
 
   dispose() {
+    this.dread.dispose()
     this.scenery.dispose()
   }
 }

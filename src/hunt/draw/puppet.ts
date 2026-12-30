@@ -23,6 +23,7 @@ export class Puppet {
   rip = 0
   lamp = 1
   shade = true
+  sheer = false
   line = -1e4
   slopeX = 0
   slopeZ = 0
@@ -150,7 +151,7 @@ export class Puppet {
     data[o + 7] = this.q3
     data[o + 8] = this.fill
     data[o + 9] = this.gust
-    data[o + 10] = this.burn + RIP * Math.round(this.rip * 100)
+    data[o + 10] = this.sheer ? -1 : this.burn + RIP * Math.round(this.rip * 100)
     data[o + 11] = this.lamp
     data[o + 12] = this.#coat
     data[o + 13] = this.line

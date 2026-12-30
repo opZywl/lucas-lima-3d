@@ -125,14 +125,16 @@ def hide(kit):
         turn = (t - 0.5) * 1.36
         tall = float(np.interp(t, np.linspace(0, 1, len(notch)), notch)) if not kit.level else 0.62 + 0.5 * math.sin(math.pi * t) ** 0.4
         r = 5.2 + 0.1 * (hashed(i, 3) - 0.5)
-        fat = 0.75 + 0.25 * math.sin(math.pi * t)
+        root = smooth(min(t, 1 - t) / 0.17)
+        fat = (0.75 + 0.25 * math.sin(math.pi * t)) * (0.2 + 0.8 * root)
+        tall *= 0.35 + 0.65 * root
         side, ahead = vec(math.sin(turn), 0, -math.cos(turn)), 0
         mid = vec(0, 0, 5.0) + side * r
         shape = [(1.25, -0.3), (0.95, 0.16), (0.46, tall * 0.62), (0.3, tall * 0.96), (-0.12, tall), (-0.3, tall * 0.8), (-0.36, -0.3)]
         rows.append([mid + side * (o * fat) + vec(0, y + (0.07 * (hashed(i, k, 9) - 0.5) if 0 < k < 6 else 0), 0) for k, (o, y) in enumerate(shape)])
     kit.loft(rows, 'snow', 'root', (True, True), crease=62)
     for i, turn in enumerate((-0.68, 0.67)):
-        mound(kit, (math.sin(turn) * 5.2, 0, 5.0 - math.cos(turn) * 5.2), (0.85, 0.8), 80 + i, 0.72)
+        mound(kit, (math.sin(turn) * 5.2, 0, 5.0 - math.cos(turn) * 5.2), (1.12, 1.05), 80 + i, 0.8)
     if not kit.level:
         for i, turn in enumerate((-0.44, -0.1, 0.3)):
             x, z = math.sin(turn) * 5.55, 5.0 - math.cos(turn) * 5.55
@@ -309,6 +311,57 @@ def warn(kit):
     kit.mark('text', (-0.2, 1.62, -0.125))
 
 
+ROPE = 5.05
+GATE = [('root', None, 0, 0, 0), ('swing', 'root', 0, ROPE, 0), ('north', 'swing', 3.1, ROPE - 0.35, 0), ('south', 'swing', -3.1, ROPE - 0.35, 0)]
+
+
+def sagging(x, half=4.6, sag=0.62):
+    return ROPE + 0.12 * x / half - sag * (1 - (x / half) ** 2)
+
+
+def gate(kit):
+    kit.into('body')
+    half = 4.7
+    for s in (1, -1):
+        tall, lean = 5.75 + 0.22 * s, 0.24 * s
+        kit.tube([(s * half, -0.9, 0), (s * half + lean * 0.2, 1.9, 0.09 * s), (s * half + lean * 0.8, 4.0, 0.02), (s * half + lean, tall, -0.08 * s)], [0.24, 0.21, 0.18, 0.15], 'wood', 'root', 7, far=4)
+        kit.bead((s * half + lean, tall + 0.03, -0.08 * s), (0.25, 0.16, 0.25), 'snow', 'root', 7, 4)
+        kit.tube([(s * (half + 1.05), -0.3, 0.12), (s * (half + 0.5), 0.9, 0.1), (s * (half + 0.04), 2.05, 0.06)], [0.11, 0.1, 0.085], 'plank', 'root', 6, far=4)
+        mound(kit, (s * half, 0, 0), (0.8, 0.72), 101 + s, 0.42)
+        if not kit.level:
+            mound(kit, (s * (half + 1.0), 0, 0.12), (0.45, 0.42), 105 + s, 0.24)
+            for y in (2.02, ROPE + 0.12 * s):
+                for k in range(2):
+                    kit.ring((s * half + lean * y / 5.6, y + 0.09 * k, 0.03 * s), 0.205, 0.045, 'rope', 'root', 7, 3, pitch=0.14 * (k - 0.5))
+        x = s * (half - 0.72)
+        kit.tube([(s * half + lean * 0.6, 3.05, 0.02), (s * (half - 0.35), 3.5, -0.03), (x, 3.52, -0.05)], [0.085, 0.07, 0.05], 'wood', 'root', 5, far=4)
+        kit.lantern((x, 3.44, -0.05), 0.82, 'root', 1.0, 3.2)
+        kit.mark('lamp0' if s > 0 else 'lamp1', (x, 3.04, -0.05))
+    line = [(x, sagging(x), 0) for x in np.linspace(-4.85, 4.85, 13 if not kit.level else 7)]
+    kit.tube(line, 0.05, 'rope', 'swing', 4, far=3, caps=(False, False))
+    for s, bone in ((1, 'north'), (-1, 'south')):
+        for i, x in enumerate((2.75, 3.12, 3.48, 3.85, 4.22)):
+            y = sagging(s * x)
+            if i % 2 == 0:
+                bell(kit, (s * x, y - 0.03, 0), 0.22 - 0.02 * i, bone)
+            elif not kit.level:
+                kit.add([(s * x - 0.2, y, 0), (s * x + 0.2, y, 0), (s * x + 0.03, y - 0.52, 0.03)], [(0, 1, 2), (0, 2, 1)], 'cloth' if i == 1 else 'plank', bone, 40)
+    tilt = 0.045
+    for s in (1, -1):
+        y = 4.2 + s * 2.0 * tilt
+        kit.tube([(s * 2.0, sagging(s * 2.0), 0), (s * 1.96, y, 0)], 0.035, 'rope', 'swing', 4, far=3, caps=(False, False))
+        kit.bar((s * 1.85, y + 0.06, 0.085), (s * 1.8, y - 1.2, 0.085), 0.18, 0.07, 'wood', 'swing', 0.1, ref=(0, 0, 1))
+    for k, (y, wide, own) in enumerate(((3.93, 2.55, 0.0), (3.37, 2.42, -0.022))):
+        kit.bar((-wide, y - wide * (tilt + own), 0), (wide, y + wide * (tilt + own), 0), 0.53, 0.1, 'plank' if k == 0 else 'wood', 'swing', 0.12, ref=(0, 1, 0))
+    kit.bar((-2.45, 4.24 - 2.45 * tilt, 0), (2.4, 4.24 + 2.4 * tilt, 0), 0.12, 0.24, 'snow', 'swing', 0.4, ref=(0, 1, 0))
+    if not kit.level:
+        for i in range(3):
+            x = 2.0 + 0.15 * i
+            kit.tube([(x + 0.08, 4.14, -0.057), (x, 3.68, -0.068), (x - 0.16, 3.2 + 0.06 * i, -0.057)], [0.006, 0.048, 0.006], 'ink', 'swing', 5, flat=0.5, ref=(0, 0, 1))
+    kit.mark('text', (-0.22, 3.66, -0.08))
+    return {'reach': 0.7, 'detail': 90}
+
+
 def skullpost(kit):
     kit.into('body')
     kit.tube([(0, -0.7, 0), (0.05, 0.9, 0.02), (-0.03, 1.75, 0)], [0.12, 0.1, 0.08], 'wood', 'root', 6, far=4)
@@ -420,5 +473,6 @@ def print_(kit):
 
 
 SCOPE = [('root', None, 0, 0, 0), ('tube', 'root', 0, 1.24, 0)]
-SHAPES = (('slab', slab), ('shelf', shelf), ('stump', stump), ('block', block), ('tower', tower), ('den', den), ('hide', hide), ('ashes', ashes), ('scope', scope), ('sledge', sledge), ('lost', lost), ('fenceA', fenceA), ('fenceB', fenceB), ('garland', garland), ('warn', warn), ('skullpost', skullpost), ('ribs', ribs), ('bones', bones), ('snapped', snapped), ('claws', claws), ('print', print_))
-PEAK = {name: (ZONES, SCOPE if name == 'scope' else ROOT, make) for name, make in SHAPES}
+SHAPES = (('slab', slab), ('shelf', shelf), ('stump', stump), ('block', block), ('tower', tower), ('den', den), ('hide', hide), ('ashes', ashes), ('scope', scope), ('sledge', sledge), ('lost', lost), ('fenceA', fenceA), ('fenceB', fenceB), ('garland', garland), ('gate', gate), ('warn', warn), ('skullpost', skullpost), ('ribs', ribs), ('bones', bones), ('snapped', snapped), ('claws', claws), ('print', print_))
+BONES = {'scope': SCOPE, 'gate': GATE}
+PEAK = {name: (ZONES, BONES.get(name, ROOT), make) for name, make in SHAPES}

@@ -1,3 +1,4 @@
+import { WALL } from '../../hunt/peak/plan.ts'
 import type { Ground } from '../../types.ts'
 import { clamp, dice, follow, TAU, wrap, type Dice } from '../mind/dice.ts'
 import { Footing } from '../mind/footing.ts'
@@ -75,6 +76,7 @@ export class Prey implements Keeper {
       const top = topOf(stone, ground)
       fence.post(stone.x, top - 2.4, stone.z, SHAPES[stone.shape].radius * stone.size, 2.38)
     }
+    for (const { x, z, r } of WALL) fence.post(x, ground.height(x, z) - 0.8, z, r, 2)
     this.#random = dice(733)
     this.goats = HOMES.slice(0, count).map(({ at: [x, z], roam, cliff = false, kid }, i) => {
       const goat = new Goat({ id: 'goat', x, z, pose: i % 3 === 1 ? 'stand' : 'graze', radius: roam, crown: !kid, young: kid }, i, cliff)
