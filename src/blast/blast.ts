@@ -130,7 +130,7 @@ export class Blast {
     const { events } = this.world.engine.ctx
     let told = false
     const off = events.on('unlock', () => (told = true))
-    events.emit('topple', { set: 'sneaker', down: found, total })
+    events.emit('topple', { set: `sneaker ${index}`, down: found, total })
     off()
     if (!told) events.emit('toast', FOUND[index])
     this.show.stars(at.x, at.y + 0.8, at.z, 10, 8, 0.32)

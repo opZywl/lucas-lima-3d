@@ -162,6 +162,23 @@ test('events feed the right goals', () => {
   assert.ok(log.includes('witness') && log.includes('won'))
 })
 
+test('the pair of sneakers can be found on two different days', () => {
+  assert.match(fs.readFileSync(new URL('../src/blast/blast.ts', import.meta.url), 'utf8'), /set: `sneaker \$\{index\}`/)
+  const kick = ({ board }, foot) => {
+    const bus = new Bus()
+    feed(bus, board, () => 0)
+    bus.emit('topple', { set: `sneaker ${foot}`, down: 1, total: 2 })
+  }
+  const today = make()
+  kick(today, 0)
+  kick(today, 0)
+  today.ledger.flush()
+  assert.deepEqual(today.log, ['sneaker'])
+  const later = make(today.store.value)
+  kick(later, 1)
+  assert.deepEqual(later.log, ['sneakers'])
+})
+
 test('every act a dragon goal waits for is still told by that beast', () => {
   const read = (folder) => fs.readdirSync(new URL(folder, import.meta.url), { recursive: true }).filter((name) => name.endsWith('.ts')).map((name) => fs.readFileSync(new URL(`${folder}${name.replaceAll('\\', '/')}`, import.meta.url), 'utf8')).join('\n')
   const breu = read('../src/wings/beasts/breu/')

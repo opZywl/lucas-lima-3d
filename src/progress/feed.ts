@@ -72,7 +72,7 @@ export function feed(events: Events, board: Board, now: () => number = () => per
         board.setTotal('letters', total)
         ledger.reach('letters', down)
       }
-      if (SNEAKER.test(set)) ledger.reach('sneakers', down)
+      if (SNEAKER.test(set)) ledger.mark('sneakers', set)
     }),
     events.on('happening', ({ id, state }) => {
       if (state === 'start') ledger.mark('seen', id)
