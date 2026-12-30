@@ -16,7 +16,7 @@ import { KINDS, kindOf, legend, type Kind, type Mark } from './marks'
 import type { Fine } from './pictures'
 import { TEMPLE, liftOf, riseOf, sideOf, tailed } from './pose'
 import type { Route } from './search'
-import { paintLine, paintSheet, type Window } from './sheet'
+import { paintLine, paintSheet, type Line, type Window } from './sheet'
 import { NAMES } from './sites'
 import { M, tally, tidy, way } from './words'
 
@@ -37,6 +37,7 @@ const CHIP = 58
 const LONG = 28
 const REST = 110
 const PINS = 2
+const SAMPLE: Line = { points: [0.4, 0.4, 0.5, 0.5, 0.6, 0.4], first: 1, count: 3, u: 0.3, v: 0.5, tone: '#fafafa', clock: 0 }
 const SETTLED = 3
 const CLOSER = 4.4
 const CLOSE = 2.6
@@ -209,7 +210,15 @@ export class Atlas {
     this.#sync()
     this.#fit()
     this.#phase = PINS - 1
-    this.#tick(0, performance.now())
+    for (let phase = PINS; phase <= SETTLED; phase++) this.#tick(0, performance.now())
+    paintLine(this.#pen, { left: 0, top: 0, across: this.#wide, tall: this.#high }, SAMPLE)
+    return this.#livings.rehearse()
+  }
+
+  shelve() {
+    if (this.node.isConnected) return
+    this.node.remove()
+    this.#canvas.width = this.#canvas.height = this.#wide = 0
   }
 
   open(again = false) {

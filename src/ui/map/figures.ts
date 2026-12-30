@@ -44,6 +44,8 @@ const looks: Record<Look, { box: string; body: (tone: string) => string }> = {
   star: { box: '-3 -3 30 30', body: (tone) => drawn(LINE, 3, shape(STAR, tone)) }
 }
 
+export const LOOKS = Object.keys(looks) as Look[]
+
 export const turning = (look: Look) => look === 'dragon' || look === 'cub' || look === 'shade'
 
 export const figure = (look: Look, tone: string, size: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${looks[look].box}" aria-hidden="true">${looks[look].body(tone)}</svg>`

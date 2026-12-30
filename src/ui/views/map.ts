@@ -10,6 +10,10 @@ import { HINTS } from '../map/words'
 import { heading, type Shell, type View } from '../shell'
 import { placeList } from './places'
 
+const STROKES = 4
+const DRYING = 280
+const PATIENCE = 900
+
 let made: { chart: Chart; lang: Lang; atlas: Atlas; left: boolean } | null = null
 
 const bound = (shell: Shell) => {
@@ -19,18 +23,33 @@ const bound = (shell: Shell) => {
   return made
 }
 
+const after = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+const drawn = async () => {
+  const dry = after(DRYING)
+  for (let i = 0; i < STROKES; i++) await new Promise(requestAnimationFrame)
+  await dry
+}
+
 export async function readyMap(shell: Shell, root: HTMLElement) {
-  const { atlas } = bound(shell)
-  await atlas.prepare()
-  if (shell.started) return
+  await bound(shell).atlas.prepare()
   const pause = rest()
   if (pause) await pause
-  const { node } = map(shell)
-  node.classList.add('is-rehearsal')
-  node.inert = true
-  root.append(node)
-  atlas.rehearse()
-  node.remove()
+  if (shell.started) return
+  const { node, layout } = map(shell)
+  const { atlas } = bound(shell)
+  const stage = root.querySelector('.panel')!.cloneNode(true) as HTMLDialogElement
+  stage.classList.add('is-rehearsal')
+  stage.dataset.layout = layout
+  stage.inert = true
+  stage.open = true
+  stage.querySelector('.panel-content')!.replaceChildren(node)
+  root.append(stage)
+  const clear = atlas.rehearse()
+  await Promise.race([drawn(), after(PATIENCE)])
+  clear()
+  stage.remove()
+  atlas.shelve()
 }
 
 export function map(shell: Shell): View {

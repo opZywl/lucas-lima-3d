@@ -1,6 +1,6 @@
 .panel[data-layout='map'] { --wide: 1560px; width: min(var(--wide), calc(100vw - 64px)); }
 .map { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 336px; height: min(940px, var(--inside)); }
-.map.is-rehearsal { position: fixed; left: 0; top: 0; width: min(1560px, calc(100vw - 16px)); height: 80vh; contain: strict; visibility: hidden; pointer-events: none; }
+.panel.is-rehearsal { z-index: 6; opacity: 0.004; will-change: opacity, transform; pointer-events: none; }
 .map-stage { position: relative; min-width: 0; min-height: 0; margin: 0 0 3px 3px; overflow: hidden; border-right: 1px solid var(--inner); border-radius: 0 0 0 11px; }
 .map-frame { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: #110f10; touch-action: none; cursor: grab; }
 .map-frame:active { cursor: grabbing; }

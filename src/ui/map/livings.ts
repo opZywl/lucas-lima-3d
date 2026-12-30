@@ -1,7 +1,7 @@
 import type { Chart, Soul } from '../chart'
 import { drawing, h } from '../dom'
 import type { Locale } from '../i18n'
-import { figure, turning, type Look } from './figures'
+import { LOOKS, figure, turning, type Look } from './figures'
 import { overlap, type Box } from './labels'
 
 interface Living {
@@ -32,7 +32,16 @@ const TELLS = 'breu'
 const LABEL = { letter: 8, high: 15 }
 const BEATS: Partial<Record<Look, number>> = { cub: 0.34, dragon: 0.62, shade: 0.8 }
 
+const SAMPLE = { tone: '#fafafa', size: 26, step: 40 }
+
 const css = (x: number, y: number) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+
+const dressed = ({ look, tone, size, order }: Pick<Soul, 'look' | 'tone' | 'size' | 'order'>, title: string | null) => {
+  const body = h('i', null, drawing(figure(look, tone, size)))
+  const name = title === null ? null : h('span', { class: 'map-name is-soul', text: title })
+  const node = h('span', { class: `map-soul is-${look}`, 'aria-hidden': 'true', style: `--tone:${tone};--side:${size}px;--beat:${BEATS[look] ?? 0.7}s;--wait:${(-order * 0.37).toFixed(2)}s` }, body, name)
+  return { node, body, name }
+}
 
 export class Livings {
   onPick: (id: string) => void = () => {}
@@ -66,6 +75,17 @@ export class Livings {
       best = one
     }
     return best
+  }
+
+  rehearse() {
+    const { tone, size, step } = SAMPLE
+    const nodes = LOOKS.map((look, order) => {
+      const { node } = dressed({ look, tone, size, order }, look)
+      node.style.transform = css(step * (order + 1), step)
+      return node
+    })
+    this.#layer.append(...nodes)
+    return () => nodes.forEach((node) => node.remove())
   }
 
   update(now: number, ...kept: (string | undefined)[]) {
@@ -138,9 +158,7 @@ export class Livings {
     const known = this.#all.get(soul.id)
     if (known) return known
     const title = this.#locale.t(soul.name)
-    const body = h('i', null, drawing(figure(soul.look, soul.tone, soul.size)))
-    const name = soul.kin === TELLS ? h('span', { class: 'map-name is-soul', text: title }) : null
-    const node = h('span', { class: `map-soul is-${soul.look}`, 'aria-hidden': 'true', style: `--tone:${soul.tone};--side:${soul.size}px;--beat:${BEATS[soul.look] ?? 0.7}s;--wait:${(-soul.order * 0.37).toFixed(2)}s` }, body, name)
+    const { node, body, name } = dressed(soul, soul.kin === TELLS ? title : null)
     node.addEventListener('pointerenter', () => node.append(h('span', { class: 'tip' }, h('b', { text: title }))), { once: true })
     const id = `soul:${soul.id}`
     node.addEventListener('click', () => this.onPick(id))
