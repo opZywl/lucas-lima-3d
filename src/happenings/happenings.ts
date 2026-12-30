@@ -1,4 +1,5 @@
 import { Group } from 'three/webgpu'
+import lair from '@shared/lair.json'
 import { rest } from '../core/rest'
 import type { BiomeId, Frame, GameEvents } from '../types'
 import type { World } from '../world/world'
@@ -33,6 +34,8 @@ const NOTICE: Record<Caller, number> = { director: 9, bell: 5, call: 5 }
 const TRAVEL = 8
 const HERE = 16
 const LAST = 3
+const PEAK = 150
+const CARRIED = 2
 
 export class Happenings {
   readonly group = new Group()
@@ -49,6 +52,7 @@ export class Happenings {
   #total = 1
   #beat = 99
   #quiet = 0
+  #aloft = 0
   #marked = false
 
   static async create(world: World) {
@@ -91,6 +95,7 @@ export class Happenings {
     events.on('lap', () => (this.#quiet = 8))
     events.on('respawn', () => (this.#quiet = Math.max(this.#quiet, 4)))
     events.on('wreck', () => (this.#quiet = Math.max(this.#quiet, 10)))
+    events.on('hush', ({ seconds }) => (this.#quiet = Math.max(this.#quiet, seconds)))
     events.on('language', () => this.banner.write())
     events.on('erase', () => this.trophies.erase())
   }
@@ -116,9 +121,12 @@ export class Happenings {
   }
 
   get #free() {
-    const { world } = this
-    return world.started && !world.paused && !world.ui.modal && !world.ui.photographing && !this.#racing && this.#quiet <= 0
+    const { world, kit } = this
+    const [x, z] = lair.centre
+    return world.started && !world.paused && !world.ui.modal && !world.ui.photographing && !world.vehicle.ride && !this.#racing && this.#quiet <= 0 && kit.away(x, z) > PEAK
   }
+
+  #allows = (id: string) => !this.kit.car.afloat || (!!entryOf(id)?.sea && this.director.recent[this.director.recent.length - 1] !== id)
 
   start(id: string, caller: Caller = 'call', biome: BiomeId = this.#biome, refused: readonly string[] = []) {
     const entry = entryOf(id)
@@ -282,7 +290,8 @@ export class Happenings {
     kit.sense()
     this.#quiet = Math.max(0, this.#quiet - dt)
     const play = this.#play
-    if (this.#racing && (this.#phase === 'soon' || this.#phase === 'run')) this.stop()
+    this.#aloft = world.vehicle.ride ? this.#aloft + dt : 0
+    if (this.#racing || this.#aloft > CARRIED) this.stop()
     if (this.#phase === 'soon' && play) this.#soon(play, dt)
     else if (this.#phase === 'run' && play) this.#run(play, dt)
     else if (this.#phase === 'fade' && play) {
@@ -293,7 +302,7 @@ export class Happenings {
         this.director.close()
       }
     } else if (this.#phase === 'idle') {
-      const id = this.director.tick(dt, { free: this.#free, biome: this.#biome })
+      const id = this.director.tick(dt, { free: this.#free, biome: this.#biome, allows: this.#allows })
       if (id) this.start(id, 'director')
     }
     this.bells.step(dt)

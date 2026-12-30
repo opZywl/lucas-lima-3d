@@ -72,3 +72,51 @@ test('the treasure: two chests are dug up, the third one runs away and is caught
   assert.ok(ran > 0.5, 'the last chest ran')
   assert.equal(happenings.play, null)
 })
+
+test('nothing new starts while the car is carried, beside the skull peak or in the middle of a scene, and at sea only what belongs there', async () => {
+  const stage = await openStage({ biome: 'praia', seed: 9, extra: withHunt })
+  const { happenings, state, vehicle, world } = stage
+  const { director } = happenings
+  let view = null
+  director.tick = (dt, seen) => ((view = seen), null)
+  const look = (steps = 1) => {
+    for (let i = 0; i < steps; i++) (stage.input(), stage.step())
+    return view
+  }
+  stage.put(20, 306, Math.PI)
+  assert.equal(look().free, true)
+  for (const id of ['party', 'meteors', 'hunt']) assert.equal(view.allows(id), true, id)
+
+  world.engine.ctx.events.emit('hush', { seconds: 3 })
+  assert.equal(look().free, false)
+  assert.equal(look(200).free, true)
+
+  const carried = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vehicle), 'ride')
+  let ride = null
+  Object.defineProperty(vehicle, 'ride', { configurable: true, get: () => ride })
+  assert.ok(carried)
+  ride = {}
+  assert.equal(look().free, false)
+  ride = null
+
+  stage.put(210, -250, 0)
+  assert.equal(look().free, false, 'the peak belongs to the black dragon')
+
+  stage.put(20, 430, 0, { afloat: true })
+  look(60)
+  assert.equal(state.afloat, true)
+  assert.equal(view.allows('hunt'), true)
+  for (const id of ['party', 'meteors', 'fireworks', 'balloons']) assert.equal(view.allows(id), false, id)
+  director.open('hunt')
+  director.close()
+  assert.equal(view.allows('hunt'), false, 'never twice in a row out there')
+
+  stage.put(20, 306, Math.PI)
+  assert.ok(await stage.start('meteors'))
+  look(30)
+  ride = {}
+  look(60)
+  assert.equal(happenings.phase, 'soon', 'a short lift is no reason to end')
+  look(80)
+  assert.ok(['fade', 'idle'].includes(happenings.phase), happenings.phase)
+})

@@ -9,6 +9,7 @@ export interface Entry {
   goal: number
   weight: number
   reach: number
+  sea?: boolean
   name: Text
   task: Text
   other?: Partial<Record<BiomeId, { name: Text; task: Text }>>
@@ -125,6 +126,7 @@ export const ROSTER: readonly Entry[] = [
     goal: 3,
     weight: 1.3,
     reach: 0,
+    sea: true,
     name: { en: 'THE CHASE.', pt: 'A CAÇADA.' },
     task: { en: 'Ram the three ships before they catch it', pt: 'Bata nos três navios antes que peguem o dragão' }
   },
