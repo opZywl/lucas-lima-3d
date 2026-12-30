@@ -1,4 +1,5 @@
-import { BIOMES } from '../types'
+import { BIOMES, type Lang } from '../types'
+import { kilometres } from './amounts'
 import { biomeIcons, type Chart, type Soul } from './chart'
 import { h } from './dom'
 import { kindOf } from './map/marks'
@@ -71,6 +72,7 @@ export class Minimap {
   #letter = ''
   #along = new Float32Array(0)
   #alongOf: Route | null = null
+  #lang: Lang = 'en'
 
   constructor() {
     this.element = h('button', { type: 'button', class: 'minimap', tabindex: '-1' }, this.#canvas)
@@ -88,6 +90,12 @@ export class Minimap {
       this.#edition = -1
       this.redraw()
     }).observe(this.element)
+  }
+
+  setLang(lang: Lang) {
+    this.#lang = lang
+    for (const one of this.#seats) one.told = -1
+    this.redraw()
   }
 
   setChart(chart: Chart) {
@@ -375,7 +383,7 @@ export class Minimap {
     const step = Math.round(far / 10)
     if (step !== one.told) {
       one.told = step
-      one.text = step < 100 ? `${step * 10} m` : `${(step / 100).toFixed(1)} km`
+      one.text = step < 100 ? `${step * 10} m` : kilometres(step / 100, this.#lang)
     }
     const inset = size * (0.13 + 0.095 * Math.abs(Math.cos(one.angle)))
     const share = away ? Math.max(0.2, (reach - inset) / Math.max(1, reach)) : 1

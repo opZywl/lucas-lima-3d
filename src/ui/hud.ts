@@ -81,6 +81,7 @@ export class Hud {
     this.#dash.style.transition = 'none'
     this.minimap.element.addEventListener('click', () => actions.map())
     locale.bind(this.minimap.element, sections.map, 'aria-label')
+    this.minimap.setLang(locale.lang)
     this.#lap.append(this.#lapTime, this.#lapNote)
     this.element = h(
       'div',
@@ -145,6 +146,7 @@ export class Hud {
   }
 
   write() {
+    this.minimap.setLang(this.#locale.lang)
     if (this.#biome) setText(this.#place, `${this.#locale.t(placeName(this.#biome))}.`)
     this.#writePrompt()
     this.#writeHints()
