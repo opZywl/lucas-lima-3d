@@ -15,6 +15,7 @@ from santuario_clay import ROOT, Dark, Piece, blend, grid, linear, merged, unit
 OUT = os.path.join(ROOT, 'blender', 'out', 'lair')
 FIELDS = ('snow', 'eye', 'lamp', 'bone')
 BED = (0.0, -5.0)
+STEP = (0.75, 0.26)
 
 
 def store(name, piece, fields=FIELDS):
@@ -309,6 +310,16 @@ def zones(piece):
     return zone, first != last
 
 
+def stepped(piece):
+    x, y, z = piece.points.T
+    own = (np.abs(y - s.FLOOR) < 0.35) & (piece.normals[:, 1] > 0.8) & (np.abs(x) < 23) & (z > 20)
+    k = own * s.smooth(29.0, 25.6, z)
+    piece.shade = piece.shade * (1 - k) + STEP[0] * k
+    piece.set('lamp', piece.get('lamp') * (1 - k) + STEP[1] * k)
+    piece.normals[own & (z < 25.6)] = (0, 1, 0)
+    return piece
+
+
 def crust(h):
     raw = np.load(os.path.join(OUT, f'casca{h}.npz'))
     piece = Piece(raw['points'], raw['tris'], raw['normals'])
@@ -340,7 +351,7 @@ def main(h):
     print('casca', len(piece.tris), 'escorregador', len(ice.tris), 'pernas e enfeites', len(trim.tris), 'monte', len(drift.tris), round(time.time() - t, 1), flush=True)
     dark = Dark([piece, ice, trim], 1.2)
     dark.shade(piece, 20, 20, 0.2, 1.1)
-    chute.glowing(lit(dark, piece))
+    stepped(chute.glowing(lit(dark, piece)))
     for own in (ice, trim):
         dark.shade(own, 9, 14, 0.45, 0.75, 1.6)
     bite = teeth()
@@ -348,7 +359,7 @@ def main(h):
     lit(dark, bite)
     zone, seam = zones(piece)
     parts = []
-    for own, goal, error in ((0, 5650, 90), (1, 8310, 90)):
+    for own, goal, error in ((0, 5650, 90), (1, 8240, 90)):
         mine = piece.take(zone == own)
         used = np.unique(piece.tris[zone == own])
         parts.append(slim(mine, goal, error, lock=seam[used]))

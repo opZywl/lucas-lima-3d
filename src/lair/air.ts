@@ -28,6 +28,7 @@ const MISTS = [
   [0.5, 2.4, 3, 7, 3]
 ] as const
 const DUST = 64
+const THIN = 1 / 256
 
 type Triple = readonly [number, number, number]
 
@@ -142,7 +143,7 @@ export function airSkin(dials: Dials) {
       const curl = sin(spot.x.mul(3.1).add(sin(spot.y.mul(2.3).add(uTime.mul(0.13)).add(look.w)).mul(1.3)).sub(uTime.mul(0.1))).mul(0.35).add(0.65)
       out.assign(vec3(0.3, 0.5, 0.86).mul(near.mul(near.mul(3).oneMinus().mul(-0.5).add(0.5).clamp(0, 1)).mul(curl)))
     })
-    return vec4(out.mul(own), 1)
+    return vec4(out.mul(own).div(THIN), THIN)
   })() as any
   return material
 }

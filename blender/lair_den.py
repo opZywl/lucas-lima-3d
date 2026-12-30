@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import Delaunay, cKDTree
 
 import lair_sculpt as s
-from lair_build import OUT, cavern, cheeks, crust, ground, paint, slim, store, zones
+from lair_build import OUT, STEP, cavern, cheeks, crust, ground, paint, slim, store, zones
 from lair_loot import loot
 from lair_nest import BED, bow, dish, masts, nest, sheets
 from lair_shape import knob, rod
@@ -22,27 +22,21 @@ LANTERN = np.array((4.8, 88.6, -23.0))
 RIBS = [(13.5, 1, 1), (5.5, 1, 1), (-3.5, 1, 0.62), (-12.5, 1, 1), (-20.0, 0.72, 1)]
 CLUSTERS = [((-16.6, FLOOR, -15.0), 1.2, 1), ((13.4, FLOOR, -19.4), 1.5, 2), ((-10.6, FLOOR, -22.8), 1.15, 3), ((19.0, FLOOR, 13.6), 0.8, 4), ((-20.0, FLOOR, 4.4), 0.85, 5)]
 IRON = ('anchor', 'tyre', 'buoy')
-BURNS = [((4.6, 16.4), 5.2, 4), ((-6.8, 21.0), 3.6, 6)]
+BURNS = [((4.6, 16.0), 5.2, 4), ((-7.4, 17.6), 3.6, 6)]
 
 
 def neighbour():
     raw = open(os.path.join(OUT, 'near.mesh'), 'rb').read()
     count, faces = np.frombuffer(raw, '<u4', 2)
     p = np.frombuffer(raw, '<f4', count * 3, 8).reshape(-1, 3).astype(float)
-    shade = np.frombuffer(raw, '<f4', count, 8 + count * 36)
-    lamp = np.frombuffer(raw, '<f4', count * 4, 8 + count * 40).reshape(-1, 4)[:, 2]
     tris = np.frombuffer(raw, '<u4', faces * 3, 8 + count * 56).reshape(-1, 3).astype(int)[:-36]
-    return p, tris, shade, lamp
+    return p, tris
 
 
 def doorstep(base):
-    p, _, shade, lamp = neighbour()
-    own = (np.abs(p[:, 1] - FLOOR) < 0.3) & (p[:, 2] > 23) & (p[:, 2] < 36) & (np.abs(p[:, 0]) < 22)
-    far, at = cKDTree(p[own][:, [0, 2]]).query(base.points[:, [0, 2]], 4)
-    even = lambda value: (value[own][at] / (far + 0.3)).sum(1) / (1 / (far + 0.3)).sum(1)
-    k = s.smooth(15.0, 24.0, base.points[:, 2])
-    base.shade = base.shade * (1 - k) + even(shade) * k
-    base.set('cold', base.get('cold') * (1 - k) + 0.42 * even(lamp) * k)
+    k = s.smooth(15.0, 22.6, base.points[:, 2])
+    base.shade = base.shade * (1 - k) + STEP[0] * k
+    base.set('cold', base.get('cold') * (1 - k) + 0.42 * STEP[1] * k)
     return base
 
 
@@ -52,9 +46,9 @@ def floor(walls):
     u, v = np.meshgrid(np.arange(-24, 24.1, gap), np.arange(-29, 26.1, gap))
     u = u + (np.arange(u.shape[0])[:, None] % 2) * gap / 2
     spots = np.stack([u.ravel(), v.ravel()], 1) + dice.uniform(-0.32, 0.32, (u.size, 2)) * 0.8
-    line = np.arange(-24, 24.1, gap)
-    edge = np.stack([line, np.full(len(line), 26.4)], 1)
-    spots = np.vstack([spots[spots[:, 1] < 25.6], edge])
+    line = np.arange(-24, 24.1, 2.4)
+    edge = np.vstack([np.stack([line, np.full(len(line), v)], 1) for v in (22.8, 26.4)])
+    spots = np.vstack([spots[spots[:, 1] < 22.0], edge])
     inside = np.maximum(s.cave(spots[:, 0], np.full(len(spots), 84.5), spots[:, 1]) - 1.8, -99) < 0
     inside |= (np.abs(spots[:, 0]) < 19.5) & (spots[:, 1] > 6)
     spots = spots[inside]
@@ -75,7 +69,7 @@ def charred(points, tone):
         x, z = points[:, 0] - u, points[:, 2] - v
         a = np.arctan2(x, z)
         star = wide * (0.72 + 0.20 * np.cos(a * 5 + seed) + 0.13 * np.cos(a * 11 + seed * 2.3))
-        tone = blend(tone, linear('#090a20'), 0.94 * s.smooth(star, star * 0.62, np.hypot(x, z)))
+        tone = blend(tone, linear('#090a20'), 0.94 * s.smooth(star, star * 0.62, np.hypot(x, z)) * s.smooth(22.6, 20.4, points[:, 2]))
     return tone
 
 
@@ -393,7 +387,7 @@ def main(h):
     bed = nest() + masts() + boat + cloths
     things, bodies = loot()
     solid = merged([wall, base, *arches, *bed, *things, *ice, *gems])
-    p, tris, _, _ = neighbour()
+    p, tris = neighbour()
     near = p[tris].mean(1)
     jaw = Piece(p, tris[(near[:, 2] > 4) & (near[:, 2] < 66) & (near[:, 1] < 112) & (np.abs(near[:, 0]) < 40)], np.zeros_like(p))
     dark = Dark([solid, jaw], 0.45)
@@ -407,10 +401,10 @@ def main(h):
     ends = np.concatenate([one.points for one in bolts])
     for piece in (wall, base):
         away = cKDTree(ends).query(piece.points)[0]
-        piece.set('scar', 0.42 * np.exp(-(away / 1.3) ** 2))
+        piece.set('scar', 0.42 * np.exp(-(away / 1.3) ** 2) * s.smooth(22.6, 19.4, piece.points[:, 2]))
     dark.shade(base, 7, 18, 0.25, 0.9)
     doorstep(lit(dark, base, spots))
-    base = slim(base, 1040, 90, bend=0.2, dye=3.0, fields=FIELDS)
+    base = slim(base, 1040, 90, bend=0.2, dye=3.0, lock=base.points[:, 2] > 22.5, fields=FIELDS)
     rest = merged([*arches, *bed, *things, *ice, *gems, *marks])
     dark.shade(rest, 4.5, 16, 0.3, 0.95)
     lit(dark, rest, spots)
