@@ -151,7 +151,7 @@ export class World {
     progress(0.05, { en: 'raising the island', pt: 'erguendo a ilha' })
     const engine = await Engine.create({ canvas, events, start: [start.x, start.z], first, webgl, tier })
     const { ctx, ground } = engine
-    progress(0.24, { en: 'checking the tyres', pt: 'calibrando os pneus' })
+    progress(0.24, { en: 'checking the tires', pt: 'calibrando os pneus' })
     const solids = Physics.create({ ground, events })
     const car = await CarVisual.create(ctx)
     ctx.scene.add(car.group)
