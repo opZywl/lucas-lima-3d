@@ -3,7 +3,7 @@ import { art, type Art } from './draw'
 const REACH = 15
 
 export function logo(): Art {
-  const node = art('logo', '<g class="art-look"><circle class="art-dot" cx="138" cy="150" r="27"/><circle class="art-glint" cx="147" cy="141" r="6"/></g>')
+  const node = art('logo', '<g class="art-look"><g class="art-eye"><circle class="art-dot" cx="138" cy="150" r="27"/><circle class="art-glint" cx="147" cy="141" r="6"/></g></g>')
   const look = node.querySelector<SVGGElement>('.art-look')!
   const watch = (event: PointerEvent) => {
     const box = node.getBoundingClientRect()

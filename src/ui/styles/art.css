@@ -27,7 +27,7 @@
 .art-link.is-lit .art-tile > .art-rim { stroke: #ffffff40; }
 
 .art-look { transition: transform 220ms var(--ease-out); }
-.art-logo .art-dot { transform-box: fill-box; transform-origin: center; animation: art-blink 5.2s 1.4s var(--ease) infinite; }
+.art-eye { transform-box: fill-box; transform-origin: center; animation: art-blink 5.2s 1.4s var(--ease) infinite; }
 .art-glint { fill: #fff; opacity: 0.85; }
 @keyframes art-blink { 0%, 5%, 100% { transform: none; } 2.5% { transform: scaleY(0.08); } }
 
