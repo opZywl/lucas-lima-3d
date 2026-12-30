@@ -116,8 +116,8 @@ export const ROSTER: readonly Entry[] = [
     weight: 1,
     reach: 300,
     name: { en: 'RUNAWAY BOULDER.', pt: 'PEDRA SOLTA.' },
-    task: { en: 'Reach the flags before it reaches you', pt: 'Chegue nas bandeiras antes dela chegar em você' },
-    other: { natal: { name: { en: 'GIANT SNOWBALL.', pt: 'BOLA DE NEVE GIGANTE.' }, task: { en: 'Reach the flags before it reaches you', pt: 'Chegue nas bandeiras antes dela chegar em você' } } }
+    task: { en: 'Reach the flags before it reaches you', pt: 'Chegue às bandeiras antes que ela alcance você' },
+    other: { natal: { name: { en: 'GIANT SNOWBALL.', pt: 'BOLA DE NEVE GIGANTE.' }, task: { en: 'Reach the flags before it reaches you', pt: 'Chegue às bandeiras antes que ela alcance você' } } }
   },
   {
     id: 'hunt',
