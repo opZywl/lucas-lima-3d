@@ -93,7 +93,7 @@ export const ROSTER: readonly Entry[] = [
     seconds: 80,
     goal: 8,
     weight: 1,
-    reach: 0,
+    reach: 170,
     name: { en: 'BLIZZARD.', pt: 'NEVASCA.' },
     task: { en: 'Follow the 8 lanterns home', pt: 'Siga as 8 lanternas até a vila' }
   },
@@ -105,7 +105,7 @@ export const ROSTER: readonly Entry[] = [
     weight: 1.1,
     reach: 220,
     name: { en: 'TREASURE.', pt: 'TESOURO.' },
-    task: { en: 'Faster beeps, closer chest. Find 3', pt: 'Bipe rápido, baú perto. Ache 3' }
+    task: { en: 'Follow the hopping dots to 3 chests', pt: 'Siga as bolinhas que pulam e ache 3 baús' }
   },
   {
     id: 'boulder',
@@ -134,7 +134,7 @@ export const ROSTER: readonly Entry[] = [
     seconds: 60,
     goal: 10,
     weight: 0.9,
-    reach: 0,
+    reach: 140,
     name: { en: 'STREET PARTY.', pt: 'FESTA NA RUA.' },
     task: { en: 'Drive over 10 lit tiles', pt: 'Passe por cima de 10 pisos acesos' }
   },

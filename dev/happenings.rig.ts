@@ -122,6 +122,7 @@ export async function openStage({ biome = 'lucas', lang = 'pt', seed = 7, extra,
     camera.updateMatrixWorld()
     more?.step(dt, clock)
     for (const run of each) run(dt)
+    happenings.director.left = 1e9
     happenings.update(frame)
     for (const [id, { at, run }] of alarms) if (at <= clock) (alarms.delete(id), run())
   }

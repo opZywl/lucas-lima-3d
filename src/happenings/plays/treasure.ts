@@ -1,19 +1,31 @@
 import { Group, Mesh } from 'three/webgpu'
+import type { Text } from '../../types'
 import places from '@shared/happenings.json'
 import { Spring, backOut, clamp, elastic, mix, smooth } from '../ease'
 import type { Mark } from '../marks'
-import { Play, type Verdict } from '../play'
+import { Play, type Verdict, type Words } from '../play'
+import { Scamper } from '../rules/scamper'
 import { SHOW, Sonar, heat, pitch, word } from '../rules/sonar'
 import { rung } from '../rules/slalom'
 import { GOLD, PARTY, SAND, WHITE, tone, type Tone } from '../tones'
 import { semitone } from '../voice'
 
-const COLD = tone('#5ab8ff')
-const WARM = tone('#ffd447')
-const HOT = tone('#ff4d5e')
+const COLD = tone('#3aa2ff')
+const WARM = tone('#ffb21f')
+const HOT = tone('#ff3b50')
 const RED = tone('#ff4058')
 const DIG = 1.35
 const SHOWN = 3.2
+const FLIGHT = 0.95
+const ASIDE = 4.4
+const CATCH = 1.25
+const DOTS = 5
+const DOT = 0.07
+const HINT = 0.55
+const LOST = 0.7
+const RUNNING: Text = { en: 'CATCH IT!', pt: 'PEGA!' }
+const RICH: Words = [{ en: 'THREE CHESTS.', pt: 'TRÊS BAÚS.' }, { en: 'one of them in good shape', pt: 'um deles em ótima forma' }]
+const AWAY: Words = [{ en: 'THE CHEST GOT AWAY.', pt: 'O BAÚ FUGIU.' }, { en: 'it was faster than it looked', pt: 'corria mais do que parecia' }]
 
 const blend = (warmth: number): Tone => {
   const [a, b, k] = warmth < 0.5 ? [COLD, WARM, warmth * 2] : [WARM, HOT, warmth * 2 - 1]
@@ -32,8 +44,13 @@ export default class Treasure extends Play {
   #lidded = new Spring(0, 120, 7)
   #from = { x: 0, y: 0, z: 0 }
   #coins = 0
+  #side = 1
   #mark: Mark | null = null
   #left = 0
+  #scamper = new Scamper()
+  #fleeing = false
+  #fled = false
+  #dots = { left: 0, wait: 0, turn: 0, rest: 0 }
 
   async build() {
     const { kit, group } = this
@@ -48,12 +65,14 @@ export default class Treasure extends Play {
     this.#cross = part('cross')
     this.#chest.add(part('chest'), this.#lid)
     group.add(this.#chest, this.#cross)
-    await Promise.all([kit.enter(group), kit.bits.prepare(['ball', 'chunk', 'star*', 'hoop*', 'drop'])])
+    await Promise.all([kit.enter(group), kit.bits.prepare(['ball', 'chunk', 'star*'])])
     group.visible = false
   }
 
   open() {
     this.#found = -1
+    this.#fleeing = this.#fled = false
+    this.#dots.left = 0
     this.#chest.visible = this.#cross.visible = false
     if (!this.#hide(30, 62)) return false
     this.group.visible = true
@@ -82,6 +101,7 @@ export default class Treasure extends Play {
 
   get score() {
     const { t } = this.kit.world.ui.locale
+    if (this.#fleeing) return `${this.done}/${this.goal} ${t(RUNNING)}`
     return this.#found >= 0 ? `${this.done}/${this.goal}` : `${this.done}/${this.goal} ${t(word(this.#warmth))}`
   }
 
@@ -98,10 +118,12 @@ export default class Treasure extends Play {
       if (!this.#hide(24, 52)) this.#hide(10, 120)
       return null
     }
+    if (this.#fleeing) return this.#chase(dt)
     const { x, y, z } = this.#spot
     const away = kit.away(x, z)
     this.#warmth = heat(away)
     if (this.#sonar.step(dt, this.#warmth)) this.#ping()
+    this.#point(dt)
     const shown = away < SHOW
     if (shown && this.#seen === 0) {
       kit.voice.say('dig', { position: this.#spot, near: 14 })
@@ -118,7 +140,71 @@ export default class Treasure extends Play {
       this.#mark?.set({ x, y, z, radius: 3, color: RED, alpha: 0.9, fill: 0.01, arrow: 3 })
     }
     if (away > DIG + 1.1 || !shown) return null
+    if (this.done < this.goal - 1 || this.#fled) return this.#dig()
+    this.#flee()
+    return null
+  }
+
+  #flee() {
+    const { kit } = this
+    const { x, y, z } = this.#spot
+    this.#fleeing = this.#fled = true
+    this.#cross.visible = false
+    this.#scamper.start(this.#spot, kit.car.position)
+    this.place = this.#scamper.at
+    this.#chest.visible = true
+    this.#mark?.set({ radius: 2.3, color: WARM, alpha: 0.9, arrow: 3.6 })
+    kit.bits.toss({ shape: 'ball', count: 14, x, y: y + 0.3, z, colors: SAND, out: 6, up: 6, size: 1, life: 0.9, gravity: 12, spread: 1 })
+    kit.bits.toss({ shape: 'star*', count: 8, x, y: y + 1.6, z, colors: GOLD, out: 6, up: 6, size: 0.55, life: 0.8, gravity: 9 })
+    kit.voice.say('dig', { rate: 0.8 })
+    kit.voice.say('whoosh', { rate: 1.7, volume: 1.2 })
+  }
+
+  #floor = (x: number, z: number) => {
+    const y = this.kit.free(x, z, 0.9, 7)
+    return y < 0.35 ? NaN : y
+  }
+
+  #chase(dt: number): Verdict | null {
+    const { kit } = this
+    const runner = this.#scamper
+    const landed = runner.step(dt, kit.car.position, this.#floor)
+    const { x, y, z } = runner.at
+    const { hop, yaw } = runner
+    const jaw = runner.startled ? 1.5 : 0.25 + Math.abs(Math.sin(runner.phase * 0.5)) * 0.95
+    const squash = runner.startled ? 1.16 : 0.84 + hop * 0.26
+    const size = 1.5
+    this.#chest.position.set(x, y + hop * 0.95, z)
+    this.#chest.rotation.set(runner.startled ? 0 : -0.16, yaw + Math.PI, Math.sin(runner.phase) * 0.2, 'YXZ')
+    this.#chest.scale.set(size * (2 - squash), size * squash, size * (2 - squash))
+    this.#lid.rotation.x = jaw
+    this.#mark?.set({ x, y, z })
+    if (landed) {
+      kit.bits.toss({ shape: 'ball', count: 3, x, y: y + 0.2, z, colors: SAND, out: 2.6, up: 2, size: 0.6, life: 0.5, gravity: 5, spread: 0.6 })
+      kit.bits.toss({ shape: 'ball', count: 1, x, y: y + 1.6, z, colors: GOLD, out: 2, up: 6, size: 0.36, life: 1.1, gravity: 15, bounce: 0.45 })
+      kit.voice.say('pop', { position: runner.at, near: 26, rate: 0.9 + Math.random() * 0.5, volume: 0.8 })
+    }
+    if (runner.startled || kit.gap(x, y + 0.7, z) > CATCH) return null
+    this.#fleeing = false
+    this.place = null
+    Object.assign(this.#spot, { x, y, z })
     return this.#dig()
+  }
+
+  #point(dt: number) {
+    const { kit } = this
+    const dots = this.#dots
+    dots.rest -= dt
+    if (dots.left <= 0) return
+    dots.wait -= dt
+    if (dots.wait > 0) return
+    dots.wait = DOT
+    const far = 3.6 + (DOTS - dots.left) * 1.7
+    dots.left--
+    const { position } = kit.car
+    const x = position.x + Math.sin(dots.turn) * far
+    const z = position.z + Math.cos(dots.turn) * far
+    kit.bits.toss({ shape: 'ball', count: 1, x, y: kit.floor(x, z) + 0.4, z, colors: [blend(this.#warmth)], out: 0, up: 4.4, size: 0.5 + (DOTS - dots.left) * 0.07, vary: 0, life: 0.75, gravity: 9, spread: 0 })
   }
 
   #ping() {
@@ -127,6 +213,12 @@ export default class Treasure extends Play {
     const warmth = this.#warmth
     kit.voice.say('beep', { rate: pitch(warmth), volume: 0.55 + warmth * 0.45 })
     kit.wave(position.x, position.y, position.z, 3.6 + warmth * 3.4, blend(warmth))
+    const dots = this.#dots
+    if (dots.rest > 0) return
+    dots.rest = HINT
+    dots.left = DOTS
+    dots.wait = 0
+    dots.turn = Math.atan2(this.#spot.x - position.x, this.#spot.z - position.z) + (Math.random() * 2 - 1) * LOST * (1 - warmth)
   }
 
   #dig(): Verdict | null {
@@ -138,12 +230,9 @@ export default class Treasure extends Play {
     this.#cross.visible = false
     this.#lidded.value = this.#lidded.speed = 0
     Object.assign(this.#from, { x, y, z })
-    const { forward } = kit.car
-    const ahead = 6.2
-    const tx = x + forward.x * ahead
-    const tz = z + forward.z * ahead
-    const ty = kit.free(tx, tz, 1.4, 9)
-    if (!Number.isNaN(ty)) Object.assign(this.#spot, { x: tx, y: ty, z: tz })
+    this.#side = 1
+    this.#land()
+    if (Number.isNaN(kit.free(this.#spot.x, this.#spot.z, 1.4, 9))) this.#side = -1
     this.#mark?.set({ alpha: 0, arrow: 0 })
     kit.bits.toss({ shape: 'ball', count: 14, x, y: y + 0.3, z, colors: SAND, out: 6, up: 6, size: 1, life: 0.9, gravity: 12, spread: 1 })
     kit.bits.toss({ shape: 'chunk', count: 8, x, y: y + 0.3, z, colors: SAND, out: 5, up: 9, size: 0.45, life: 1.2, gravity: 17, bounce: 0.3 })
@@ -153,21 +242,31 @@ export default class Treasure extends Play {
     return null
   }
 
+  #land() {
+    const { kit } = this
+    const { position, forward } = kit.car
+    const ahead = 6 + Math.min(9, kit.pace)
+    const x = position.x + forward.x * ahead - forward.z * this.#side * ASIDE
+    const z = position.z + forward.z * ahead + forward.x * this.#side * ASIDE
+    Object.assign(this.#spot, { x, y: kit.floor(x, z), z })
+  }
+
   #show(dt: number): void {
     const { kit } = this
+    if (this.#found < FLIGHT) this.#land()
     const before = this.#found
     this.#found += dt
     const t = this.#found
     const { x, y, z } = this.#spot
     const from = this.#from
-    const k = clamp(t / 0.95)
+    const k = clamp(t / FLIGHT)
     const run = smooth(k)
     const px = mix(from.x, x, run)
     const pz = mix(from.z, z, run)
-    const py = mix(from.y, y, run) + Math.sin(k * Math.PI) * 5.4 + (k >= 1 ? Math.abs(Math.sin((t - 0.95) * 7)) * 0.6 * Math.exp(-(t - 0.95) * 4) : 0)
+    const py = mix(from.y, y, run) + Math.sin(k * Math.PI) * 5.4 + (k >= 1 ? Math.abs(Math.sin((t - FLIGHT) * 7)) * 0.6 * Math.exp(-(t - FLIGHT) * 4) : 0)
     const { camera } = kit.ctx
     const face = Math.atan2(camera.position.x - px, camera.position.z - pz) + Math.PI
-    const land = clamp((t - 0.95) / 0.5)
+    const land = clamp((t - FLIGHT) / 0.5)
     const squash = k < 1 ? 1.12 : mix(0.66, 1, elastic(land))
     const out = 1 - backOut(clamp((t - SHOWN + 0.4) / 0.4), 0.6)
     const size = 1.5 * smooth(t / 0.2) * Math.max(0.001, out)
@@ -195,7 +294,17 @@ export default class Treasure extends Play {
   }
 
   peek() {
-    return this.#found >= 0 ? [] : [this.#spot]
+    return this.#found >= 0 ? [] : [this.#fleeing ? this.#scamper.at : this.#spot]
+  }
+
+  timeUp(): Verdict {
+    if (this.#found < 0 || this.done < this.goal - 1) return 'lost'
+    this.done = this.goal
+    return 'won'
+  }
+
+  words(verdict: Verdict) {
+    return verdict === 'won' ? RICH : this.#fleeing ? AWAY : null
   }
 
   leave() {
@@ -208,6 +317,12 @@ export default class Treasure extends Play {
     if (this.#found >= 0 && this.#found < SHOWN) {
       this.#show(dt)
       return false
+    }
+    if (this.#fleeing) {
+      this.#fleeing = false
+      const { x, y, z } = this.#scamper.at
+      this.kit.bits.toss({ shape: 'ball', count: 16, x, y: y + 0.6, z, colors: SAND, out: 5, up: 6, size: 1.1, life: 0.9, gravity: 10, spread: 1 })
+      this.kit.voice.say('dig', { position: this.#scamper.at, near: 30 })
     }
     this.#chest.visible = false
     return true

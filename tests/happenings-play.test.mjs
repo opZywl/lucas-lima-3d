@@ -53,3 +53,22 @@ test('a bell always starts something: an event with no room hands over to anothe
   assert.notEqual(happenings.play.entry.id, 'party')
   assert.ok(!director.recent.includes('party'), 'what never opened is not remembered')
 })
+
+test('the treasure: two chests are dug up, the third one runs away and is caught', async () => {
+  const stage = await openStage({ biome: 'praia', seed: 6 })
+  const { happenings } = stage
+  stage.put(20, 306, Math.PI)
+  assert.ok(await stage.start('treasure'))
+  const me = new Player(stage)
+  me.pace = 10
+  let ran = 0
+  for (let i = 0; i < 9000 && happenings.phase !== 'idle'; i++) {
+    const { play, phase } = happenings
+    me.drive(phase === 'run' ? me.nearest(play.peek()) : null)
+    stage.step()
+    if (phase === 'run' && play.place) ran += 1 / 60
+  }
+  assert.ok(stage.news.some((line) => line.endsWith('won treasure')), stage.news.join(' | '))
+  assert.ok(ran > 0.5, 'the last chest ran')
+  assert.equal(happenings.play, null)
+})

@@ -10,6 +10,7 @@ import { FACING, SHELLS, Score, shell, volley } from '../src/happenings/rules/sh
 import { SHOW, Sonar, heat, interval, word } from '../src/happenings/rules/sonar.ts'
 import { Strike, zigzag } from '../src/happenings/rules/strike.ts'
 import { Toll } from '../src/happenings/rules/toll.ts'
+import { Scamper } from '../src/happenings/rules/scamper.ts'
 import { trail } from '../src/happenings/rules/trail.ts'
 import { GRAB, Stroll, Twister, girth, pull } from '../src/happenings/rules/twister.ts'
 
@@ -289,4 +290,33 @@ test('the bell rings when the car goes under it, never flips over and falls quie
   assert.ok(most < 1.75)
   assert.ok(rings > 3 && rings < 30)
   assert.ok(Math.abs(toll.angle) < 0.06)
+})
+
+test('the last chest runs from the car, keeps to free ground and gets tired enough to be caught', () => {
+  const walls = (x, z) => (Math.abs(x) > 60 || Math.abs(z) > 24 || Math.hypot(x - 20, z - 4) < 5 || Math.hypot(x + 18, z + 8) < 6 ? NaN : 0)
+  for (let seed = 1; seed < 30; seed++) {
+    const random = seeded(seed)
+    const runner = new Scamper()
+    const car = { x: 0, z: 0 }
+    runner.start({ x: 2, y: 0, z: random() * 2 - 1 }, car)
+    let time = 0
+    let most = 0
+    let hops = 0
+    while (time < 30) {
+      time += 1 / 60
+      if (runner.step(1 / 60, car, walls)) hops++
+      const dx = runner.at.x - car.x
+      const dz = runner.at.z - car.z
+      const away = Math.hypot(dx, dz)
+      most = Math.max(most, away)
+      assert.ok(!Number.isNaN(walls(runner.at.x, runner.at.z)), `seed ${seed}: in a wall at ${runner.at.x.toFixed(1)}, ${runner.at.z.toFixed(1)}`)
+      if (time > 1.5 && away < 2.4) break
+      if (time < 1.2) continue
+      car.x += (dx / away) * Math.min(away, 13 / 60)
+      car.z += (dz / away) * Math.min(away, 13 / 60)
+    }
+    assert.ok(time < 20, `seed ${seed}: never caught`)
+    assert.ok(most > 3, `seed ${seed}: it did not run`)
+    assert.ok(hops > 3)
+  }
 })

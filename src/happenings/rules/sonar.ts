@@ -1,7 +1,7 @@
 import { clamp } from '../ease.ts'
 import type { Text } from '../../types.ts'
 
-export const SHOW = 9
+export const SHOW = 11
 const RANGE = 58
 
 export const heat = (gap: number) => clamp(1 - (gap - 4) / RANGE)
