@@ -49,10 +49,17 @@ export class Assets {
     return job
   }
 
+  async #whole<T>(path: string, read: (answer: Response) => Promise<T>): Promise<T> {
+    const { status, body } = await again(async () => {
+      const answer = await fetch(assetUrl(path))
+      return { status: answer.status, body: answer.ok ? await read(answer) : null }
+    })
+    if (body === null) throw new Error(`${status} ${path}`)
+    return body
+  }
+
   async #picture(path: string) {
-    const answer = await fetch(assetUrl(path))
-    if (!answer.ok) throw new Error(`${answer.status} ${path}`)
-    const link = URL.createObjectURL(await answer.blob())
+    const link = URL.createObjectURL(await this.#whole(path, (answer) => answer.blob()))
     return this.#image.loadAsync(link).finally(() => URL.revokeObjectURL(link))
   }
 
@@ -62,24 +69,24 @@ export class Assets {
 
   gltf(path: string): Promise<GLTF> {
     return this.#once(path, async () => {
-      const gltf = await this.#gltf.loadAsync(assetUrl(path))
+      const gltf = await again(() => this.#gltf.loadAsync(assetUrl(path)))
       ;(gltf as { parser: unknown }).parser = null
       return gltf
     })
   }
 
   json<T = any>(path: string): Promise<T> {
-    return this.#once(path, () => fetch(assetUrl(path)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${path}`)))))
+    return this.#once(path, () => this.#whole<T>(path, (answer) => answer.json()))
   }
 
   binary(path: string): Promise<ArrayBuffer> {
-    return this.#once(path, () => fetch(assetUrl(path)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${path}`)))))
+    return this.#once(path, () => this.#whole(path, (answer) => answer.arrayBuffer()))
   }
 
   texture(path: string, options: TextureOptions = {}): Promise<Texture> {
     const { srgb = false, repeat = true, anisotropy = 8 } = options
     return this.#once(`${path}|${srgb}|${repeat}`, async () => {
-      const texture: Texture = await again(() => this.#picture(path))
+      const texture: Texture = await this.#picture(path)
       texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
       if (repeat) texture.wrapS = texture.wrapT = RepeatWrapping
       texture.anisotropy = anisotropy
