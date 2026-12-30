@@ -55,7 +55,7 @@ def launch(b, c):
             plaque(c, 3.16, 1.56, GOLD, 0.14, 0.26, (0, 0, 0.27), 0.05)
     y = b.drop(-461.2, LAUNCH_Z + 4.6)
     dx, dz = front(-RIGHT + 0.45, 0.375)
-    b.text('AT YOUR\nOWN RISK||POR SUA\nCONTA', (-461.2 + dx, y + 1.6, LAUNCH_Z + 4.6 + dz), -RIGHT + 0.45, 0.5, '#302a4c', width=2.7)
+    b.text('AT YOUR\nOWN RISK||POR SUA\nCONTA E RISCO', (-461.2 + dx, y + 1.6, LAUNCH_Z + 4.6 + dz), -RIGHT + 0.45, 0.5, '#302a4c', width=2.7)
     b.collider('box', (-461.2, y + 1.2, LAUNCH_Z + 4.6), half=(1.2, 1.2, 0.18), yaw=-RIGHT + 0.45, surface='wood')
 
 

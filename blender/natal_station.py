@@ -177,8 +177,8 @@ def station(v):
                 bar(c, (px, 0, 0), (px, 2.25, 0), 0.14, 0.14, WOOD)
             c.box((2.1, 0.62, 0.1), (0, 1.5, 0), 'matte_black', c=0.02, along='x')
             loaf(c, [(-1.0, 2.13, 0), (0, 2.13, 0), (1.0, 2.13, 0)], 0.18, 0.12, slim=True)
-        s.text('NATAL', (sx * 9.9, y + 1.81, back + 1.27), size=0.5, color='#ffffff', width=1.9)
-        s.text('NATAL', (sx * 9.9, y + 1.81, back + 1.13), yaw=math.pi, size=0.5, color='#ffffff', width=1.9)
+        s.text('CHRISTMAS||NATAL', (sx * 9.9, y + 1.81, back + 1.27), size=0.5, color='#ffffff', width=1.9)
+        s.text('CHRISTMAS||NATAL', (sx * 9.9, y + 1.81, back + 1.13), yaw=math.pi, size=0.5, color='#ffffff', width=1.9)
     for x in (-7.6, -4.4, 4.4, 7.6):
         s.place('banco', (x, y, mid + 2.2), math.pi)
     v.loose('caixote', s.to(-5.8, y, mid - 0.4), s.yaw + 0.3)

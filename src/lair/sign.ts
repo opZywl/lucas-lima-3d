@@ -14,9 +14,9 @@ const BOARDS: { name: string; seat: typeof lair.sign; sight: number; lines: Line
     seat: lair.sign,
     sight: 150,
     lines: [
-      { text: 'GOING UP.||SUBIDA.', at: [0, 3.07, -0.105], ...PLANK },
-      { text: 'AT YOUR||POR SUA', at: [0, 2.42, -0.105], ...PLANK },
-      { text: 'OWN RISK.||CONTA.', at: [0, 1.78, -0.105], ...PLANK }
+      { text: 'GOING UP.||SUBA POR', at: [0, 3.07, -0.105], ...PLANK },
+      { text: 'AT YOUR||SUA CONTA', at: [0, 2.42, -0.105], ...PLANK },
+      { text: 'OWN RISK.||E RISCO.', at: [0, 1.78, -0.105], ...PLANK }
     ]
   },
   {
