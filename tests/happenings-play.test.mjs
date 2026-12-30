@@ -145,3 +145,26 @@ test('nothing new starts while the car is carried, beside the skull peak or in t
   look(200)
   assert.ok(['fade', 'idle'].includes(happenings.phase), 'whoever sails away has left the stars behind')
 })
+
+test('balloons in the plaza: the way from one to the next is open, never through the market stalls', async () => {
+  const stage = await openStage({ biome: 'lucas', seed: 5 })
+  const { happenings } = stage
+  const { kit } = happenings
+  const shut = []
+  let hops = 0
+  for (const [x, z] of [[35, 6], [62, 28], [79, -2], [40, 40], [4, 28], [3, -20], [30, -45], [-50, 34], [-39, -38], [17, -71]])
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      stage.put(x, z, yaw)
+      assert.ok(await stage.start('balloons'), `no balloons at ${x}, ${z}`)
+      const seats = happenings.play.peek()
+      assert.ok(seats.length >= 20, `${seats.length} balloons at ${x}, ${z}`)
+      seats.slice(1).forEach((to, i) => {
+        const from = seats[i]
+        const long = Math.hypot(to.x - from.x, to.z - from.z)
+        hops++
+        if (long > 16 || !kit.lane(from, to.x, to.y + 0.9, to.z, 0.9)) shut.push(`${from.x.toFixed(0)},${from.z.toFixed(0)} to ${to.x.toFixed(0)},${to.z.toFixed(0)}`)
+      })
+    }
+  happenings.stop()
+  assert.ok(shut.length <= 3, `${shut.length} of ${hops}: ${[...new Set(shut)].slice(0, 12).join(' | ')}`)
+})

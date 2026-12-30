@@ -200,6 +200,23 @@ test('balloons follow the road, swing to both sides and avoid what is blocked', 
   assert.equal(slalom(line(), 24, 2.7, () => NaN).length, 0)
 })
 
+test('a balloon changes side when a wall stands between it and the one before, and stays when every side is shut', () => {
+  const wall = (from, to) => !(from.x > 0.5 && to.x < -0.5) && !(from.x < -0.5 && to.x > 0.5)
+  const free = slalom(line(), 24, 2.7, (_x, _z, y) => y)
+  const seats = slalom(line(), 24, 2.7, (_x, _z, y) => y, wall)
+  assert.ok(free.some((seat, i) => i && !wall(free[i - 1], seat)))
+  assert.ok(seats.every((seat, i) => !i || wall(seats[i - 1], seat)))
+  assert.equal(seats.length, 24)
+  assert.deepEqual(slalom(line(), 24, 2.7, (_x, _z, y) => y, () => false), free)
+})
+
+test('the two halves of the plaza ring meet at both ends', () => {
+  const { lines } = JSON.parse(fs.readFileSync(new URL('../shared/happenings.json', import.meta.url), 'utf8'))
+  const [south, north] = ['lucas south', 'lucas north'].map((name) => lines.find((line) => line.name === name).points)
+  assert.deepEqual(south.at(-1), north[0])
+  assert.deepEqual(north.at(-1), south[0])
+})
+
 test('a streak climbs while the hits are close and starts again after a pause', () => {
   const streak = new Streak(1)
   assert.deepEqual([streak.hit(), streak.hit(), streak.hit()], [1, 2, 3])

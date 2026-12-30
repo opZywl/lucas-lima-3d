@@ -50,7 +50,7 @@ export default class Balloons extends Play {
     const { position, forward } = kit.car
     const run = onward(kit.lanes, position.x, position.z, forward.x, forward.z, 24, SPACING * (COUNT - 1), 130)
     if (!run) return false
-    this.#seats = slalom(run, COUNT, 2.7, (x, z) => kit.free(x, z, 0.9))
+    this.#seats = slalom(run, COUNT, 2.7, (x, z) => kit.free(x, z, 0.9), (from, to) => kit.lane(from, to.x, to.y + 0.9, to.z, 0.9))
     if (this.#seats.length < this.entry.goal) this.goal = Math.floor(this.#seats.length * 0.84)
     else this.goal = this.entry.goal
     if (this.goal < 10) return false
