@@ -21,6 +21,10 @@ export class Course {
     this.gates = gates
   }
 
+  get way() {
+    return this.#way
+  }
+
   get next(): Gate {
     return this.running && this.passed < this.order.length ? this.gates[this.order[this.passed]] : this.start
   }

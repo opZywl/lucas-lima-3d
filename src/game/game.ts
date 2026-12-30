@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import line from '@shared/course.json'
 import type { PointData } from '../biomes/data'
 import type { Ctx } from '../core/context'
 import { tempo } from '../core/tempo'
@@ -15,6 +16,7 @@ import { carousel } from '../portfolio/carousel'
 import { Guide } from './guide'
 import { Jump } from './jump'
 import { flat } from './keeper'
+import { Lead } from './lead'
 import { Pointers } from './pointers'
 import { Portals } from './portals'
 import { Rings } from './rings'
@@ -65,6 +67,7 @@ export class Game {
   #rings: Rings
   #portals = new Portals()
   #compass = new Compass()
+  #lead = new Lead(line.legs)
   #pointers: Pointers
   #balls: Balls | null = null
   #goals: Gate[]
@@ -228,7 +231,7 @@ export class Game {
     const gap = flat(start.at, car.position)
     const inviting = !running && gap < ARCH
     this.#portals.show(running ? course.next : inviting ? start : null, course.after, dt)
-    this.#compass.update(dt, car.position, running ? course.next.at : null, ctx.camera.position)
+    this.#compass.update(dt, car.position, running ? this.#lead.aim(course.passed, course.way, course.next.at, car.position) : null, ctx.camera.position)
     this.#pointers.aim(this.#pointers.mesh.count - 1, inviting && gap > CLOSE, start.at.x, start.at.y + start.height + 1.5, start.at.z, 1.5)
   }
 

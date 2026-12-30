@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { crossing } from '../src/game/gate.ts'
 import { Course } from '../src/game/course.ts'
 import { Jump } from '../src/game/jump.ts'
+import { Lead } from '../src/game/lead.ts'
 import { PinDeck } from '../src/game/pins.ts'
+import { Ways, cellOf } from '../src/ui/map/ways.ts'
 
 const gate = (x, z, yaw = 0, width = 10) => ({ at: { x, y: 0, z }, yaw, width, height: 6 })
 const at = (x, z, y = 0) => ({ x, y, z })
@@ -91,4 +94,39 @@ test('pins are counted once they settle and stand up again when the car is gone'
     if (event === 'reset') for (const pin of state) pin.up = 1
   }
   assert.deepEqual(news, [{ fallen: 7 }, 'reset'])
+})
+
+test('the race arrow follows the road: who drives where it points passes all gates in both directions and never meets a wall', () => {
+  const root = new URL('../', import.meta.url)
+  const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
+  const points = ['lucas', 'natal', 'praia', 'serra', 'caminhos'].flatMap((name) => read(`public/assets/biomes/${name}.json`).points)
+  const gate = ({ at, yaw, width }) => ({ at: { x: at[0], y: at[1], z: at[2] }, yaw: yaw ?? 0, width: width ?? 11, height: 9 })
+  const start = gate(points.find(({ name }) => name === 'start'))
+  const gates = points.filter(({ name }) => name === 'ring').sort((a, b) => a.index - b.index).map(gate)
+  const { legs } = read('shared/course.json')
+  assert.equal(legs.length, gates.length + 1)
+  const ways = new Ways(readFileSync(new URL('public/assets/terrain/map_ways.bin', root)))
+  for (const way of [1, -1]) {
+    const course = new Course(start, gates)
+    const lead = new Lead(legs)
+    const ahead = { x: -Math.sin(start.yaw) * way, z: -Math.cos(start.yaw) * way }
+    const car = { x: start.at.x - ahead.x * 9, y: start.at.y, z: start.at.z - ahead.z * 9 }
+    let turn = Math.atan2(ahead.x, ahead.z)
+    let news = null
+    let shut = 0
+    let time = 0
+    for (; time < 200 && news !== 'finish'; time += 1 / 30) {
+      news = course.update(1 / 30, car)
+      const aim = course.running ? lead.aim(course.passed, course.way, course.next.at, car) : { x: car.x + ahead.x * 20, z: car.z + ahead.z * 20 }
+      const wish = Math.atan2(aim.x - car.x, aim.z - car.z)
+      const bend = Math.atan2(Math.sin(wish - turn), Math.cos(wish - turn))
+      turn += Math.max(-1.6 / 30, Math.min(1.6 / 30, bend))
+      car.x += (Math.sin(turn) * 22) / 30
+      car.z += (Math.cos(turn) * 22) / 30
+      car.y = course.next.at.y
+      if (!ways.loose(cellOf(car.x, car.z))) shut++
+    }
+    assert.equal(news, 'finish', `way ${way}: lost after ${course.passed} gates at ${car.x.toFixed(0)}, ${car.z.toFixed(0)}`)
+    assert.ok(shut < 30, `way ${way}: ${shut} steps inside something`)
+  }
 })
