@@ -1,6 +1,7 @@
 import { reachable } from './net.ts'
 
 const MARK = 'lucas-lima-3d:rescue'
+const GRACE = 6000
 
 export const PLAIN = 1
 export const LIGHT = 2
@@ -32,10 +33,17 @@ const write = (step: number) => {
 const seen = () => new Promise<void>((done) => (document.hidden ? document.addEventListener('visibilitychange', () => done(), { once: true }) : done()))
 
 let hear = (_: Trouble) => {}
+let back = -Infinity
+
+globalThis.document?.addEventListener('visibilitychange', () => (back = performance.now()))
 
 export const step = read()
 
 export const climb = (from: number, webgpu: boolean) => (webgpu && from < PLAIN ? PLAIN : from < LIGHT ? LIGHT : null)
+
+export const excused = (hidden: boolean, sinceBack: number) => hidden || sinceBack < GRACE
+
+export const tookAway = () => excused(document.hidden, performance.now() - back)
 
 export const onTrouble = (handler: (trouble: Trouble) => void) => {
   hear = handler
@@ -53,8 +61,8 @@ export function watch(renderer: Teller) {
   }
 }
 
-export async function rescue(webgpu: boolean) {
-  const next = climb(step, webgpu)
+export async function rescue(webgpu: boolean, innocent = false) {
+  const next = innocent ? step : climb(step, webgpu)
   if (next === null) return false
   await seen()
   if (!(await reachable()) || !write(next)) return false

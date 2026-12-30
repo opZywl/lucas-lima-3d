@@ -9,6 +9,8 @@ export type Guest = (biome: Biome) => void | Promise<void>
 
 const NEAR_ONLY = 520
 const AROUND = 70
+const BESIDE = 150
+const FAR = [Infinity, 0, Infinity]
 const WIDE = 500
 const ASIDE = 180
 const HANDFUL = 8
@@ -43,6 +45,10 @@ export class Regions {
 
   around(x: number, z: number) {
     return [...this.data.values()].filter(({ center, half }) => Math.max(Math.abs(x - center[0]), Math.abs(z - center[2])) < half + AROUND).map(({ id }) => id)
+  }
+
+  beside(x: number, z: number) {
+    return this.around(x, z).filter((id) => this.data.get(id)!.colliders.some(({ at = FAR }) => Math.hypot(at[0] - x, at[2] - z) < BESIDE))
   }
 
   async settle(x: number, z: number) {

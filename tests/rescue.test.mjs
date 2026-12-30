@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { climb, onTrouble, watch } from '../src/core/rescue.ts'
+import { climb, excused, onTrouble, watch } from '../src/core/rescue.ts'
 
 const walk = (webgpu) => {
   const steps = []
@@ -15,6 +15,13 @@ const walk = (webgpu) => {
 test('a world that fails tries the plain renderer, then the light one, and then stops', () => {
   assert.deepEqual(walk(true), [1, 2])
   assert.deepEqual(walk(false), [2])
+})
+
+test('graphics taken while the player was away are not blamed on the renderer', () => {
+  assert.equal(excused(true, Infinity), true)
+  assert.equal(excused(false, 1200), true)
+  assert.equal(excused(false, 60000), false)
+  assert.equal(excused(false, Infinity), false)
 })
 
 test('losing the graphics is told once per loss and the renderer still does its own part', () => {

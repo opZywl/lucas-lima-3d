@@ -2,7 +2,7 @@ import { openEarly } from './audio/audio'
 import { early } from './core/early'
 import { Events } from './core/events'
 import { again, shelve, steady, tidy, within } from './core/net'
-import { LIGHT, PLAIN, offer, onTrouble, rescue, step } from './core/rescue'
+import { LIGHT, PLAIN, offer, onTrouble, rescue, step, tookAway } from './core/rescue'
 import { Input } from './input/input'
 import type { Sketch } from './opening/sketch'
 import { streamed } from './physics/stream'
@@ -67,13 +67,22 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
     if (saving || (trouble === 'broken' && settled)) return
     saving = true
     world?.keep()
-    void rescue(modern()).then((saved) => {
+    void rescue(modern(), trouble === 'lost' && !!world?.started && tookAway()).then((saved) => {
       if (saved) return
       if (world) offer('The graphics stopped. Open again', 'O desenho parou. Abrir de novo')
       else ui.fail()
     })
   })
   events.on('start', () => (settled = true))
+
+  let leaving = false
+  addEventListener('pagehide', () => (leaving = true))
+  addEventListener('pageshow', () => (leaving = false))
+  document.addEventListener('visibilitychange', () => {
+    if (saving || leaving || !world?.started) return
+    if (document.hidden) world.keep()
+    else world.forget()
+  })
 
   try {
     const { World } = await arriving

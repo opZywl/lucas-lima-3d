@@ -3,6 +3,7 @@ import { offer } from './core/rescue'
 import { Sketch } from './opening/sketch'
 
 const RENEWED = 'lucas-lima-3d:renewed'
+const ENTRY = 'lucas-lima-3d:entry'
 const canvas = document.querySelector('canvas')!
 const query = new URLSearchParams(location.search)
 const first = () => {
@@ -14,6 +15,10 @@ const first = () => {
     return false
   }
 }
+try {
+  sessionStorage.removeItem(ENTRY)
+} catch {}
+
 const sketch = query.has('go') ? null : new Sketch(matchMedia('(prefers-reduced-motion: reduce)').matches)
 if (sketch) canvas.after(sketch.element)
 

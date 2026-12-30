@@ -399,7 +399,8 @@ export class World {
     const gates = engine.enter(game.group)
     const crowd = engine.ctx.assets.gltf(`biomes/${first}.glb`).then(() => this.#populate())
     for (const job of [gates, crowd]) job.catch(() => {})
-    await Promise.all([regions.load(first, 0), this.#stage()])
+    const here = this.#staged ? [] : regions.beside(engine.focus.x, engine.focus.z)
+    await Promise.all([...[first, ...here].map((id) => regions.load(id, 0)), this.#stage()])
     ui.setWorld(chartOf(this))
     engine.ctx.events.on('turn', () => this.#remark())
     const hurry = engine.quality.mobile || performance.now() > PATIENCE
@@ -512,6 +513,14 @@ export class World {
     const { position, forward } = this.engine.ctx.car
     try {
       sessionStorage.setItem(RESUME, JSON.stringify({ x: position.x, y: position.y + 0.4, z: position.z, yaw: Math.atan2(-forward.x, -forward.z), biome: this.engine.climate.biome }))
+    } catch {
+      return
+    }
+  }
+
+  forget() {
+    try {
+      sessionStorage.removeItem(RESUME)
     } catch {
       return
     }
