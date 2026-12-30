@@ -49,10 +49,16 @@ const vistas = (target) => {
     const spot = tidy({ x, z, yaw: yawTo(x, z, tx, tz) + aside, y: target.sea ? undefined : judge.deck(x, z), afloat: target.sea })
     if (!judge.still(spot, target).length) list.push({ spot, cost: sight(spot, target).cost + judge.beauty(spot, { ...target, at: target.look }) })
   }
-  return list.sort((a, b) => a.cost - b.cost)
+  list.sort((a, b) => a.cost - b.cost)
+  if (target.fixed) {
+    const { x, z, yaw } = target.fixed
+    const spot = tidy({ x, z, yaw, y: target.sea ? undefined : judge.deck(x, z), afloat: target.sea })
+    if (!judge.still(spot, target).length) list.unshift({ spot, cost: 0 })
+  }
+  return list
 }
 
-const topOf = ({ look: [x, z], tall }) => [x, +(Math.max(0, judge.ground.height(x, z)) + tall * 0.9).toFixed(1), z]
+const topOf = ({ look: [x, z], base, tall }) => [x, +((base ?? Math.max(0, judge.ground.height(x, z))) + tall * 0.9).toFixed(1), z]
 
 const out = []
 const bad = []

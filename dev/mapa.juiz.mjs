@@ -24,7 +24,8 @@ export const CRESTS = [
   { id: 'ilheu', at: [-512, 140], sea: true, near: 76, side: [0.62, 0.78] },
   { id: 'fleet', at: [-545, -189], sea: true, near: 58, side: [0.9, 0.43] },
   { id: 'hunters', at: [-97, -272], near: 27, side: [-0.1, -0.99] },
-  { id: 'clash', at: [-185, 500], sea: true, near: 72, side: [0.4, -0.9] }
+  { id: 'clash', at: [-185, 500], sea: true, near: 72, side: [0.4, -0.9] },
+  { id: 'lair', at: [270, -332] }
 ]
 
 const SIDES = { treehouses: [1, 0], waterfall: [0.1, 1], 'panel praia 5': [0.3, -0.95], igloo: [0.95, -0.3], whale: [0.8, 0.6], tree: [0, 1], letters: [0, 1], lighthouse: [-0.3, -0.95], arena: [-0.7, -0.7], stage: [0, 1], summit: [0.8, 0.6], shipwreck: [0.3, -0.95], pier: [0, -1] }
@@ -41,7 +42,7 @@ export const { species } = read('shared/vegetation.json')
 
 export const targets = [
   ...CRESTS,
-  ...places.filter(({ id }) => id !== 'sanctuary').map(({ id, x, z, r, seen }) => ({ id: `place ${id}`, at: [x, z], fixed: FIXED[id], near: NEAR[id] ?? (seen ? 60 : Math.max(9, r + 4)), sea: !!seen, side: SIDES[id] ?? (seen && away(-x, -z)) })),
+  ...places.filter(({ id }) => !CRESTS.some((crest) => crest.id === id)).map(({ id, x, z, r, seen }) => ({ id: `place ${id}`, at: [x, z], fixed: FIXED[id], near: NEAR[id] ?? (seen ? 60 : Math.max(9, r + 4)), sea: !!seen, side: SIDES[id] ?? (seen && away(-x, -z)) })),
   ...REGIONS.flatMap((region) => packs[region].points.filter(({ name }) => name === 'panel').map(({ at, yaw }, i) => ({ id: `panel ${region} ${i}`, at: [at[0], at[2]], near: 6, stand: yaw + (TURNED[`panel ${region} ${i}`] ?? 0), side: region === 'natal' ? away(at[0], at[2] + 330) : SIDES[`panel ${region} ${i}`] }))),
   ...EXITS.map(({ id, dock }) => ({ id: `door ${id}`, at: [...dock], sea: true, near: 24 })),
   ...lanes.filter(({ big }) => big).map(({ id, mouth, up }) => {

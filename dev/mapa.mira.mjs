@@ -19,6 +19,7 @@ const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 
 export const SIGHTS = {
   sanctuary: { look: [-606, -40], tall: 78, wide: 110, near: 120, far: 150, side: [0.62, 0.78] },
+  lair: { look: [250, -317], base: 84, tall: 48, wide: 44, near: 150, far: 190, fixed: { x: 118, z: -240, yaw: -0.763 } },
   'place windmill': { look: [-76, -65], tall: 25, wide: 9, near: 36, side: [0.86, 0.51] },
   'place clock': { look: [40, -92], tall: 20, wide: 8, near: 33, side: [-0.2, 0.98] },
   'place belltower': { look: [22, -367], tall: 26, wide: 9, near: 36, side: [-0.4, 0.92] },
@@ -73,7 +74,7 @@ export const createSight = ({ physics, ground }, packs, species, trunks) => {
     const { x, z, yaw, afloat } = spot
     const [lx, lz] = target.look
     const floor = spot.y ?? (afloat ? 0 : ground.height(x, z))
-    const base = Math.max(0, ground.height(lx, lz))
+    const base = target.base ?? Math.max(0, ground.height(lx, lz))
     const eye = { x: x + Math.sin(yaw) * BACK, y: floor + EYE, z: z + Math.cos(yaw) * BACK }
     const [dx, dz] = [lx - eye.x, lz - eye.z]
     const away = Math.hypot(dx, dz)
