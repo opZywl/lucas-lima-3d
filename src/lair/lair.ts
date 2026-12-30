@@ -9,9 +9,11 @@ import type { World } from '../world/world.ts'
 import { airSkin, createAir, type Air } from './air.ts'
 import { raise, stamp, type Bulk } from './bulk.ts'
 import { Feats } from './feats.ts'
+import { Hum } from './hum.ts'
 import { CENTRE, MIDDLE, TURN, inward } from './plan.ts'
-import { legible, lettering } from './sign.ts'
+import { Boards } from './sign.ts'
 import { createDials, denSkin, rockSkin, type Dials } from './skin.ts'
+import { Thrill } from './thrill.ts'
 
 const HERE = { x: 0, y: 0, z: 0 }
 const EMBER = 0.07
@@ -21,7 +23,7 @@ const DEEP = 260
 const CLOSE = 240
 const INSIDE = 96
 const AWAKE = 0.75
-const SURFACES: Record<string, StaticSpec['surface']> = { floor: 'snow', flank: 'ice' }
+const SURFACES: Record<string, StaticSpec['surface']> = { floor: 'snow', flank: 'ice', chute: 'ice', rail: 'ice', legs: 'ice' }
 
 export class Lair {
   readonly group = new THREE.Group()
@@ -34,12 +36,14 @@ export class Lair {
   #body: THREE.Mesh
   #ranges: Cut['ranges'] | null = null
   #den: THREE.Mesh | null = null
-  #sign: THREE.Mesh | null = null
+  #boards: Boards | null = null
   #glow: THREE.Mesh
   #air: Air
   #close = false
   #rock: Rock
   #feats: Feats
+  readonly thrill: Thrill
+  #hum: Hum
   #walls: Record<string, StaticSpec[]> | null = null
   #woken = 0
   #stamped = false
@@ -59,6 +63,8 @@ export class Lair {
     this.#skin = rockSkin(this.dials)
     this.#rock = new Rock(world.physics)
     this.#feats = new Feats(world)
+    this.thrill = new Thrill(world)
+    this.#hum = new Hum(world, this.thrill.slide)
     this.#body = this.#mesh(far, 'skull peak')
     const { group } = this
     group.name = 'lair'
@@ -81,6 +87,10 @@ export class Lair {
     return this.#world.wings?.beasts?.breu?.home ?? false
   }
 
+  get snoring() {
+    return this.#world.wings?.beasts?.breu?.act === 'guard'
+  }
+
   #mesh({ geometry }: Cut, name: string, skin = this.#skin) {
     geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-105, -86, -105), new THREE.Vector3(105, 84, 85))
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 150)
@@ -99,8 +109,8 @@ export class Lair {
     assets.forget('lair/near.bin')
     const { near, den } = crate.meshes
     const [old] = [this.#body.geometry]
-    near.geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-111, -86, -105), new THREE.Vector3(105, 84, 147))
-    near.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(-22, -51, 35), 146)
+    near.geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-111, -86, -105), new THREE.Vector3(140, 84, 147))
+    near.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(8, -45, 22), 179)
     this.#body.geometry = near.geometry
     this.#ranges = near.ranges
     old.dispose()
@@ -116,10 +126,12 @@ export class Lair {
     this.state = 'ready'
     const { content, engine } = this.#world
     if (!content) return
-    this.#sign = await lettering(content.texts)
-    await engine.warm(this.#sign)
-    this.#sign.visible = false
-    this.group.add(this.#sign)
+    this.#boards = await Boards.create(content.texts)
+    for (const mesh of this.#boards.meshes) {
+      await engine.warm(mesh)
+      mesh.visible = false
+      this.group.add(mesh)
+    }
   }
 
   #draw(open: boolean) {
@@ -135,7 +147,7 @@ export class Lair {
         const pause = rest()
         if (pause) await pause
         const surface = name === 'floor' && i ? 'stone' : (SURFACES[name] ?? spec.surface)
-        this.#rock.add([{ ...spec, surface }])
+        this.#rock.add([name === 'rail' ? { ...spec, surface, friction: 0 } : { ...spec, surface }])
       }
     this.#walls = null
     this.solid = 'ready'
@@ -154,7 +166,7 @@ export class Lair {
     this.dials.lamps.value = AWAKE + (1.2 - AWAKE) * woken
     const open = eye < CLOSE && v > -30 && (v > 16 || Math.abs(u) < 26)
     this.#glow.visible = this.#woken > 0.002 || open
-    if (this.#sign) this.#sign.visible = legible(camera.position.x, camera.position.z)
+    this.#boards?.show(camera.position.x, camera.position.z)
     if (this.#den && this.#den.visible !== open) this.#draw(open)
     const close = open && !!this.#den && eye < INSIDE
     if (this.#close !== close) {
@@ -163,6 +175,8 @@ export class Lair {
     }
     if (this.#walls && this.solid === 'none' && far < DEEP) void this.#harden()
     if (far < INSIDE) this.#feats.step(dt, car.position)
+    this.thrill.step(dt, time)
+    this.#hum.step(dt, time * BREATH, this.home && !this.snoring, camera.position, u, v)
     const field = this.#world.wings?.beasts?.realm.field
     if (field && !this.#stamped) {
       this.#stamped = true
@@ -172,10 +186,12 @@ export class Lair {
 
   dispose() {
     this.#rock.drop()
+    this.thrill.dispose()
+    this.#hum.dispose()
     this.group.removeFromParent()
     this.#body.geometry.dispose()
     this.#den?.geometry.dispose()
-    this.#sign?.geometry.dispose()
+    this.#boards?.dispose()
     ;(this.#den?.material as THREE.Material | undefined)?.dispose()
     this.#skin.dispose()
     this.#glow.geometry.dispose()

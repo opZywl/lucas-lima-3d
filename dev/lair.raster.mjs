@@ -1,6 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
+import './santuario.hook.mjs'
+
+const { clearPeak } = await import('../src/lair/woods.ts')
 
 const root = path.resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
@@ -137,6 +140,7 @@ function woods(count = 5200) {
     if (far < 72 || Math.hypot(x - 192, z + 326) < 30 || Math.hypot(x, z + 330) < 100 || y < 38 || y > 120) continue
     if (Math.abs(tall(x + 3, z) - tall(x - 3, z)) > 5) continue
     const h = 9 + dice() * 7
+    if (clearPeak({ fir: Float32Array.of(x, y, z, 0, 1, 0) }, { fir: { kind: 'tree', height: h } })) continue
     const r = h * 0.24
     const own = p.length / 3
     for (let k = 0; k < 7; k++) {
@@ -387,7 +391,27 @@ export const VIEWS = {
   cantoE: { eye: place(8, 88.5, 10), at: place(-14, 88.5, -6), fov: 60 },
   cantoD: { eye: place(-8, 88.5, 10), at: place(14, 88, -4), fov: 60 },
   alto: { eye: place(0, 101, 16), at: place(0, 84, -5), fov: 60 },
-  fundo: { eye: place(-12, 88.6, -20), at: place(6, 88, 6), fov: 66 }
+  fundo: { eye: place(-12, 88.6, -20), at: place(6, 88, 6), fov: 66 },
+  saidaD: { eye: place(-1.5, 88.4, 41), at: place(20, 85, 34.5), fov: 60 },
+  daBoca: { eye: place(-3, 88, 24), at: place(16, 85, 33), fov: 62 },
+  lado: { eye: place(150, 96, 120), at: place(84, 72, 0), fov: 46 },
+  grampo: { eye: place(106, 52, -16), at: place(106, 61, -72), fov: 62 },
+  rampa: { eye: place(140, 49, -6), at: place(124, 55, -44), fov: 56 },
+  mar: { eye: place(112, 70, -150), at: place(100, 66, -40), fov: 52 },
+  boca: { eye: place(-3, 88, 24), at: place(16, 85, 33), fov: 62 },
+  soleira: { eye: place(0, 100, 30), at: place(0, 84, 24), fov: 70 },
+  longeD: { eye: place(250, 60, 60), at: place(70, 100, 0), fov: 44 },
+  inteiro: { eye: place(170, 140, 170), at: place(70, 80, -4), fov: 48 }
+}
+
+const { points: LINE } = JSON.parse(fs.readFileSync(path.join(root, 'shared/lair.json'), 'utf8')).slide
+const along = (at) => {
+  const i = Math.min(LINE.length - 2, Math.max(0, Math.floor(at / 4.03)))
+  return [0, 1, 2].map((k) => LINE[i][k] + (LINE[i + 1][k] - LINE[i][k]) * (at / 4.03 - i))
+}
+const ride = (at) => {
+  const [a, b] = [along(at - 9), along(at + 9)]
+  return { eye: [a[0], a[1] + 4.2, a[2]], at: [b[0], b[1] + 1.2, b[2]], fov: 62 }
 }
 
 if (process.argv[1] === import.meta.filename) {
@@ -400,7 +424,7 @@ if (process.argv[1] === import.meta.filename) {
   const cols = Number(take('cols', 2))
   const trees = args.includes('--nude') ? [] : [woods()]
   if (args.includes('--sleeper')) trees.push(sleeper())
-  const shots = names.map((name) => draw({ ...VIEWS[name], pieces: [...own, ground, ...trees], shadow, size, glow: Number(take('glow', 0)) }))
+  const shots = names.map((name) => draw({ ...(VIEWS[name] ?? ride(Number(name.slice(1)))), pieces: [...own, ground, ...trees], shadow, size, glow: Number(take('glow', 0)) }))
   const [W, H] = size
   const layers = await Promise.all(shots.map(async ({ bytes }, i) => ({ input: await sharp(bytes, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer(), left: (i % cols) * (W + 4), top: Math.floor(i / cols) * (H + 4) })))
   const out = path.join(root, take('out', 'notes/covil/rascunho.jpg'))

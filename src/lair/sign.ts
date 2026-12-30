@@ -4,29 +4,64 @@ import type { Texts } from '../content/texts/texts.ts'
 import { rest } from '../core/rest.ts'
 import { MIDDLE, TURN, inward } from './plan.ts'
 
-const { at, yaw, roll } = lair.sign
-const LINES = ['GOING UP.||SUBIDA.', 'AT YOUR||POR SUA', 'OWN RISK.||CONTA.']
-const PLANKS = [3.07, 2.42, 1.78]
-const SIGHT = 150
+type Line = { text: string; at: [number, number, number]; size: number; width: number; color: string; glow: number }
 
-export async function lettering(texts: Texts) {
-  const signs = texts.signs(LINES.map((text, i) => ({ text, at: [0, PLANKS[i], -0.105], size: 0.5, width: 3.4, color: '#fff1cf', glow: 0.55 })))
-  await texts.prepare(signs, rest)
-  const { geometry, material, follow } = texts.letter(signs, null)
-  const mesh = new Mesh(geometry, material)
-  const [u, v] = inward(at[0], at[2])
-  mesh.name = 'skull peak letters'
-  mesh.renderOrder = 3
-  mesh.matrixAutoUpdate = false
-  mesh.position.set(u, at[1] - MIDDLE, v)
-  mesh.rotation.set(0, yaw - TURN, roll, 'YXZ')
-  mesh.updateMatrix()
-  follow((next) => {
-    const old = mesh.geometry
-    mesh.geometry = next
-    old.dispose()
-  })
-  return mesh
+const PLANK = { size: 0.5, width: 3.4, color: '#fff1cf', glow: 0.55 }
+const LIT = { size: 0.46, width: 2.5, color: '#f2fff8', glow: 0.8 }
+const BOARDS: { name: string; seat: typeof lair.sign; sight: number; lines: Line[] }[] = [
+  {
+    name: 'skull peak letters',
+    seat: lair.sign,
+    sight: 150,
+    lines: [
+      { text: 'GOING UP.||SUBIDA.', at: [0, 3.07, -0.105], ...PLANK },
+      { text: 'AT YOUR||POR SUA', at: [0, 2.42, -0.105], ...PLANK },
+      { text: 'OWN RISK.||CONTA.', at: [0, 1.78, -0.105], ...PLANK }
+    ]
+  },
+  {
+    name: 'way out letters',
+    seat: lair.exit,
+    sight: 70,
+    lines: [
+      { text: 'EMERGENCY||SAÍDA DE', at: [0.62, 2.43, -0.135], ...LIT },
+      { text: 'EXIT.||EMERGÊNCIA.', at: [0.62, 1.86, -0.135], ...LIT }
+    ]
+  }
+]
+
+export class Boards {
+  readonly meshes: Mesh[] = []
+
+  static async create(texts: Texts) {
+    const boards = new Boards()
+    for (const { name, seat, lines } of BOARDS) {
+      const signs = texts.signs(lines)
+      await texts.prepare(signs, rest)
+      const { geometry, material, follow } = texts.letter(signs, null)
+      const mesh = new Mesh(geometry, material)
+      const [u, v] = inward(seat.at[0], seat.at[2])
+      mesh.name = name
+      mesh.renderOrder = 3
+      mesh.matrixAutoUpdate = false
+      mesh.position.set(u, seat.at[1] - MIDDLE, v)
+      mesh.rotation.set(0, seat.yaw - TURN, seat.roll, 'YXZ')
+      mesh.updateMatrix()
+      follow((next) => {
+        const old = mesh.geometry
+        mesh.geometry = next
+        old.dispose()
+      })
+      boards.meshes.push(mesh)
+    }
+    return boards
+  }
+
+  show(x: number, z: number) {
+    for (const [i, { seat, sight }] of BOARDS.entries()) this.meshes[i].visible = Math.hypot(x - seat.at[0], z - seat.at[2]) < sight
+  }
+
+  dispose() {
+    for (const mesh of this.meshes) mesh.geometry.dispose()
+  }
 }
-
-export const legible = (x: number, z: number) => Math.hypot(x - at[0], z - at[2]) < SIGHT

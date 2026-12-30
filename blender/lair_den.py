@@ -389,7 +389,7 @@ def main(h):
     ice = [curtain((10.6, FLOOR, -23.4), -0.62, 7, 11, 9), curtain((-19.0, FLOOR, -8.6), 1.45, 7, 9.5, 5)]
     boat = bow()
     cloths = sheets()
-    cloths[0] = slim(cloths[0], 460, 90, bend=0.3, dye=2.0, fields=FIELDS)
+    cloths[0] = slim(cloths[0], 380, 90, bend=0.3, dye=2.0, fields=FIELDS)
     bed = nest() + masts() + boat + cloths
     things, bodies = loot()
     solid = merged([wall, base, *arches, *bed, *things, *ice, *gems])
@@ -400,7 +400,7 @@ def main(h):
     print('formas', {'parede': len(wall.tris), 'chao': len(base.tris), 'costelas': sum(len(p.tris) for p in arches), 'ninho': sum(len(p.tris) for p in bed), 'coisas': sum(len(p.tris) for p in things), 'gelo': sum(len(p.tris) for p in ice), 'cristais': sum(len(p.tris) for p in gems)}, round(time.time() - t, 1), flush=True)
     dark.shade(wall, 9, 18, 0.25, 1.0)
     lit(dark, wall, spots)
-    wall = slim(wall, 2700, 90, bend=0.9, dye=1.6, lock=lock, fields=FIELDS)
+    wall = slim(wall, 2320, 90, bend=0.9, dye=1.6, lock=lock, fields=FIELDS)
     tree = cKDTree(wall.points[wall.tris].mean(1))
     marks = claws(wall, tree)
     bolts = scars(wall, tree, base)
@@ -410,7 +410,7 @@ def main(h):
         piece.set('scar', 0.42 * np.exp(-(away / 1.3) ** 2))
     dark.shade(base, 7, 18, 0.25, 0.9)
     doorstep(lit(dark, base, spots))
-    base = slim(base, 1250, 90, bend=0.2, dye=3.0, fields=FIELDS)
+    base = slim(base, 1040, 90, bend=0.2, dye=3.0, fields=FIELDS)
     rest = merged([*arches, *bed, *things, *ice, *gems, *marks])
     dark.shade(rest, 4.5, 16, 0.3, 0.95)
     lit(dark, rest, spots)

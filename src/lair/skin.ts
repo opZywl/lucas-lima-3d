@@ -14,6 +14,9 @@ const THROAT = vec3(0.1, 0.5, 0.75)
 const LAMP = vec3(2.3, 1.15, 0.42)
 const PALE = vec3(0.115, 0.09, 0.15)
 const AURORA = vec3(0.16, 0.62, 0.56)
+const NIGHT = vec3(0.005, 0.0095, 0.036)
+
+const dusk = (ao: any) => NIGHT.mul((normalWorld as any).y.mul(0.24).add(0.76)).mul(ao.mul(0.45).add(0.55))
 
 export function rockSkin(dials: Dials) {
   const material = painted({ rough: 0.9 })
@@ -53,7 +56,7 @@ export function rockSkin(dials: Dials) {
     const edge = (normalView as any).dot(positionViewDirection).clamp(0, 1).oneMinus()
     const lace = smoothstep(0.45, 0.9, edge).mul(smoothstep(0.2, 0.75, up)).mul(dye.a).mul(bone)
     const lift = tone.mul(PALE).mul(bone).mul(dye.a.mul(0.65).add(0.35))
-    return COLD.mul(own.y.max(0).pow(1.6).mul(dials.eyes)).add(lift).add(tone.mul(select(dye.r.greaterThan(dye.b.mul(1.1)), LAMP, THROAT)).mul(own.z.mul(dials.lamps))).add(AURORA.mul(lace))
+    return COLD.mul(own.y.max(0).pow(1.6).mul(dials.eyes)).add(lift).add(tone.mul(select(dye.r.greaterThan(dye.b.mul(1.1)), LAMP, THROAT)).mul(own.z.mul(dials.lamps))).add(AURORA.mul(lace)).add(dusk(dye.a))
   })() as any
   return material
 }
@@ -89,7 +92,7 @@ export function denSkin(dials: Dials) {
     const creep = sin(seat.y.mul(0.42).add(seat.x.mul(0.27)).add(seat.z.mul(0.19)).sub(uTime.mul(0.9))).mul(0.5).add(0.5)
     const scar = glow.z.mul(creep.mul(creep).mul(0.75).add(0.35)).mul(dials.lamps)
     const flame = sin(uTime.mul(2.3)).mul(0.05).add(sin(uTime.mul(3.7)).mul(0.04)).add(0.95)
-    return tone.mul(mix(MOON, DAWN.mul(dials.lamps), mouth).mul(glow.x).add(LAMP.mul(glow.y.mul(flame))).add(BOLT.mul(scar)).add(glow.w.mul(OWN)))
+    return tone.mul(mix(MOON, DAWN.mul(dials.lamps), mouth).mul(glow.x).add(LAMP.mul(glow.y.mul(flame))).add(BOLT.mul(scar)).add(glow.w.mul(OWN))).add(dusk(dye.a).mul(0.7))
   })() as any
   return material
 }

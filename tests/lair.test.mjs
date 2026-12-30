@@ -130,6 +130,7 @@ test('nobody stays on the ribs of the mountain', async () => {
     const [x, z] = outward(u, v)
     rig.put(u, Math.max(peakHeight(x, z), rig.ground.height(x, z)) + 3, v, a)
     go(rig, 14, (t) => (t < 2 ? {} : { throttle: 1, steer: Math.sin(t) * 0.5 }))
+    for (let i = 0; i < 14 && rig.lair.thrill.slide.state !== 'off'; i++) go(rig, 1, { throttle: 1 })
     const { x: ax, y, z: az } = rig.state.position
     const land = Math.max(0, ...[-4, 0, 4].flatMap((i) => [-4, 0, 4].map((j) => rig.ground.height(ax + i, az + j))))
     if (y - land > 2.5) stuck.push(`${ring} ${a.toFixed(1)} at ${y.toFixed(0)}`)
@@ -206,7 +207,7 @@ test('no triangle runs loose through the mountain or across the nest', async () 
         const corners = [0, 1, 2].map((k) => spot(list[i + k]))
         const long = Math.max(...corners.map((c, k) => Math.hypot(...c.map((value, axis) => value - corners[(k + 1) % 3][axis]))))
         const flat = corners.every((c) => c[1] < FLOOR + 0.3)
-        const most = part === 'den' ? (flat ? 18 : 10) : reach
+        const most = part === 'den' ? (flat ? 20 : 11) : reach
         assert.ok(long < most, `${name} ${part} ${i / 3}: ${long.toFixed(1)} m at ${corners.map((c) => c.map((value) => value.toFixed(1)))}`)
       }
       for (let i = ranges.open?.[1] ?? list.length; i < list.length; i++) {

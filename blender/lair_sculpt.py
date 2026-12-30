@@ -2,12 +2,13 @@ import math
 
 import numpy as np
 
+import lair_slide as slide
 from costa_field import F4, Grid, facets, noise
 from santuario_clay import cut, egg, join, limb, meet, shell
 
 FLOOR = 84.0
 TAU = math.tau
-LOW, HIGH = (-100.0, 36.0, -98.0), (98.0, 204.0, 80.0)
+LOW, HIGH = (-100.0, 36.0, -98.0), (110.0, 204.0, 80.0)
 
 
 def smooth(a, b, v):
@@ -74,6 +75,9 @@ SPLITS = [
     ([(15.5, 84.5, 51), (17.5, 79.5, 52), (15.0, 75, 51.5)], 0.95),
     ([(-22.5, 84.5, 33), (-24.5, 79.5, 31), (-23.5, 75, 34)], 0.95)
 ]
+
+
+ARCH = [(54, 97, -14), (67, 92.5, -9), (79, 89.5, -4), (90, 83, 0.5), (97, 68, 3.5), (100, 46, 4.5)], [12.5, 10.0, 8.2, 7.2, 6.4, 7.5]
 
 
 def flare(drop):
@@ -294,14 +298,20 @@ def sill(x, y, z):
     return np.maximum(np.maximum(d, y - FLOOR), 74 - y)
 
 
+def mass(x, y, z):
+    d = join(base(x, y, z), pillar(x, y, z), 3)
+    d = join(d, np.where(x > 20, slide.shelf(x, y, z), 40).astype(F4), 2.5)
+    return join(d, rope(x, y, z, *ARCH, 2.5), 3)
+
+
 def plain(x, y, z):
-    rock = np.minimum(join(base(x, y, z), pillar(x, y, z), 3), sill(x, y, z))
     bone = np.minimum(join(skull(x, y, z), ramus(x, y, z), 1.6), mandible(x, y, z))
-    return np.minimum(np.minimum(rock, bone), horns(x, y, z))
+    d = np.minimum(np.minimum(mass(x, y, z), bone), horns(x, y, z))
+    return np.minimum(np.maximum(d, -slide.gorge(x, y, z)), sill(x, y, z))
 
 
 def outside(x, y, z):
-    rock = join(base(x, y, z), pillar(x, y, z), 3)
+    rock = mass(x, y, z)
     calm = at(y, [40, 56, 72], [0.25, 0.45, 1.0])
     rock = rock + calm * (ledges(x, y, z) * smooth(20, 34, np.hypot(x, z - 30)) + rough(x, y, z, 24, 7, 2.3, 1.6)) + rough(x, y, z, 12, 11, 0.5, 1.4)
     rock = np.maximum(rock, verge(x, y, z) + 1.2 + rough(x, y, z, 12, 11, 0.8, 1.4))
@@ -316,7 +326,8 @@ def outside(x, y, z):
         lip = cut(lip, rope(x, y, z, path, np.linspace(wide, wide * 0.4, len(path))), 0.25)
     lip = np.maximum(lip + rough(x, y, z, 7.0, 41, 0.9) * smooth(83.6, 81.0, y), y - FLOOR)
     d = join(rock, bone, 0.9)
-    d = np.minimum(join(d, spike, 2.0), sill(x, y, z))
+    d = cut(join(d, spike, 2.0), slide.gorge(x, y, z) + rough(x, y, z, 8, 67, 0.55), 0.5)
+    d = np.minimum(d, sill(x, y, z))
     return np.maximum(np.minimum(d, lip), -np.maximum(np.maximum(np.abs(x) - 21, FLOOR - y), np.maximum(24 - z, y - 95)))
 
 

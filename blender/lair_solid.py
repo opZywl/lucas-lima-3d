@@ -5,9 +5,10 @@ import sys
 
 import numpy as np
 
+import lair_chute as chute
 import lair_dock
 import lair_sculpt as s
-from lair_build import OUT, buried, cheeks, largest, slim, teeth, within
+from lair_build import OUT, buried, cheeks, largest, opened, relief, slim, teeth, within
 from santuario_clay import Piece
 
 CENTRE = (270.0, 120.0, -332.0)
@@ -57,7 +58,7 @@ def cut(piece, keep):
 def shell(h):
     raw = np.load(os.path.join(OUT, f'casca{h}.npz'))
     piece = Piece(raw['points'], raw['tris'], raw['normals'])
-    piece = largest(piece.take(~buried(piece, 1.2)), 0.02)
+    piece = opened(largest(piece.take(~buried(piece, 1.2)), 0.02))
     x, y, z = piece.points[piece.tris].mean(1).T
     up = piece.normals[piece.tris].mean(1)[:, 1]
     floor = (np.abs(y - s.FLOOR) < 0.5) & (up > 0.8) & (np.abs(x) < 23) & (z < 61) & (z > -29)
@@ -76,6 +77,7 @@ def walls(h):
     top, low = rind.take(y > 128), rind.take(y <= 128)
     lock = lambda own: seam[np.unique(rind.tris[own])] == 3
     parts = [slim(low, 4200, 0.8, bend=0, dye=0, lock=lock(y <= 128)), slim(top, 1100, 1.6, bend=0, dye=0, lock=lock(y > 128))]
+    print('pedra na calha', [chute.freed(one) for one in parts])
     return hall, parts
 
 
@@ -126,6 +128,10 @@ def voxels():
         d = np.maximum(s.plain(*at), -s.hollow(*at))
         full[k // many] += (d < -0.2).reshape(CELLS, many, CELLS, many).sum((1, 3))
     solid = full >= 0.2 * many ** 3
+    rows = world(chute.line.trough()[1].reshape(-1, 3))
+    cells = np.floor(np.stack([rows[:, 1] + CENTRE[1], rows[:, 0] + CENTRE[0] - ORIGIN[0], rows[:, 2] + CENTRE[2] - ORIGIN[1]], 1) / CELL).astype(int)
+    cells = cells[((cells >= 0) & (cells < (40, CELLS, CELLS))).all(1)]
+    solid[tuple(cells.T)] = True
     runs = []
     for i in range(CELLS):
         for j in range(CELLS):
@@ -145,7 +151,11 @@ def main(h):
     with open(os.path.join(OUT, 'den.json')) as f:
         den = json.load(f)
     groups['den'] = [spec(p, surface=kind, slender=1) for kind, name in ((STONE, 'stone'), (WOOD, 'wood'), (METAL, 'metal')) for p in den[name]] + [spec(*den['dish'], surface=WOOD, slender=1)]
-    groups['dock'] = [spec(p, surface=WOOD, slender=1) for p in lair_dock.bodies()]
+    groups['dock'] = [spec(p, surface=WOOD, slender=1) for p in (*lair_dock.bodies(), *chute.posts())]
+    ice, rails, legs = chute.solids(relief)
+    groups['chute'] = [spec(p, t) for p, t in ice]
+    groups['rail'] = [spec(p, t, slender=1) for p, t in rails]
+    groups['legs'] = [spec(p) for p in legs]
     air = voxels()
     with open(os.path.join(OUT, 'solid.json'), 'w') as f:
         json.dump({'solids': groups, 'heights': {'x': ORIGIN[0], 'z': ORIGIN[1], 'step': STEP, 'count': NODES, 'list': heights(h).ravel().tolist()}, 'air': {'x': ORIGIN[0], 'z': ORIGIN[1], 'cell': CELL, 'runs': air}}, f)

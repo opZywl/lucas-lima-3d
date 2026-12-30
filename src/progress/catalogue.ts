@@ -146,6 +146,7 @@ export const goals: Goal[] = [
   goal('dragons', 'sanctuary', 'at:sanctuary', 1, ['MIND THE TEETH.', 'Sail into the sanctuary.'], ['CUIDADO COM O DENTE.', 'Entre navegando no santuário.'], { icon: 'pin' }),
   goal('dragons', 'giant', 'abrolhos:rise', 1, ['DO NOT DISTURB.', 'Wake the giant of the sanctuary.'], ['NÃO PERTURBE.', 'Acorde o gigante do santuário.'], { icon: 'horn' }),
   goal('dragons', 'lair', 'lair', 1, ['SAY AAH.', 'Park inside the mouth of the skull.'], ['DIGA AAA.', 'Pare dentro da boca da caveira.'], { icon: 'pin' }),
+  goal('dragons', 'slide', 'slide', 1, ['EMERGENCY EXIT.', 'Ride the whole ice slide down from the skull.'], ['SAÍDA DE EMERGÊNCIA.', 'Desça inteiro o escorregador de gelo da caveira.'], { icon: 'snow' }),
   goal('dragons', 'bout', 'marulho:bite', 1, ['RINGSIDE.', 'Watch two giants fight at sea.'], ['PRIMEIRA FILA.', 'Veja dois gigantes brigando no mar.'], { icon: 'flag' }),
 
   goal('secrets', 'blink', 'ilheu:eye', 1, ['THE ISLAND BLINKED.', 'An island looked at you.'], ['A ILHA PISCOU.', 'Uma ilha olhou para você.'], { hidden: true, icon: 'question' }),
@@ -155,7 +156,7 @@ export const goals: Goal[] = [
   goal('secrets', 'animals', 'animals', 6, ['MORNING, EVERYONE.', 'You met six kinds of animal.'], ['BOM DIA, BICHARADA.', 'Você conheceu seis tipos de bicho.'], { hidden: true, icon: 'paw' }),
   goal('secrets', 'greet', 'greet', 3, ['GOOD MANNERS.', 'You honked at three people up close.'], ['EDUCAÇÃO.', 'Você buzinou para três pessoas de perto.'], { hidden: true, icon: 'horn' }),
   goal('secrets', 'still', 'still', 90, ['TAKING IT IN.', 'You stood still for a minute and a half.'], ['PAISAGEM.', 'Você ficou parado por um minuto e meio.'], { hidden: true, unit: 's', icon: 'pause' }),
-  goal('secrets', 'all', 'done', 80, ['THAT IS ALL.', 'Everything else is done.'], ['ERA SÓ ISSO.', 'Todas as outras estão feitas.'], { hidden: true, icon: 'trophy' })
+  goal('secrets', 'all', 'done', 81, ['THAT IS ALL.', 'Everything else is done.'], ['ERA SÓ ISSO.', 'Todas as outras estão feitas.'], { hidden: true, icon: 'trophy' })
 ]
 
 export const byId = new Map(goals.map((item) => [item.id, item]))

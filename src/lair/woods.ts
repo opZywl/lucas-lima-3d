@@ -11,9 +11,19 @@ const TRACK = 3.6
 const BEFORE = 4
 const CHIN = 79
 const JAW = 24
-const SPOT = { west: 50, east: 384, north: -450, south: -214 }
+const SPOT = { west: 50, east: 460, north: -450, south: -128 }
+const SLOPE = { near: 8, wide: 12.5, under: 2.2, over: 2.5 }
+const GLADE = { long: 92, wide: 13, open: 0.06 }
 
-const { meadow, lift } = lair
+const { meadow, lift, slide } = lair
+const SLIDE = slide.points
+const LIP = SLIDE[SLIDE.length - 1]
+const [outX, outZ] = (() => {
+  const [x, , z] = SLIDE[SLIDE.length - 3]
+  const long = Math.hypot(LIP[0] - x, LIP[2] - z)
+  return [(LIP[0] - x) / long, (LIP[2] - z) / long]
+})()
+const AROUND = [0, 2].flatMap((k) => [Math.min(...SLIDE.map((p) => p[k])) - SLOPE.wide, Math.max(...SLIDE.map((p) => p[k])) + SLOPE.wide])
 const [aimX, aimZ] = outward(0, 50)
 const GLADES = [
   [meadow.at[0], meadow.at[2], BRIM],
@@ -48,6 +58,23 @@ function hides(x: number, top: number, z: number) {
   return false
 }
 
+function rides(x: number, top: number, z: number) {
+  const dx = x - LIP[0]
+  const dz = z - LIP[2]
+  const along = dx * outX + dz * outZ
+  if (along > -4 && along < GLADE.long && Math.abs(dz * outX - dx * outZ) < GLADE.wide + along * GLADE.open) return true
+  if (x < AROUND[0] || x > AROUND[1] || z < AROUND[2] || z > AROUND[3]) return false
+  let near = Infinity
+  let high = 0
+  for (const [px, py, pz] of SLIDE) {
+    const far = (px - x) ** 2 + (pz - z) ** 2
+    if (far >= near) continue
+    near = far
+    high = py
+  }
+  return (near < SLOPE.near ** 2 && top > high - SLOPE.under) || (near < SLOPE.wide ** 2 && top > high + SLOPE.over)
+}
+
 export function clearPeak(placements: { [name: string]: Float32Array | undefined }, species: Kinds) {
   let felled = 0
   for (const [name, rows] of Object.entries(placements)) {
@@ -59,7 +86,7 @@ export function clearPeak(placements: { [name: string]: Float32Array | undefined
       const x = rows[at]
       const z = rows[at + 2]
       if (x > SPOT.west && x < SPOT.east && z > SPOT.north && z < SPOT.south) {
-        if (footprint(x, z, BARE) || (tree && (open(x, z) || hides(x, rows[at + 1] + kin.height * rows[at + 4], z)))) continue
+        if (footprint(x, z, BARE) || (tree && (open(x, z) || hides(x, rows[at + 1] + kin.height * rows[at + 4], z) || rides(x, rows[at + 1] + kin.height * rows[at + 4], z)))) continue
       }
       if (kept !== at) for (let k = 0; k < FIELDS; k++) rows[kept + k] = rows[at + k]
       kept += FIELDS

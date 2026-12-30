@@ -7,6 +7,7 @@ import time
 
 import numpy as np
 
+import lair_chute as chute
 import lair_dock
 import lair_sculpt as s
 from santuario_clay import ROOT, Dark, Piece, blend, grid, linear, merged, unit
@@ -167,10 +168,12 @@ def paint(piece):
     tone = blend(tone, linear('#100e30'), hole)
     need = np.interp(y, [50, 110, 160, 190], [0.60, 0.64, 0.58, 0.46])
     snow = s.smooth(need - 0.10, need + 0.10, level + 0.04 * grain) * (1 - s.smooth(0.2, 0.6, hole)) * ~inside
-    step = inside & (np.abs(y - s.FLOOR) < 0.35) & (n[:, 1] > 0.8)
+    level_ = (np.abs(y - s.FLOOR) < 0.35) & (n[:, 1] > 0.8)
+    step = inside & level_
     tone[step] = ground(p[step])
-    piece.tone = tone
-    piece.set('snow', np.where(step, s.smooth(19.0, 23.0, z), cleared(piece, snow, 11.0)))
+    spill = level_ * s.smooth(3.6, 2.2, chute.spilled(p) + 0.7 * grain) * s.smooth(24.5, 29.0, z)
+    piece.tone = blend(tone, linear('#5fb4f6'), spill)
+    piece.set('snow', np.where(step, s.smooth(19.0, 23.0, z), cleared(piece, snow, 11.0)) * (1 - spill))
     piece.set('bone', np.maximum(pale, horn * reach) * (1 - hole) * ~inside)
     piece.set('core', np.where((z > 2) & (y > 100), s.smooth(0.95, 0.1, eye) * s.smooth(24.0, 12.0, z), 0.0))
     return piece
@@ -224,7 +227,7 @@ UPPER = [
 ]
 LOWER = {
     -1: [(0.50, 4.6, 2.7, 0), (0.72, 8.8, 4.2, 0), (0.98, 5.2, 3.1, 0), (1.25, 7.0, 3.6, 0), (1.52, 4.4, 2.8, 0)],
-    1: [(0.52, 7.6, 3.9, 0), None, (1.02, 9.4, 4.4, 0.42), (1.28, 5.4, 3.1, 0), (1.54, 7.0, 3.4, 0)]
+    1: [(0.52, 7.6, 3.9, 0), None, (1.02, 9.4, 4.4, 0.42), None, (1.54, 7.0, 3.4, 0)]
 }
 
 
@@ -275,10 +278,22 @@ def icicles(piece):
     return merged(out)
 
 
+def sunk(piece, deep=0.35):
+    spots = np.concatenate([piece.points[piece.tris], piece.points[piece.tris].mean(1)[:, None]], 1)
+    under = s.outside(*(k.astype('f4') for k in spots.reshape(-1, 3).T)).reshape(-1, 4) < -deep
+    return under.all(1)
+
+
 def largest(piece, least=0.2):
     label = islands(len(piece.points), piece.tris)
     size = np.bincount(label[piece.tris[:, 0]], minlength=len(label))
     return piece.take(size[label[piece.tris[:, 0]]] > least * size.max())
+
+
+def opened(piece):
+    piece = piece.take(~chute.hidden(piece))
+    chute.parted(piece)
+    return piece
 
 
 def zones(piece):
@@ -320,34 +335,39 @@ def main(h):
         piece = largest(s.surface(g, values))
         os.makedirs(OUT, exist_ok=True)
         np.savez(kept, points=piece.points, tris=piece.tris, normals=piece.normals)
-    piece = paint(crust(h))
-    print('casca', len(piece.tris), round(time.time() - t, 1), flush=True)
-    dark = Dark([piece], 1.2)
+    piece = paint(opened(crust(h)))
+    ice, trim, drift = chute.chute(relief, s.outside)
+    print('casca', len(piece.tris), 'escorregador', len(ice.tris), 'pernas e enfeites', len(trim.tris), 'monte', len(drift.tris), round(time.time() - t, 1), flush=True)
+    dark = Dark([piece, ice, trim], 1.2)
     dark.shade(piece, 20, 20, 0.2, 1.1)
-    lit(dark, piece)
+    chute.glowing(lit(dark, piece))
+    for own in (ice, trim):
+        dark.shade(own, 9, 14, 0.45, 0.75, 1.6)
     bite = teeth()
     dark.shade(bite, 10, 14, 0.5, 0.7)
     lit(dark, bite)
     zone, seam = zones(piece)
     parts = []
-    for own, goal, error in ((0, 6350, 90), (1, 8800, 90)):
+    for own, goal, error in ((0, 5650, 90), (1, 8310, 90)):
         mine = piece.take(zone == own)
         used = np.unique(piece.tris[zone == own])
         parts.append(slim(mine, goal, error, lock=seam[used]))
-    ice = icicles(parts[1])
-    dark.shade(ice, 6, 8, 0.6, 0.5)
-    lit(dark, ice)
+        print('pedra na calha', chute.freed(parts[-1]), flush=True)
+    ice = ice.take(~sunk(ice))
+    hung = icicles(parts[1])
+    dark.shade(hung, 6, 8, 0.6, 0.5)
+    lit(dark, hung)
     low, high = lair_dock.dock(merged([parts[0], parts[1], bite]))
     dark.shade(high, 6, 10, 0.55, 0.6)
-    outer = merged([parts[0], parts[1], bite, ice, low, high, gate()])
+    outer = merged([parts[0], parts[1], bite, hung, low, high, ice, trim, drift, gate()])
     store('near', outer)
-    print('perto', len(outer.tris), 'placa', len(low.tris), 'estacao', len(high.tris), round(time.time() - t, 1), flush=True)
+    print('perto', len(outer.tris), 'placa', len(low.tris), 'estacao', len(high.tris), 'gelo', len(ice.tris), round(time.time() - t, 1), flush=True)
     far = []
-    for own, goal in ((0, 1150), (1, 1750)):
+    for own, goal in ((0, 1110), (1, 1710)):
         mine = piece.take(zone == own)
         used = np.unique(piece.tris[zone == own])
         far.append(slim(mine, goal, 90, bend=0.8, dye=1.8, lock=None))
-    far = merged(far + [slim(bite, 440, 90), gate()])
+    far = merged(far + [slim(bite, 440, 90), chute.ribbon(relief), gate()])
     dark.shade(far, 20, 12, 0.3, 0.9)
     store('far', far)
     print('longe', len(far.tris), round(time.time() - t, 1), flush=True)
