@@ -61,7 +61,7 @@ export class Halo {
           const peak = max(full.r, max(full.g, full.b)).toVar()
           const held = full.mul(min((this.glare as any).div(max(peak, 0.001)), 1))
           glow.addAssign(held.mul(smoothstep(START - 0.12, START + 0.35, peak)))
-          open.addAssign(seen.a.oneMinus().mul(min(peak, CLEAR)))
+          open.addAssign(seen.a.oneMinus().max(0).mul(min(peak, CLEAR)))
         }
       }
       return vec4(glow, open).div(SIDE * SIDE)
