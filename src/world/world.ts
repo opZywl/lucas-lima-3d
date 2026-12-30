@@ -95,6 +95,10 @@ const PATIENCE = 12000
 const SOON = 60
 const EAGER = 40
 const LEAD = 4
+const PONDER = 1500
+const TARDY = ['lair', 'ilheu', 'sanctuary']
+const LOFTY = 3
+const BESIDE = 130
 const START: Spot = { x: 0.2, z: 61, yaw: 0.02 }
 
 export class World {
@@ -134,6 +138,7 @@ export class World {
   #portfolio: Portfolio
   #gaze = new Gaze(this)
   #busy = false
+  #again: ReturnType<typeof setTimeout> | undefined
   #staged = false
   #first: BiomeId = 'lucas'
   #tell: (share: number, label: Text) => void = () => {}
@@ -510,9 +515,14 @@ export class World {
   }
 
   keep() {
-    const { position, forward } = this.engine.ctx.car
+    const { climate, ground, ctx } = this.engine
+    const { position, forward } = ctx.car
+    const { x, y, z } = position
+    const { biome } = climate
+    const late = y - Math.max(0, ground.height(x, z)) > LOFTY && TARDY.find((id) => Math.hypot(arrival(id)!.at[0] - x, arrival(id)!.at[1] - z) < BESIDE)
+    const spot = late ? this.#land(biome, late) : { x, y: y + 0.4, z, yaw: Math.atan2(-forward.x, -forward.z) }
     try {
-      sessionStorage.setItem(RESUME, JSON.stringify({ x: position.x, y: position.y + 0.4, z: position.z, yaw: Math.atan2(-forward.x, -forward.z), biome: this.engine.climate.biome }))
+      sessionStorage.setItem(RESUME, JSON.stringify({ ...spot, biome }))
     } catch {
       return
     }
@@ -529,7 +539,8 @@ export class World {
   #restart(tier: Tier | null) {
     saveTier(tier)
     this.keep()
-    setTimeout(() => location.reload(), 400)
+    clearTimeout(this.#again)
+    this.#again = setTimeout(() => location.reload(), PONDER)
   }
 
   #land(biome: BiomeId, to?: string): Spot {
@@ -549,6 +560,7 @@ export class World {
     workDuring('loading')
     const patience = new Promise((done) => setTimeout(done, 12000))
     await Promise.race([Promise.all([regions.load(biome), engine.sky.load(biome), ...regions.around(spot.x, spot.z).map((id) => regions.load(id))]), patience])
+    await regions.settle(spot.x, spot.z)
     vehicle.respawn(spot)
     this.physics.update(1 / 60)
     opening.settle()
