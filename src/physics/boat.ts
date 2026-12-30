@@ -69,6 +69,21 @@ const GLIDE = 5
 const FEELER = 8
 const FEELERS = [0.5, 0.95, 1.4]
 const HULL = 0.7
+const KNOCK = 2.2
+const WALL = 0.82
+const STEEP = 0.75
+const BUFFER = 3.8
+const BUMP = 0.55
+const FADES = 14
+const RISEN = 0.5
+const LEVEL = 0.88
+const HOP = 0.8
+const JOLT = 0.35
+const TUMBLE = 0.35
+const SETTLE = 52
+const STILL = 13
+const GRAZE = 0.35
+const CLIMB = 0.42
 
 export class Boat {
   afloat = false
@@ -90,6 +105,9 @@ export class Boat {
   #point = vec()
   #velocity = vec()
   #stream = { x: 0, z: 0 }
+  #bump = 0
+  #last = vec()
+  #blow = vec()
 
   constructor(physics: Physics, body: RigidBody) {
     this.#physics = physics
@@ -128,7 +146,7 @@ export class Boat {
   reset(afloat = false) {
     this.afloat = afloat
     this.ring = Number(afloat)
-    this.share = this.along = this.#shoal = this.#dry = this.#since = this.#pinned = this.#turn = 0
+    this.share = this.along = this.#shoal = this.#dry = this.#since = this.#pinned = this.#turn = this.#bump = 0
     this.#hoop()
   }
 
@@ -143,8 +161,8 @@ export class Boat {
     else {
       const depth = this.#depth(own, level)
       if (was) {
-        this.#shoal = depth < GROUNDS ? this.#shoal + real : 0
-        this.#dry = this.share < 0.05 && air === 0 ? this.#dry + real : 0
+        this.#shoal = depth < GROUNDS && this.#bump === 0 ? this.#shoal + real : 0
+        this.#dry = this.share < 0.05 && air === 0 && this.#bump === 0 ? this.#dry + real : 0
         this.afloat = !(this.#shoal > 0.05 || this.#dry > AGROUND)
       } else if (depth > FLOATS) {
         const falling = air > 0.12 && v.y < 0 && over < -v.y * PACE * SOON
@@ -158,6 +176,75 @@ export class Boat {
   }
 
   step(own: BodyState, helm: Helm, dt: number, leaping: boolean, touching: boolean) {
+    const real = dt / PACE
+    this.#bump = Math.max(0, this.#bump - real)
+    this.#feel(own, touching, real)
+    if (touching && this.afloat && this.ring > 0.9) this.#knock(own, helm)
+    if (this.#bump > 0) this.#settle(own)
+    this.#sail(own, helm, dt, leaping, touching)
+    this.#last.x = own.velocity.x
+    this.#last.y = own.velocity.y
+    this.#last.z = own.velocity.z
+  }
+
+  #feel({ velocity: v }: BodyState, touching: boolean, real: number) {
+    const blow = this.#blow
+    const last = this.#last
+    const keep = touching ? Math.exp(-real * FADES) : 0
+    const fresh = touching ? 1 : 0
+    blow.x = blow.x * keep + (v.x - last.x) * fresh
+    blow.y = blow.y * keep + (v.y - last.y) * fresh
+    blow.z = blow.z * keep + (v.z - last.z) * fresh
+  }
+
+  #knock(own: BodyState, helm: Helm) {
+    const { spin, up, back, position: p } = own
+    const last = this.#last
+    const { x, y, z } = this.#blow
+    const go = Math.sign(helm.throttle - helm.brake) || 1
+    const long = Math.sqrt(back.x * back.x + back.z * back.z) || 1
+    const fx = (-back.x / long) * go
+    const fz = (-back.z / long) * go
+    const flat = Math.sqrt(x * x + z * z)
+    const hard = flat > KNOCK && flat > STEEP * Math.abs(y)
+    if (!hard && (this.#bump > 0 || -back.y * go < CLIMB)) return
+    const way = this.#feeler
+    const from = this.#from
+    way.x = hard ? -x / flat : fx
+    way.y = 0
+    way.z = hard ? -z / flat : fz
+    from.x = p.x
+    from.y = p.y + HULL
+    from.z = p.z
+    const wall = this.#physics.cast(from, way, BUFFER, 'solid', this.#ignore)
+    if (!wall || wall.normal.y > WALL || !this.#still(wall.collider)) return
+    this.#bump = BUMP
+    this.#blow.x = this.#blow.y = this.#blow.z = 0
+    const turning = spin.x * up.x + spin.y * up.y + spin.z * up.z
+    spin.x = up.x * turning + (spin.x - up.x * turning) * TUMBLE
+    spin.y = up.y * turning + (spin.y - up.y * turning) * TUMBLE
+    spin.z = up.z * turning + (spin.z - up.z * turning) * TUMBLE
+    const along = last.x * way.x + last.z * way.z
+    const aside = (last.x - way.x * along) * fz - (last.z - way.z * along) * fx
+    this.#pinned = Math.min(STAYS, (Math.asin(unit(fx * way.x + fz * way.z)) + 0.2) / (SHEER * PACE))
+    this.#turn = Math.abs(aside) > GRAZE * Math.max(1, Math.abs(along)) ? Math.sign(aside) : this.#freer(p, fx, fz)
+  }
+
+  #still(collider: number) {
+    return this.#physics.world.getCollider(collider)?.parent()?.isFixed() !== false
+  }
+
+  #settle(own: BodyState) {
+    const { velocity: v, spin, up } = own
+    const last = this.#last
+    if (v.y - last.y > JOLT) v.y = Math.max(last.y, Math.min(v.y, HOP))
+    const turning = spin.x * up.x + spin.y * up.y + spin.z * up.z
+    const calm = STILL * SWING
+    const firm = SETTLE * SWING
+    own.twist(-up.z * firm - (spin.x - up.x * turning) * calm, -(spin.y - up.y * turning) * calm, up.x * firm - (spin.z - up.z * turning) * calm)
+  }
+
+  #sail(own: BodyState, helm: Helm, dt: number, leaping: boolean, touching: boolean) {
     const { water } = this.#physics
     const { velocity: v, back, up, right, spin } = own
     const point = this.#point
@@ -203,7 +290,8 @@ export class Boat {
     const thrust = (go * power) / (1 + Math.max(0, along * way - knee))
     const drag = along * (DRAG + RUSH * Math.abs(along)) * (1 + slide * 0.8)
     const keel = aside * mix(KEEL, LOOSE, slide)
-    const ahead = MASS * (thrust * unit((this.share - 0.1) * 2.4) - drag * hold)
+    const climb = touching ? unit((up.y - RISEN) / (LEVEL - RISEN)) : 1
+    const ahead = MASS * (thrust * unit((this.share - 0.1) * 2.4) * (1 - unit(this.#bump / BUMP)) * climb - drag * hold)
     const across = -MASS * hold * keel
     own.push(fx * ahead - fz * across, 0, fz * ahead + fx * across)
 

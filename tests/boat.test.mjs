@@ -178,6 +178,30 @@ test('de frente num paredao no mar, com o acelerador preso, o barco escorre pelo
   }
 })
 
+test('de turbo contra a costa ingreme o barco quica, assenta logo e sai de lado', async () => {
+  for (const [steep, aim] of [[1.1, 0], [1.6, 0], [1.6, 0.6], [2.6, 0], [2.6, -0.5]]) {
+    const { state, run, vehicle } = await shore({ height: (_x, z) => Math.max(-6, Math.min(16, (z - 20) * steep)) })
+    vehicle.respawn({ x: 0, y: 0.4, z: -26, yaw: Math.PI + aim, afloat: true })
+    let hit = 0
+    let tilted = 0
+    let top = -9
+    let speed = 0
+    run(7, () => ({ throttle: 1, boost: true }), (time) => {
+      if (!hit && speed - state.speed > 2.5) hit = time
+      speed = state.speed
+      if (!hit) return
+      tilted += upright(state) < 0.75 ? 1 / 60 : 0
+      top = Math.max(top, state.position.y)
+      return time - hit > 2.6
+    })
+    console.log('ladeira', steep, 'mira', aim, 'inclinado', tilted.toFixed(2), 's, subiu', top.toFixed(1), 'm, de pe', upright(state).toFixed(2), 'foi para', state.position.x.toFixed(0), state.position.z.toFixed(0))
+    assert.ok(hit, 'nem bateu')
+    assert.ok(tilted < 0.45, `ficou ${tilted.toFixed(2)} s de bico para cima`)
+    assert.ok(top < 1.5, `subiu ${top.toFixed(1)} m pela costa`)
+    assert.ok(Math.abs(state.position.x) > 12, 'nao saiu de lado')
+  }
+})
+
 test('encalhado entre pedras, o socorro tira o barco sem mandar para a terra', async () => {
   const { state, run, vehicle, physics } = await launch()
   physics.addStatics([wall(-3.4, -84, 2.2, 4), wall(3.4, -84, 2.2, 4), wall(0, -89, 6, 1)])
