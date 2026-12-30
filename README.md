@@ -23,10 +23,10 @@ You start in the **LUCAS LIMA** plaza, with my name in 3D, the project gallery a
 
 Press `M` for the map: choose a place and follow the route, or go straight there.
 
-<img src="docs/assets/map.webp" width="100%" alt="The world map: a colourful island seen from above, with a route from the plaza to the mountain shaped like a skull">
+<img src="docs/assets/map.webp" width="100%" alt="The world map: a colorful island seen from above, with a route from the plaza to the mountain shaped like a skull">
 
 ## The sea
-| The sanctuary | The Hook Fleet | The clash |
+| The sanctuary | The Hook Fleet | The deep duel |
 |:--:|:--:|:--:|
 | <img src="docs/assets/sanctuary.webp" alt="A stone giant half asleep in the fog with a crown of huge blades on its back"> | <img src="docs/assets/fleet.webp" alt="A dragon attacking a dark wooden ship with a red sail and a hook on it"> | <img src="docs/assets/clash.webp" alt="A green serpent with three necks fighting a six-legged creature made of black rock"> |
 | A stone giant sleeps in the fog, with a whole valley inside | Hunters with nets and cages. Board their ships and free the cubs | Two sea monsters that fight now and then, south of the beach |
@@ -43,14 +43,14 @@ The biggest one is **Breu**. He falls from the sky with a lightning bolt, lands 
 | <img src="docs/assets/skull-peak.webp" alt="A mountain shaped like a skull with horns of ice and lit eyes, in the middle of a snowy forest"> | <img src="docs/assets/nest.webp" alt="The black dragon awake, wings open over the nest, with the small car in front of him"> |
 | If the eyes of the mountain are lit, he is home | He sleeps with one eye open. I would not honk |
 
-His home is out in the snow. You can go up by balloon and drive in through the mouth. The villagers stay away, the hunters only watch from a distance, and the goats hope he is not hungry when he comes back. If you need to leave in a hurry, there is a 216 metre ice slide.
+His home is out in the snow. You can go up by balloon and drive in through the mouth. The villagers stay away, the hunters only watch from a distance, and the goats hope he is not hungry when he comes back. If you need to leave in a hurry, there is a 216-meter ice slide.
 
 ## What to do there
 - See every project in the gallery, with pictures and links, without leaving the world.
 - Drive into the sea: the car turns into a boat. Ramps and hot-air balloons bring it back to land.
 - Jump, boost and crash. The car gets dents, catches fire and explodes, then comes back whole.
 - Look for the hidden bombs, and run.
-- Wait for the surprises: a storm, a meteor shower, a sleigh, sheep crossing the road.
+- Wait for the surprises: a storm, shooting stars, a sleigh, lost sheep that need a lift home.
 - Go after 106 achievements and earn hats and paint jobs for the car.
 
 ## Controls
@@ -73,7 +73,7 @@ Phones and gamepads work too.
 Every change lands on `main`, and GitHub Actions tests it, builds it and publishes it to the page above. Ideas and bugs are welcome in the [issues](https://github.com/opZywl/lucas-lima-3d/issues) and [discussions](https://github.com/opZywl/lucas-lima-3d/discussions).
 
 ## Running it
-You need Node.js 22 or newer. On Windows, `abrir.cmd` does everything and opens the world in Chrome. On any system:
+You need Node.js 22.12 or newer. On Windows, `abrir.cmd` does everything and opens the world in Chrome. On any system:
 ```
 npm ci
 npm run dev

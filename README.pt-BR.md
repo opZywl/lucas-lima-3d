@@ -1,5 +1,5 @@
 <div align="center">
-<h3>Meu portfolio em um mundo 3D aberto, para dirigir direto no navegador.</h3>
+<h3>Meu portfólio em um mundo 3D aberto, para dirigir direto no navegador.</h3>
 <p>Quatro biomas, o mar em volta e um carrinho com física de verdade. Modelado no Blender e feito com tudo à vista.</p>
 
 <a href="https://github.com/opZywl/lucas-lima-3d/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/opZywl/lucas-lima-3d/ci.yml?branch=main&style=flat-square&labelColor=110f10&color=fafafa&label=build" alt="Build"></a>
@@ -26,7 +26,7 @@ Aperte `M` para abrir o mapa: escolha um lugar e siga a rota, ou vá direto.
 <img src="docs/assets/map.pt-BR.webp" width="100%" alt="O mapa do mundo: uma ilha colorida vista de cima, com uma rota da praça até a montanha em forma de caveira">
 
 ## O mar
-| O santuário | A Frota do Gancho | O choque |
+| O santuário | A Frota do Gancho | O duelo das profundezas |
 |:--:|:--:|:--:|
 | <img src="docs/assets/sanctuary.webp" alt="Um gigante de pedra meio adormecido na névoa, com uma coroa de lâminas enormes nas costas"> | <img src="docs/assets/fleet.webp" alt="Um dragão atacando um navio escuro de madeira com vela vermelha e um gancho nela"> | <img src="docs/assets/clash.webp" alt="Uma serpente verde de três pescoços lutando com uma criatura de seis patas feita de pedra preta"> |
 | Um gigante de pedra dorme na névoa, com um vale inteiro dentro | Caçadores com redes e jaulas. Suba nos navios e solte os filhotes | Dois monstros do mar que brigam de vez em quando, ao sul da praia |
@@ -50,7 +50,7 @@ A casa dele fica no meio da neve. Dá para subir de balão e entrar de carro pel
 - Entrar no mar: o carro vira barco. Rampas e balões trazem ele de volta para a terra.
 - Pular, acelerar e bater. O carro amassa, pega fogo e explode, depois volta inteiro.
 - Procurar as bombas escondidas, e correr.
-- Esperar as surpresas: uma tempestade, uma chuva de meteoros, um trenó, ovelhas atravessando a estrada.
+- Esperar as surpresas: uma tempestade, uma chuva de estrelas, um trenó, ovelhas perdidas que querem carona até o cercado.
 - Ir atrás das 106 conquistas e ganhar chapéus e pinturas para o carro.
 
 ## Controles
@@ -73,7 +73,7 @@ Também funciona no celular e com controle.
 Cada mudança entra direto na `main`, e o GitHub Actions testa, monta e publica na página acima. Ideias e bugs são bem-vindos nas [issues](https://github.com/opZywl/lucas-lima-3d/issues) e nas [discussions](https://github.com/opZywl/lucas-lima-3d/discussions).
 
 ## Como rodar
-Você precisa do Node.js 22 ou mais novo. No Windows, o `abrir.cmd` faz tudo e abre o mundo no Chrome. Em qualquer sistema:
+Você precisa do Node.js 22.12 ou mais novo. No Windows, o `abrir.cmd` faz tudo e abre o mundo no Chrome. Em qualquer sistema:
 ```
 npm ci
 npm run dev

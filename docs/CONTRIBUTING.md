@@ -9,14 +9,14 @@ Open an [issue](https://github.com/opZywl/lucas-lima-3d/issues) for bugs and a
 questions.
 
 For a bug, say which browser and graphics card you use, where in the world it
-happened and what you expected to see. A screenshot helps a lot: the camera
-button in the world takes one.
+happened and what you expected to see. A screenshot helps a lot: press `P` in
+the world, or choose Photo mode in the menu, and save the picture.
 
 For security issues, follow the [security policy](../SECURITY.md) instead.
 
 ## Run it
 
-You need Node.js 22 or newer.
+You need Node.js 22.12 or newer.
 
 On Windows, `abrir.cmd` installs what is missing, starts the server and opens
 the world in Chrome. On any system:
@@ -64,7 +64,8 @@ node --experimental-strip-types dev/fisica.pierced.mjs
 
 The map and the minimap are pictures taken inside the world. If something big
 moved, appeared or vanished, take them again with `npm run dev` running. The same
-command redoes the routes and the spots where fast travel leaves the car:
+command redoes the routes and the spots where fast travel leaves the car. It
+needs Google Chrome and was made on Windows:
 
 ```sh
 node --experimental-strip-types dev/mapa.mjs

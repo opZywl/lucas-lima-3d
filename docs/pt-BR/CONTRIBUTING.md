@@ -9,14 +9,14 @@ Abra uma [issue](https://github.com/opZywl/lucas-lima-3d/issues) para bugs e uma
 dúvidas.
 
 Num bug, diga qual navegador e qual placa de vídeo você usa, em que lugar do
-mundo aconteceu e o que você esperava ver. Uma foto da tela ajuda muito: o botão
-de câmera do próprio mundo tira uma.
+mundo aconteceu e o que você esperava ver. Uma foto da tela ajuda muito: aperte
+`P` no mundo, ou escolha Modo foto no menu, e salve a foto.
 
 Para falhas de segurança, siga a [política de segurança](SECURITY.md).
 
 ## Rodar
 
-Você precisa do Node.js 22 ou mais novo.
+Você precisa do Node.js 22.12 ou mais novo.
 
 No Windows, o `abrir.cmd` instala o que falta, liga o servidor e abre o mundo no
 Chrome. Em qualquer sistema:
@@ -65,7 +65,8 @@ node --experimental-strip-types dev/fisica.pierced.mjs
 
 O mapa e o minimapa são fotos tiradas dentro do mundo. Se algo grande mudou de
 lugar, apareceu ou sumiu, tire as fotos de novo com o `npm run dev` ligado. O
-mesmo comando refaz as rotas e os pontos onde a viagem rápida deixa o carro:
+mesmo comando refaz as rotas e os pontos onde a viagem rápida deixa o carro. Ele
+precisa do Google Chrome e foi feito no Windows:
 
 ```sh
 node --experimental-strip-types dev/mapa.mjs
