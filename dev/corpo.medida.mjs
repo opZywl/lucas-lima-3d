@@ -13,6 +13,8 @@ const PARTS = {
   wing: (x, y) => Math.abs(x) > 3.2 && y > 0.6
 }
 const LEVEL = () => 0
+const VIEW = [10, 6, -26]
+const AWAY = Math.hypot(...VIEW)
 
 export async function modelled() {
   const studio = await openStudio()
@@ -24,8 +26,9 @@ export async function modelled() {
     body.flyer.place(0, floor(0, 0) + TALL, 0, 0)
     body.settle(1)
     body.plant(floor)
-    const draw = (measure) => {
-      camera.position.set(body.flyer.spot[0] + 10, body.flyer.spot[1] + 6, body.flyer.spot[2] - 26)
+    const draw = (measure, away = AWAY) => {
+      camera.position.fromArray(VIEW).multiplyScalar(away / AWAY)
+      for (let k = 0; k < 3; k++) camera.position.setComponent(k, camera.position.getComponent(k) + body.flyer.spot[k])
       stage.begin()
       stage.sight.sees = () => true
       body.show(stage)
@@ -49,6 +52,7 @@ export async function modelled() {
           if (each) draw(() => each(t + dt))
         }
       },
+      signs: (away) => draw(() => Float32Array.from(body.extra.signs), away),
       spots(...names) {
         return names.map((name) => {
           const at = [0, 0, 0]

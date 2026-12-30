@@ -101,6 +101,7 @@ export class Stage {
       this.#held.add(extra)
     }
     extra.seen = this.#tick
+    extra.away = away * this.#zoom
     const near = Math.max(NEVER[extra.kin] ?? 0, (CLOSER[extra.kin] ?? 8 + cast.long * size * 11) * CLOSE[tier] * extra.close)
     extra.near = away * this.#zoom < near * (extra.near ? 1.08 : 0.94)
     const { data } = this.board

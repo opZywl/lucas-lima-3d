@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const { modelled } = await import('../dev/corpo.medida.mjs')
+const { RIM } = await import('../src/wings/draw/signs.ts')
 const place = await modelled()
 const ASLEEP = { lie: 1, curl: 0.9, lids: 1, perk: -0.3, slant: 1, squint: 0.5 }
 const ROAR = (t) => (t < 0.85
@@ -86,4 +87,18 @@ test('with the wings as front legs his fists are on the ground and the head stay
   assert.ok(bent < proud - 2.5, `hunched head at ${bent.toFixed(1)} m`)
   between(right, 0.3, 1.8, 'right fist')
   between(left, 0.3, 1.8, 'left fist')
+})
+
+test('from afar his eye keeps its size on the screen, and it goes out with the lid', () => {
+  const one = place()
+  let open = 0
+  one.run(2, { lids: 0 }, { each: () => { open = Math.max(open, one.body.extra.signs[RIM + 2]) } })
+  assert.ok(open > 0.95, `lid ${open.toFixed(2)} open`)
+  const size = (away) => 1 + one.signs(away)[RIM + 1]
+  assert.equal(size(12), 1)
+  assert.equal(size(24), 1)
+  between(size(60) / size(40), 1.45, 1.55, 'growth from 40 to 60 m')
+  between(size(400), 3, 3.6, 'the largest eye')
+  one.run(8, ASLEEP)
+  assert.ok(one.signs(60)[RIM + 2] < 0.25, 'asleep the light on the lid is out')
 })

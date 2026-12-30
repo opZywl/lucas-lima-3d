@@ -6,6 +6,7 @@ const DRY = -1e5
 
 export class Extra {
   row = -1
+  away = 0
   seen = -99
   near = false
   shut = 0

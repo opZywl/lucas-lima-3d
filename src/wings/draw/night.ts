@@ -1,7 +1,7 @@
 import { Color } from 'three/webgpu'
 import { If as when, cameraPosition as eyePosition, float as scalar, max as highest, min as lowest, mix as mixed, normalWorld, positionView, positionWorld, property, smoothstep as soften, vec2 as pair, vec3 as triple } from 'three/tsl'
 import { uSunColor, uSunDirection } from '../../core/uniforms.ts'
-import { EYE, FUSE, LOOK, NIGHT, PIXEL, RIM, SCALE, VEINS, WRIST } from './signs.ts'
+import { EYE, FUSE, LOOK, NIGHT, PIXEL, RIM, SCALE, VEINS, WRIST, almond } from './signs.ts'
 
 type Sign = (i: number) => any
 
@@ -29,23 +29,41 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
   const core = paint('#f0fbff')
   const bone = paint('#a39c90')
   const root = paint('#2b1a2c')
+  const ivory = paint('#d9d6cc')
   const gum = paint('#1c0a1c')
   const [cx, cy, cz, ox, oy, oz, size] = eye.map((v, i) => (i < 3 || i === 6 ? v * SCALE : v))
-  const flat = Math.hypot(ox, oz)
-  const socket = vec3(cx + ox * size, cy, cz + oz * size)
+  const { aside, long, tall } = almond(ox, oy, oz)
+  const pointed = (way: readonly number[]) => vec3(way[0], way[1], way[2])
+  const hues = (look: any) => [mix(paint('#6fdcff'), paint('#b25cff'), look.w), mix(paint('#f4fdff'), paint('#fbeaff'), look.w)]
 
-  const iris = (p: any, u: any, side: any, look: any) => {
+  const iris = (p: any, u: any, side: any, look: any, swell: any) => {
+    const remote = swell.mul(3).min(1).toVar()
     const q = vec3(u, p.y, p.z).sub(vec3(cx, cy, cz)).div(size).toVar()
-    const a = q.dot(vec3(oz / flat, 0, -ox / flat)).toVar()
+    const a = q.dot(pointed(aside)).toVar()
     const aim = side.greaterThan(0).select(sign(EYE / 4), sign(EYE / 4 + 1)).toVar()
-    const slit = a.sub(aim.x).abs().div(aim.z).add(q.y.sub(aim.y).div(aim.w).pow(2)).toVar()
+    const slit = a.sub(aim.x).abs().div(aim.z).add(q.y.sub(aim.y).div(aim.w).pow2()).toVar()
     const middle = smoothstep(1.05, 0.1, a.abs().div(0.74)).toVar()
-    const pupil = smoothstep(1.15, 0.8, slit).mul(smoothstep(2.2, 1.3, look.x))
+    const pupil = smoothstep(1.15, 0.8, slit).mul(smoothstep(2.2, 1.3, look.x)).mul(remote.oneMinus())
     const deep = mix(paint('#0a4fd8'), paint('#4a10d8'), look.w)
-    const hue = mix(paint('#6fdcff'), paint('#b25cff'), look.w)
-    const hot = mix(paint('#f4fdff'), paint('#fbeaff'), look.w)
-    const tone = mix(mix(deep, hue, smoothstep(0, 0.55, middle)), hot, max(smoothstep(0.35, 1, middle).mul(0.8), smoothstep(2.6, 1.1, slit)))
+    const [hue, hot] = hues(look)
+    const tone = mix(mix(deep, hue, smoothstep(0, 0.55, middle)), hot, max(max(smoothstep(0.35, 1, middle).mul(0.8), smoothstep(2.6, 1.1, slit)), remote.mul(0.8)))
     return mix(tone.mul(middle.mul(0.35).add(0.85)), vec3(0.003), pupil).mul(look.x).mul(1.15)
+  }
+
+  const stare = (p: any, u: any, open: any, look: any, swell: any, base: any, glow: any) => {
+    const off = vec3(u, p.y, p.z).sub(vec3(cx, cy, cz)).toVar()
+    const remote = swell.mul(3).min(1).toVar()
+    const along = off.dot(pointed(long)).toVar()
+    const outer = along.min(0).toVar()
+    const rise = off.dot(pointed(tall)).sub(outer.mul(outer).mul(0.3))
+    const round = rise.abs().div(swell.mul(0.075).add(0.095)).add(along.div(along.greaterThan(0).select(swell.mul(0.03).add(0.26), swell.mul(0.24).add(0.28))).pow2()).toVar()
+    const close = smoothstep(1.05, 0.6, off.dot(vec3(ox, oy, oz)).sub(size).abs()).toVar()
+    const gloom = smoothstep(5.5, 1.4, round).mul(close).mul(remote.mul(0.4).add(0.25)).oneMinus().toVar()
+    const [hue, hot] = hues(look)
+    const halo = smoothstep(2.9, 0.8, round).toVar()
+    const flame = hue.mul(halo.mul(halo)).mul(remote.mul(0.13).add(0.055)).add(mix(hue, hot, smoothstep(1.1, 0.5, round)).mul(smoothstep(1.2, 0.75, round)).mul(remote).mul(0.85))
+    base.mulAssign(gloom)
+    glow.assign(glow.mul(gloom).add(flame.mul(close).mul(look.x).mul(smoothstep(0.25, 0.85, open))))
   }
 
   const pebble = (p: any, f: any, grain: any) => {
@@ -92,7 +110,7 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
     ownShade.assign(1)
     If(is(7), () => {
       base.assign(vec3(0.0004))
-      ownGlow.assign(iris(p, u, side, look))
+      ownGlow.assign(iris(p, u, side, look, sign(RIM / 4).y))
     }).Else(() => {
       const signs = sign(NIGHT / 4).toVar()
       const view = cameraPosition.sub(positionWorld).normalize().toVar()
@@ -103,12 +121,13 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
       const shine = n.dot((uSunDirection as any).add(view).normalize()).max(0).toVar()
       const sky = smoothstep(-0.5, 0.8, n.y).toVar()
       const toward = max(smoothstep(-0.3, 0.55, sunny).mul(0.78).add(0.22).mul(min(sun.mul(0.35).add(0.65), 1.1)), sky.mul(0.9)).toVar()
-      const far = sign(RIM / 4).x.toVar()
+      const span = sign(RIM / 4).toVar()
+      const far = span.x
       const glow = vec3(0).toVar()
       If(is(5).or(is(4)).or(is(6)), () => {
         base.assign(is(5).select(mix(root, bone, smoothstep(0.25, 0.85, shade)).mul(0.8), is(6).select(gum, vec3(0.0006))))
         glow.assign(core.mul(is(5).select(smoothstep(0.93, 0.99, shine).mul(0.3), is(6).select(smoothstep(0.8, 0.97, shine).mul(0.16), 0))))
-        glow.addAssign(is(5).select(vec3(0), lit.mul(signs.y.mul(0.5).add(signs.w.mul(0.03)))))
+        glow.addAssign(is(5).select(ivory.mul(smoothstep(0.2, 0.85, shade)).mul(signs.w.mul(0.16).add(0.02)), lit.mul(signs.y.mul(0.5).add(signs.w.mul(0.03)))))
       })
         .ElseIf(is(2).or(is(9)), () => {
           const belly = shade.div(0.7).min(1).toVar()
@@ -135,7 +154,7 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
           })
           ownShade.assign(ao)
           const front = max(smoothstep(0.6, -2.6, p.z), smoothstep(1.9, 2.7, u).mul(smoothstep(-0.2, 0.7, p.y))).mul(0.5).add(0.5).toVar()
-          const brim = smoothstep(far.mul(-0.14).add(0.56), 0.95, edge).mul(toward).mul(ao.mul(0.65).add(0.35)).mul(front).mul(glass.select(0.52, 0.4))
+          const brim = smoothstep(far.mul(-0.14).add(0.56), 0.95, edge).mul(toward).mul(ao.mul(0.65).add(0.35)).mul(front).mul(glass.select(0.52, 0.4)).mul(smoothstep(2.35, 1.75, p.y).mul(smoothstep(SKULL - 0.4, SKULL - 1.1, p.z)).mul(-0.75).add(1))
           const crest = glass.select(ridge.mul(0.45), ridge).mul(max(smoothstep(-0.15, 0.7, n.y.mul(0.25).add(sunny)), sky.mul(0.75))).mul(front).mul(0.17)
           const wet = glass.select(smoothstep(0.9, 0.985, shine).mul(0.42).add(smoothstep(0.62, 0.95, shine).mul(0.03)), smoothstep(0.8, 0.98, shine).mul(0.026))
           base.assign(coal.mul(slate.select(1.9, glass.select(0.9, 1))).mul(ao.mul(0.6).add(0.4)).mul(ao).mul(lid))
@@ -144,15 +163,14 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
           })
           glow.assign(cold.mul(brim.add(crest)).mul(look.z).mul(lid).add(glass.select(core, haze).mul(wet).mul(ao).mul(min(sun, 1))))
           If(p.z.lessThan(SKULL), () => {
-            const near = smoothstep(far.mul(0.55).add(0.85), 0.06, vec3(u, p.y, p.z).sub(socket).length()).toVar()
-            glow.addAssign(mix(paint('#6fdcff'), paint('#b25cff'), look.w).mul(near.mul(near).mul(look.x).mul(slate.select(0, far.mul(0.1).add(0.05)))))
+            stare(p, u, side.greaterThan(0).select(span.z, span.w), look, span.y, base, glow)
           })
           If(slate, () => {
             const fuse = sign(FUSE / 4).toVar()
             const along = p.z.add(8.3).div(20.3).toVar()
             const seam = smoothstep(0.42, 0.14, shade).toVar()
             const wave = smoothstep(fuse.x.sub(0.03), fuse.x.add(0.05), along).mul(fuse.w).toVar()
-            const head = along.sub(fuse.x).div(fuse.y).pow(2).negate().exp().mul(fuse.w)
+            const head = along.sub(fuse.x).div(fuse.y).pow2().negate().exp().mul(fuse.w)
             glow.addAssign(lit.mul(max(fuse.z, wave)).mul(seam.mul(0.9).add(0.02)).add(core.mul(head).mul(seam.mul(0.8).add(0.12))))
           })
         })

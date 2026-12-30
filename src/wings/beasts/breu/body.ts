@@ -93,6 +93,8 @@ const SLUMP = [0, 0.7]
 const CLENCH = [0.12, 0.5]
 const SLIT = 0.16
 const EXHALE = 0.3455
+const STARE = 26
+const SWELL = 2.4
 const COVER = [-0.5, -0.3]
 const WOKEN = 2.4
 const DROP = 0.8
@@ -724,6 +726,7 @@ export class BreuBody {
     const b = this.#bones
     const { at } = this.springs
     const { flyer, standing: still } = this
+    this.extra.signs![RIM + 1] = clamp(this.extra.away / STARE - 1, 0, SWELL)
     const air = 1 - still
     const phase = this.#phase + Math.sin(this.#phase) * 0.3
     const time = this.#time

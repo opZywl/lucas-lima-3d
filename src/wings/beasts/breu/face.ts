@@ -1,13 +1,9 @@
 import type { Puppet } from '../../../life/skin/puppet.ts'
-import { EYE, LOOK } from '../../draw/signs.ts'
+import { EYE, LOOK, RIM, almond } from '../../draw/signs.ts'
 import { twist } from '../../draw/turn.ts'
 
 const OUT = [0.5985, -0.0698, -0.7981]
-const SLANT = 0.4712
-const FLAT = Math.hypot(OUT[0], OUT[2])
-const ASIDE = [OUT[2] / FLAT, 0, -OUT[0] / FLAT]
-const RISE_UP = [OUT[1] * ASIDE[2], OUT[2] * ASIDE[0] - OUT[0] * ASIDE[2], -OUT[1] * ASIDE[0]]
-const LAT = ASIDE.map((v, i) => v * Math.cos(SLANT) - RISE_UP[i] * Math.sin(SLANT))
+const { aside: ASIDE, long: LAT } = almond(OUT[0], OUT[1], OUT[2])
 const FALL = 0.185
 const RISE = 0.108
 const WANDER = 0.33
@@ -67,6 +63,7 @@ export class Face {
       signs[at + 1] = clamp(y * 0.3, -0.1, 0.1)
       signs[at + 2] = wide
       signs[at + 3] = tall
+      signs[RIM + 2 + k] = 1 - clamp(this.shut + this.wink[k], 0, 1)
     }
     signs[LOOK] = this.glow
   }

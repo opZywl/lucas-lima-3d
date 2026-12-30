@@ -8,6 +8,14 @@ export const CLOSE = 28
 export const GRIP = 32
 
 export const SCALE = 8.2
+const SLANT = 0.4712
+export const almond = (x: number, y: number, z: number) => {
+  const flat = Math.hypot(x, z)
+  const aside = [z / flat, 0, -x / flat]
+  const rise = [y * aside[2], z * aside[0] - x * aside[2], -y * aside[0]]
+  const [c, s] = [Math.cos(SLANT), Math.sin(SLANT)]
+  return { aside, long: aside.map((v, i) => v * c - rise[i] * s), tall: rise.map((v, i) => v * c + aside[i] * s) }
+}
 export const PIXEL = 0.0009
 export const BEND = 5.28
 export const WRAP = 1.45

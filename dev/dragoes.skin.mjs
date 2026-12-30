@@ -1,4 +1,4 @@
-import { EYE, FUSE, LOOK, NIGHT, PIXEL, RIM, SCALE, VEINS, WRIST } from '../src/wings/draw/signs.ts'
+import { EYE, FUSE, LOOK, NIGHT, PIXEL, RIM, SCALE, VEINS, WRIST, almond } from '../src/wings/draw/signs.ts'
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -27,6 +27,8 @@ const ELBOW = [4.65, -0.45]
 const BONE = hex('#b4ada0')
 const ROOT = hex('#2b1a2c')
 const GUM = hex('#220b22')
+const IVORY = hex('#d9d6cc')
+const SKULL = -8
 const pebble = (x, y, z, f, w) => {
   const fade = smooth(0.42, 0.14, w * PIXEL * f)
   if (fade <= 0) return 1
@@ -79,9 +81,10 @@ export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
     const long = Math.abs(a) / 0.74
     const glow = S[LOOK]
     const core = smooth(1.05, 0.1, long)
-    const pupil = smooth(1.15, 0.8, slit) * smooth(2.2, 1.3, glow)
+    const remote = Math.min(1, S[RIM + 1] * 3)
+    const pupil = smooth(1.15, 0.8, slit) * smooth(2.2, 1.3, glow) * (1 - remote)
     const brim = smooth(2.6, 1.1, slit)
-    for (let k = 0; k < 3; k++) out[k] = mix(mix(mix(deep[k], hue[k], smooth(0, 0.55, core)), hot[k], Math.max(smooth(0.35, 1, core) * 0.8, brim)) * (0.85 + 0.35 * core), 0.003, pupil) * glow * 1.15
+    for (let k = 0; k < 3; k++) out[k] = mix(mix(mix(deep[k], hue[k], smooth(0, 0.55, core)), hot[k], Math.max(smooth(0.35, 1, core) * 0.8, brim, remote * 0.8)) * (0.85 + 0.35 * core), 0.003, pupil) * glow * 1.15
     return
   }
   const hx = mood.sun[0] + v[0]
@@ -97,7 +100,7 @@ export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
   if (kind === 5 || kind === 4 || kind === 6) {
     const root = smooth(0.25, 0.85, open)
     const day = 0.16 + 0.84 * lit
-    for (let k = 0; k < 3; k++) out[k] = kind === 5 ? mix(ROOT[k], BONE[k], root) * day * 0.8 + CORE[k] * smooth(0.93, 0.99, shine) * 0.3 : kind === 6 ? GUM[k] * (0.12 + 0.6 * day) + CORE[k] * smooth(0.8, 0.97, shine) * 0.22 : 0.0015
+    for (let k = 0; k < 3; k++) out[k] = kind === 5 ? mix(ROOT[k], BONE[k], root) * day * 0.8 + CORE[k] * smooth(0.93, 0.99, shine) * 0.3 + IVORY[k] * smooth(0.2, 0.85, open) * (0.02 + 0.16 * S[NIGHT + 3]) : kind === 6 ? GUM[k] * (0.12 + 0.6 * day) + CORE[k] * smooth(0.8, 0.97, shine) * 0.22 : 0.0015
     return
   }
   if (kind === 2 || kind === 9) {
@@ -120,18 +123,30 @@ export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
     const ao = (glass || slate || kind === 1 ? Math.min(1, open * 2) : open) * scale
     const ridge = Math.max(0, open * 2 - 1)
     const front = 0.5 + 0.5 * Math.max(smooth(0.6, -2.6, z), smooth(1.9, 2.7, Math.abs(x)) * smooth(-0.2, 0.7, y))
-    const brim = smooth(0.56 - far * 0.14, 0.95, edge) * toward * (0.35 + 0.65 * ao) * front * (glass ? 0.52 : 0.4)
+    const brim = smooth(0.56 - far * 0.14, 0.95, edge) * toward * (0.35 + 0.65 * ao) * front * (glass ? 0.52 : 0.4) * (1 - 0.75 * smooth(2.35, 1.75, y) * smooth(SKULL - 0.4, SKULL - 1.1, z))
     const crest = (glass ? ridge * 0.45 : ridge) * Math.max(smooth(-0.15, 0.7, sunny + ny * 0.25), sky * 0.75) * front * 0.17
     const wet = glass ? smooth(0.9, 0.985, shine) * 0.42 + smooth(0.62, 0.95, shine) * 0.03 : smooth(0.8, 0.98, shine) * 0.026
     const base = kind === 3 ? 0.4 : 1
     const old = glass ? ridge * ridge * 0.03 * (0.35 + 0.65 * lit) : 0
     for (let k = 0; k < 3; k++) out[k] = (SOOT[k] * (glass ? 1.3 : slate ? 2.6 : 1) + COAL[k] * lit * ao * (slate ? 1.9 : glass ? 0.8 : 1)) * (0.4 + 0.6 * ao) * base + COLD[k] * (brim + crest) * rim * base + (glass ? CORE[k] : HAZE[k]) * wet * ao + mood.high[k] * smooth(0.1, 1, ny) * 0.006 * ao * base + old
   }
-  const spill = kind === 1 || kind === 3 || kind === 10 ? Math.hypot(Math.abs(x) - eye[0] * SCALE - eye[3] * eye[6] * SCALE, y - eye[1] * SCALE, z - eye[2] * SCALE - eye[5] * eye[6] * SCALE) : 9
-  if (spill < 1.4) {
-    const [, hue] = tint()
-    const near_ = smooth(0.85 + S[RIM] * 0.55, 0.06, spill) ** 2 * (0.05 + S[RIM] * 0.1) * S[LOOK]
-    for (let k = 0; k < 3; k++) out[k] += hue[k] * near_
+  if (z < SKULL && kind !== 2 && kind !== 9) {
+    const [ox, oy, oz] = eye.slice(3, 6)
+    const { long, tall } = almond(ox, oy, oz)
+    const off = [Math.abs(x) - eye[0] * SCALE, y - eye[1] * SCALE, z - eye[2] * SCALE]
+    const dot = (way) => off[0] * way[0] + off[1] * way[1] + off[2] * way[2]
+    const swell = S[RIM + 1]
+    const remote = Math.min(1, swell * 3)
+    const along = dot(long)
+    const rise = dot(tall) - Math.min(0, along) ** 2 * 0.3
+    const round = Math.abs(rise) / (0.095 + 0.075 * swell) + (along / (along > 0 ? 0.26 + 0.03 * swell : 0.28 + 0.24 * swell)) ** 2
+    const close = smooth(1.05, 0.6, Math.abs(dot([ox, oy, oz]) - eye[6] * SCALE))
+    const gloom = 1 - smooth(5.5, 1.4, round) * close * (0.25 + 0.4 * remote)
+    const [, hue, hot] = tint()
+    const halo = smooth(2.9, 0.8, round) ** 2 * (0.055 + 0.13 * remote)
+    const heart = smooth(1.2, 0.75, round) * remote * 0.85
+    const open = close * S[LOOK] * smooth(0.25, 0.85, S[RIM + (x > 0 ? 2 : 3)])
+    for (let k = 0; k < 3; k++) out[k] = out[k] * gloom + (hue[k] * halo + mix(hue[k], hot[k], smooth(1.1, 0.5, round)) * heart) * open
   }
   const veins = S[NIGHT + 1]
   if (veins > 0.001 && (kind === 2 || kind === 9 || kind === 1)) {
