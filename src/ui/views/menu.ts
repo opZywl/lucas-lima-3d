@@ -31,7 +31,7 @@ export function menu(shell: Shell): View {
     h(
       'div',
       { class: 'bento-links' },
-      h('a', { class: 'button solid', href: SITE_URL, ...external }, h('span', { text: t(L.text) }), drawing(icon('external', { size: 16, stroke: 2.4 }))),
+      h('a', { class: 'button solid', href: SITE_URL, ...external }, h('span', { text: t(L.site) }), drawing(icon('external', { size: 16, stroke: 2.4 }))),
       h('a', { class: 'button', href: REPOSITORY, ...external }, drawing(icon('github', { size: 16 })), h('span', { text: t(L.source) })),
       languageSwitch(locale, (lang) => shell.setLang(lang))
     )

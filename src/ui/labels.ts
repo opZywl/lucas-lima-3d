@@ -76,7 +76,6 @@ export const L = {
   tap: { en: 'tap to begin', pt: 'toque para começar' },
   soon: { en: 'opening as soon as it is ready', pt: 'abre assim que ficar pronto' },
   site: { en: 'Standard site', pt: 'Site padrão' },
-  text: { en: 'Text version', pt: 'Versão em texto' },
   source: { en: 'Follow on GitHub', pt: 'Acompanhar no GitHub' },
   failed: { en: 'This browser could not open the 3D world.', pt: 'Este navegador não conseguiu abrir o mundo 3D.' },
   failedLine: { en: 'The whole portfolio is at lucas-lima.xyz.', pt: 'O portfólio inteiro está em lucas-lima.xyz.' },
