@@ -120,12 +120,12 @@ export const L = {
   zoomIn: { en: 'Zoom in', pt: 'Aproximar' },
   zoomOut: { en: 'Zoom out', pt: 'Afastar' },
   locate: { en: 'Find my car', pt: 'Achar meu carro' },
-  travel: { en: 'Travel here', pt: 'Ir para cá' },
+  travel: { en: 'Travel here', pt: 'Ir para lá' },
   here: { en: 'You are here', pt: 'Você está aqui' },
   collectibles: { en: 'Collectibles', pt: 'Colecionáveis' },
   lap: { en: 'Lap', pt: 'Volta' },
   best: { en: 'best', pt: 'melhor' },
-  record: { en: 'New best lap.', pt: 'Melhor volta.' },
+  record: { en: 'New best lap.', pt: 'Novo recorde.' },
   goal: { en: 'GOAL.', pt: 'GOL.' },
   farthest: { en: 'your longest so far', pt: 'o seu maior até agora' },
   strike: same('STRIKE.'),
@@ -149,7 +149,7 @@ export const L = {
   lowrider: { en: 'Raise the suspension', pt: 'Levantar a suspensão' },
   flips: { en: 'Flip in the air', pt: 'Girar no ar' },
   horn: { en: 'Horn', pt: 'Buzina' },
-  respawn: { en: 'Back to the road', pt: 'Voltar para a pista' },
+  respawn: { en: 'Back to the road', pt: 'Voltar para a estrada' },
   interact: { en: 'Interact', pt: 'Interagir' },
   switchCamera: { en: 'Change camera', pt: 'Trocar de câmera' },
   orbit: { en: 'Look around', pt: 'Olhar em volta' },
@@ -160,7 +160,7 @@ export const L = {
   hintDrive: { en: 'drive', pt: 'dirigir' },
   hintHop: { en: 'hop', pt: 'pular' },
   hintHandbrake: { en: 'drift', pt: 'derrapar' },
-  hintRespawn: { en: 'stuck? back to the road', pt: 'preso? voltar para a pista' },
+  hintRespawn: { en: 'stuck? back to the road', pt: 'preso? voltar para a estrada' },
   hintBoost: { en: 'boost', pt: 'turbo' },
   hintMenu: { en: 'menu', pt: 'menu' },
   hintMap: { en: 'map', pt: 'mapa' },
@@ -170,7 +170,7 @@ export const L = {
   hintCamera: { en: 'camera', pt: 'câmera' },
   hintSail: { en: 'sail', pt: 'navegar' },
   hintSwing: { en: 'swing the stern', pt: 'jogar a popa' },
-  hintShore: { en: 'flags mark the ramps back to land', pt: 'bandeira marca rampa de volta pra terra' }
+  hintShore: { en: 'flags mark the ramps back to land', pt: 'as bandeiras marcam as rampas para a terra' }
 } satisfies Record<string, Text>
 
 export const tiers: Record<'auto' | Tier, Text> = {

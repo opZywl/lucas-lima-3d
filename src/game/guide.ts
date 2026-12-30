@@ -34,7 +34,7 @@ const verbs = {
   socials: { en: 'where to find me', pt: 'onde me achar' },
   jobs: { en: 'read this stop', pt: 'ler esta parada' },
   stack: { en: 'what I work with', pt: 'com o que eu trabalho' },
-  certificates: { en: 'see the papers', pt: 'ver os papéis' },
+  certificates: { en: 'see the papers', pt: 'ver os certificados' },
   downloads: { en: 'open the gift', pt: 'abrir o presente' },
   about: { en: 'who is driving', pt: 'quem está dirigindo' },
   now: { en: 'what I am up to', pt: 'o que ando fazendo' }
