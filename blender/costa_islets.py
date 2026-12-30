@@ -16,6 +16,11 @@ ISLETS = [
     dict(name='ilha_neve', at=(-150, -596), seed=431, voxel=0.5, tris=(2200, 700), dip=(0.1, 0.05), beds=(2, 5), flute=(3.6, 1.1), strata=1.0, chip=(2.8, 0.55), deep=8, shelf=4, spill=8, boulders=22, boulder=2.6, turf=dict(thick=1.1, over=1.4, droop=1.0, low=3.0), pillars=[
         P(0, 0, 17, 7.5, 'tower', stretch=1.3, turn=1.2, sides=8, dome=1.0, broken=0.3, tilt=(-0.12, 0.1)),
         P(8, 6, 7, 5.5, 'stub', broken=0.3)]),
+    dict(name='ilha_nascente', at=(520, -99), seed=481, voxel=0.42, tris=(3000, 900), dip=(-0.28, 0.1), beds=(1.7, 4.2), flute=(3.2, 0.9), strata=1.1, chip=(2.6, 0.55), deep=7, shelf=3.0, spill=7, boulders=22, boulder=2.4, turf=dict(thick=0.9, over=1.1, droop=0.8, low=3.0), pillars=[
+        P(0, 0, 13, 6.2, 'club', lean=(5.0, -1.6), hook=(2.5, -0.8), stretch=1.5, turn=0.2, sides=7, tilt=(-0.24, 0.05), broken=0.16, dome=0.5),
+        P(-8.5, 3, 7.5, 4.6, 'stub', lean=(1.5, 0), tilt=(-0.2, 0.05), broken=0.25),
+        P(9.5, 5, 4.6, 3.6, 'stub', tilt=(-0.18, 0.1), broken=0.3),
+        P(-1, -8.5, 5.4, 4.0, 'stub', tilt=(-0.2, 0), broken=0.3)]),
     dict(name='baleia', at=(300, 391), seed=441, form='whale', rock='rock_cliff', voxel=0.4, tris=(5600, 420), heading=(-0.62, 0.784), tail=-20.5, twist=0.95, dip=(0.05, 0.1), beds=(1.4, 3.6), flute=(3.0, 0.7), strata=0.7, chip=(2.4, 0.4), deep=6, shelf=0.5, spill=4, boulders=7, boulder=0.9, turf=dict(thick=0.5, over=0.4, droop=0.35, low=5.1, slope=0.75), pillars=[
         P(4.0, -5.0, 14, 14.5, 'mass')])]
 
@@ -26,8 +31,8 @@ ROCKS = [
         (0, 0.6, 0, 2.7, 1.9, 0.12, -0.62), (2.7, 0.2, 1.1, 1.9, 1.7, 0.1, -0.55), (-2.8, 0.1, 0.4, 1.7, 1.5, 0.05, -0.7), (0.8, -0.1, -2.6, 1.6, 1.3, 0.2, -0.6), (4.6, -0.2, -0.6, 1.2, 1.4, 0.0, -0.5)]),
     dict(SMALL, name='pedra_mar_b', seed=463, tris=(860, 0), dip=(0.5, 0.15), shelf=0.6, boulders=8, boulder=1.1, pillars=[P(0.8, 0, 9.0, 5.2, 'mass')], shards=[
         (0, 2.2, 0, 2.3, 3.2, 0.34, 0.08), (-1.9, 0.8, 1.7, 1.8, 2.6, 0.42, 0.05), (2.2, 0.4, -1.5, 1.7, 2.0, 0.3, 0.12), (1.4, 0, 2.5, 1.4, 1.6, 0.5, 0.0), (-2.6, -0.1, -1.6, 1.4, 1.3, 0.4, 0.2)]),
-    dict(SMALL, name='pedra_mar_c', seed=471, tris=(560, 0), dip=(0.32, 0.3), deep=3, shelf=0.6, boulders=9, boulder=1.0, pillars=[P(0, 0, 2.6, 5.6, 'mass')], shards=[
-        (0, 0.1, 0, 3.0, 0.75, -0.5, -0.45), (3.9, -0.1, 1.7, 2.0, 0.8, -0.6, -0.4), (-3.7, -0.2, -1.2, 1.8, 0.8, -0.5, -0.5), (0.6, 0.2, -3.2, 1.3, 1.2, -0.3, -0.3)])]
+    dict(SMALL, name='pedra_mar_c', seed=479, tris=(860, 0), dip=(0.45, 0.35), shelf=0.6, boulders=9, boulder=1.1, pillars=[P(0.4, 0, 8.0, 5.6, 'mass')], shards=[
+        (0.3, 1.0, 0.2, 2.35, 2.5, -0.62, -0.42), (2.9, 0.3, 1.6, 1.9, 1.9, -0.6, -0.3), (-3.1, 0.2, -1.0, 1.8, 1.3, -0.4, -0.36), (0.9, 0.0, -2.9, 1.5, 1.3, -0.35, -0.3), (-0.8, -0.1, 2.9, 1.4, 1.1, -0.5, -0.2)])]
 
 for spec in ISLETS + ROCKS:
     BY_NAME[spec['name']] = spec
@@ -37,7 +42,7 @@ SCATTER = [
     ('pedra_mar_b', 306, 312, 2.2, 1.3), ('pedra_mar_a', 318, 299, 0.9, 1.3), ('pedra_mar_c', 344, 286, 4.0, 1.4), ('pedra_mar_b', 372, 262, 1.4, 1.5),
     ('pedra_mar_a', -166, 366, 2.6, 1.0), ('pedra_mar_c', -176, 380, 1.0, 1.2), ('pedra_mar_b', -160, 392, 3.6, 1.1), ('pedra_mar_a', -212, 394, 0.2, 1.4), ('pedra_mar_c', -228, 402, 2.0, 1.4), ('pedra_mar_b', -246, 398, 5.2, 1.5),
     ('pedra_mar_a', 92, 470, 1.1, 1.6), ('pedra_mar_c', 104, 462, 3.0, 1.5), ('pedra_mar_b', -120, 556, 0.6, 1.8), ('pedra_mar_a', -26, 640, 4.4, 1.8), ('pedra_mar_c', 210, 612, 2.5, 1.7), ('pedra_mar_a', 420, 484, 5.6, 1.7), ('pedra_mar_b', 430, 470, 0.5, 1.5),
-    ('pedra_mar_b', 486, 118, 1.9, 1.7), ('pedra_mar_a', 474, 134, 3.8, 1.5), ('pedra_mar_c', 540, 104, 0.2, 1.7), ('pedra_mar_a', 508, -84, 2.8, 1.6), ('pedra_mar_c', 522, -100, 1.3, 1.6),
+    ('pedra_mar_b', 486, 118, 1.9, 1.7), ('pedra_mar_a', 474, 134, 3.8, 1.5), ('pedra_mar_c', 540, 104, 0.2, 1.7),
     ('pedra_mar_a', -540, -10, 1.3, 1.8), ('pedra_mar_c', -528, -120, 0.4, 1.6), ('pedra_mar_b', -546, 92, 2.7, 1.8), ('pedra_mar_a', -566, 214, 5.0, 1.8), ('pedra_mar_c', -300, -560, 3.1, 1.8), ('pedra_mar_b', 20, -590, 0.9, 1.7), ('pedra_mar_a', 130, -556, 4.2, 1.7), ('pedra_mar_c', 260, -580, 2.2, 1.8)]
 
 

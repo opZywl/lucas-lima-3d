@@ -10,12 +10,18 @@ def drape(v, xz, lift=0.0):
     return np.stack([xz[..., 0], y + lift, xz[..., 1]], -1)
 
 
-def ribbon_ground(v, c, points, half, m, lift, seed=1, step=1.6, cols=5, rough=0.16, start=0.0):
+def ribbon_ground(v, c, points, half, m, lift, seed=1, step=1.6, cols=5, rough=0.16, cap=0.0):
     p = plan.spline([(x, z) for x, z in points], step) if len(points) > 2 else np.linspace(points[0], points[1], max(2, int(math.dist(*points[:2]) / step) + 1))
     t = np.gradient(p, axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]
     n = np.stack([-t[:, 1], t[:, 0]], 1)
     wob = Wobble(seed)
+    if cap:
+        along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        round_ = np.sort(np.concatenate([cap * (1 - np.cos(np.linspace(0.12, 1, 6) * math.pi / 2)), along[along > cap * 1.15]]))
+        p = np.stack([np.interp(round_, along, p[:, i]) for i in (0, 1)], 1)
+        n = np.stack([np.interp(round_, along, n[:, i]) for i in (0, 1)], 1)
+        half = half * np.sqrt(1 - (1 - np.minimum(1, round_ / cap)) ** 2)
     half = np.broadcast_to(np.asarray(half, float), len(p))
     k = np.linspace(-1, 1, cols)
     rows = []
@@ -57,7 +63,7 @@ def paving(v):
     pts, half = ways['norte']
     ribbon_ground(v, c, pts, half, PACKED, 0.03, 22, 2.0)
     pts, half = ways['boliche']
-    ribbon_ground(v, c, pts, half, PACKED, 0.05, 23, 1.6)
+    ribbon_ground(v, c, [(8.9, -292.2)] + pts[1:], half, PACKED, 0.05, 23, 1.6, cap=2.4)
     return c
 
 
