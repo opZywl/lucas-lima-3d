@@ -25,6 +25,15 @@ const clear = (...hands: number[]) => {
   return spots[free.indexOf(Math.max(...free))]
 }
 
+const onward = () => {
+  let [last, laps] = [0, 0]
+  return (degrees: number) => {
+    if (degrees < last - 180) laps += 360
+    last = degrees
+    return degrees + laps
+  }
+}
+
 const hand = (name: string, length: number) => `<path class="art-hand is-${name}" d="M${X} ${Y}V${Y - length}"/>`
 
 export function clock(): Art {
@@ -36,14 +45,15 @@ export function clock(): Art {
   const digits = node.querySelector('.art-time')!
   const read = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
   const turn = (element: SVGElement, degrees: number) => (element.style.transform = `rotate(${degrees.toFixed(2)}deg)`)
+  const [hourly, minutely, secondly] = [onward(), onward(), onward()]
   const write = () => {
     const [h, m, s] = read.format(new Date()).split(':').map(Number)
     const long = m * 6 + s / 10
     const short = (h % 12) * 30 + m / 2
     const [x, y] = clear(short, long)
-    turn(hour, short)
-    turn(minute, long)
-    turn(second, s * 6)
+    turn(hour, hourly(short))
+    turn(minute, minutely(long))
+    turn(second, secondly(s * 6))
     digits.setAttribute('x', String(x))
     digits.setAttribute('y', String(y))
     digits.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`

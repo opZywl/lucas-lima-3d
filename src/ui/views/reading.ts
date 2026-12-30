@@ -137,11 +137,11 @@ export function now(shell: Shell): View {
     h(
       'dl',
       { class: 'facts facts-wide' },
+      fact(t(L.status), ...(portfolio.status ? list([portfolio.status]) : [])),
       fact(t(L.building), ...list(portfolio.building)),
       fact(t(L.learning), ...list(portfolio.learning)),
-      fact(t(L.reading), ...(portfolio.reading ? list([portfolio.reading]) : [])),
-      fact(t(L.location), ...(portfolio.location ? list([portfolio.location]) : []))
+      fact(t(L.reading), ...(portfolio.reading ? list([portfolio.reading]) : []))
     )
   ]
-  return { node: split(shell, 'now', body, art), note: portfolio.status, layout: 'split', dispose: art.dispose }
+  return { node: split(shell, 'now', body, art), note: portfolio.location, layout: 'split', dispose: art.dispose }
 }
