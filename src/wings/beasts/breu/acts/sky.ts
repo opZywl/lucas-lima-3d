@@ -608,7 +608,7 @@ export function* far(me: Self): Script {
     if (call < 0) {
       call = me.dice(6, 8)
       loud = 1
-      me.sound('roar', 1, 0.86, 240)
+      me.sound('call', 1, 0.8, 240)
     }
     loud = Math.max(0, loud - me.dt * 0.8)
     Object.assign(wish, { power: Math.sin(me.clock * 0.7) > 0.2 ? 0.85 : 0.1, jaw: Math.sin(loud * Math.PI), glow: 2 })

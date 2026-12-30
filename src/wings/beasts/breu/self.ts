@@ -459,6 +459,7 @@ export class Self {
         yield
       }
       volt.strike(spot[0], foot(), spot[2], { wide: 0.6 + 0.8 * M, forks: 6 })
+      this.crack(1, spot[0], foot() + 2, spot[2])
       for (let t = 0; t < LEAD; t += this.dt) {
         ride?.()
         yield
@@ -491,7 +492,6 @@ export class Self {
     const { volt } = this
     this.smoke = SMOKE
     this.sound('unfold', 1, this.stray(0.95, 1.04), 110, x, y + 2, z)
-    this.#rumble(0.7, x, y, z)
     this.flash(x, y + 5 * M, z, 1)
     volt.shower(x, y + 0.4, z, standing ? 26 : 16, (standing ? 18 : 12) * V, 0.08 + 0.12 * M, standing ? 0.95 : 0.4)
     this.soot(x, y + (standing ? M : 0), z, standing ? 14 : 8, (standing ? 12 : 7) * V)
@@ -580,8 +580,8 @@ export class Self {
     this.hum = body.charge = 0
     const y = still ? this.floor(x(), spot[2]) : spot[1]
     volt.strike(x(), y, spot[2], { wide: 0.5 + 0.8 * M, forks: 6 })
-    this.sound('fold', 1, this.stray(0.95, 1.05), 110)
-    this.#rumble(0.5, x(), y, spot[2])
+    this.sound('fold', 0.8, this.stray(0.95, 1.05), 110)
+    this.crack(0.85, x(), y + 2, spot[2])
     for (let t = 0; t < LEAD + BURN; t += this.dt) {
       Object.assign(wish, still ? CROUCHED : DARTED, { night: t >= LEAD ? 1 : 0, glow: 2, snarl: 1 })
       if (t >= LEAD) body.set('night', 1)

@@ -30,7 +30,7 @@ export function* block(me: Self): Script {
     const closing = (car.velocity.x * dx + car.velocity.z * dz) / flat
     return passed() || (closing > 1 && flat < 9 * M + 5 + closing * 1.15)
   }
-  me.growl(1, 0.86, 90)
+  me.sound('snort', 1, me.stray(0.9, 1), 90)
   let cut = yield* stare(me, me.pace > 3 ? 0.9 : 1.4, (k) => {
     body.charge = 0.55 * ease(0.35, 1, k)
     return close()

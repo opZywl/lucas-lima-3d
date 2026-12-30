@@ -1,18 +1,23 @@
-import json
 import sys
-import time
 
 import numpy as np
 from scipy import signal
 
-import audio_pack
-from audio_dsp import SR, TAU, band, clock, curve, db, drift, fade, frames, high, lay, limit, loudness, low, modes, noise, room, save, soften, to_db, tone, true_peak
-from audio_effects import FOLDER, blank, burst, grains, join, trim
+from audio_dsp import SR, TAU, band, clock, curve, db, drift, fade, frames, high, low, noise, room, soften, tone
+from audio_effects import burst, grains, join
+from audio_pack import bundle
 from audio_score import ROOT
 
 BOOK = ROOT / 'src' / 'wings' / 'data' / 'voice.json'
-FORK = np.array([1.0, 2.0, 2.76, 4.07, 5.40, 8.93])
-RECIPE = ['-c:a', 'aac', '-b:a', '46k', '-ar', '32000', '-cutoff', '14000']
+RECIPE = ['-c:a', 'aac', '-b:a', '38k', '-ar', '32000', '-cutoff', '12000']
+SLOW = 0.62
+
+SHUT = [(150, 70, 0), (340, 85, 2), (720, 130, 0), (1450, 230, -8)]
+GAPE = [(230, 90, 0), (520, 110, 4), (980, 150, 3), (1800, 250, -3), (2900, 400, -9)]
+
+
+def quick(x, rate):
+    return signal.resample_poly(x, round(rate * 100), 100)
 
 
 def formant(x, spots):
@@ -25,82 +30,138 @@ def formant(x, spots):
     return out
 
 
-def throat(f, slope=1.05, top=8000.0, rough=0.0, rng=None):
-    phase = np.cumsum(f) / SR
-    out = np.zeros(len(f))
-    for k in range(1, int(top / max(40.0, f.min())) + 1):
-        keep = np.clip((top - k * f) / (top * 0.2), 0, 1)
-        if keep.max() <= 0:
-            break
-        out += np.sin(TAU * k * phase + 0.35 * k * k % TAU) * k ** -slope * keep
-    if rough:
-        out *= 1 - rough * (0.5 + 0.5 * np.sin(TAU * phase / 2)) * (0.8 + 0.2 * drift(len(f), rng, 8, 40))
-    return out
+def flow(phase, rng, shimmer=0.28, split=0.4):
+    cycle = phase.astype(int)
+    u = phase - cycle
+    size = np.clip(1 + shimmer * rng.standard_normal(cycle[-1] + 2), 0.2, 2)
+    size[1::2] *= 1 - split
+    size[2::3] *= 1 - split * 0.5
+    push = np.where(u < 0.44, 0.5 - 0.5 * np.cos(np.pi * u / 0.44), np.cos(np.pi / 2 * np.clip((u - 0.44) / 0.08, 0, 1))) * size[cycle]
+    return np.diff(push, prepend=0) * len(phase) / (6 * phase[-1])
 
 
-def mouth(x, shut, wide, open_):
-    return formant(x, shut) * (1 - open_) + formant(x, wide) * open_
+def turns(f, rng, jitter=0.04):
+    return np.cumsum(f * (1 + jitter * drift(len(f), rng, 5, 45))) / SR
 
 
-SMALL = [(300, 80, 0), (720, 110, -8), (2100, 200, -24)]
-WIDE = [(560, 100, 0), (1080, 130, -4), (2500, 220, -16), (3600, 300, -24)]
-DEEP = [(210, 60, 0), (520, 90, -6), (1500, 180, -22)]
-MAW = [(430, 90, 0), (880, 120, -3), (1900, 200, -12), (2900, 300, -20)]
+def rolls(rng, pace, depth, count, wild=1.0):
+    beat = np.cumsum(curve(pace, count) * (1 + 0.12 * wild * drift(count, rng, 2, 9))) / SR
+    u = beat % 1
+    size = np.clip(1 + 0.32 * wild * rng.standard_normal(int(beat[-1]) + 2), 0.35, 1.9)[beat.astype(int)]
+    pulse = np.exp(-u * 3.2) * (1 - np.exp(-u * 26)) * 1.5 * size
+    deep = curve(depth, count) if isinstance(depth, list) else depth
+    return 1 - deep + deep * pulse
 
 
-def fork(base, seconds, level=1.0, beat=5.5, ring=1.0):
-    freqs = np.concatenate([base * FORK, base * FORK[:3] + beat])
-    amps = np.array([1, .26, .5, .16, .2, .07, .8, .2, .36]) * level
-    rings = np.array([1, .7, .55, .36, .28, .16, 1, .66, .5]) * ring
-    return modes(freqs, amps, rings, frames(seconds), np.linspace(0, 4, 9))
+def even(x):
+    return x / (np.sqrt(np.mean(x ** 2)) + 1e-12)
 
 
-def purring(rng, seconds, pace, pitch, level):
-    count = frames(seconds)
+def beast(rng, line, gape, count, roll, deep, rasp=0.4, second=0.0, drive=1.5, half=0.6, split=0.4, wild=1.0):
+    phase = turns(curve(line, count, 0.03), rng, 0.04 * wild)
+    source = even(flow(phase, rng, 0.28 * wild, split))
+    if second:
+        source += even(flow(phase * 1.5, rng, 0.3 * wild, 0.3)) * second
+    wide = np.clip(curve(gape, count, 0.03), 0, 1)
+    air = even(noise(count, rng, -2.2, 160, 4200)) * (0.35 + 0.65 * np.clip(low(np.abs(source), 180, 1), 0, 1.6))
+    raw = source + even(np.diff(source, prepend=0)) * 0.9 + air * rasp
+    voice = even(high(formant(raw, SHUT) * (1 - wide) + formant(raw, GAPE) * wide, 100, 1))
+    chest = even(np.sin(TAU * phase) + half * np.sin(TAU * phase / 2 + 0.7))
+    depth, pace = roll
+    whole = (voice * np.sqrt(1 - deep) + chest * np.sqrt(deep)) * rolls(rng, pace, depth, count, wild)
+    return soften(whole, drive), phase
+
+
+def swell(count, rise, fall, power=1.2):
     t = clock(count)
-    rate = curve(pace, count)
-    beat = np.cumsum(rate) / SR
-    pulse = np.exp(-((beat % 1) * 3.4)) * (1 - np.exp(-(beat % 1) * 40))
-    f = curve(pitch, count, 0.02) * (1 + 0.012 * drift(count, rng, 3, 20))
-    voice = throat(f, 1.0, 5200)
-    rasp = band(rng.standard_normal(count), 260, 1900, 1) * 0.35
-    return (voice + rasp) * (0.14 + 0.86 * pulse) * curve(level, count, 0.015), t
+    seconds = count / SR
+    return np.sin(np.pi / 2 * np.clip(t / rise, 0, 1)) * np.clip((seconds - t) / fall, 0, 1) ** power
+
+
+def valley(x, seconds, spots, ring, dark, wet, seed):
+    out = np.zeros(frames(seconds))
+    out[:len(x)] = x[:len(out)]
+    dry = out.copy()
+    for at, level, shade in spots:
+        late = low(dry, shade, 1)[:max(0, len(out) - frames(at))] * db(level)
+        out[frames(at):frames(at) + len(late)] += late
+    space = signal.fftconvolve(out, room(np.random.default_rng(seed), ring=ring, bass=1.5, air=0.2, early=0.4, dark=dark)[0])[:len(out)]
+    return out + space * wet
+
+
+def drum(start, stop, bend, ring, seconds=None):
+    t = clock(frames(seconds or ring * 5))
+    return np.sin(TAU * np.cumsum(stop + (start - stop) * np.exp(-t / bend)) / SR) * np.exp(-t / ring) * np.clip(t / 0.003, 0, 1)
+
+
+def slips(rng, seconds, pace, spots, rough=0.45):
+    count = frames(seconds)
+    beat = np.cumsum(curve(pace, count) * (1 + rough * drift(count, rng, 9, 60))) / SR
+    ticks = np.diff(np.floor(np.maximum.accumulate(beat)), prepend=0) > 0
+    return formant(ticks * rng.uniform(0.5, 1.3, count), spots) * 40
 
 
 def purr(rng, index):
-    if index == 0:
-        first, _ = purring(rng, 0.62, [(0, 25), (0.62, 37)], [(0, 128), (0.4, 170), (0.62, 262)], [(0, 0), (0.1, 0.8), (0.45, 1), (0.55, 0.75), (0.62, 0)])
-        tip = clock(frames(0.24))
-        f = np.interp(tip, [0, 0.10, 0.24], [330, 610, 742])
-        chirp = throat(f, 1.5, 6000) * np.sin(np.pi * np.clip(tip / 0.24, 0, 1)) ** 0.8
-        return join(0.95, (mouth(first, SMALL, WIDE, np.linspace(0, 0.5, len(first))), 0, 1.0), (formant(chirp, WIDE), 0.56, 0.62), (fork(1318, 0.3, 0.05), 0.62, 1.0))
-    if index == 1:
-        a, _ = purring(rng, 0.34, [(0, 30), (0.34, 34)], [(0, 190), (0.2, 236), (0.34, 214)], [(0, 0), (0.05, 1), (0.28, 0.9), (0.34, 0)])
-        b, _ = purring(rng, 0.44, [(0, 32), (0.44, 40)], [(0, 214), (0.24, 300), (0.44, 408)], [(0, 0), (0.05, 1), (0.36, 0.9), (0.44, 0)])
-        return join(0.95, (formant(a, SMALL), 0, 0.9), (mouth(b, SMALL, WIDE, np.linspace(0, 0.8, len(b))), 0.43, 1.0), (fork(1568, 0.25, 0.04), 0.78, 1.0))
-    a, _ = purring(rng, 0.95, [(0, 27), (0.5, 24), (0.95, 20)], [(0, 176), (0.25, 206), (0.95, 118)], [(0, 0), (0.08, 0.9), (0.6, 0.8), (0.95, 0)])
-    return join(1.0, (formant(a, SMALL), 0, 1.0))
+    seconds, line, gape, pace = (
+        (1.6, [(0, 50), (0.7, 60), (1.6, 72)], [(0, 0), (0.9, 0.12), (1.6, 0.45)], [(0, 11), (1.6, 17)]),
+        (2.0, [(0, 68), (0.5, 60), (2.0, 46)], [(0, 0.3), (0.8, 0.1), (2.0, 0)], [(0, 16), (2.0, 10)]),
+        (2.3, [(0, 54), (0.6, 66), (0.95, 52), (1.5, 70), (2.3, 48)], [(0, 0), (0.6, 0.3), (0.95, 0), (1.5, 0.45), (2.3, 0)], [(0, 13), (0.9, 9), (1.5, 16), (2.3, 10)])
+    )[index]
+    count = frames(seconds)
+    voice, _ = beast(rng, line, gape, count, (0.85, pace), 0.24, 0.45, 0.0, 1.8)
+    level = swell(count, 0.16, 0.5)
+    if index == 2:
+        level *= 1 - 0.72 * np.exp(-((clock(count) - 0.98) / 0.09) ** 2)
+    return quick(voice * level, SLOW)
 
 
-def call(rng, index):
-    seconds, line, open_ = (
-        (1.05, [(0, 208), (0.16, 322), (0.42, 418), (0.72, 408), (1.05, 306)], [(0, 0), (0.3, 1), (0.8, 0.8), (1.05, 0.1)]),
-        (0.98, [(0, 262), (0.14, 392), (0.34, 372), (0.44, 300), (0.56, 440), (0.80, 523), (0.98, 494)], [(0, 0.1), (0.14, 0.8), (0.44, 0.1), (0.62, 1), (0.98, 0.3)]),
-        (1.2, [(0, 330), (0.2, 296), (0.5, 392), (0.9, 330), (1.2, 236)], [(0, 0.4), (0.5, 1), (1.2, 0)])
+def snort(rng, index):
+    seconds = (1.25, 1.5)[index]
+    count = frames(seconds)
+    t = clock(count)
+    k = t / seconds
+    teeth = np.cumsum(np.interp(k, [0, 0.5, 1], [22, 31, 44])) / SR
+    flutter = 1 - 0.55 * np.clip(0.5 + 0.5 * np.sin(TAU * teeth) + 0.3 * drift(count, rng, 8, 50), 0, 1)
+    raw = rng.standard_normal(count)
+    lean = np.clip((k - 0.1) / 0.6, 0, 1)
+    air = even(band(raw, 900, 3000, 2)) * (1 - lean) + even(band(raw, 2100, 6800, 2)) * lean
+    level = np.clip(t / 0.10, 0, 1) ** 1.4 * np.clip((seconds * 0.86 - t) / (seconds * 0.3), 0, 1) ** 0.8
+    chest, _ = beast(rng, [(0, 62), (seconds, 46)], [(0, 0.1), (seconds, 0.4)], count, (0.8, [(0, 12), (seconds, 17)]), 0.45, 0.3)
+    out = join(seconds + 0.25, ((air * flutter * 0.62 + chest * 0.5) * level, 0, 1.0))
+    late = seconds * 0.58
+    out += join(seconds + 0.25, (grains(rng, seconds - late, 55, 1500, 8000, 9.0, 0.9, (0.0008, 0.004)), late, 0.9))
+    for step in range(5):
+        at = late + (seconds - late) * (0.35 + 0.16 * step) + float(rng.uniform(-0.02, 0.02))
+        out += join(seconds + 0.25, (burst(rng, 0.06, 500, 7500, float(rng.uniform(0.003, 0.009)), 0.0002, 1), at, 1.1 + 0.35 * step))
+    return out
+
+
+def roar(rng, index):
+    seconds, line, gape = (
+        (2.35, [(0, 42), (0.22, 74), (0.62, 97), (1.15, 90), (1.7, 64), (2.35, 36)], [(0, 0), (0.28, 0.75), (0.7, 1), (1.4, 0.9), (2.35, 0.08)]),
+        (2.75, [(0, 38), (0.3, 62), (0.62, 58), (0.95, 104), (1.55, 92), (2.05, 60), (2.75, 34)], [(0, 0), (0.3, 0.45), (0.6, 0.3), (0.95, 1), (1.7, 0.95), (2.75, 0.05)])
     )[index]
     count = frames(seconds)
     t = clock(count)
-    shake = np.clip((t - seconds * 0.4) / 0.2, 0, 1) * np.sin(TAU * 6.1 * t) * 0.013
-    f = curve(line, count, 0.018) * (1 + shake + 0.004 * drift(count, rng, 2, 14))
-    voice = throat(f, 1.25, 7000, 0.22, rng) + band(rng.standard_normal(count), 500, 4200, 1) * 0.10
-    level = np.clip(t / 0.045, 0, 1) * np.clip((seconds - t) / 0.22, 0, 1) ** 0.8
-    if index == 1:
-        level *= 1 - 0.75 * np.exp(-((t - 0.44) / 0.045) ** 2)
-    voice = mouth(voice, SMALL, WIDE, np.clip(curve(open_, count, 0.02), 0, 1)) * level
-    over = np.sin(TAU * np.cumsum(f * 3.0) / SR) * level * 0.05 * (1 + 0.6 * np.sin(TAU * 7 * t))
-    out = join(seconds + 0.45, (voice + over, 0, 1.0), (fork(1174.7, 0.8, 0.035, 6), 0.22, 1.0))
-    space = signal.fftconvolve(out, room(np.random.default_rng(31), ring=0.9, early=0.4, dark=4600)[0])[:len(out)]
-    return fade(out + space * 0.24, 0.004, 0.2)
+    voice, phase = beast(rng, line, gape, count, ([(0, 0.8), (seconds * 0.25, 0.42), (seconds * 0.6, 0.46), (seconds, 0.9)], [(0, 20), (seconds * 0.35, 38), (seconds * 0.7, 27), (seconds, 10)]), 0.34, 0.3, 0.5, 2.0, 0.8, 0.5, 0.45)
+    f = curve(line, count, 0.03)
+    wide = np.clip(curve(gape, count, 0.05), 0, 1)
+    twist = np.cumsum(f * (5.1 + 0.25 * drift(count, rng, 3, 18)) + 1.9 * f * np.sin(TAU * phase * 1.5 + 2.2 * drift(count, rng, 20, 90))) / SR
+    shriek = band(soften(np.sin(TAU * twist) * 1.4 + 0.5 * np.sin(TAU * twist * 2.03), 2.2), 420, 3400, 1) * wide ** 1.6 * (0.55 + 0.45 * np.sin(TAU * phase / 2))
+    level = swell(count, 0.11, seconds * 0.42, 1.1) * (0.72 + 0.28 * np.clip((t - 0.25) / 0.45, 0, 1))
+    out = tone(voice + shriek * 0.24, ('high', 1300, 5)) * level
+    start = drum(88, 38, 0.05, 0.16, 0.7) * 0.9
+    out[:len(start)] += start
+    tail = [(0.27, -9, 1900), (0.49, -12.5, 1300), (0.81, -16, 900)]
+    return fade(valley(out, seconds + 1.05, tail, 2.4, 2300, 0.27, 37 + index), 0.004, 0.55)
+
+
+def call(rng, index):
+    seconds = 2.5
+    count = frames(seconds)
+    voice, _ = beast(rng, [(0, 46), (0.5, 72), (1.1, 80), (1.7, 64), (2.5, 42)], [(0, 0), (0.5, 0.5), (1.3, 0.8), (2.5, 0)], count, (0.45, [(0, 13), (2.5, 18)]), 0.45, 0.3, 0.45, 1.6, 0.7, 0.4, 0.5)
+    out = low(voice * swell(count, 0.35, 1.1), 1500, 1)
+    return quick(fade(valley(out, seconds + 1.3, [(0.42, -7, 900), (0.93, -11, 620), (1.38, -15, 450)], 3.0, 1300, 0.5, 41), 0.01, 0.8), 0.8)
 
 
 def charge(rng, _):
@@ -108,165 +169,119 @@ def charge(rng, _):
     count = frames(seconds)
     t = clock(count)
     k = t / seconds
-    f = 52 * 2 ** (k ** 1.35 * 2.1)
-    buzz = soften(throat(f, 0.85, 7000), 1.4) * (0.5 + 0.5 * np.sin(TAU * np.cumsum(9 + 30 * k) / SR) ** 2)
-    buzz = low(buzz, 700, 1) * (1 - k) + band(buzz, 220, 5200, 1) * k
-    rise = np.sin(TAU * np.cumsum(420 * 2 ** (k * 1.65)) / SR) + 0.6 * np.sin(TAU * np.cumsum(426 * 2 ** (k * 1.65)) / SR) + 0.35 * np.sin(TAU * np.cumsum(1160 * 2 ** (k * 1.5)) / SR)
-    crackle = grains(rng, seconds, 70, 2400, 9000, 9.0, 1.0, (0.0006, 0.003))[:count] * k ** 1.6
-    out = buzz * (0.25 + 0.75 * k ** 1.3) * 0.5 + rise * k ** 2.2 * 0.20 + crackle * 0.55
-    return fade(out, 0.03, 0.02)
+    f = 46 * 2 ** (k ** 1.3 * 1.7)
+    phase = turns(f, rng, 0.05)
+    arc = soften(even(flow(phase, rng, 0.4, 0.3)) * 0.8 + even(flow(phase * 1.5, rng, 0.4, 0.2)) * 0.5 * k, 1.6)
+    arc = low(arc, 420, 1) * (1 - k) + band(arc, 90, 3600, 1) * k
+    draw = even(band(rng.standard_normal(count), 220, 1500, 1)) * (1 - k) + even(band(rng.standard_normal(count), 700, 5200, 1)) * k
+    draw *= rolls(rng, [(0, 24), (seconds, 58)], 0.55, count)
+    crackle = grains(rng, seconds, 85, 1400, 8000, 9.0, 1.0, (0.0007, 0.004))[:count] * k ** 1.5
+    return fade(arc * (0.3 + 0.7 * k ** 1.2) + draw * k ** 1.5 * 0.55 + crackle * 0.8, 0.03, 0.02)
 
 
 def bolt(rng, index):
-    seconds = (0.95, 0.85, 1.05)[index]
-    parts = [(burst(rng, 0.2, 900, 15000, 0.011, 0.0002, 1), 0, 3.2), (burst(rng, 0.3, 160, 2600, 0.045, 0.0006, 1), 0.002, 1.7)]
-    t = clock(frames(0.22))
-    f = np.interp(t, [0, 0.03, 0.12, 0.22], [(3200, 2700, 3700)[index], 1300, 380, 120])
-    zap = signal.sawtooth(TAU * np.cumsum(f) / SR) * np.sin(TAU * np.cumsum(f * 0.5 + 60) / SR) * np.exp(-t / 0.07)
-    parts.append((band(zap, 180, 9000, 1), 0, 1.1))
-    punch = np.sin(TAU * np.cumsum(np.interp(clock(frames(0.4)), [0, 0.05, 0.4], [118, 58, 38])) / SR) * np.exp(-clock(frames(0.4)) / 0.11)
-    parts.append((punch, 0, 1.5))
-    for step in range(1, 5):
-        at = step / 12 + float(rng.uniform(-0.012, 0.012))
-        size = 0.62 ** step * float(rng.uniform(0.8, 1.25))
-        parts.append((burst(rng, 0.12, 700, 13000, 0.008, 0.0002, 1), at, 2.4 * size))
-        parts.append((band(zap, 400, 7000, 1), at, 0.7 * size))
-    hum = signal.square(TAU * 118 * clock(frames(0.6)), 0.3) * np.exp(-clock(frames(0.6)) / 0.16)
-    parts.append((band(hum, 240, 4200, 1), 0.02, 0.22))
-    parts.append((grains(rng, 0.6, 110, 2200, 9500, 0.18, 1.0, (0.0006, 0.003)), 0.03, 0.55))
-    out = soften(join(seconds, *parts) * 0.6, 1.2)
-    space = signal.fftconvolve(out, room(np.random.default_rng(33 + index), ring=0.8, early=0.6, dark=5200)[0])[:len(out)]
-    return fade(out + space * 0.22, 0.0002, 0.25)
+    seconds = (1.3, 1.15, 1.5)[index]
+    parts = []
+    at = 0.0
+    for step in range((6, 5, 8)[index]):
+        size = (1.0, 0.62, 0.85, 0.5, 0.6, 0.38, 0.45, 0.3)[step] * float(rng.uniform(0.85, 1.15))
+        parts.append((burst(rng, 0.12, 420, 11000, 0.0045 + 0.002 * step, 0.00015, 1), at, 6.0 * size))
+        parts.append((burst(rng, 0.3, 90, 1500, 0.030 + 0.008 * step, 0.0005, 1), at + 0.002, 3.4 * size))
+        at += float(rng.uniform(0.012, 0.038)) * (1 + 0.35 * step)
+    count = frames(seconds)
+    t = clock(count)
+    rip = even(band(rng.standard_normal(count), 700, 7000, 1)) * np.exp(-t / 0.085) * (0.4 + 0.6 * np.clip(drift(count, rng, 30, 160), -0.4, 2))
+    boom = even(noise(count, rng, -4.0, 26, 230)) * (1 - np.exp(-t / 0.012)) * np.exp(-t / (0.30, 0.24, 0.36)[index]) * np.clip(1 + 0.45 * drift(count, rng, 4, 13), 0.15, 2.4)
+    far = even(noise(count, rng, -4.5, 24, 150)) * np.clip((t - 0.12) / 0.2, 0, 1) * np.exp(-t / 0.5) * np.clip(1 + 0.6 * drift(count, rng, 3, 9), 0, 2.6)
+    wire = band(signal.square(TAU * 100 * t, 0.3), 180, 3200, 1) * np.exp(-t / 0.13) * 0.35
+    parts += [(rip, 0, 1.5), (boom, 0, 1.25), (far, 0, 0.6), (wire, 0.01, 0.8), (drum(110, 36, 0.045, 0.17, 0.8), 0, 1.6), (grains(rng, 0.5, 90, 1300, 8000, 0.16, 1.0, (0.0007, 0.004)), 0.05, 0.7)]
+    out = low(soften(join(seconds, *parts) * 0.5, 2.2), 9500, 1)
+    space = signal.fftconvolve(out, room(np.random.default_rng(33 + index), ring=1.5, bass=1.5, air=0.25, early=0.6, dark=3200)[0])[:count]
+    return fade(out + space * 0.2, 0.0002, 0.4)
 
 
 def thunder(rng, index):
-    seconds = (2.5, 2.9)[index]
+    seconds = (2.5, 2.95)[index]
     count = frames(seconds)
     t = clock(count)
     level = np.zeros(count)
-    starts = ([0.0, 0.16, 0.42, 0.80, 1.25], [0.05, 0.38, 0.62, 1.10, 1.70])[index]
+    starts = ([0.0, 0.17, 0.44, 0.86, 1.34], [0.05, 0.40, 0.70, 1.22, 1.86])[index]
     for step, at in enumerate(starts):
-        own = np.clip((t - at) / (0.02 + 0.05 * index + 0.03 * step), 0, 1) * np.exp(-np.maximum(0, t - at) / (0.30 + 0.12 * step))
-        level += own * (1, .7, .85, .5, .4)[step]
-    rumble = noise(count, rng, -5.0, 26, (420, 240)[index]) * (1 + 0.5 * drift(count, rng, 3, 14))
-    body = noise(count, rng, -3.0, 60, (1500, 700)[index]) * np.exp(-t / (0.5, 0.9)[index])
-    out = soften(rumble * level * 0.8 + body * level * (0.5, 0.25)[index], 1.1)
+        level += np.clip((t - at) / (0.02 + 0.05 * index + 0.03 * step), 0, 1) * np.exp(-np.maximum(0, t - at) / (0.30 + 0.13 * step)) * (1, .7, .9, .55, .42)[step]
+    rumble = noise(count, rng, -5.0, 23, (300, 190)[index]) * np.clip(1 + 0.55 * drift(count, rng, 3, 14), 0.1, 2.6)
+    body = noise(count, rng, -3.4, 60, (1100, 520)[index]) * np.exp(-t / (0.5, 0.9)[index])
+    out = soften(rumble * level * 0.95 + body * level * (0.45, 0.22)[index], 1.4)
     if index == 0:
-        out[:frames(0.4)] += burst(rng, 0.4, 300, 5200, 0.05, 0.004, 1) * 0.6
-    return fade(out, 0.01, 0.7)
+        out[:frames(0.4)] += burst(rng, 0.4, 180, 3600, 0.06, 0.004, 1) * 0.7
+    return fade(out, 0.01, 0.8)
 
 
 def spark(rng, index):
-    seconds = 0.32
+    seconds = (0.2, 0.18, 0.3)[index]
     parts = []
     at = 0.0
     for step in range((7, 5, 9)[index]):
-        size = float(rng.uniform(0.4, 1.0)) * np.exp(-at / 0.16)
-        parts.append((burst(rng, 0.04, 1800, 14000, float(rng.uniform(0.0009, 0.004)), 0.0001, 1), at, 1.8 * size))
-        t = clock(frames(0.045))
-        start = float(rng.uniform(2600, 4300))
-        chirp = signal.square(TAU * np.cumsum(start * np.exp(-t / 0.024)) / SR, 0.35) * np.exp(-t / 0.011)
-        parts.append((band(chirp, 700, 9000, 1), at, 0.55 * size))
-        at += float(rng.uniform(0.012, 0.055))
+        size = float(rng.uniform(0.4, 1.0)) * np.exp(-at / 0.18)
+        parts.append((burst(rng, 0.05, 900, 11000, float(rng.uniform(0.001, 0.005)), 0.0001, 1), at, 1.9 * size))
+        t = clock(frames(0.05))
+        arc = signal.square(TAU * np.cumsum(float(rng.uniform(900, 1700)) * np.exp(-t / 0.02)) / SR, 0.35) * np.exp(-t / 0.012)
+        parts.append((band(arc, 300, 5200, 1), at, 0.5 * size))
+        at += float(rng.uniform(0.012, 0.05))
         if at > seconds - 0.05:
             break
-    parts.append((fork((1760, 2093, 1568)[index], 0.3, 0.10, 9, 0.35), 0, 1.0))
     return join(seconds, *parts)
 
 
-def fold(rng, index):
-    seconds = 0.44
+LEATHER = [(260, 120, 0), (640, 200, -4), (1500, 420, -13)]
+
+
+def leather(rng, seconds, lo, hi, pace, rough):
     count = frames(seconds)
-    t = clock(count)
-    k = t / seconds
-    base = (880, 988)[index]
-    bell = fork(base, seconds, 1.0, 6, 0.55)[::-1]
-    glide = np.sin(TAU * np.cumsum(base * 0.5 * 2 ** (k ** 2 * 1.6)) / SR) * k ** 2
-    sweep = noise(count, rng, -2, 200, 9000)
-    sweep = low(sweep, 900, 1) * (1 - k) * 0.6 + high(sweep, 1400, 1) * k ** 2
-    wings = band(rng.standard_normal(count), 140, 700, 1) * np.exp(-((t - 0.07) / 0.05) ** 2)
-    out = bell * 0.35 + glide * 0.35 + sweep * 0.32 * k ** 1.4 + wings * 0.9
-    return join(0.55, (fade(out, 0.01, 0.006), 0, 1.0), (burst(rng, 0.05, 1200, 8000, 0.004), seconds - 0.004, 0.5))
+    beat = np.cumsum(curve(pace, count) * (1 + rough * drift(count, rng, 3, 12))) / SR
+    slap = np.exp(-(beat % 1) * 4.5) * (1 - np.exp(-(beat % 1) * 34)) * 1.6
+    return even(noise(count, rng, -3.2, lo, hi)) * slap
 
 
 def unfold(rng, index):
-    base = (1318.5, 1174.7)[index]
-    t = clock(frames(0.09))
-    pop = np.sin(TAU * np.cumsum(np.interp(t, [0, 0.05, 0.09], [150, 430, 520])) / SR) * np.exp(-t / 0.026)
-    count = frames(0.42)
-    sail = band(rng.standard_normal(count), 160, 1100, 1) * np.exp(-((clock(count) - 0.13) / 0.075) ** 2)
-    parts = [(pop, 0, 1.4), (burst(rng, 0.05, 900, 7000, 0.006), 0, 0.7), (sail, 0.02, 1.0), (fork(base, 0.9, 0.24, 7, 0.75), 0.004, 1.0)]
-    for step in range(6):
-        parts.append((modes(base * (1.5, 2.0, 2.25, 3.0, 2.67, 4.0)[step], 0.10, 0.28, frames(0.4)), 0.12 + step * 0.055 + float(rng.uniform(0, 0.02)), 0.9 ** step))
-    return join(0.95, *parts)
-
-
-def roar(rng, index):
-    seconds = (1.35, 1.6)[index]
+    seconds = (0.95, 1.05)[index]
+    snap = (0.12, 0.17)[index]
     count = frames(seconds)
     t = clock(count)
-    line = ([(0, 74), (0.18, 132), (0.55, 148), (0.95, 118), (1.35, 66)], [(0, 58), (0.3, 112), (0.62, 104), (0.80, 138), (1.2, 104), (1.6, 54)])[index]
-    f = curve(line, count, 0.03) * (1 + 0.03 * drift(count, rng, 6, 32))
-    voice = soften(throat(f, 0.72, 6000, 0.55, rng) * 0.55, 1.6)
-    breath = band(rng.standard_normal(count), 350, 3800, 1) * (0.6 + 0.4 * np.sin(TAU * np.cumsum(f) / SR / 2))
-    open_ = np.clip(curve([(0, 0), (0.22, 0.9), (seconds * 0.6, 1), (seconds, 0.05)], count, 0.03), 0, 1)
-    level = np.clip(t / 0.07, 0, 1) * np.clip((seconds - t) / 0.38, 0, 1) ** 0.9
-    out = mouth(voice + breath * 0.32, DEEP, MAW, open_) * level
-    out = tone(out, ('low', 130, 5), ('peak', 900, 2, 0.8))
-    out = join(seconds + 0.5, (out, 0, 1.0), (fork(587.3, 1.1, 0.012, 4), 0.2, 1.0))
-    space = signal.fftconvolve(out, room(np.random.default_rng(37), ring=1.3, early=0.5, dark=3600)[0])[:len(out)]
-    return fade(out + space * 0.30, 0.004, 0.35)
+    gust = even(noise(count, rng, -3.5, 45, 900)) * np.clip(t / snap, 0, 1) ** 1.8 * np.exp(-np.maximum(0, t - snap) / 0.10)
+    flap = leather(rng, seconds - snap, 55, 1500, [(0, (19, 16)[index]), (seconds - snap, 8)], 0.3)
+    flap *= np.exp(-clock(len(flap)) / 0.26)
+    strain = slips(rng, snap + 0.1, [(0, 45), (snap + 0.1, 120)], LEATHER) * np.linspace(0.3, 1, frames(snap + 0.1))
+    return join(seconds, (gust, 0, 0.9), (flap, snap, 1.0), (strain, 0, 0.10), (burst(rng, 0.2, 260, 5200, 0.011, 0.0004, 1), snap, 2.6), (burst(rng, 0.3, 60, 520, 0.055, 0.002, 1), snap, 2.2), (drum(94, 40, 0.05, 0.13, 0.6), snap, 1.7), (drum(80, 44, 0.05, 0.08, 0.4), snap + 0.13, 0.7))
 
 
-def snort(rng, index):
-    count = frames(0.5)
+def fold(rng, index):
+    seconds = (0.72, 0.8)[index]
+    count = frames(seconds)
     t = clock(count)
-    level = np.zeros(count)
-    for at, size, ring in (((0.0, 1.0, 0.07), (0.19, 0.75, 0.10)), ((0.0, 0.8, 0.05), (0.11, 1.0, 0.16)))[index]:
-        level += np.clip((t - at) / 0.012, 0, 1) * np.exp(-np.maximum(0, t - at) / ring) * size
-    flutter = 0.6 + 0.4 * np.sin(TAU * np.cumsum(np.interp(t, [0, 0.5], [46, 30])) / SR)
-    air = noise(count, rng, -2.5, 180, 5200)
-    voice = throat(np.interp(t, [0, 0.12, 0.5], [120, 88, 70]), 1.0, 2600) * 0.35
-    out = formant(air * 1.4 + voice, [(260, 120, 0), (900, 260, -5), (2300, 500, -9)]) * level * flutter
-    return join(0.55, (out, 0, 1.0), (grains(rng, 0.35, 34, 2600, 9000, 0.2, 1.0, (0.0006, 0.002)), 0.05, 0.035))
+    close = (0.40, 0.46)[index]
+    rush = even(noise(count, rng, -3.0, 70, 2200)) * np.sin(np.pi * np.clip(t / close, 0, 1)) ** 1.4
+    rush *= 0.55 + 0.45 * np.clip(1 + drift(count, rng, 9, 26), 0, 2) / 2
+    drag = leather(rng, close, 110, 1800, [(0, 12), (close, 27)], 0.25) * np.linspace(0.35, 1, frames(close))
+    strain = slips(rng, close, [(0, 105), (close, 38)], LEATHER) * np.linspace(1, 0.35, frames(close))
+    return join(seconds, (rush, 0, 0.65), (drag, 0, 0.7), (strain, 0, 0.11), (burst(rng, 0.2, 200, 3200, 0.012, 0.0005, 1), close, 1.9), (burst(rng, 0.3, 55, 420, 0.06, 0.002, 1), close, 2.2), (drum(86, 38, 0.05, 0.12, 0.5), close, 1.7))
 
 
 def snore(rng, index):
-    inhale, _ = purring(rng, 0.85, [(0, 17), (0.85, 23)], [(0, (74, 82)[index]), (0.85, (104, 96)[index])], [(0, 0), (0.35, 0.8), (0.72, 1), (0.85, 0)])
-    count = frames(0.62)
-    t = clock(count)
-    f = np.interp(t, [0, 0.2, 0.62], ([560, 610, 390], [494, 470, 330])[index]) * (1 + 0.01 * np.sin(TAU * 7 * t))
-    sigh = (np.sin(TAU * np.cumsum(f) / SR) * 0.5 + band(rng.standard_normal(count), 400, 2600, 1) * 0.35) * np.sin(np.pi * t / 0.62) ** 1.3
-    return join(1.75, (formant(inhale, DEEP), 0, 1.0), (sigh, 1.02, 0.10), (spark(rng, index)[:frames(0.2)], 1.52, 0.03))
+    long = (1.35, 1.5)[index]
+    count = frames(long)
+    voice, _ = beast(rng, [(0, 42), (long * 0.6, 50), (long, 45)], [(0, 0), (long, 0.08)], count, (0.9, [(0, 9), (long, 13)]), 0.5, 0.55, 0.0, 1.5)
+    draw = voice * np.sin(np.pi * np.clip(clock(count) / long, 0, 1)) ** 0.8
+    out = frames(1.55)
+    t = clock(out)
+    lips = 1 - 0.5 * np.clip(0.5 + 0.5 * np.sin(TAU * np.cumsum(np.interp(t, [0, 1.55], [15, 8])) / SR), 0, 1)
+    breath = even(noise(out, rng, -4.2, 80, 1500)) * np.clip(t / 0.22, 0, 1) * np.exp(-np.maximum(0, t - 0.25) / 0.5) * lips
+    return quick(join(long + 1.85, (draw, 0, 1.0), (breath, long + 0.22, 0.62), (spark(rng, index), long + 1.35, 0.05)), SLOW)
 
 
 VOICE = {
-    'purr': (purr, 3, -17), 'call': (call, 3, -14), 'charge': (charge, 1, -17), 'bolt': (bolt, 3, -10), 'thunder': (thunder, 2, -14), 'spark': (spark, 3, -18),
-    'fold': (fold, 2, -18), 'unfold': (unfold, 2, -17), 'roar': (roar, 2, -12), 'snort': (snort, 2, -17), 'snore': (snore, 2, -19)
+    'purr': (purr, 3, -16), 'call': (call, 1, -14), 'charge': (charge, 1, -17.5), 'bolt': (bolt, 3, -11.5), 'thunder': (thunder, 2, -14), 'spark': (spark, 3, -18),
+    'fold': (fold, 2, -17), 'unfold': (unfold, 2, -15), 'roar': (roar, 2, -11), 'snort': (snort, 2, -16), 'snore': (snore, 2, -18)
 }
 
-
-def main(names):
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    start = time.time()
-    lengths = {}
-    for name, (make, count, level) in VOICE.items():
-        lengths[name] = []
-        for index in range(count):
-            target = FOLDER / f'{name}-{index}.wav'
-            clip = high(np.asarray(make(np.random.default_rng(sum(map(ord, name)) * 131 + index), index), dtype=float), 30, 2)
-            clip = fade(trim(clip, -52), 0.0003, 0.02)
-            clip *= db(level - loudness(clip, gated=False))
-            clip = limit(np.atleast_2d(np.pad(clip, (0, 480))), -1.6, 0.0015, 0.04)
-            save(target, clip)
-            lengths[name].append(round(clip.shape[1] / SR, 3))
-            print(f'{name}-{index}: {clip.shape[1] / SR:.2f}s  max {loudness(clip, gated=False):.1f} LUFS  pico {true_peak(clip):.1f}')
-    audio_pack.OUT = ROOT / 'public' / 'assets' / 'sky'
-    audio_pack.RECIPES['breu'] = RECIPE
-    sheet = audio_pack.sprite('breu', {name: dict(group='breu', lengths=spots) for name, spots in lengths.items()}, 1)
-    BOOK.write_text(json.dumps(sheet, separators=(',', ':')) + '\n', encoding='utf8', newline='\n')
-    print(f'[breu] voz em {time.time() - start:.1f}s, {(audio_pack.OUT / "breu.m4a").stat().st_size / 1000:.0f} kB, lista {BOOK.stat().st_size} bytes')
-
-
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    bundle('breu', {name: VOICE[name] for name in VOICE if not sys.argv[1:] or name in sys.argv[1:]}, BOOK, RECIPE)
