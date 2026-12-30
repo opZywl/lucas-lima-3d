@@ -31,6 +31,8 @@ const SKIM = 0.2
 const GLANCES = [0.05, 0.1]
 const FARTHEST = 4
 const SLENDER = 0.7
+const BROAD = 0.39
+const LOFT = 2
 const HARD = 0.3
 const AWE = 0.3
 const MOURN = 2.6
@@ -351,8 +353,6 @@ export class CameraRig {
   }
 
   #place(car: CarState, dt: number) {
-    const wide = clamp(this.#camera.aspect, 0.45, 1)
-    const narrow = (1 - wide) * 26
     const upside = car.wrecked === true || this.#watching > 0
     const view = this.view === 'hood' && upside ? 'chase' : this.view
     this.#shown = view
@@ -361,7 +361,7 @@ export class CameraRig {
     this.#inside = sheltered
     if (view === 'hood') this.#hood(car, dt)
     else if (view === 'diorama' && !sheltered) {
-      this.#diorama.place(car, this.#height, this.#pace / FAST, (this.stretch / Math.max(wide, 0.62)) * (1.45 - this.#back * 0.45), dt)
+      this.#diorama.place(car, this.#height, this.#pace / FAST, (this.stretch / clamp(this.#camera.aspect, 0.62, 1)) * (1.45 - this.#back * 0.45), dt)
       this.eye.copy(this.#diorama.eye)
       this.target.copy(this.#diorama.target)
       this.#fov = this.#diorama.fov
@@ -370,7 +370,12 @@ export class CameraRig {
       if (view === 'diorama') this.#diorama.peek(car, this.#height, dt)
       this.#chase(car, view === 'photo' ? 'photo' : view === 'close' ? 'close' : 'chase', dt)
     }
-    this.#fov += narrow
+  }
+
+  #upright(roomy: boolean) {
+    const wide = clamp(this.#camera.aspect, 0.45, 1)
+    const more = (1 - wide) * 26
+    return roomy ? Math.max(more, (Math.atan(BROAD / wide) * 360) / Math.PI - VIEWS.chase.fov) : more
   }
 
   #chase(car: CarState, view: keyof typeof VIEWS, dt: number) {
@@ -380,6 +385,7 @@ export class CameraRig {
     const pace = Math.min(this.#pace, FAST)
     const angle = this.#yaw + this.#orbit
     const slim = photo ? 0 : 1 - clamp(this.#camera.aspect, 0.45, 1)
+    const fov = shape.fov + this.#upright(!photo)
     const zoom = this.#zoom * (photo ? 1 : this.stretch) * this.#back * (1 + slim * SLENDER)
     const surge = clamp((this.#pace - this.#slow) * 0.1, -0.8, SURGE) * calm
     const distance = (shape.distance + (photo ? 0 : pace * TRAIL) + surge) * zoom
@@ -395,7 +401,7 @@ export class CameraRig {
     }
     const wish = this.#wish.set(
       spot.x + Math.sin(angle) * flat,
-      y + shape.height * (0.55 + zoom * 0.45) + Math.sin(this.#tilt) * distance - slope * distance * 0.45,
+      y + shape.height * (0.55 + zoom * 0.45) + slim * LOFT + Math.sin(this.#tilt) * distance - slope * distance * 0.45,
       spot.z + Math.cos(angle) * flat
     )
     const crane = photo ? 0 : this.#crane
@@ -404,7 +410,7 @@ export class CameraRig {
       wish.y += this.#high * crane
       wish.z -= Math.sin(angle) * this.#aside * crane
     }
-    this.eye.copy(photo ? this.#shorten(wish, dt) : this.#hide(wish, shape.fov, car, dt))
+    this.eye.copy(photo ? this.#shorten(wish, dt) : this.#hide(wish, fov, car, dt))
     this.target.copy(look)
     if (crane > 0.001) this.#regard(crane)
     if (calm) {
@@ -414,7 +420,7 @@ export class CameraRig {
     this.#upward = photo ? 0 : damp(this.#upward, this.#heeding(angle) * (1 - crane), 2.4, dt)
     this.target.y += this.#upward * distance
     this.#keepUp(this.eye, dt)
-    this.#fov = shape.fov + calm * (pace * WIDEN + this.#open * RUSH)
+    this.#fov = fov + calm * (pace * WIDEN + this.#open * RUSH)
   }
 
   #hide(wish: Vector3, fov: number, car: CarState, dt: number) {
@@ -448,7 +454,7 @@ export class CameraRig {
     target.applyQuaternion(car.quaternion).add(eye)
     if (!this.still) up.applyQuaternion(car.quaternion)
     this.#up.lerp(up, dt === 0 ? 1 : 1 - Math.exp(-dt * 16)).normalize()
-    this.#fov = (cabin ? 52 : 64) + (this.still ? 0 : Math.min(this.#pace, FAST) * 0.3 + this.#open * 6)
+    this.#fov = (cabin ? 52 : 64) + this.#upright(false) + (this.still ? 0 : Math.min(this.#pace, FAST) * 0.3 + this.#open * 6)
   }
 
   #keepUp(eye: Vector3, dt: number) {
