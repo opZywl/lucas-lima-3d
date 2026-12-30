@@ -135,7 +135,8 @@ export async function openStage({ biome = 'lucas', lang = 'pt', seed = 7, extra,
     happenings.stop()
     for (let i = 0; i < 1500 && happenings.phase !== 'idle'; i++) step()
     if (!happenings.start(id)) return false
-    for (let i = 0; i < 400 && (happenings.phase as string) === 'loading'; i++) await settle()
+    const limit = performance.now() + 30000
+    while ((happenings.phase as string) === 'loading' && performance.now() < limit) await new Promise((done) => setTimeout(done, 1))
     return (happenings.phase as string) === 'soon'
   }
   const count = () => ({ bodies: physics.world.bodies.len(), colliders: physics.world.colliders.len(), spells: engine.sky.spells.length })
