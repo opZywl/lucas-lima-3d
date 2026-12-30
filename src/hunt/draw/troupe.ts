@@ -109,13 +109,14 @@ export class Troupe {
       const shade = away < SHADE[this.tier] + player.radius
       if (shade !== player.shade) player.settled = false
       player.shade = shade
-      if (!player.still || !player.settled) {
+      const fading = away > far * FADE
+      if (!player.still || !player.settled || fading) {
         const { scale } = player
-        if (away > far * FADE) player.scale = scale * Math.max(0.001, 1 - (away - far * FADE) / (far * (1 - FADE)))
+        if (fading) player.scale = scale * Math.max(0.001, 1 - (away - far * FADE) / (far * (1 - FADE)))
         player.aim()
         player.write()
         player.scale = scale
-        player.settled = true
+        player.settled = !fading
         written = true
       }
       const level = away > player.fine + player.radius ? 1 : 0
