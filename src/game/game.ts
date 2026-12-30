@@ -21,6 +21,7 @@ import { Pointers } from './pointers'
 import { Portals } from './portals'
 import { Rings } from './rings'
 import { loadProgress, saveProgress } from './save'
+import { Shot } from './shot'
 import { Sparks } from './sparks'
 
 export type RegionPoint = PointData & { region: string }
@@ -73,6 +74,7 @@ export class Game {
   #goals: Gate[]
   #track: Spot3[] = []
   #away: number[] = []
+  #shots: Shot[] = []
   #jump = new Jump()
   #started = false
   #near = -1
@@ -101,6 +103,7 @@ export class Game {
       this.#balls = new Balls(physics, balls)
       this.#track = balls.map(({ x, y, z }) => ({ x, y, z }))
       this.#away = balls.map(() => 0)
+      this.#shots = balls.map(() => new Shot())
       this.group.add(this.#balls.mesh)
     }
     const pins = points('pins')[0]
@@ -269,13 +272,18 @@ export class Game {
       const gap = flat(now, position)
       this.#pointers.aim(i, gap < PLAYING && gap > CLOSE && keeper.quiet > 0.6, now.x, now.y + balls.spots[i].radius + 0.5, now.z)
       for (const goal of this.#goals) {
-        if (crossing(goal, before, now) !== -1) continue
+        if (!crossing(goal, before, now)) continue
         this.#away[i] = RETURN
         this.#progress.goals++
         saveProgress(this.#progress)
         ctx.events.emit('goal', { count: this.#progress.goals })
         this.#celebrate(now)
         break
+      }
+      const shot = this.#shots[i]
+      if (shot.step(dt, before, now, this.#goals)) {
+        const mass = physics.dynamics.masses[id]
+        physics.kick(id, shot.push.x * mass, 0, shot.push.z * mass)
       }
       before.x = now.x
       before.y = now.y
