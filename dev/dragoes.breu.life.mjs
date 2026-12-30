@@ -3,10 +3,13 @@ import { gunzipSync } from 'node:zlib'
 import './dragoes.hook.mjs'
 const { Driver, follow, layout, openWorld, wrap } = await import('./dragoes.world.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
+const { SIZE, TALL } = await import('../src/wings/beasts/breu/body.ts')
 const { Route } = await import('../src/wings/sky/route.ts')
 const { Eye } = await import('./dragoes.breu.eye.mjs')
 
 const { roads } = layout
+const FAR = 300
+const HEEDED = 38 + (92 * SIZE) / 8.2
 const back = (points) => [...points].reverse()
 const sail = (points, n = 420) => {
   const route = new Route(points, false, 4)
@@ -130,10 +133,10 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
     stood = breu.body.standing > 0.25 ? 1.1 : Math.max(0, stood - DT)
     const gone = breu.body.fade > 0.9
     const where = `${breu.name}/${breu.act}/${breu.clock.toFixed(1)}@${[...spot].map((v) => v.toFixed(0))}`
-    if (!gone && breu.about && !realm.hidden(spot[0], spot[1], spot[2], 4) && breu.me.gap < (breu.name === 'home' ? 280 : 150)) {
+    if (!gone && breu.about && !realm.hidden(spot[0], spot[1], spot[2], 4) && breu.me.gap < FAR) {
       if (shown - begun <= 1.1 && shown + DT - begun > 1.1) found.met.push(time - last)
       shown += DT
-      eye.judge(realm, car, field, spot, breu.me.gap < (breu.name === 'home' ? 280 : 90), DT)
+      eye.judge(realm, car, field, spot, breu.me.gap < (breu.name === 'home' ? 280 : HEEDED), DT)
       const scene = found.scenes.at(-1)
       if (eye.good) scene.good += DT
       else if (eye.car >= 3) scene.car += DT
@@ -156,7 +159,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
       }
       const gap = Math.hypot(spot[0] - car.position.x, spot[1] - car.position.y, spot[2] - car.position.z)
       if (process.env.PERTO && gap < Number(process.env.PERTO)) console.log('  perto', where, gap.toFixed(1), 'em', [...spot].map((v) => v.toFixed(1)).join(), 'carro', [car.position.x, car.position.y, car.position.z].map((v) => v.toFixed(1)).join(), 'v', car.speed.toFixed(1), 'fade', breu.body.fade.toFixed(2), 'dobra', breu.bolting)
-      if (gap < found.near && breu.name !== 'sniff') {
+      if (gap < found.near) {
         found.near = gap
         found.close = where
       }
@@ -172,7 +175,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
     if (folded && !breu.bolting && breu.body.fade < 0.5) {
       const own = home && Math.hypot(spot[0] + 606, spot[2] + 40) < 84
       if (!own && breu.body.standing < 0.3 && field.hits(spot[0], spot[1], spot[2], 2, 1.4)) found.solid.push(where)
-      if (!own && breu.body.standing > 0.7 && breu.me.floor === breu.me.earth && Math.abs(spot[1] - field.floor(spot[0], spot[2]) - 1.7) > 1.7) found.solid.push(`${where} chao ${field.floor(spot[0], spot[2]).toFixed(1)}`)
+      if (!own && breu.body.standing > 0.7 && breu.me.floor === breu.me.earth && Math.abs(spot[1] - field.floor(spot[0], spot[2]) - TALL * 0.8) > TALL * 0.7) found.solid.push(`${where} chao ${field.floor(spot[0], spot[2]).toFixed(1)}`)
     }
     if (breu.bolting) {
       const eye = studio.camera.position
@@ -186,7 +189,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
         found.crossed = where
       }
     }
-    if (!afloat && !gone && breu.body.standing > 0.6 && realm.lanes.locate(spot[0], spot[2]) >= 0 && Math.abs(spot[1] - field.floor(spot[0], spot[2]) - 1.4) < 1.5) {
+    if (!afloat && !gone && breu.body.standing > 0.6 && realm.lanes.locate(spot[0], spot[2]) >= 0 && spot[1] - field.floor(spot[0], spot[2]) < TALL + 1) {
       sat += DT
       if (sat > found.block) {
         found.block = sat

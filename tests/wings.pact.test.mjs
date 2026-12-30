@@ -4,6 +4,7 @@ import '../dev/dragoes.hook.mjs'
 
 const { Driver, follow, openWorld, wrap } = await import('../dev/dragoes.world.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
+const { M } = await import('../src/wings/beasts/breu/self.ts')
 const { Coals } = await import('../src/wings/beasts/coals.ts')
 const { Pack } = await import('../src/wings/beasts/flock.ts')
 const { Trio } = await import('../src/wings/beasts/trio.ts')
@@ -124,14 +125,18 @@ test('his lightning strikes a ship that sails at six metres a second', () => {
   assert.ok(done, 'the raid never ended')
 })
 
-test('he lands in the nest of a falling mast, roars and jumps off', () => {
-  let high = 0
+test('over the sinking ship he hovers, roars and is gone', () => {
+  let over = 0
+  let stood = 0
   const { tales, done } = attack({ seconds: 40, each: ({ all, target }) => {
     const { breu } = all
-    if (breu.me.act === 'raid' && breu.body.standing > 0.7 && Math.hypot(breu.x - target.x, breu.z - target.z) < 6) high = Math.max(high, breu.y)
+    if (!breu.about || breu.bolting) return
+    stood = Math.max(stood, breu.body.standing)
+    if (!target.sound && breu.body.wish.jaw > 0.6 && Math.hypot(breu.x - target.x, breu.z - target.z) < 12 * M + 6) over = Math.max(over, breu.y)
   } })
-  assert.ok(tales.includes('crow'), tales.join())
-  assert.ok(high > 9 && high < 15, `sat at ${high.toFixed(1)} m`)
+  assert.ok(tales.includes('crow') && tales.includes('roar'), tales.join())
+  assert.ok(over > 6 * M + 4 && over < 14 * M + 9, `roared at ${over.toFixed(1)} m`)
+  assert.ok(stood < 0.3, 'he never lands on a ship')
   assert.ok(done, 'never left the ship')
 })
 
@@ -148,34 +153,36 @@ test('a net in the air finds only stars', () => {
   assert.ok(target.hits.length >= 2, `only ${target.hits.length} bolts landed`)
 })
 
-test('a net that catches him bursts in a shower of sparks', () => {
+test('a net holds him for a moment, then he tears it and roars', () => {
   const all = cast()
   const tales = []
   const off = events.on('dragon', ({ kin, act }) => kin === 'breu' && tales.push(act))
   let caught = 0
+  let from = 0
   let lowest = 99
   let free = false
   const look = watch('breu', all.breu.flyer, { step: 78 })
   let folded = false
   sail(line(SEA), 9, { breu: all.breu, pack: all.pack }, 40, (t) => {
     const { breu } = all
-    if (t > 0.5 && !caught && breu.act === 'away') ['escort', 'skim', 'pass'].some((name) => breu.perform(name))
+    if (t > 0.5 && !caught && breu.act === 'away') ['escort', 'sweep', 'pass'].some((name) => breu.perform(name))
     if (breu.act === 'away') return
     look(breu.bolting || folded || breu.act === 'snared')
     folded = breu.bolting
-    if (!caught && breu.free && breu.y < 14) {
+    if (!caught && breu.free && breu.y < 8 + 14 * M) {
       caught = t
+      from = breu.y
       breu.netted(3)
       assert.equal(breu.free, false)
-      assert.ok(breu.bound > 2)
+      assert.ok(breu.bound > 1 && breu.bound < 1.4, `held for ${breu.bound} s`)
     }
     if (caught) lowest = Math.min(lowest, breu.y)
     if (caught && breu.act === 'rise') free = true
   })
   off?.()
   assert.ok(caught, 'nobody caught him')
-  assert.ok(tales.includes('netted') && tales.includes('loose'), tales.join())
-  assert.ok(lowest < 2, `never came down, ${lowest.toFixed(1)}`)
+  assert.ok(tales.includes('netted') && tales.includes('loose') && tales.includes('roar'), tales.join())
+  assert.ok(lowest < 2 || lowest < from - 4, `never came down, ${from.toFixed(1)} to ${lowest.toFixed(1)}`)
   assert.ok(free, 'never flew again')
   all.breu.dispose()
   all.trio.dispose()

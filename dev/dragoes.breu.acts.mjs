@@ -4,6 +4,7 @@ import './dragoes.hook.mjs'
 const { Driver, follow, layout, openWorld, wrap } = await import('./dragoes.world.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { IDEAS } = await import('../src/wings/beasts/breu/plan.ts')
+const { TALL } = await import('../src/wings/beasts/breu/body.ts')
 const { Route } = await import('../src/wings/sky/route.ts')
 
 export const DT = 1 / 60
@@ -95,13 +96,16 @@ export function play(breu, name, track, { from = 0.3, seconds = 60, still = fals
         stats.where = `${breu.act}/${breu.clock.toFixed(1)}`
       }
       stats.turn = Math.max(stats.turn, Math.abs(wrap(yaw - old[3])) / DT)
-      if (breu.act !== 'sniff') stats.near = Math.min(stats.near, Math.hypot(spot[0] - car.position.x, spot[1] - car.position.y, spot[2] - car.position.z))
-      if (breu.body.standing < 0.3 && !home && field.shuts(spot[0], spot[1], spot[2])) stats.touch += DT
+      stats.near = Math.min(stats.near, Math.hypot(spot[0] - car.position.x, spot[1] - car.position.y, spot[2] - car.position.z))
+      if (breu.body.standing < 0.3 && !home && field.shuts(spot[0], spot[1], spot[2])) {
+        stats.touch += DT
+        stats.touched ??= `${breu.act}/${breu.clock.toFixed(1)} ${[...spot].map((v) => v.toFixed(0))}`
+      }
     }
     if (folded && !breu.bolting) {
       stats.folds++
       if (!home && breu.body.fade < 0.5 && breu.body.standing < 0.3 && field.hits(spot[0], spot[1], spot[2], 2, 1.4)) stats.solid++
-      if (!home && breu.body.fade < 0.5 && breu.body.standing > 0.7 && breu.me.floor === breu.me.earth && (shut(field, realm.lanes, spot) || Math.abs(spot[1] - field.floor(spot[0], spot[2]) - 1.7) > 1.6)) stats.solid++
+      if (!home && breu.body.fade < 0.5 && breu.body.standing > 0.7 && breu.me.floor === breu.me.earth && (shut(field, realm.lanes, spot) || Math.abs(spot[1] - field.floor(spot[0], spot[2]) - TALL) > TALL * 0.94)) stats.solid++
     }
     if (breu.about && !realm.hidden(spot[0], spot[1], spot[2], 5)) stats.shown += DT
     folded = breu.bolting
@@ -124,14 +128,13 @@ if (process.argv[1]?.endsWith('dragoes.breu.acts.mjs')) {
     let began = 0
     const all = { time: [], pace: 0, turn: 0, touch: 0, near: 1e9, shown: [], solid: 0, where: '', tales: new Map(), acts: new Set(), places: new Set() }
     for (const track of home ? ['chegada'] : tracks) for (const from of spots) {
-      const still = ['sniff', 'beam'].includes(name)
       car.lights = true
       realm.storm = name === 'storm' ? 1 : 0
       const breu = new Breu(realm)
       breu.body.springs
       tried++
       try {
-        const got = play(breu, name, track, { from, still, seconds: home ? 90 : 60 })
+        const got = play(breu, name, track, { from, seconds: home ? 90 : 60 })
         if (got.began) {
           began++
           all.time.push(got.time)
@@ -140,6 +143,7 @@ if (process.argv[1]?.endsWith('dragoes.breu.acts.mjs')) {
             all.where = `${got.where} ${track}@${from}`
           }
           all.turn = Math.max(all.turn, got.turn)
+          if (got.touch > all.touch) all.touched = `${got.touched} ${track}@${from}`
           all.touch = Math.max(all.touch, got.touch)
           all.near = Math.min(all.near, got.near)
           all.shown.push(got.shown)
@@ -154,6 +158,6 @@ if (process.argv[1]?.endsWith('dragoes.breu.acts.mjs')) {
       breu.dispose()
     }
     const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0)
-    console.log(name.padEnd(12), `${began}/${tried}`, 'dura', mean(all.time).toFixed(1), 'visto', mean(all.shown).toFixed(1), 'ritmo', all.pace.toFixed(0), all.where, 'giro', all.turn.toFixed(1), 'perto', all.near.toFixed(1), 'toque', all.touch.toFixed(2), 'solido', all.solid, [...all.tales].map(([k, v]) => `${k}:${v}`).join(' '), '|', [...all.acts].join(','))
+    console.log(name.padEnd(12), `${began}/${tried}`, 'dura', mean(all.time).toFixed(1), 'visto', mean(all.shown).toFixed(1), 'ritmo', all.pace.toFixed(0), all.where, 'giro', all.turn.toFixed(1), 'perto', all.near.toFixed(1), 'toque', all.touch.toFixed(2), all.touched ?? '', 'solido', all.solid, [...all.tales].map(([k, v]) => `${k}:${v}`).join(' '), '|', [...all.acts].join(','))
   }
 }

@@ -1,9 +1,21 @@
 import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../../../math.ts'
-import type { Script, Self } from '../self.ts'
+import { uOrbDirection, uSunDirection } from '../../../../core/uniforms.ts'
+import { M, V, type Script, type Self } from '../self.ts'
+import { breathe } from './breath.ts'
 
-const COMING = 2.9
-const RUSH = 18
-const LIFTS = [0, 3.5, 7, 11]
+const EYE = 2.8
+const BACK = 7.4
+const OVER = 3 + 11.6 * M
+const GIRTH = 8 * M
+const DEPTH = 3.6 * M
+const ROUND = 16
+const SLIM = 4.4 * M
+
+interface Line {
+  along: number
+  lat: number
+  high: number
+}
 
 export function* hold(me: Self, seconds: number, each: (k: number, t: number) => unknown): Script {
   for (let t = 0; t < seconds; t += me.dt) {
@@ -20,443 +32,659 @@ export function wash(me: Self) {
   const { position, velocity } = car
   const wet = car.afloat
   const floor = field.floor(position.x, position.z)
-  const count = calm ? 6 : 14
+  const count = calm ? 8 : 22
   for (let i = 0; i < count; i++) {
     const own = i % 2 ? 1 : -1
-    const along = (i / count) * 15
-    const wide = 2.8 + (i % 4) * 0.8
+    const along = (i / count) * (8 + 18 * M) - 3
+    const wide = 2.8 + (i % 4) * (0.5 + 1.3 * M)
     const x = position.x + ux * along - uz * own * wide + velocity.x * 0.15
     const z = position.z + uz * along + ux * own * wide + velocity.z * 0.15
-    mist.puff(x, floor + 0.2, z, velocity.x * 0.9 - uz * own * 5.5 + ux * 6, 0.9, velocity.z * 0.9 + ux * own * 5.5 + uz * 6, 0.5 + me.random() * 0.55, 0.7 + me.random() * 0.35, along * 0.03)
+    mist.puff(x, floor + 0.2, z, velocity.x * 0.9 - uz * own * 7 + ux * 8, 1, velocity.z * 0.9 + ux * own * 7 + uz * 8, 0.5 + me.random() * (0.4 + 0.6 * M), 0.7 + me.random() * 0.45, i * 0.012)
     if (wet && i % 2) mist.drop(x, 0.4, z, velocity.x + ux * 4, 3.4, velocity.z + uz * 4, 0.3, 0.9)
-    if (i % 3 === 0) mist.dust(x, position.y + 2 + me.random() * 3, z, velocity.x * 0.8, -0.6, velocity.z * 0.8, 0.13, 1.8)
+    if (i % 3 === 0) mist.dust(x, position.y + 2 + me.random() * 3, z, velocity.x * 0.8 + ux * 6, -0.6, velocity.z * 0.8 + uz * 6, 0.13, 1.8)
   }
-  me.sound('thump', 0.95, 0.34, 40)
-  me.sound('soft', 0.9, 0.42, 20, position.x, position.y + 3, position.z)
-  if (!calm) joined?.rig.kick(0.5)
-  joined?.physics?.dynamics?.blast({ x: position.x + ux * 4, y: position.y, z: position.z + uz * 4 }, 7, 1.5)
+  me.gust(1.2)
+  me.sound('thump', 1, 0.3, 60)
+  me.flap()
+  if (!calm) joined?.rig.kick(0.35 + 0.45 * M)
+  joined?.physics?.dynamics?.blast({ x: position.x + ux * 4, y: position.y, z: position.z + uz * 4 }, 5 + 7 * M, 1.6)
   const vehicle = (joined as any)?.vehicle
   const hull = vehicle?.body
   if (hull && !vehicle.ride) {
     const v = hull.angvel()
-    hull.setAngvel({ x: v.x + ux * side * 0.9, y: v.y + side * 0.12, z: v.z + uz * side * 0.9 }, true)
+    const rock = 0.7 + 0.7 * M
+    hull.setAngvel({ x: v.x + ux * side * rock, y: v.y + side * 0.14, z: v.z + uz * side * rock }, true)
   }
+  me.alert(spot[0] + ux * 10, spot[2] + uz * 10, 12, 1.8)
   me.tell('pass', spot[0], spot[1], spot[2])
 }
 
-export function* pass(me: Self, roof = 23, sill = 17): Script {
-  const { soon, field, car, body } = me
+const ahead = { x: 0, z: 0, yaw: 0 }
+
+function onward(me: Self, along: number, lat: number) {
+  const { car, soon } = me
+  const { position } = car
+  if (me.pace < 4 || car.afloat) {
+    ahead.yaw = Math.atan2(-me.ux, -me.uz)
+    ahead.x = position.x + me.ux * along - me.uz * lat
+    ahead.z = position.z + me.uz * along + me.ux * lat
+    return ahead
+  }
+  soon.at(0)
+  const keep = 1 - clamp(Math.abs(along) / 36, 0, 1)
+  const ox = (position.x - soon.x) * keep
+  const oz = (position.z - soon.z) * keep
+  soon.at(along / me.pace)
+  ahead.x = soon.x + ox + Math.cos(soon.yaw) * lat
+  ahead.z = soon.z + oz - Math.sin(soon.yaw) * lat
+  ahead.yaw = soon.yaw
+  return ahead
+}
+
+export function* convoy(me: Self, seconds: number, line: (t: number, at: Line) => void, pose: (t: number, k: number) => unknown, girth = GIRTH): Script {
+  const { body, car, field, soon } = me
+  const { flyer } = body
+  const { spot, velocity: own } = flyer
+  const { position } = car
+  const at: Line = { along: 0, lat: 0, high: 0 }
+  let crest = spot[1]
+  let probe = 0
+  let shut = false
+  line(0, at)
+  soon.look()
+  onward(me, at.along, at.lat)
+  let gx = ahead.x
+  let gz = ahead.z
+  yield* hold(me, seconds, (k, t) => {
+    line(t, at)
+    soon.look()
+    probe = (probe + 13 * M + 1.7) % (62 * M)
+    let need = field.lowest(spot[0] + own[0] * 0.25, spot[2] + own[2] * 0.25, girth, DEPTH)
+    onward(me, at.along + 4 * M + probe, at.lat)
+    need = Math.max(need, field.lowest(ahead.x, ahead.z, girth, DEPTH))
+    const { x, z } = onward(me, at.along, at.lat)
+    const vx = clamp((x - gx) / me.dt, -80, 80)
+    const vz = clamp((z - gz) / me.dt, -80, 80)
+    gx = x
+    gz = z
+    crest = Math.max(crest - 17 * V * me.dt, need, position.y + at.high + Math.max(0, 14 * M - me.gap) * 1.4)
+    if (need > spot[1] + 30 * M + 6 || (k > 0.05 && me.doomed)) shut = true
+    flyer.haste = 1.7
+    flyer.trusted = true
+    flyer.join(x, crest, z, vx, clamp((crest - spot[1]) * 1.8, -18 * V, 18 * V), vz, Math.atan2(-vx, -vz), me.dt, 0.9)
+    return pose(t, k) || shut
+  })
+  flyer.haste = 1
+  flyer.trusted = false
+  return !shut
+}
+
+const under = (me: Self, from: number, to: number, lat: number, girth: number, limit: number) => {
+  const { field, car } = me
+  let top = 0
+  for (let along = from; along <= to; along += 9) {
+    const { x, z } = onward(me, along, lat)
+    const need = field.lowest(x, z, girth, DEPTH) - car.position.y
+    if (need > limit) return -1
+    top = Math.max(top, need)
+  }
+  return top
+}
+
+const behind = (me: Self, back: number, lat: number, high: number, girth = 9 * M) => {
+  const { car, field, realm, body } = me
+  const { flyer } = body
+  me.soon.look()
+  const { x, z, yaw } = onward(me, -back, lat)
+  const y = field.lowest(x, z, girth, 4 * M, car.position.y + high)
+  if (y > car.position.y + high + 9 * M || !realm.hidden(x, y, z, 19 * M)) return false
+  flyer.place(x, y, z, yaw, -0.12)
+  flyer.speed = me.pace + 26 * V
+  flyer.velocity[0] = -Math.sin(yaw) * flyer.speed
+  flyer.velocity[1] = -2
+  flyer.velocity[2] = -Math.cos(yaw) * flyer.speed
+  body.settle(0)
+  body.fade = 0
+  return true
+}
+
+export function* omen(me: Self, time = 1.3): Script {
+  const { body, car, realm, field } = me
+  const { flyer, wish } = body
+  const { position, velocity } = car
+  const sun = uSunDirection.value
+  const lit = realm.ctx.climate.night < 0.45 && realm.dark < 0.4 && sun.y > 0.32 && !car.afloat
+  const ground = me.earth(position.x, position.z)
+  let high = 34 * M + 8
+  for (let d = -44 * M - 12; lit && d < 74 * M + 24; d += 7) {
+    const lean = high / sun.y
+    high = Math.max(high, field.lowest(position.x + me.ux * d + sun.x * lean, position.z + me.uz * d + sun.z * lean, GIRTH, DEPTH) - ground)
+  }
+  me.parting = true
+  me.alert(position.x + me.ux * 12, position.z + me.uz * 12, 16, 1.7)
+  me.sound('soft', 1, 0.3, 90)
+  if (!lit || high > 60 * M + 20) {
+    yield* hold(me, time * 0.6, (k) => me.gust(0.4 + 0.8 * k))
+    me.parting = false
+    return true
+  }
+  const lean = high / sun.y
+  const back = 44 * M + 12
+  const pace = (back + 74 * M + 22) / time
+  let along = -back
+  const at = (out: number[]) => {
+    out[0] = position.x + me.ux * along + sun.x * lean
+    out[1] = ground + high
+    out[2] = position.z + me.uz * along + sun.z * lean
+  }
+  const goal = [0, 0, 0]
+  at(goal)
+  const face = Math.atan2(-me.ux, -me.uz)
+  flyer.place(goal[0], goal[1], goal[2], face)
+  flyer.velocity[0] = me.ux * pace + velocity.x
+  flyer.velocity[2] = me.uz * pace + velocity.z
+  body.settle(0)
+  body.fade = 0
+  body.extra.force = true
+  let beat = 0.2
+  yield* hold(me, time, (k) => {
+    along += pace * me.dt
+    at(goal)
+    flyer.trusted = true
+    flyer.join(goal[0], goal[1], goal[2], me.ux * pace + velocity.x, 0, me.uz * pace + velocity.z, face, me.dt, 1.4)
+    Object.assign(wish, { power: 0.15, glow: 1.4 })
+    body.ahead(me.dt)
+    if (k > 0.2) me.gust(1.1 - k * 0.5)
+    beat -= me.dt
+    if (beat > 0) return
+    beat = 0.55
+    me.sound('soft', 1, 0.3, 90, position.x, position.y + 8, position.z)
+  })
+  flyer.trusted = false
+  flyer.release()
+  body.extra.force = me.parting = false
+  return true
+}
+
+export function* pass(me: Self): Script {
+  const { soon, car, body } = me
+  const { wish } = body
+  const pace = soon.look()
+  if (pace > 30) return false
+  const bend = soon.at(1).yaw
+  if (Math.abs(wrapAngle(soon.at(4.4).yaw - bend)) > 0.6) return false
+  const over = under(me, -50 * M, pace * 2.6 + 4, 0, SLIM, 18 * M + 4)
+  if (over < 0 || under(me, pace * 2.8 + 20 * M, pace * 4.4 + 44 * M + 8, 0, SLIM, 13 * M + 4) < 0) return false
+  const top = Math.max(OVER, over)
+  const side = me.random() < 0.5 ? 1 : -1
+  const back = 62 * M + 14
+  if (!behind(me, back, side * 7 * M, top + 6 * M, SLIM)) return false
+  me.enter('pass')
+  me.grand = true
+  me.side = side
+  body.extra.force = true
+  me.alert(car.position.x + me.ux * 12, car.position.z + me.uz * 12, 12, 2.4)
+  const coming = 2.15
+  const ahead = 48 * M + 12
+  let washed = false
+  let loud = false
+  let beat = 0
+  yield* convoy(me, 6.6, (t, at) => {
+    const k = clamp((t - coming) / 2.6, 0, 1)
+    at.along = t < coming ? -back * (1 - t / coming) ** 1.15 : ahead * (1 - (1 - k) ** 2)
+    at.lat = side * lerp(7, 2.4, ease(0, coming, t)) * M + side * 9 * M * ease(0.2, 1, k)
+    at.high = lerp(top, 9 * M + 3, ease(0.1, 0.7, k))
+  }, (t) => {
+    beat -= me.dt
+    if (beat < 0 && t < coming) {
+      beat = 0.62
+      me.flap(1, 0.9 + t * 0.06)
+      me.gust(0.5 + 0.3 * t)
+    }
+    if (!washed && t > coming - 0.08) {
+      washed = true
+      wash(me)
+    }
+    const turned = ease(3.4, 4.1, t)
+    Object.assign(wish, { power: t < 1.4 ? 0.8 : t < 3 ? 0.15 : 1, hunt: 0.8, perk: -0.6, glow: 1 + turned, snarl: turned, jaw: loud ? Math.sin(clamp((t - 3.7) / 1.3, 0, 1) * Math.PI) : 0 })
+    if (!loud && t > 3.7) {
+      loud = true
+      me.roar(0.95)
+    }
+    if (turned > 0.05 || t < 1.6) me.watch(5, 0.9)
+    else body.ahead(me.dt)
+    me.brush()
+  }, SLIM)
+  body.extra.force = false
+  return yield* me.away(1.4)
+}
+
+export function* leap(me: Self, seconds = 0.8): Script {
+  const { body } = me
+  const { flyer, wish } = body
+  const { spot } = flyer
+  if (body.standing > 0.5) {
+    yield* hold(me, 0.24, () => {
+      Object.assign(wish, { stand: 1, crouch: 1.35, spread: 1, glow: 1.6, snarl: 0.6 })
+      me.glare()
+      me.stand()
+    })
+    body.spring(-9)
+    me.flap(1, 1.1)
+    me.stamp(spot[0], me.floor(spot[0], spot[2]), spot[2], 0.5, me.floor === me.earth)
+  }
+  flyer.release()
+  const s = Math.sin(flyer.yaw)
+  const c = Math.cos(flyer.yaw)
+  yield* hold(me, seconds, (_, t) => {
+    const out = (6 + t * 14) * V
+    const lift = (15 - t * 6) * V
+    flyer.join(spot[0] - s * out * 0.4, spot[1] + lift * 0.4, spot[2] - c * out * 0.4, -s * out, lift, -c * out, flyer.yaw, me.dt, 1.3)
+    Object.assign(wish, { stand: 0, power: 1.2, glow: 1.4, snarl: 0.4 })
+    me.watch(6)
+  })
+  return true
+}
+
+export function* overhead(me: Self): Script {
+  const { body, car, realm } = me
+  const { flyer, wish } = body
+  const { spot } = flyer
+  const { position, velocity } = car
+  const { position: eye } = realm.ctx.camera
+  me.guarded = false
+  me.parting = true
+  if (!me.free(position.x, Math.max(position.y + OVER, eye.y + 10 + 1.6 * M), position.z)) return yield* me.vanish()
+  if (body.standing > 0.5) {
+    me.sound('charge', 0.5, 0.7, 60)
+    yield* hold(me, 0.34, (k) => {
+      Object.assign(wish, { stand: 1, crouch: 1.35 * ease(0, 0.6, k), spread: 1, glow: 1.8, snarl: 0.7, jaw: 0.2 })
+      me.glare()
+      me.stand()
+    })
+    me.stamp(spot[0], me.floor(spot[0], spot[2]), spot[2], 0.55, me.floor === me.earth)
+    body.spring(-10)
+    flyer.velocity[1] = 11 * V
+  }
+  flyer.release()
+  body.extra.force = true
+  me.flap(1, 1.1)
+  me.gust(1)
+  const dx = position.x - spot[0]
+  const dz = position.z - spot[2]
+  const far = Math.hypot(dx, dz) || 1
+  const time = clamp(far / (17 + 13 * V), 0.9, 4.6)
+  const hx = dx / far
+  const hz = dz / far
+  me.side = me.random() < 0.5 ? 1 : -1
+  const lat = me.side * 2.6 * M
+  const rush = (20 + 8 * V)
+  let washed = false
+  let beat = 0
+  for (let left = time; left > 0; left -= me.dt) {
+    const high = Math.max(position.y + OVER, eye.y + 10 + 1.6 * M)
+    flyer.swoop(position.x + velocity.x * left - hz * lat, high, position.z + velocity.z * left + hx * lat, hx * rush, 2, hz * rush, left, me.dt, 64)
+    beat -= me.dt
+    if (beat < 0 && left > 0.4) {
+      beat = 0.7
+      me.flap(1)
+    }
+    Object.assign(wish, { stand: 0, power: left > 0.6 ? 1.15 : 0.15, hunt: 0.7, glow: 1.8, snarl: 0.6, jaw: 0.25 })
+    me.watch(6, ease(0, 0.4, left))
+    if (left < 0.2 && !washed) {
+      washed = true
+      wash(me)
+    }
+    yield
+  }
+  if (!washed) wash(me)
+  yield* hold(me, 0.16, () => {
+    flyer.join(spot[0] + hx * rush * me.dt, spot[1], spot[2] + hz * rush * me.dt, hx * rush, 3, hz * rush, flyer.yaw, me.dt, 1)
+    Object.assign(wish, { power: 0.6, glow: 1.8, snarl: 0.6 })
+  })
+  yield* me.vanish()
+  body.extra.force = false
+  const { position: lens } = realm.ctx.camera
+  const wide = realm.calm ? 6 : 22
+  for (let i = 0; i < wide; i++) me.volt.spark(lens.x + hx * 6 + me.dice(-7, 7), lens.y + me.dice(2, 7), lens.z + hz * 6 + me.dice(-7, 7), -hx * me.dice(9, 20), me.dice(-1, 4), -hz * me.dice(9, 20), 0.05 + 0.05 * me.random(), me.dice(0.5, 1))
+  me.flash(lens.x + hx * 4, lens.y + 7, lens.z + hz * 4, 0.8)
+  return true
+}
+
+export function* race(me: Self): Script {
+  const { body, car, soon } = me
   const { flyer, wish } = body
   const { spot } = flyer
   const pace = soon.look()
-  const { position, velocity } = car
-  const bend = soon.at(COMING).yaw
-  if (Math.abs(wrapAngle(soon.at(COMING + 3.4).yaw - bend)) > 0.5) return false
-  const step = Math.max(pace, 0.01)
-  const ux = -Math.sin(bend)
-  const uz = -Math.cos(bend)
-  soon.at(COMING)
-  const px = soon.x
-  const pz = soon.z
-  let most = position.y + 8.6
-  for (let d = -34; d <= 30; d += 8) {
-    if (pace > 4) soon.at(COMING + d / step)
-    const need = pace > 4 ? field.lowest(soon.x, soon.z, 5.4, 3) : field.lowest(px + ux * d, pz + uz * d, 5.4, 3)
-    most = Math.max(most, need - Math.max(0, Math.abs(d) - 14) * 0.2)
-  }
-  if (most > position.y + roof - 2) return false
-  let low = 5
-  for (let d = 22; d <= 66; d += 9) low = Math.max(low, field.lowest(px + ux * d, pz + uz * d, 5, 2) - position.y)
-  if (low > sill) return false
-  const reach = clamp((low - 1.5) / 0.22, 23, 74)
-  const rush = lerp(RUSH, 33, ease(23, 74, reach))
-  const full = (2 * (reach - 6)) / rush
-  let shown = 0
-  for (let t = 1; t <= full + 0.8; t += 0.6) {
-    const d = 6 + (reach - 6) * (1 - (1 - Math.min(1, t / full)) ** 2) + pace * t
-    shown += soon.clear(px + ux * d, position.y + Math.max(low, 7), pz + uz * d, COMING + t, 110) > 0 ? 0.6 : 0
-  }
-  if (shown < 1.7) return false
-  const first = me.random() < 0.5 ? -1 : 1
-  let high = 0
-  for (const lift of LIFTS) {
-    const over = most + lift
-    if (over > position.y + roof || high) break
-    for (const side of [first, -first, first * 0.36, -first * 0.36]) {
-      const x = position.x - me.ux * 66 - me.uz * side * 9
-      const z = position.z - me.uz * 66 + me.ux * side * 9
-      const y = field.lowest(x, z, 6, 3, over + 13)
-      if (y > over + 34 || !me.realm.hidden(x, y, z, 7)) continue
-      flyer.place(x, y, z, Math.atan2(-me.ux, -me.uz), -0.15)
-      flyer.speed = pace + 20
-      flyer.velocity[0] = me.ux * (pace + 20)
-      flyer.velocity[1] = -3
-      flyer.velocity[2] = me.uz * (pace + 20)
-      if (!me.clear(px, over, pz, ux * (pace + rush), 0.6, uz * (pace + rush), COMING, 7, 0.95, 5.2)) continue
-      high = over - position.y
-      me.side = Math.sign(side)
-      break
+  let side = me.random() < 0.5 ? 1 : -1
+  const free = (own: number, girth: number) => under(me, -18 * M, front + pace * 3, own, girth, 11 * M + 4) >= 0
+  const wide = 15 * M + 3
+  const front = 31 * M + 9
+  let slim = false
+  if (body.fade >= 1) {
+    if (pace < 7 || pace > 32) return false
+    if (!free(side * wide, GIRTH) && !free((side = -side) * wide, GIRTH)) {
+      slim = true
+      if (!free(0, SLIM)) return false
     }
-  }
-  if (!high) return false
-  me.enter('pass')
-  let rolled = false
-  body.settle(0)
-  body.fade = 0
-  for (let left = COMING; left > 0; left -= me.dt) {
-    const lean = me.side * lerp(1.5, 6, ease(0, COMING, left))
-    flyer.swoop(position.x + velocity.x * left - me.uz * lean, position.y + high + Math.max(0, velocity.y) * left, position.z + velocity.z * left + me.ux * lean, velocity.x + me.ux * rush, 0.6, velocity.z + me.uz * rush, left, me.dt, 62)
-    Object.assign(wish, { power: left > 1.5 ? 0.9 : 0.1, hunt: 0.6, perk: -0.6, stars: 1 })
-    if (left < 0.75) me.watch(7, 0.85)
-    else body.ahead(me.dt)
-    yield
-  }
-  let hx = me.ux
-  let hz = me.uz
-  let crest = spot[1]
-  let probe = 0
-  wash(me)
-  const cheer = me.random() < 0.5
-  for (let t = 0; t < full + 0.9; t += me.dt) {
-    const swing = clamp(wrapAngle(Math.atan2(me.ux, me.uz) - Math.atan2(hx, hz)), -0.55 * me.dt, 0.55 * me.dt)
-    const c = Math.cos(swing)
-    const s = Math.sin(swing)
-    const nx = hx * c + hz * s
-    hz = hz * c - hx * s
-    hx = nx
-    const k = Math.min(1, t / full)
-    const along = 6 + (reach - 6) * (1 - (1 - k) ** 2) + Math.max(0, t - full) * 4
-    const gain = k < 1 ? rush * (1 - k) + 1 : 4
-    probe = (probe + 11) % 60
-    crest = Math.max(crest - 5 * me.dt, field.lowest(spot[0] + hx * (4 + probe), spot[2] + hz * (4 + probe), 5.6, 3), position.y + 4.6)
-    if (crest > spot[1] + 13) break
-    const lean = me.side * 1.5 * (1 - 2.2 * k)
-    const go = Math.hypot(velocity.x, velocity.z) + gain
-    flyer.haste = 1.6
-    flyer.join(position.x + hx * along - hz * lean, crest, position.z + hz * along + hx * lean, hx * go, clamp((crest - spot[1]) * 1.7, -7, 17), hz * go, flyer.yaw, me.dt, 0.85)
-    const back = ease(0.45, 0.7, k)
-    Object.assign(wish, { power: 1.1, stars: 1, perk: back, pupil: 0.4 + back * 0.6, grin: back, tilt: back * 0.35 * me.side })
-    if (back > 0.05 || t < 0.5) me.watch(5, 0.9)
-    else body.ahead(me.dt)
-    if (back > 0.9 && cheer && !rolled) {
-      rolled = true
-      me.roll()
-      me.sound('call', 0.9, 1.1, 34)
-    }
-    yield
-  }
-  yield* me.away()
-  return true
-}
-
-function lit(me: Self, lean: number, far: number, y: number, times: number[]) {
-  const { soon } = me
-  for (const time of times) {
-    soon.at(time)
-    if (soon.clear(soon.x - Math.sin(soon.yaw + lean) * far, Math.min(y, soon.y + 0.34 * far), soon.z - Math.cos(soon.yaw + lean) * far, time, 110) <= 0) return false
-  }
-  soon.at(times[0])
-  return true
-}
-
-const lookout = { x: 0, y: 0, z: 0, yaw: 0 }
-
-export function aloft(me: Self, up: number, near: number, times: number[], tries = 9) {
-  const { soon, field, car } = me
-  const pace = soon.look()
-  soon.at(2)
-  const s = Math.sin(soon.yaw)
-  const c = Math.cos(soon.yaw)
-  for (let i = 0; i < tries; i++) {
-    soon.at(2)
-    const far = me.dice(near, near + 12) + pace * 0.7
-    const lean = me.dice(-0.42, 0.42)
-    const x = soon.x - Math.sin(soon.yaw + lean) * far
-    const z = soon.z - Math.cos(soon.yaw + lean) * far
-    const y = field.lowest(x, z, 8, 4, car.position.y + up)
-    if (y > car.position.y + 26 || !lit(me, lean, far, y, times) || field.hits(x - s * 16, y + 3, z - c * 16, 8, 6)) continue
-    return Object.assign(lookout, { x, y, z, yaw: soon.yaw })
-  }
-  return null
-}
-
-function shaft(me: Self) {
-  const { spot } = me
-  const { velocity } = me.car
-  const { field } = me.realm
-  let y = spot[1] + 2.4
-  let fall = 0
-  for (let t = 0.42; t < 2.4; t += 0.07) {
-    const x = spot[0] + (velocity.x + me.ux * 4) * t
-    const z = spot[2] + (velocity.z + me.uz * 4) * t
-    if (y - field.floor(x, z) < 4.4) return true
-    for (const wide of [-1.8, 0, 1.8]) if (field.shuts(x - me.uz * wide, y, z + me.ux * wide)) return false
-    fall = Math.min(24, fall + 2.1)
-    y -= fall * 0.07
-  }
-  return true
-}
-
-function* plunge(me: Self): Script {
-  const { body, car, volt, realm, field } = me
-  const { flyer, wish } = body
-  const { spot, velocity } = flyer
-  const floor = () => Math.max(0, field.floor(spot[0] + velocity[0] * 0.25, spot[2] + velocity[2] * 0.25))
-  const base = spot[1]
-  yield* hold(me, 0.42, (k) => {
-    flyer.join(spot[0] + me.ux * 3, base + 2.6 * k, spot[2] + me.uz * 3, car.velocity.x + me.ux * 3, 0, car.velocity.z + me.uz * 3, flyer.yaw, me.dt, 0.8)
-    Object.assign(wish, { flare: 1, power: 0.3, perk: 1, pupil: 1, grin: 0.6, stars: 1.2 })
-    me.watch(7)
-  })
-  me.sound('fold', 0.8, 1.25, 34)
-  let fall = 0
-  let shut = false
-  yield* hold(me, 1.7, () => {
-    fall = Math.min(24, fall + 30 * me.dt)
-    velocity[0] += (car.velocity.x + me.ux * 4 - velocity[0]) * damp(3, me.dt)
-    velocity[2] += (car.velocity.z + me.uz * 4 - velocity[2]) * damp(3, me.dt)
-    velocity[1] = -fall
-    for (let i = 0; i < 3; i++) spot[i] += velocity[i] * me.dt
-    flyer.pitch += (-0.5 - flyer.pitch) * damp(5, me.dt)
-    Object.assign(wish, { wrap: 1, night: 1, tuck: 1, lids: 0.6, perk: -0.6, stars: 1.4 })
-    shut = [0.12, 0.26].some((t) => realm.field.shuts(spot[0] + velocity[0] * t, spot[1] + velocity[1] * t, spot[2] + velocity[2] * t)) && spot[1] - floor() > 5.5
-    return shut || spot[1] - floor() < 4.4
-  })
-  if (shut) {
-    yield* me.vanish()
-    return false
-  }
-  const low = floor()
-  velocity[1] = 6
-  body.spring(-11)
-  me.sound('unfold', 1, 0.88, 44)
-  volt.shower(spot[0], spot[1], spot[2], 16, 10, 0.16)
-  if (low < 0.05) realm.mist.crown(spot[0], 0, spot[2], 1.4, 3.4, 0.9)
-  for (let i = 0; i < 2; i++) realm.mist.ring(spot[0], low, spot[2], 0.8, 6 + i * 3, 1.1, i * 0.1)
-  yield* hold(me, 1.3, (k) => {
-    const high = Math.max(low + 5 + k * 9, field.lowest(spot[0] - Math.sin(flyer.yaw) * 14, spot[2] - Math.cos(flyer.yaw) * 14, 5, 3))
-    flyer.join(spot[0] + me.ux * 6, high, spot[2] + me.uz * 6, car.velocity.x + me.ux * 9, 8, car.velocity.z + me.uz * 9, flyer.yaw, me.dt, 1)
-    Object.assign(wish, { power: 1.3, stars: 1.4, grin: 1, pupil: 1, perk: 1 })
-    me.watch(7, 0.9)
-    return k > 0.2 && me.doomed
-  })
-  flyer.release()
-  return true
-}
-
-export function* stunt(me: Self): Script {
-  const { field, car, body } = me
-  const { flyer, wish } = body
-  const at = aloft(me, 9, 24, [1.5, 2.8, 4.2])
-  if (!at) return false
-  const { x, y, z, yaw } = at
-  me.enter('stunt')
-  yield* me.arrive(x, y, z, yaw, { standing: 0, speed: Math.max(9, me.pace + 4), climb: 1 })
-  const far = clamp(me.gap, 26, 34)
-  const calm = me.dice(1.6, 2.4)
-  yield* hold(me, calm, () => {
-    const { position, velocity } = car
-    const high = field.lowest(me.spot[0] + me.ux * 12, me.spot[2] + me.uz * 12, 6, 4, y)
-    flyer.join(position.x + me.ux * far, high, position.z + me.uz * far, velocity.x + me.ux * 3, 0, velocity.z + me.uz * 3, Math.atan2(-me.ux, -me.uz), me.dt, 0.6)
-    Object.assign(wish, { power: 0.8, perk: 1, pupil: 1, tilt: Math.sin(me.clock * 2) * 0.3, grin: 0.8 })
-    me.watch(5, 1)
-    return me.doomed
-  })
-  flyer.release()
-  if (me.doomed) return yield* me.away()
-  me.sound('call', 0.9, 1.05, 34)
-  me.trick = (me.trick + 1) % 3
-  const { spot } = me
-  const deep = spot[1] - field.floor(spot[0] + me.ux * 18, spot[2] + me.uz * 18)
-  if (me.trick === 1 && deep > 7 && deep < 24 && !field.hits(spot[0] + me.ux * 12, spot[1] - deep / 2 + 1, spot[2] + me.uz * 12, 5, deep / 2 - 3) && shaft(me)) {
-    if (!(yield* plunge(me))) return true
+    if (!behind(me, 46 * M + 14, slim ? side * 5 * M : side * (wide + 2 * M), 12 * M + 3, slim ? SLIM : 9 * M)) return false
   } else {
-    const loop = me.trick !== 2 && flyer.clearing(20, 26)
-    const spins = loop ? 1 : 2
-    for (let n = 0; n < spins; n++) {
-      if (loop) flyer.perform('loop')
-      else me.roll()
-      yield* hold(me, loop ? 3.6 : 1.05, (_, t) => {
-        if (loop) flyer.steer(spot[0] - Math.sin(flyer.yaw) * 40, spot[1] + 3, spot[2] - Math.cos(flyer.yaw) * 40, 16, me.dt)
-        else flyer.join(spot[0] - Math.sin(flyer.yaw) * 7, y + n * 4 + t * 4, spot[2] - Math.cos(flyer.yaw) * 7, -Math.sin(flyer.yaw) * 16, 4, -Math.cos(flyer.yaw) * 16, flyer.yaw, me.dt, 0.6)
-        Object.assign(wish, { power: 1, stars: 1, grin: 1, perk: -0.2 })
-        body.ahead(me.dt)
-        return (loop && t > 0.4 && !flyer.busy) || (!loop && me.doomed)
-      })
-      if (me.doomed) break
-    }
+    side = Math.sign((spot[2] - car.position.z) * me.ux - (spot[0] - car.position.x) * me.uz) || 1
+    if (pace > 5) slim = !free(side * wide, GIRTH)
+    if (pace > 5 && slim && !free(0, SLIM)) return yield* me.vanish()
+    if (body.standing > 0.5) yield* leap(me)
   }
-  yield* me.away(1.4)
-  return true
+  me.enter('race')
+  me.grand = true
+  body.extra.force = true
+  let along = (spot[0] - car.position.x) * me.ux + (spot[2] - car.position.z) * me.uz
+  let lat = (spot[2] - car.position.z) * me.ux - (spot[0] - car.position.x) * me.uz
+  let beat = 0
+  let roared = false
+  let cut = -1
+  yield* convoy(me, 10, (t, at) => {
+    const gap = front + (cut >= 0 ? 10 * M : 0) - along
+    along += clamp(gap * 1.6, -9, 13 + 15 * V) * me.dt
+    if (cut < 0 && t > 4 && along > front * 0.86) cut = t
+    const want = slim ? side * 2.4 * M * Math.sin(t * 1.1) : cut < 0 ? side * wide : -side * (13 * M + 2)
+    lat += clamp((want - lat) * 1.5, -17 * V, 17 * V) * me.dt
+    at.along = along
+    at.lat = lat
+    at.high = (slim ? 8 : 6.5) * M + 2.2 + (cut < 0 ? 0 : 2 * M) + (slim && along < 16 * M ? 6 * M : 0)
+  }, (t) => {
+    beat -= me.dt
+    if (beat < 0) {
+      beat = 0.9
+      me.flap(0.8)
+    }
+    const eyed = ease(1.8, 2.4, t) * (1 - ease(4.6, 5.2, t))
+    if (!roared && t > 2.9 && along > 0) {
+      roared = true
+      me.roar(0.9)
+    }
+    body.bank = cut < 0 ? 0 : side * 0.5 * Math.sin(clamp((t - cut) / 1.6, 0, 1) * Math.PI)
+    Object.assign(wish, { power: 0.95, hunt: 1, glow: 1.4, snarl: 0.5 + 0.5 * eyed, jaw: roared ? Math.sin(clamp((t - 2.9) / 1.4, 0, 1) * Math.PI) : 0.05 })
+    if (eyed > 0.1) me.watch(6)
+    else body.ahead(me.dt)
+    if (slim) me.brush()
+    return (cut >= 0 && t > cut + 2.1) || me.pace < 2.5
+  }, slim ? SLIM : GIRTH)
+  body.bank = 0
+  body.extra.force = false
+  me.tell('race')
+  return yield* me.vanish()
 }
 
-export function* skim(me: Self): Script {
-  const { soon, field, car, body, realm } = me
+export function* sweep(me: Self, pour = false): Script {
+  const { soon, field, body, car, realm, spot } = me
   const { flyer, wish } = body
   const { mist } = realm
   const pace = soon.look()
-  const first = me.random() < 0.5 ? 1 : -1
-  let line: number[] | null = null
-  for (const side of [first, -first]) {
-    for (const far of [34, 46, 60, 76]) {
-      soon.at(1.5)
-      const s = Math.sin(soon.yaw)
-      const c = Math.cos(soon.yaw)
-      const lead = far + pace * 1.6
-      const { x: ox, z: oz } = soon
-      const at = (across: number) => [ox - s * (lead + Math.abs(across) * 0.12) + c * across * side, oz - c * (lead + Math.abs(across) * 0.12) - s * across * side] as const
-      let free = true
-      for (let across = -58; across <= 62 && free; across += 8) {
-        const [x, z] = at(across)
-        free = field.floor(x, z) < 0.05 && !field.hits(x, 4.6, z, 8.4, 3.4) && (across > -40 || !field.hits(x, 9, z, 7, 5))
-      }
-      if (!free) continue
-      const [mx, mz] = at(0)
-      if (soon.sees(mx, 3.4, mz, 2.6, 130) <= 0 || !me.sightly(mx, 4, mz)) continue
-      const [ax, az] = at(-58)
-      const [bx, bz] = at(62)
-      line = [ax, az, bx, bz, side]
-      break
-    }
-    if (line) break
+  if (pace > 34) return false
+  const speed = 9 + 18 * V
+  const half = 58 * M + 6
+  const lead = half / speed
+  const time = lead + 0.3
+  let found = false
+  let wet = false
+  let cx = 0
+  let cz = 0
+  let top = 0
+  let dx = 0
+  let dz = 0
+  let nx = 0
+  let nz = 0
+  let first = 0
+  let last = 0
+  const at = [0, 0, 0]
+  const mark = (k: number) => {
+    const d = lerp(-0.42, 0.44, k) * half + 12 * M
+    at[0] = cx + dx * d + nx * 11 * M
+    at[2] = cz + dz * d + nz * 11 * M
+    at[1] = field.floor(at[0], at[2])
+    return at
   }
-  if (!line) return false
-  const [ax, az, bx, bz, side] = line
-  const long = Math.hypot(bx - ax, bz - az)
-  const vx = (bx - ax) / long
-  const vz = (bz - az) / long
-  me.enter('skim')
-  yield* me.arrive(ax, 8.5, az, Math.atan2(-vx, -vz), { standing: 0, speed: 19, climb: -2 })
-  const speed = 20
+  for (let i = 0; i < 12 && !found; i++) {
+    const side = i % 4 < 2 ? 1 : -1
+    const far = me.dice(34, 78) * M + 10
+    soon.at(time)
+    const { x: ox, y: level, z: oz, yaw } = soon
+    const ex = ox + Math.sin(yaw) * BACK
+    const ez = oz + Math.cos(yaw) * BACK
+    if (pace > 3 && i % 2) {
+      soon.at(time + far / pace)
+      cx = soon.x
+      cz = soon.z
+    } else {
+      const own = yaw + me.dice(-0.18, 0.18)
+      cx = ex - Math.sin(own) * (far + BACK)
+      cz = ez - Math.cos(own) * (far + BACK)
+    }
+    const line = Math.atan2(ex - cx, ez - cz)
+    const away = Math.hypot(ex - cx, ez - cz)
+    if (Math.abs(wrapAngle(line - yaw)) > 0.34 || away < 30 * M + 10) continue
+    const tilt = me.dice(-0.32, 0.32)
+    dx = Math.cos(line + tilt) * side
+    dz = -Math.sin(line + tilt) * side
+    nx = Math.sin(line)
+    nz = Math.cos(line)
+    wet = field.floor(cx, cz) < 0.05
+    top = level + (wet ? me.dice(6.5, 10) : me.dice(10, 16)) * M + 1.6
+    const most = level + EYE + away * 0.3
+    for (let d = -half - 22 * M; d <= half && top <= most; d += 8 * M + 2) top = Math.max(top, field.lowest(cx + dx * d, cz + dz * d, GIRTH, DEPTH))
+    if (top > most) continue
+    let shown = true
+    for (const own of [0, -0.4, 0.4]) shown &&= soon.at(time + own * lead).open(cx + dx * own * half, top, cz + dz * own * half, 4 + 4 * M)
+    if (!shown) continue
+    found = !pour
+    for (let k = 0, run = 0; k <= 1 && pour; k += 0.125) {
+      const [x, y, z] = mark(k)
+      const free = field.cover(x, z, 1.2 * M) < 2.4 && Math.hypot(x - ox, z - oz) > 18 * M + 8 && !me.crowded(x, z, 3 + 5 * M) && soon.open(x, y + 1.6, z, 3)
+      run = free ? run + 1 : 0
+      if (run < 3 || (run - 1) * 0.125 <= last - first) continue
+      found = true
+      first = k - (run - 1) * 0.125
+      last = k
+    }
+  }
+  if (!found) return false
+  me.enter(pour ? 'strafe' : 'sweep')
+  me.grand = true
+  const face = Math.atan2(-dx, -dz)
+  const start = half + 22 * M
+  if (realm.hidden(cx - dx * start, top, cz - dz * start, 19 * M)) {
+    flyer.place(cx - dx * start, top, cz - dz * start, face)
+    flyer.speed = speed
+    body.settle(0)
+    body.fade = 0
+  } else yield* me.arrive(cx - dx * half, top, cz - dz * half, face, { standing: 0, speed })
+  body.extra.force = true
+  let run = (spot[0] - cx) * dx + (spot[2] - cz) * dz
+  let beat = 0.3
   let drip = 0
   const tip = [0, 0, 0]
-  const dip = me.random() < 0.5 ? 1 : -1
-  let run = 8
-  let vy = -2
-  yield* hold(me, (long - 26) / speed, (k) => {
+  const toward = Math.sign(dx * nz - dz * nx) || 1
+  const fly = () => {
     run += speed * me.dt
-    const low = 3.4 + 4.6 * (1 - ease(0, 0.24, k)) + 5 * ease(0.84, 1, k)
-    vy = (low - me.spot[1]) * 2.4
-    flyer.join(ax + vx * run, low, az + vz * run, vx * speed, vy, vz * speed, Math.atan2(-vx, -vz), me.dt, 0.9)
-    const lean = ease(0.18, 0.34, k) * (1 - ease(0.76, 0.88, k))
-    body.bank = dip * lean * 0.42
-    Object.assign(wish, { power: lean > 0.3 ? 0.1 : 0.9, stars: 1, perk: 0.3, grin: 0.7, pupil: 0.7 })
-    if (k > 0.3 && k < 0.7) me.watch(4, 0.9)
-    else body.ahead(me.dt)
-    drip -= me.dt
-    if (drip < 0) {
-      drip = 0.05
-      for (const own of [1, -1]) {
-        body.tip(own, tip)
-        if (tip[1] > 0.9) continue
-        mist.ring(tip[0], 0, tip[2], 0.3, 2.4, 1.2)
-        mist.drop(tip[0], 0.2, tip[2], vx * 7 + me.dice(-1, 1), me.dice(3, 5), vz * 7 + me.dice(-1, 1), 0.3, 0.9)
-        mist.puff(tip[0], 0.2, tip[2], vx * 4, 1.2, vz * 4, 0.6, 0.6)
-      }
+    const k = clamp((run + half) / (2 * half), 0, 1)
+    const lean = ease(0.12, 0.4, k) * (1 - ease(0.66, 0.92, k))
+    flyer.join(cx + dx * run, top + 2.4 * M * Math.cos(k * TAU), cz + dz * run, dx * speed, 0, dz * speed, face, me.dt, 0.9)
+    body.bank = toward * lean * (pour ? 0.22 : 0.46)
+    beat -= me.dt
+    if (beat < 0) {
+      beat = 1.1
+      me.flap(0.9)
     }
-  })
+    Object.assign(wish, { power: lean > 0.4 ? 0.2 : 0.95, hunt: 0.9, glow: 1.5, snarl: 0.5, perk: -0.4 })
+    drip -= me.dt
+    if (!wet || drip > 0 || top > 9 * M + 2) return k
+    drip = 0.07
+    for (const own of [1, -1]) {
+      body.tip(own, tip)
+      mist.ring(tip[0], 0, tip[2], 0.4, 2 + 3 * M, 1.2)
+      mist.puff(tip[0], 0.3, tip[2], dx * 6, 1.6, dz * 6, 0.5 + 0.7 * M, 0.7)
+    }
+    return k
+  }
+  if (pour) {
+    const open = 0.29 + 0.43 * first
+    yield* hold(me, 6, () => {
+      body.ahead(me.dt)
+      return fly() > open - (0.42 * speed) / (2 * half)
+    })
+    yield* breathe(me, ((last - first) * 0.86 * half) / speed, (k, out) => {
+      mark(lerp(first, last, k))
+      for (let i = 0; i < 3; i++) out[i] = at[i]
+    }, () => {
+      fly()
+    }, 0.42)
+    me.tell('breath')
+  } else {
+    let loud = false
+    yield* hold(me, 9, () => {
+      const k = fly()
+      if (!loud && k > 0.36) {
+        loud = true
+        me.roar(0.9)
+      }
+      Object.assign(wish, { jaw: Math.sin(clamp((k - 0.36) / 0.3, 0, 1) * Math.PI), snarl: 1 })
+      if (k > 0.2 && k < 0.74) me.watch(5)
+      else body.ahead(me.dt)
+      return k > 0.96
+    })
+    me.tell(wet ? 'skim' : 'sweep')
+  }
   body.bank = 0
-  mist.burst(me.spot[0] - vx * 5, 0, me.spot[2] - vz * 5, 1, vx * 5, vz * 5)
-  me.sound('splash', 0.9, 0.8, 40)
-  me.side = side
-  me.roll()
-  me.tell('skim')
-  yield* me.away(1.7)
-  return true
+  body.extra.force = false
+  return yield* me.away(1.5)
+}
+
+export function* far(me: Self): Script {
+  const { soon, field, body, car, realm, spot } = me
+  const { flyer, wish } = body
+  const { position: eye } = realm.ctx.camera
+  soon.look()
+  const night = realm.ctx.climate.night > 0.5
+  const orb = uOrbDirection.value
+  const r = 30 * M + 4
+  let cx = 0
+  let cz = 0
+  let y = 0
+  let found = false
+  for (let i = 0; i < 9 && !found; i++) {
+    soon.at(3)
+    const moon = Math.atan2(-orb.x, -orb.z)
+    const lit = night && i < 3 && orb.y > 0.04 && orb.y < 0.34 && Math.abs(wrapAngle(moon - soon.yaw)) < 0.5
+    const away = me.dice(120, 190) * (0.35 + 0.65 * M)
+    const yaw = lit ? moon : soon.yaw + me.dice(-0.36, 0.36)
+    cx = soon.x - Math.sin(yaw) * away
+    cz = soon.z - Math.cos(yaw) * away
+    y = eye.y + away * (lit ? orb.y / Math.hypot(orb.x, orb.z) : me.dice(0.13, 0.19))
+    let high = 0
+    for (let n = 0; n < ROUND; n++) high = Math.max(high, field.lowest(cx + Math.cos((n / ROUND) * TAU) * r, cz + Math.sin((n / ROUND) * TAU) * r, GIRTH + 2, DEPTH + 1))
+    if (high > y + 4 * M) continue
+    y = Math.max(y, high)
+    found = soon.open(cx, y, cz, r)
+    for (const [t, own] of [[2, -0.7], [5, 0.7], [8, 0], [11, 0]]) found &&= soon.at(t).open(cx + Math.cos(soon.yaw) * r * own, y, cz - Math.sin(soon.yaw) * r * own, 6)
+  }
+  if (!found) return false
+  me.enter('far')
+  const way = me.random() < 0.5 ? 1 : -1
+  let turn = me.dice(0, TAU)
+  const speed = 5 + 12 * V
+  yield* me.arrive(cx + Math.cos(turn) * r, y, cz + Math.sin(turn) * r, Math.atan2(Math.sin(turn) * way, -Math.cos(turn) * way), { standing: 0, speed })
+  let call = 3
+  let loud = 0
+  yield* hold(me, me.dice(13, 18), (k) => {
+    turn += ((way * speed) / r) * me.dt
+    const c = Math.cos(turn)
+    const s = Math.sin(turn)
+    flyer.join(cx + c * r, y + 3 * M * Math.sin(me.clock * 0.5), cz + s * r, -s * way * speed, 0, c * way * speed, flyer.yaw, me.dt, 0.85)
+    call -= me.dt
+    if (call < 0) {
+      call = me.dice(6, 8)
+      loud = 1
+      me.sound('roar', 1, 0.86, 240)
+    }
+    loud = Math.max(0, loud - me.dt * 0.8)
+    Object.assign(wish, { power: Math.sin(me.clock * 0.7) > 0.2 ? 0.85 : 0.1, jaw: Math.sin(loud * Math.PI), glow: 2 })
+    body.ahead(me.dt)
+    return k > 0.3 && (me.gap < 60 * M || Math.hypot(car.position.x - cx, car.position.z - cz) < 70 * M)
+  })
+  me.tell('far')
+  return yield* me.vanish()
 }
 
 export function* escort(me: Self): Script {
-  const { car, field, body, realm } = me
-  if (!car.afloat) return false
-  const { flyer, wish } = body
-  const { spot } = flyer
+  const { car, field, body, realm, spot } = me
+  const { wish } = body
   const { mist } = realm
-  const { position, velocity } = car
-  const pace = me.heading()
-  if (pace > 25) return false
-  let found = 0
-  const fresh = body.fade >= 1
-  for (const side of [1, -1]) {
-    const x = position.x - me.ux * 74 - me.uz * side * 26
-    const z = position.z - me.uz * 74 + me.ux * side * 26
-    if (fresh) {
-      flyer.place(x, 13, z, Math.atan2(-me.ux, -me.uz))
-      flyer.velocity[0] = me.ux * (pace + 16)
-      flyer.velocity[1] = -2
-      flyer.velocity[2] = me.uz * (pace + 16)
-      if (!realm.hidden(x, 13, z, 7) || field.hits(x, 13, z, 6, 3)) continue
-    }
-    if (!me.clear(position.x + velocity.x * 4 - me.uz * side * 11, 4.2, position.z + velocity.z * 4 + me.ux * side * 11, velocity.x, 0, velocity.z, 4)) continue
-    found = side
-    break
+  if (!car.afloat || me.heading() > 25 || body.fade < 1) return false
+  let side = me.random() < 0.5 ? 1 : -1
+  const wide = 19 * M + 4
+  const open = () => {
+    for (let d = -30 * M; d < 70 * M + 20; d += 10) if (field.hits(car.position.x + me.ux * d - me.uz * side * wide, 5 * M + 1, car.position.z + me.uz * d + me.ux * side * wide, GIRTH, 3 * M)) return false
+    return true
   }
-  if (!found) return false
-  me.side = found
-  const side = found
-  if (fresh) {
-    flyer.speed = pace + 16
-    body.settle(0)
-    body.fade = 0
-  }
+  if (!open() && ((side = -side), !open())) return false
+  if (!behind(me, 60 * M + 14, side * wide, 9 * M + 2)) return false
   me.enter('escort')
+  me.grand = true
   me.tell('escort')
   let drip = 0
-  const wing = [0, 0, 0]
-  let nodded = false
-  yield* hold(me, 15.5, (_, t) => {
-    const sway = Math.sin(t * 0.8) * 1.3
-    const near = t > 7 && t < 11.5 ? 8.8 : 11.2
-    const tx = position.x - me.uz * side * (near + sway) + me.ux * (12.5 + Math.sin(t * 0.5) * 2)
-    const ty = Math.max(position.y, 0) + 3.4 + Math.sin(t * 1.1) * 0.5
-    const tz = position.z + me.ux * side * (near + sway) + me.uz * (12.5 + Math.sin(t * 0.5) * 2)
-    if (t < 3.6) flyer.swoop(tx + velocity.x * (4 - t), ty, tz + velocity.z * (4 - t), velocity.x, 0, velocity.z, 4 - t, me.dt, 38)
-    else flyer.join(tx, ty, tz, velocity.x, 0, velocity.z, Math.atan2(-me.ux, -me.uz), me.dt, 0.75)
-    const dip = t > 4 ? Math.max(0, Math.sin(t * 0.62 - 1)) * 0.42 : 0
-    body.bank = side * dip * Math.min(1, t / 4)
-    const near_ = t > 6 && t < 12
-    Object.assign(wish, { power: dip > 0.1 ? 0.12 : 0.62 + Math.min(0.4, me.pace * 0.012), lids: t > 8.6 && t < 9.7 ? 1 : 0.02, grin: near_ ? 1 : 0.3, pupil: near_ ? 1 : 0.6, perk: near_ ? 0.9 : 0.1, tilt: near_ ? Math.sin(t * 1.4) * 0.25 : 0 })
-    if (near_) me.watch(3.6)
-    else body.ahead(me.dt)
-    if (t > 9 && !nodded) {
-      nodded = true
-      me.sound('purr', 0.9, 1, 18)
+  let beat = 0
+  let roared = false
+  const tip = [0, 0, 0]
+  yield* convoy(me, 15, (t, at) => {
+    at.along = lerp(-60 * M - 14, 15 * M + 7, ease(0, 3.6, t)) + Math.sin(t * 0.5) * 2 * M
+    at.lat = side * (wide + Math.sin(t * 0.8) * 2 * M)
+    at.high = 5.2 * M + 0.8 + Math.sin(t * 1.1) * 0.8 * M
+  }, (t) => {
+    const dip = t > 4 ? Math.max(0, Math.sin(t * 0.62 - 1)) * 0.36 : 0
+    body.bank = side * dip
+    const eyed = t > 5.6 && t < 10.6
+    beat -= me.dt
+    if (beat < 0) {
+      beat = 1.2
+      me.flap(0.8)
     }
+    if (!roared && t > 7.4) {
+      roared = true
+      me.roar(0.95)
+    }
+    Object.assign(wish, { power: dip > 0.1 ? 0.14 : 0.8, hunt: 0.8, glow: 1.3, snarl: eyed ? 1 : 0.3, jaw: roared ? Math.sin(clamp((t - 7.4) / 1.5, 0, 1) * Math.PI) : 0 })
+    if (eyed) me.watch(3.6)
+    else body.ahead(me.dt)
     drip -= me.dt
-    if (drip < 0 && me.gap < 90) {
-      drip = 0.055
+    if (drip < 0 && me.gap < 60 + 60 * M) {
+      drip = 0.06
       for (const own of [1, -1]) {
-        body.tip(own, wing)
-        if (wing[1] > 0.75 || field.floor(wing[0], wing[2]) > 0.05) continue
-        mist.ring(wing[0], 0, wing[2], 0.25, 1.9, 1.1)
-        mist.drop(wing[0], 0.2, wing[2], velocity.x * 0.5, 2.6, velocity.z * 0.5, 0.22, 0.7)
+        body.tip(own, tip)
+        if (tip[1] > 0.6 + 1.2 * M || field.floor(tip[0], tip[2]) > 0.05) continue
+        mist.ring(tip[0], 0, tip[2], 0.4, 1.6 + 2.6 * M, 1.1)
+        mist.puff(tip[0], 0.2, tip[2], car.velocity.x * 0.5, 2.2, car.velocity.z * 0.5, 0.3 + 0.5 * M, 0.7)
       }
     }
-    if (!car.afloat || me.pace > 27) return true
-    for (const ahead of [0.6, 1.2, 1.9]) if (field.hits(spot[0] + flyer.velocity[0] * ahead, spot[1] + 0.8, spot[2] + flyer.velocity[2] * ahead, 5.4, 2.2)) return true
-    return false
+    return !car.afloat || me.pace > 28 || field.hits(spot[0] + body.flyer.velocity[0], spot[1] + 1, spot[2] + body.flyer.velocity[2], GIRTH, 3 * M)
   })
   body.bank = 0
-  yield* me.away()
-  return true
+  return yield* me.away()
 }
 
 export function* tempest(me: Self): Script {
-  const { soon, field, car, body, volt, realm } = me
+  const { soon, field, car, body, volt, realm, spot } = me
   const { flyer, wish } = body
-  const { spot } = flyer
   if (realm.storm < 0.45) return false
   soon.look()
+  const wheeling = 13 * M + 2
+  const lead = me.pace > 5 ? clamp((46 * M + 12) / me.pace, 1.7, 4.6) : 0
   let x = 0
   let y = 0
   let z = 0
   let far = 0
   let lean = 0
   let found = false
-  const wheeling = 6.5
-  const lead = me.pace > 5 ? clamp(35 / me.pace, 1.7, 4.4) : 0
-  for (let i = 0; i < 18 && !found; i++) {
-    lean = me.dice(-0.26, 0.26) * (lead ? 0.8 : 1)
-    far = me.dice(29, 38)
+  const put = () => {
     if (lead) soon.at(1.4 + lead)
     else {
       soon.at(1)
@@ -465,18 +693,19 @@ export function* tempest(me: Self): Script {
     }
     x = soon.x + Math.cos(soon.yaw) * lean * far
     z = soon.z - Math.sin(soon.yaw) * lean * far
-    y = field.lowest(x, z, wheeling + 2, 3.4, car.position.y + me.dice(9, 12))
-    if (y > car.position.y + 17) continue
-    let roomy = true
-    for (let later = 1.8; lead && later < 4 && roomy; later += 1.8) {
-      soon.at(1.4 + lead + later)
-      roomy = field.lowest(soon.x + Math.cos(soon.yaw) * lean * far, soon.z - Math.sin(soon.yaw) * lean * far, wheeling + 1.5, 3, soon.y + 11) < soon.y + 19
-    }
-    if (!roomy) continue
-    found = lead ? me.worth(x, y, z, 1.4, 4) > 1.6 : lit(me, lean, far, y, [1, 2, 3])
+  }
+  for (let i = 0; i < 18 && !found; i++) {
+    lean = me.dice(-0.3, 0.3)
+    far = me.dice(52, 72) * M + 11
+    put()
+    y = field.lowest(x, z, wheeling + 8 * M, 5 * M, car.position.y + me.dice(12, 16) * M + 4)
+    if ((y - car.position.y) / (far + BACK) > 0.32) continue
+    soon.at(lead ? 1 : 0)
+    found = soon.open(x, y, z, wheeling)
   }
   if (!found) return false
   me.enter('storm')
+  me.grand = true
   yield* me.arrive(x, y, z, soon.yaw + Math.PI, { standing: 0, speed: 7 })
   me.tell('storm')
   let cx = x
@@ -484,63 +713,61 @@ export function* tempest(me: Self): Script {
   let turn = me.dice(0, TAU)
   let shut = false
   const wheel = () => {
-    turn += me.dt * 0.62
+    turn += me.dt * 0.55
     if (me.pace > 5) {
       soon.look()
-      soon.at(clamp(33 / me.pace, 1.7, 4.4))
-      const keep = damp(1.6, me.dt)
-      cx += (soon.x + Math.cos(soon.yaw) * lean * far - cx) * keep
-      cz += (soon.z - Math.sin(soon.yaw) * lean * far - cz) * keep
-      const over = field.lowest(cx, cz, wheeling + 2, 3, car.position.y + 11)
-      if (over > car.position.y + 20) shut = true
-      y += (Math.min(over, car.position.y + 26) - y) * keep
+      put()
+      const keep = damp(1.4, me.dt)
+      cx += (x - cx) * keep
+      cz += (z - cz) * keep
+      const over = field.lowest(cx, cz, wheeling + 8 * M, 5 * M, car.position.y + 13 * M + 4)
+      if (over > car.position.y + 40 * M + 6) shut = true
+      y += (over - y) * keep
     }
-    flyer.join(cx + Math.cos(turn) * wheeling, y + Math.sin(me.clock * 0.9) * 1.4, cz + Math.sin(turn) * wheeling, car.velocity.x * 0.8 - Math.sin(turn) * 5, 0, car.velocity.z * 0.8 + Math.cos(turn) * 5, Math.atan2(cx - car.position.x, cz - car.position.z), me.dt, 0.7)
+    flyer.join(cx + Math.cos(turn) * wheeling, y + Math.sin(me.clock * 0.9) * 2 * M, cz + Math.sin(turn) * wheeling, car.velocity.x * 0.8 - Math.sin(turn) * 6, 0, car.velocity.z * 0.8 + Math.cos(turn) * 6, Math.atan2(cx - car.position.x, cz - car.position.z), me.dt, 0.7)
     me.hum = Math.max(me.hum, 0.4)
-    Object.assign(wish, { power: 1, stars: 1.5, perk: 1, fork: 0.7, pupil: 0.8, grin: 0.6, glow: 0.8 })
+    Object.assign(wish, { power: 1, glow: 1.4, snarl: 0.6, hunt: 0.8 })
   }
-  for (let round = 0; round < 3 && !shut; round++) {
-    yield* hold(me, 1.1, () => {
+  for (let round = 0; round < 2 && !shut; round++) {
+    yield* hold(me, 1.3, () => {
       wheel()
       me.watch(4, 0.8)
     })
-    const sx = spot[0] + me.dice(-22, 22)
-    const sz = spot[2] + me.dice(-22, 22)
-    const sy = spot[1] + 88
+    const sx = spot[0] + me.dice(-24, 24)
+    const sz = spot[2] + me.dice(-24, 24)
+    const sy = spot[1] + 90
     volt.bolt((out) => {
       out[0] = sx
       out[1] = sy
       out[2] = sz
-    }, me.fork, { wide: 0.6, forks: 5, life: 0.4 })
-    me.crack(0.8, spot[0], spot[1] + 30, spot[2])
-    volt.shower(spot[0], spot[1] + 2.4, spot[2], 14, 9, 0.12)
+    }, me.fork, { wide: 0.5 + 0.6 * M, forks: 6, life: 0.44 })
+    me.crack(0.9, spot[0], spot[1] + 30, spot[2])
+    volt.shower(spot[0], spot[1] + 6 * M, spot[2], 18, 14 * V, 0.08 + 0.1 * M)
     body.spring(-4)
-    yield* hold(me, 0.62, (k) => {
+    yield* hold(me, 0.6, (k) => {
       wheel()
       me.hum = 1 - k * 0.3
       body.charge = 1
-      Object.assign(wish, { fork: 1, glow: 1.6, lids: k < 0.3 ? 1 : 0 })
+      Object.assign(wish, { glow: 2, jaw: 0.2 })
+      me.watch(5)
     })
-    const goal = aimGround(me, 24, 60)
-    if (goal) yield* me.zap((out) => {
-      out[0] = goal[0]
+    body.charge = 0
+    const goal = aimGround(me, 26, 60)
+    if (goal) yield* breathe(me, 1.2, (k, out) => {
+      out[0] = goal[0] + (k - 0.5) * 9 * M * Math.cos(soon.yaw)
       out[1] = goal[1]
-      out[2] = goal[2]
-    }, () => {
-      wheel()
-      body.look(goal[0], goal[1], goal[2], me.dt, 8)
-    }, { time: 0.4, wide: 0.5, land: () => me.impact(goal[0], goal[1], goal[2], { power: 4 }) })
+      out[2] = goal[2] - (k - 0.5) * 9 * M * Math.sin(soon.yaw)
+    }, wheel, 0.4)
     me.hum = body.charge = 0
   }
-  me.sound('roar', 1, 1, 60)
-  yield* hold(me, 1.2, (k) => {
+  me.roar()
+  yield* hold(me, 1.4, (k) => {
     wheel()
     me.watch(5)
-    Object.assign(wish, { jaw: Math.sin(k * Math.PI), snarl: 0.6, rear: 0.5 })
+    Object.assign(wish, { jaw: Math.sin(k * Math.PI), snarl: 1, rear: 0.5 })
   })
   flyer.release()
-  yield* me.away()
-  return true
+  return yield* me.away()
 }
 
 export function aimGround(me: Self, near: number, far: number) {
@@ -552,7 +779,7 @@ export function aimGround(me: Self, near: number, far: number) {
     const long = me.dice(near, far)
     const x = soon.x - Math.sin(soon.yaw + lean) * long
     const z = soon.z - Math.cos(soon.yaw + lean) * long
-    if (realm.lanes.locate(x, z) >= 0 || soon.nearest(x, z, 4) < 15 || field.cover(x, z, 2) > 3) continue
+    if (realm.lanes.locate(x, z) >= 0 || soon.nearest(x, z, 4) < 15 || field.cover(x, z, 2) > 2.4 || me.crowded(x, z, 4 + 5 * M)) continue
     const y = field.floor(x, z)
     if (Math.abs(y - soon.y) < 14 && soon.sees(x, y + 1, z, 1.2, 100) > 0) return [x, y + 0.05, z]
   }

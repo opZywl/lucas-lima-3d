@@ -1,14 +1,16 @@
-import GLADES from '../../data/glades.json' with { type: 'json' }
-import LEDGES from '../../data/ledges.json' with { type: 'json' }
+import { uWind } from '../../../core/uniforms.ts'
+import PERCHES from '../../data/perches.json' with { type: 'json' }
 import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../../math.ts'
 import { HEART } from '../crown.ts'
 import { Foresight } from '../foresight.ts'
-import type { Limber } from '../limber.ts'
 import type { Realm } from '../realm.ts'
 import { Snare } from '../snare.ts'
-import { BREU_BONES, BreuBody, LOW, TALL } from './body.ts'
+import { BREU_BONES, BreuBody, LOW, SIZE, TALL } from './body.ts'
 import { LEAD, Volt, type Anchor } from './volt.ts'
 import { Ward } from './ward.ts'
+
+export const M = SIZE / 8.2
+export const V = Math.sqrt(M)
 
 export type Script = Generator<undefined, unknown, undefined>
 export type Floor = (x: number, z: number) => number
@@ -27,19 +29,32 @@ export interface Roost extends Readonly<Place> {
 const GATHER = 0.2
 const BURN = 0.1
 const OMEN = 0.34
-const SETTLE = 0.56
+const SETTLE = 0.62
 const ALOFT = 0.3
-const SMOKE = 1.3
+const SMOKE = 1.6
 export const ARRIVE = OMEN + LEAD + SETTLE
 export const COURT = 640
 const NEVER = -1e4
 const SOUND = 300
+const GUST = 3.2
+const BACK = 7.4
+const SKYLINE = 560
+const CLOSE = 74 * M + 8
+const EYE = 2.8
+const TALLEST = 90
 const ARC = [BREU_BONES.indexOf('blade'), BREU_BONES.indexOf('tail4'), BREU_BONES.indexOf('tail2'), BREU_BONES.indexOf('hips'), BREU_BONES.indexOf('chest'), BREU_BONES.indexOf('neck2'), BREU_BONES.indexOf('head')]
 const TIP_R = BREU_BONES.indexOf('tipR')
 const TIP_L = BREU_BONES.indexOf('tipL')
 const NOSE = BREU_BONES.indexOf('nose')
-const CORNERS = [[1.02, 0.45, -1.9], [-1.02, 0.45, -1.9], [0.86, 1.2, -0.2], [-0.86, 1.2, -0.2], [1.02, 0.5, 1.9], [-1.02, 0.5, 1.9], [0, -0.1, -2.2], [0, -0.1, 2.2]]
+const ASIDE = 0.21
+const ROOF = -0.085
 const FAN = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3]
+const CORNERS = [[1.02, 0.45, -1.9], [-1.02, 0.45, -1.9], [0.86, 1.2, -0.2], [-0.86, 1.2, -0.2], [1.02, 0.5, 1.9], [-1.02, 0.5, 1.9], [0, -0.1, -2.2], [0, -0.1, 2.2]]
+const BLUE: [number, number, number] = [0.35, 0.62, 1]
+export const CLOAK = { stand: 1, crouch: 0.85, spread: 0.72, cloak: 1, glow: 1.5, slant: 1, squint: 0.4, snarl: 0.55, jaw: 0.08, pupil: 0, perk: -0.2, hunt: 0.7 }
+export const RISEN = { stand: 1, crouch: -0.2, spread: 1, cloak: 0, glow: 2, slant: 1, squint: 0.3, snarl: 1, pupil: 0, perk: -0.6, hunt: 1 }
+const CROUCHED = { stand: 1, crouch: 1.3, spread: 0.8, cloak: 1, power: 0, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.45, pupil: 0, perk: -0.2, tuck: 0 }
+const DARTED = { stand: 0, spread: 0, cloak: 0, power: 0.7, flare: 0.5, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.35, pupil: 0, perk: -0.4 }
 
 const a = [0, 0, 0]
 const b = [0, 0, 0]
@@ -62,30 +77,30 @@ export class Self {
   age = 0
   gap = 1e9
   seen = 0
+  blind = 0
   met = false
   bolting = false
   smoke = 0
   guarded = false
-  trick = 0
+  grand = false
+  parting = false
   flinched = false
+  inside = false
   horn = 0
-  mood = 0
   hum = 0
+  blow = 0
   charged = 0
-  greeting = 0
   ux = 0
   uz = -1
   pace = 0
   steady = 0
   side = 1
   out = 0
-  ledge = 0
   roost: Roost | null = null
   bed: Roost | null = null
   wanted = ''
-  guest: Limber | null = null
   #seat = [0, 0, 0]
-  #trod = new Float32Array(GLADES.length).fill(NEVER)
+  #brink = { x: 0, y: 0, z: 0, s: 0, c: 1 }
   #spin = 0
   #spun = 0
   #crackle = 0
@@ -96,7 +111,12 @@ export class Self {
   #looked = 0
   #open = true
   #puffed = 0
+  #brushed = 0
   #way = 0
+  #goal = [0, 0, 0]
+  #poured = 0
+  #loud = 0
+  #burnt = [0, 0, 0]
   #cheers: { at: number; x: number; z: number } | null = null
 
   constructor(realm: Realm) {
@@ -107,7 +127,7 @@ export class Self {
     this.body.flyer.rovers = realm.rovers
     this.body.fade = 1
     this.random = this.body.random
-    this.snare = new Snare(realm, 5)
+    this.snare = new Snare(realm, 1.7 * SIZE)
     realm.stage.root?.add(this.volt.strokes.mesh)
   }
 
@@ -134,8 +154,6 @@ export class Self {
 
   readonly blade: Floor = (x, z) => this.throne?.floor(x, z) ?? this.realm.field.floor(x, z)
 
-  readonly bough: Floor = (x, z) => this.bed?.floor(x, z) ?? this.realm.field.floor(x, z)
-
   sit() {
     const { throne } = this
     if (!throne) return
@@ -156,19 +174,22 @@ export class Self {
 
   readonly earth: Floor = (x, z) => this.realm.field.floor(x, z)
 
-  readonly eaves: Floor = (x, z) => {
-    const [ox, oy, oz, yaw, fr, fl, hr, hl, pour] = LEDGES[this.ledge]
-    const s = Math.sin(yaw)
-    const c = Math.cos(yaw)
-    const dx = x - ox
-    const dz = z - oz
-    const along = -(dx * s + dz * c)
-    const out = dx * c - dz * s
-    const front = lerp(fl, fr, clamp(out / 3.3 + 0.5, 0, 1))
-    const rear = lerp(hl, hr, clamp(out / 2 + 0.5, 0, 1))
-    if (along > 0) return oy + front * Math.min(1.5, along / 1.82)
-    if (along > -1) return oy + rear * -along
-    return oy + rear + (-pour - rear) * Math.min(1.25, (-along - 1) / 4.2)
+  readonly bough: Floor = (x, z) => this.bed?.floor(x, z) ?? this.realm.field.floor(x, z)
+
+  readonly sill: Floor = (x, z) => {
+    const { x: ox, y, z: oz, s, c } = this.#brink
+    const along = (x - ox) * s + (z - oz) * c
+    return along < 1.4 * M ? y : Math.max(this.earth(x, z), y - Math.min(3.4 * M, (along - 1.4 * M) * 0.8))
+  }
+
+  readonly cap: Floor = (x, z) => {
+    const { x: ox, y, z: oz } = this.#brink
+    const high = Math.hypot(x - ox, z - oz) < 7 * M ? this.height(x, z) : y
+    return high === high ? clamp(high, y - 2.4 * M, y + 0.7 * M) : y
+  }
+
+  brink(x: number, y: number, z: number, yaw: number) {
+    Object.assign(this.#brink, { x, y, z, s: Math.sin(yaw), c: Math.cos(yaw) })
   }
 
   floor: Floor = this.earth
@@ -177,18 +198,27 @@ export class Self {
     for (let i = 0; i < 3; i++) out[i] = (this.right[i] + this.left[i]) / 2
   }
 
+  readonly lips: Anchor = (out) => {
+    for (let i = 0; i < 3; i++) out[i] = this.nose[i]
+    out[1] -= 0.5 * M
+  }
+
+  readonly #aimed: Anchor = (out) => {
+    for (let i = 0; i < 3; i++) out[i] = this.#goal[i]
+  }
+
   enter(act: string) {
     this.act = act
     this.clock = 0
+    this.blind = 0
     this.body.flyer.haste = 1
   }
 
   drop() {
     const { body } = this
-    this.guarded = this.bolting = this.flinched = false
-    this.hum = this.#spin = this.greeting = 0
-    this.guest = null
-    body.face.wink.fill(0)
+    this.guarded = this.bolting = this.flinched = this.grand = this.parting = this.inside = false
+    this.hum = this.#spin = this.blind = 0
+    body.extra.force = false
     body.charge = body.spin = body.bank = body.twirl = 0
     body.flyer.trusted = false
     body.flyer.haste = 1
@@ -206,8 +236,24 @@ export class Self {
     this.realm.sound(name, x, y, z, volume, rate, near)
   }
 
-  growl(volume = 1, rate = this.dice(0.9, 1.02), near = 34) {
+  growl(volume = 1, rate = this.dice(0.94, 1.04), near = 70) {
     this.sound('purr', volume, rate * 0.62, near)
+  }
+
+  roar(volume = 1, rate = this.dice(0.95, 1.03)) {
+    const { calm, joined } = this.realm
+    this.sound('roar', volume, rate, 150)
+    const shake = 0.5 * (1 - this.gap / (30 + 80 * M))
+    if (shake > 0 && !calm) joined?.rig.kick(shake)
+    this.tell('roar')
+  }
+
+  flap(volume = 1, rate = 1) {
+    this.sound('soft', volume, (0.4 - 0.12 * M) * rate, 40 + 50 * M)
+  }
+
+  gust(power = 1) {
+    if (!this.realm.calm) this.blow = Math.max(this.blow, power)
   }
 
   heading() {
@@ -248,7 +294,7 @@ export class Self {
     const dx = spot[0] - eye.x
     const dz = spot[2] - eye.z
     const far = Math.hypot(dx, dz) || 1
-    this.flash(spot[0] + (dx / far) * 3.4, spot[1] + 4.6, spot[2] + (dz / far) * 3.4, power)
+    this.flash(spot[0] + (dx / far) * 7 * M, spot[1] + 8 * M, spot[2] + (dz / far) * 7 * M, power)
   }
 
   hush(seconds: number) {
@@ -267,20 +313,17 @@ export class Self {
     return false
   }
 
-  #folk(ex: number, ez: number, x: number, z: number) {
-    const bodies = (this.realm.joined as any)?.people?.bodies?.() as readonly { x: number; y: number; z: number }[] | undefined
-    if (!bodies) return 0
-    const dx = x - ex
-    const dz = z - ez
-    const far = Math.hypot(dx, dz) || 1
-    let many = 0
-    for (const one of bodies) {
-      const along = ((one.x - ex) * dx + (one.z - ez) * dz) / far
-      if (along < 5 || along > far - 1) continue
-      const off = Math.abs((one.x - ex) * dz - (one.z - ez) * dx) / far
-      if (off < 0.4 + (2.6 * along) / far) many += along / far
-    }
-    return many
+  railed(x: number, z: number, seconds = 18) {
+    const { train, time } = this.realm
+    return !!train?.count && !train.clear(x, z, 3 + 10 * M, time - 1, seconds)
+  }
+
+  alert(x: number, z: number, high: number, seconds = 2) {
+    ;(this.realm.joined as any)?.people?.mind?.news?.hail(x, z, high, seconds)
+  }
+
+  scare(x: number, z: number, radius: number) {
+    ;(this.realm.joined as any)?.people?.mind?.news?.boom({ x, z }, radius)
   }
 
   turn(yaw: number, rate = 1.8) {
@@ -345,12 +388,12 @@ export class Self {
   }
 
   #aloft(x: number, y: number, z: number, vx: number, vz: number) {
-    const { field } = this.realm
-    for (let up = 0; up < 22; up += 2) if (!field.hits(x, y + up, z, 4.5, 2.6) && !field.hits(x + vx * 0.7, y + up, z + vz * 0.7, 4.5, 2.6)) return y + up
+    const { field } = this
+    for (let up = 0; up < 44; up += 2) if (!field.hits(x, y + up, z, 9 * M, 4 * M) && !field.hits(x + vx * 0.7, y + up, z + vz * 0.7, 9 * M, 4 * M)) return y + up
     return y
   }
 
-  *arrive(x: number, y: number, z: number, yaw: number, { standing = 1 as 0 | 1, speed = 0, climb = 0, floor = this.earth as Floor, quiet = false, ride = null as (() => void) | null } = {}): Script {
+  *arrive(x: number, y: number, z: number, yaw: number, { standing = 1 as 0 | 1, speed = 0, climb = 0, floor = this.earth as Floor, quiet = false, pose = CROUCHED as object, ride = null as (() => void) | null } = {}): Script {
     const { body, volt } = this
     const { flyer, wish } = body
     const { spot, velocity } = flyer
@@ -365,20 +408,20 @@ export class Self {
       this.sound('spark', 0.55, 0.62, 40)
       for (let t = 0; t < OMEN; t += this.dt) {
         ride?.()
-        volt.brew(spot[0], foot(), spot[2], standing ? 3.2 : 2.4, t / OMEN)
+        volt.brew(spot[0], foot(), spot[2], (standing ? 7 : 5) * M + 1, t / OMEN)
         yield
       }
-      volt.strike(spot[0], foot(), spot[2])
+      volt.strike(spot[0], foot(), spot[2], { wide: 0.6 + 0.8 * M, forks: 6 })
       for (let t = 0; t < LEAD; t += this.dt) {
         ride?.()
         yield
       }
     }
     body.fade = 0
-    this.#strikePose(standing)
+    this.#strikePose(standing ? pose : DARTED, standing)
     if (!quiet) this.#land(spot[0], foot(), spot[2], standing, floor === this.earth)
     for (let t = 0; t < (standing ? SETTLE : ALOFT); t += this.dt) {
-      Object.assign(wish, standing ? CROUCHED : DARTED, { night: t < BURN && !quiet ? 1 : 0 })
+      Object.assign(wish, standing ? pose : DARTED, { night: t < BURN && !quiet ? 1 : 0 })
       if (standing) this.stand()
       else for (let i = 0; i < 3; i++) spot[i] += velocity[i] * this.dt
       ride?.()
@@ -390,42 +433,62 @@ export class Self {
     return true
   }
 
-  #strikePose(standing: 0 | 1) {
+  #strikePose(pose: object, standing: 0 | 1) {
     const { body } = this
-    for (const [name, value] of Object.entries(standing ? CROUCHED : DARTED)) if (name in body.wish && name !== 'stand') body.set(name as never, value)
+    for (const [name, value] of Object.entries(pose)) if (name in body.wish && name !== 'stand') body.set(name as never, value)
     body.set('night', 1)
     if (standing) body.plant(this.floor)
   }
 
   #land(x: number, y: number, z: number, standing: 0 | 1, earthly: boolean) {
-    const { realm, volt } = this
-    const { mist, calm, joined } = realm
-    const wet = y < 0.05
+    const { volt } = this
     this.smoke = SMOKE
-    this.sound('unfold', 1, this.dice(0.95, 1.04), 70, x, y + 2, z)
-    this.#rumble(0.6, x, y, z)
-    this.flash(x, y + 2.4, z, 1)
-    volt.shower(x, y + 0.4, z, standing ? 24 : 15, standing ? 13 : 9, 0.16, standing ? 0.95 : 0.4)
-    this.soot(x, y + (standing ? 1 : 0), z, standing ? 11 : 7, standing ? 6.5 : 3.6)
+    this.sound('unfold', 1, this.dice(0.95, 1.04), 110, x, y + 2, z)
+    this.#rumble(0.7, x, y, z)
+    this.flash(x, y + 5 * M, z, 1)
+    volt.shower(x, y + 0.4, z, standing ? 26 : 16, (standing ? 18 : 12) * V, 0.08 + 0.12 * M, standing ? 0.95 : 0.4)
+    this.soot(x, y + (standing ? M : 0), z, standing ? 14 : 8, (standing ? 12 : 7) * V)
     if (!standing) return
-    volt.ring(x, y + 0.15, z, 8, 0.45, 12)
-    if (wet) {
-      mist.crown(x, 0, z, 1.6, 4, 0.9)
-      for (let i = 0; i < 2; i++) mist.ring(x, 0, z, 0.8, 6 + i * 3, 1.3, i * 0.12)
-      this.sound('splash', 0.8, 0.7, 40, x, y, z)
-      return
-    }
-    this.sound('thump', 1, 0.5, 46, x, y, z)
-    if (earthly) {
-      const show = (joined as any)?.blast?.show
-      show?.scorch(x, y, z, 3.1, 16)
-      show?.ring(x, y, z, 8.5, 0.5, BLUE)
-      joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, 4.6, 3.6)
-      ;(joined as any)?.people?.mind?.news?.boom({ x, z }, 1.7)
-    }
+    volt.ring(x, y + 0.15, z, 3 + 13 * M, 0.5, 14)
+    this.stamp(x, y, z, 1, earthly)
+    if (earthly && y > 0.05) (this.realm.joined as any)?.blast?.show?.scorch(x, y, z, 1.6 + 4 * M, 16)
+  }
+
+  stamp(x: number, y: number, z: number, power = 1, earthly = true) {
+    const { realm } = this
+    const { mist, calm, joined } = realm
     const { position } = this.car
     const near = Math.hypot(position.x - x, position.y - y, position.z - z)
-    if (near < 26 && !calm) joined?.rig.kick(0.42 * (1 - near / 26))
+    const reach = 18 + 44 * M
+    if (y < 0.05) {
+      mist.crown(x, 0, z, 1.2 + 2.6 * M, 3 + 5 * M, 1.1)
+      for (let i = 0; i < 3; i++) mist.ring(x, 0, z, 1.4 * M, (6 + i * 6) * M + 3, 1.5 + i * 0.2, i * 0.14)
+      this.sound('splash', 0.9, 0.62, 60, x, y, z)
+      if (near < reach && !calm) joined?.rig.kick(0.3 * power * (1 - near / reach))
+      return
+    }
+    const many = calm ? 8 : 18
+    for (let i = 0; i < many; i++) {
+      const turn = ((i + this.random() * 0.6) / many) * TAU
+      const c = Math.cos(turn)
+      const s = Math.sin(turn)
+      const pace = this.dice(9, 14) * V * power
+      mist.puff(x + c * 2.4 * M, y + 0.3, z + s * 2.4 * M, c * pace, this.dice(0.8, 2), s * pace, this.dice(0.9, 1.7) * M + 0.4, this.dice(0.8, 1.3))
+    }
+    this.sound('thump', 1, 0.52 - 0.14 * M, 80, x, y, z)
+    if (earthly) {
+      ;(joined as any)?.blast?.show?.ring(x, y, z, 4 + 13 * M, 0.55, BLUE)
+      joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, 2.4 + 6 * M, 3.4 * power)
+      this.scare(x, z, 1 + 2.4 * M)
+    }
+    if (near > reach) return
+    const force = power * (1 - near / reach)
+    if (!calm) joined?.rig.kick(0.9 * force)
+    const vehicle = (joined as any)?.vehicle
+    const hull = vehicle?.body
+    if (!hull || vehicle.ride || this.car.airborne || this.car.afloat || calm) return
+    const v = hull.linvel()
+    hull.setLinvel({ x: v.x, y: v.y + 3.2 * force, z: v.z }, true)
   }
 
   soot(x: number, y: number, z: number, count: number, pace: number) {
@@ -434,7 +497,7 @@ export class Self {
     for (let i = 0; i < many; i++) {
       const turn = ((i + this.random() * 0.7) / many) * TAU
       const out = pace * this.dice(0.55, 1)
-      mist.soot(x + Math.cos(turn) * 0.8, y + this.dice(0, 1.6), z + Math.sin(turn) * 0.8, Math.cos(turn) * out, this.dice(0.6, 2.8), Math.sin(turn) * out, this.dice(1, 1.8), this.dice(0.7, 1.3), i % 3 ? 0 : 0.05)
+      mist.soot(x + Math.cos(turn) * 2 * M, y + this.dice(0, 4) * M, z + Math.sin(turn) * 2 * M, Math.cos(turn) * out, this.dice(0.8, 3.6), Math.sin(turn) * out, this.dice(1.6, 3) * M + 0.5, this.dice(0.8, 1.6), i % 3 ? 0 : 0.05)
     }
   }
 
@@ -464,8 +527,8 @@ export class Self {
     }
     this.hum = body.charge = 0
     const y = still ? this.floor(x(), spot[2]) : spot[1]
-    volt.strike(x(), y, spot[2], { wide: 0.75 })
-    this.sound('fold', 1, this.dice(0.95, 1.05), 60)
+    volt.strike(x(), y, spot[2], { wide: 0.5 + 0.8 * M, forks: 6 })
+    this.sound('fold', 1, this.dice(0.95, 1.05), 110)
     this.#rumble(0.5, x(), y, spot[2])
     for (let t = 0; t < LEAD + BURN; t += this.dt) {
       Object.assign(wish, still ? CROUCHED : DARTED, { night: t >= LEAD ? 1 : 0, glow: 2, snarl: 1 })
@@ -474,9 +537,10 @@ export class Self {
       yield
     }
     body.fade = 1
-    volt.shower(x(), y + 1, spot[2], still ? 18 : 12, 9, 0.14, 0.9)
-    this.soot(x(), y + (still ? 0.6 : 0), spot[2], still ? 10 : 7, 3.4)
-    if (still && this.floor === this.earth && y > 0.05) (this.realm.joined as any)?.blast?.show?.scorch(x(), y, spot[2], 2.2, 12)
+    volt.shower(x(), y + 1, spot[2], still ? 20 : 14, 13 * V, 0.08 + 0.1 * M, 0.9)
+    this.flash(x(), y + 4 * M, spot[2], 0.9)
+    this.soot(x(), y + (still ? M : 0), spot[2], still ? 14 : 10, 8 * V)
+    if (still && this.floor === this.earth && y > 0.05) (this.realm.joined as any)?.blast?.show?.scorch(x(), y, spot[2], 1.4 + 3 * M, 12)
     this.smoke = 0
     this.tell('gone')
     return true
@@ -491,7 +555,7 @@ export class Self {
   *zap(goal: Anchor, move: () => unknown, { time = 0.7, wide = 0.42, forks = 4, land = null as (() => void) | null } = {}): Script {
     const { body, volt } = this
     const { wish } = body
-    this.sound('charge', 0.85, 0.74 / time, 36)
+    this.sound('charge', 1, 0.62 / time, 80)
     for (let t = 0; t < time; t += this.dt) {
       const k = t / time
       if (move() === true) {
@@ -540,7 +604,7 @@ export class Self {
 
   crack(power: number, x = this.spot[0], y = this.spot[1], z = this.spot[2]) {
     const { position } = this.realm.ctx.camera
-    if (Math.hypot(x - position.x, y - position.y, z - position.z) < 220) this.sound('bolt', power, this.dice(0.92, 1.08), 60, x, y, z)
+    if (Math.hypot(x - position.x, y - position.y, z - position.z) < 320) this.sound('bolt', power, this.dice(0.88, 1.02), 90, x, y, z)
     this.#rumble(power, x, y, z)
   }
 
@@ -555,7 +619,7 @@ export class Self {
     const { mist, calm, joined } = realm
     const floor = this.field.floor(x, z)
     const sea = wet || (floor < 0.05 && y < 1.6)
-    volt.shower(x, y + 0.3, z, sea ? 16 : 24, sea ? 11 : 13, 0.15, sea ? 1.5 : 1)
+    volt.shower(x, y + 0.3, z, sea ? 16 : 24, sea ? 13 : 15, 0.1 + 0.1 * M, sea ? 1.5 : 1)
     this.flash(x, y + 2, z, 1)
     if (sea) {
       volt.ring(x, 0.1, z, 13, 0.8, 14)
@@ -583,6 +647,45 @@ export class Self {
     if (near < 17 && !calm) joined?.rig.kick(0.35 * (1 - near / 17))
   }
 
+  pour(goal: readonly number[], power: number, push = true, wide = 1.5 * M + 0.1) {
+    const { volt, realm, nose } = this
+    const { mist, calm, joined } = realm
+    for (let i = 0; i < 3; i++) this.#goal[i] = goal[i]
+    volt.pour(this.lips, this.#aimed, power, wide)
+    this.hum = Math.max(this.hum, 0.8 * power)
+    this.#poured -= this.dt
+    this.#loud -= this.dt
+    if (power < 0.35) return
+    const [x, y, z] = goal
+    this.flash(x, y + 2 + 2 * M, z, 0.7 + 0.3 * this.random())
+    if (this.#loud < 0) {
+      this.#loud = this.dice(0.16, 0.24)
+      this.sound('bolt', 0.7, this.dice(0.62, 0.86), 80, (nose[0] + x) / 2, (nose[1] + y) / 2, (nose[2] + z) / 2)
+      if (push) joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, 3 + 4 * M, 2.4)
+    }
+    if (this.#poured > 0) return
+    this.#poured = calm ? 0.12 : 0.055
+    const dx = x - nose[0]
+    const dy = y - nose[1]
+    const dz = z - nose[2]
+    const long = Math.hypot(dx, dy, dz) || 1
+    const k = this.random()
+    const drift = 16 * V
+    if (this.random() < 0.5) mist.soot(nose[0] + dx * k, nose[1] + dy * k - 0.6 * M, nose[2] + dz * k, (dx / long) * drift, (dy / long) * drift + 3, (dz / long) * drift, this.dice(0.7, 1.5) * M + 0.3, this.dice(0.5, 0.9))
+    volt.shower(x, y + 0.3, z, 4, 15 * V, 0.08 + 0.1 * M, 1.1)
+    if (y < 0.06) {
+      mist.puff(x, 0.3, z, this.dice(-3, 3), this.dice(3, 6), this.dice(-3, 3), this.dice(1.2, 2.2) * M + 0.4, 1.1)
+      mist.ring(x, 0, z, M, 7 * M + 2, 1.1)
+      if (k < 0.3) mist.crown(x, 0, z, 1.5 * M + 0.4, 4 * M + 1, 0.8)
+      return
+    }
+    if (this.random() < 0.6) mist.soot(x, y + 0.5, z, this.dice(-2, 2), this.dice(3, 6), this.dice(-2, 2), this.dice(0.9, 1.9) * M + 0.4, this.dice(0.8, 1.4))
+    if (Math.hypot(x - this.#burnt[0], z - this.#burnt[2]) < 2.6 * M + 0.6) return
+    for (let i = 0; i < 3; i++) this.#burnt[i] = goal[i]
+    const show = (joined as any)?.blast?.show
+    if (Math.abs(y - this.field.floor(x, z)) < 1.6) show?.scorch(x, this.field.floor(x, z), z, 1.2 + 2.2 * M, 9)
+  }
+
   flash(x: number, y: number, z: number, power: number) {
     const light = (this.realm.joined as any)?.engine?.maps?.flash
     if (!light || this.realm.calm) return
@@ -599,7 +702,7 @@ export class Self {
     ;(this.realm.joined as any)?.vehicle?.charge?.(seconds)
   }
 
-  clear(x: number, y: number, z: number, vx: number, vy: number, vz: number, time: number, wide = 5.8, until = 1, room = 2.4) {
+  clear(x: number, y: number, z: number, vx: number, vy: number, vz: number, time: number, wide = 14 * M, until = 1, room = 5 * M) {
     const { spot, velocity } = this.body.flyer
     for (let i = 1; i <= 12 * until; i++) {
       const t = i / 12
@@ -612,21 +715,18 @@ export class Self {
     return true
   }
 
-  sightly(x: number, y: number, z: number) {
-    const { position } = this.car
-    const dx = x - position.x
-    const dy = y - position.y - 1.6
-    const dz = z - position.z
-    const far = Math.hypot(dx, dy, dz)
-    const n = Math.floor(far / 4)
-    for (let i = 2; i < n - 1; i++) {
-      const t = i / n
-      if (this.realm.field.shuts(position.x + dx * t, position.y + 1.6 + dy * t, position.z + dz * t)) return false
+  free(x: number, y: number, z: number) {
+    const { spot } = this
+    const n = Math.ceil(Math.hypot(x - spot[0], z - spot[2]) / 5)
+    for (let i = 1; i <= n; i++) {
+      const k = i / n
+      const rise = 1 - (1 - k) ** 2
+      if (this.realm.field.hits(spot[0] + (x - spot[0]) * k, lerp(spot[1] + 2 * M, y, rise), spot[2] + (z - spot[2]) * k, 2.6 * M, 1.6 * M)) return false
     }
     return true
   }
 
-  plain(reach = 62) {
+  plain(reach = 150 * M + 16) {
     const { realm, body } = this
     const [x, y, z] = body.flyer.spot
     const { position: eye } = realm.ctx.camera
@@ -634,130 +734,192 @@ export class Self {
     const dx = x - eye.x
     const dz = z - eye.z
     const far = Math.hypot(dx, dz)
-    if (body.fade > 0.5 || far > reach + (1 - body.standing) * 46 || realm.hidden(x, y + 0.6, z, 1.4)) return false
+    if (body.fade > 0.5 || far > reach + (1 - body.standing) * 130 * M || realm.hidden(x, y + 1.6 * M, z, 4 * M)) return false
     const cx = position.x - eye.x
     const cz = position.z - eye.z
     const near = Math.hypot(cx, cz)
     if (near > 3 && far > near) {
       const lean = Math.abs(wrapAngle(Math.atan2(dx, dz) - Math.atan2(cx, cz)))
-      if (lean < 0.13 + 1 / far && (y + 1.4 - eye.y) / far < (position.y + 2.7 - eye.y) / (near - 2)) return false
+      if (lean < 0.13 + 1 / far && (y + 6 * M - eye.y) / far < (position.y + 2.7 - eye.y) / (near - 2)) return false
     }
     if (this.#looked++ % 6) return this.#open
-    const long = Math.hypot(dx, y + 1.2 - eye.y, dz)
+    const long = Math.hypot(dx, y + 5 * M - eye.y, dz)
     this.#open = true
-    for (let d = Math.max(3, near + 2); d < long - 2.4 && this.#open; d += 2.2) this.#open = !realm.field.shuts(eye.x + (dx / long) * d, eye.y + ((y + 1.2 - eye.y) / long) * d, eye.z + (dz / long) * d)
+    for (let d = Math.max(3, near + 2); d < long - 2.4 && this.#open; d += 2.2) this.#open = !realm.field.shuts(eye.x + (dx / long) * d, eye.y + ((y + 5 * M - eye.y) / long) * d, eye.z + (dz / long) * d)
     return this.#open
   }
 
-  between(x: number, z: number, room: number) {
-    const { camera } = this.realm.ctx
+  sightly(x: number, y: number, z: number) {
     const { position } = this.car
-    const dx = position.x - camera.position.x
-    const dz = position.z - camera.position.z
-    const t = clamp(((x - camera.position.x) * dx + (z - camera.position.z) * dz) / (dx * dx + dz * dz || 1), 0, 1)
-    return Math.hypot(camera.position.x + dx * t - x, camera.position.z + dz * t - z) < room
-  }
-
-  verge(x: number, z: number) {
-    const { lanes } = this.realm
-    const at = lanes.locate(x, z)
-    return at < 0 ? 99 : Math.abs(lanes.side(at, x, z))
-  }
-
-  kerb(x: number, z: number, half: number) {
-    const { lanes } = this.realm
-    const at = lanes.locate(x, z, this.field.floor(x, z))
-    if (at < 0) return false
-    const lat = lanes.side(at, x, z)
-    if (Math.abs(lat) < 2.8 || Math.abs(lat) > 7.6) return false
-    for (let n = -1; n <= 1; n++) {
-      const own = clamp(at + n, lanes.first[at], lanes.last[at])
-      if (lanes.need(own, lat, half) > 2.6 || lanes.stands(own, lat, half) > 0.5) return false
+    const dx = x - position.x
+    const dy = y - position.y - 1.6
+    const dz = z - position.z
+    const n = Math.floor(Math.hypot(dx, dy, dz) / 4)
+    for (let i = 2; i < n - 1; i++) {
+      const t = i / n
+      if (this.realm.field.shuts(position.x + dx * t, position.y + 1.6 + dy * t, position.z + dz * t)) return false
     }
     return true
   }
 
-  level(x: number, z: number, room: number, slope = 0.8, tall = 2.6) {
+  get masked() {
+    const { spot } = this
+    const { position: eye } = this.realm.ctx.camera
+    const { position } = this.car
+    const lean = Math.abs(wrapAngle(Math.atan2(spot[0] - eye.x, spot[2] - eye.z) - Math.atan2(position.x - eye.x, position.z - eye.z)))
+    const near = Math.hypot(position.x - eye.x, position.z - eye.z)
+    return near > 3 && lean < 0.19 && spot[1] + 0.6 * M < eye.y + 1
+  }
+
+  height(x: number, z: number) {
+    const { field } = this
+    const over = field.cover(x, z, 0.1)
+    return over > TALLEST ? NaN : field.floor(x, z) + over
+  }
+
+  yard(x: number, z: number, yaw: number, slope = 0.6 + 3.2 * M) {
     const { field } = this
     const y = field.floor(x, z)
     if (y < 0.3) return false
-    const free = field.cover(x, z, room) === 0
-    if (!free && !this.kerb(x, z, Math.min(room, 1.5))) return false
-    for (let i = 0; i < 6; i++) {
-      const turn = (i / 6) * TAU
-      if (Math.abs(field.floor(x + Math.cos(turn) * 2.6, z + Math.sin(turn) * 2.6) - y) > slope) return false
-    }
-    return !free || !field.hits(x, y + 2.4 + tall * 0.85, z, tall, tall * 0.85)
-  }
-
-  worth(x: number, y: number, z: number, from = 1.2, to = 5.3) {
-    const { soon } = this
-    if (this.pace < 3) return 2.4 * soon.clear(x, y, z, 0, 90)
-    let sum = 0
-    for (let t = from; t <= to; t += 0.8) sum += soon.clear(x, y, z, t)
-    return sum
-  }
-
-  ahead(near: number, far: number, { time = 2, beside = 3.4, wide = 11.5, room = 4.2, tries = 34, slope = 0.8, least = 1.7, from = 1.2, to = 5.3, side = 0 } = {}) {
-    const { soon, field } = this
-    soon.look()
-    soon.at(time)
-    const { x, y: level, z, yaw } = soon
     const s = Math.sin(yaw)
     const c = Math.cos(yaw)
-    let best = least
-    let found = false
-    for (let i = 0; i < tries; i++) {
-      const own = (side || (i % 2 ? 1 : -1)) * this.dice(beside, wide)
-      const long = this.dice(near, far)
-      const px = x - s * long + c * own
-      const pz = z - c * long - s * own
-      if (!this.level(px, pz, room, slope) || this.between(px, pz, 7)) continue
-      const y = field.floor(px, pz)
-      if (Math.abs(y - level) > 14) continue
-      const worth = this.worth(px, y + 1.6, pz, from, to) + this.random() * 0.4
-      if (worth <= best || (this.pace > 3 && soon.nearest(px, pz, 6) < (this.kerb(px, pz, 1.5) ? 3 : 5.8)) || !this.sightly(px, y + 2, pz)) continue
-      best = worth
-      found = true
-      this.#stand(px, y, pz, Math.atan2(px - x, pz - z))
+    const half = 2.7 * M + 0.1
+    let least = y
+    let most = y
+    for (let back = -5; back < 6.2; back += 2.2) {
+      for (let own = -1; own < 2; own++) {
+        const px = x + s * back * M + c * own * half
+        const pz = z + c * back * M - s * own * half
+        if (field.cover(px, pz, 0.5) > 0.7) return false
+        const here = field.floor(px, pz)
+        least = Math.min(least, here)
+        most = Math.max(most, here)
+      }
     }
-    return found
-  }
-
-  open(x: number, z: number, room: number, slope = 0.9) {
-    const { field } = this
-    const y = field.floor(x, z)
-    if (y < 0.3 || field.cover(x, z, room) > 0) return false
-    for (let i = 0; i < 6; i++) if (Math.abs(field.floor(x + Math.cos((i / 6) * TAU) * 2.6, z + Math.sin((i / 6) * TAU) * 2.6) - y) > slope) return false
+    if (most - least > slope) return false
+    for (let back = 8; back < 14; back += 2.4) if (field.cover(x + s * back * M, z + c * back * M, 0.9) > 2.6 * M) return false
+    for (let k = 0.14; k <= 1; k += 0.1) if (field.hits(x + s * 9 * M * k, y + LOW + 44 * M * k, z + c * 9 * M * k, 3 * M, 2.6 * M)) return false
     return true
   }
 
-  stage(near: number, far: number, { time = 0.45, hold = 0, room = 2.6, tries = 60, loose = false } = {}) {
+  stage(near: number, far: number, { time = 0.5, hold = 0, wide = 0.42, tries = 60 } = {}) {
+    const { soon, field } = this
+    const pace = soon.look()
+    soon.at(time)
+    const { x: cx, y: level, z: cz, yaw } = soon
+    const ex = cx + Math.sin(yaw) * BACK
+    const ey = level + EYE
+    const ez = cz + Math.cos(yaw) * BACK
+    const room = 1 + 4 * M
+    let best = -1e9
+    for (let i = 0; i < tries; i++) {
+      const long = this.dice(near, far)
+      let px = 0
+      let pz = 0
+      if (pace > 3 && i % 3 === 0) {
+        soon.at(time + long / pace)
+        px = soon.x
+        pz = soon.z
+      } else {
+        const own = yaw + (i % 2 ? 1 : -1) * this.dice(0, wide)
+        px = ex - Math.sin(own) * (long + BACK)
+        pz = ez - Math.cos(own) * (long + BACK)
+      }
+      const away = Math.hypot(px - ex, pz - ez)
+      const lean = Math.abs(wrapAngle(Math.atan2(ex - px, ez - pz) - yaw))
+      const y = field.floor(px, pz)
+      const rise = (y - ey) / away
+      if (lean > wide || away < near + BACK - 4 || rise < (lean < ASIDE ? ROOF : -0.3) || rise + (4 * M) / away > 0.19) continue
+      const face = Math.atan2(px - cx, pz - cz)
+      if (!this.yard(px, pz, face) || this.crowded(px, pz, 1 + 5 * M) || this.railed(px, pz)) continue
+      soon.at(time)
+      if (!soon.open(px, y + 5 * M, pz, room)) continue
+      if (hold > 0 && (soon.nearest(px, pz, time + hold) < 3 + 8 * M || !soon.at(time + hold * 0.6).open(px, y + 5 * M, pz, room))) continue
+      const value = -0.7 * ((long - near) / (far - near)) - Math.abs(lean - 0.25) * 2.2 + this.random() * 0.3
+      if (value <= best) continue
+      best = value
+      this.#stand(px, y, pz, face)
+    }
+    return best > -1e9
+  }
+
+  crest(near: number, far: number, { time = 0.5, hold = 1.6, behind = 0, tries = 24, least = 0, most = 0.27, broad = 1.5, sky = false } = {}) {
+    const { soon, field } = this
+    soon.look()
+    let best = -1e9
+    for (let i = 0; i < tries; i++) {
+      soon.at(time)
+      const { x: cx, z: cz, y: level, yaw } = soon
+      const ex = cx + Math.sin(yaw) * BACK
+      const ey = level + EYE
+      const ez = cz + Math.cos(yaw) * BACK
+      const own = (i % 2 ? 1 : -1) * this.dice(0, 0.42)
+      const s = Math.sin(yaw + own)
+      const c = Math.cos(yaw + own)
+      let peak = -1
+      let at = 0
+      let top = 0
+      for (let d = BACK + 5; d <= far; d += 2) {
+        const high = this.height(ex - s * d, ez - c * d)
+        const rise = (high - ey) / d
+        if (!(rise > peak)) continue
+        peak = rise
+        at = d
+        top = high
+      }
+      if (at < near || at > far - 2 || peak < least || peak > most) continue
+      const px = ex - s * (at + behind)
+      const pz = ez - c * (at + behind)
+      let solid = true
+      for (const out of [-1, -0.5, 0.5, 1]) solid &&= this.height(ex - s * at + c * broad * M * out, ez - c * at - s * broad * M * out) > top - 3 * M
+      if (sky && solid && at > CLOSE) solid = this.#bare(ex, ey, ez, -s, -c, far, peak + (2 * M) / at)
+      if (!solid || field.hits(px, top + 4.6 * M, pz, 3.2 * M, 2 * M) || field.hits(px + c * 9 * M, top + 9 * M, pz - s * 9 * M, 3 * M) || field.hits(px - c * 9 * M, top + 9 * M, pz + s * 9 * M, 3 * M)) continue
+      if (this.crowded(px, pz, 5 * M) || this.railed(px, pz)) continue
+      let shown = true
+      for (const k of [1, 0.5, 1.6]) shown &&= soon.at(time + hold * k).open(ex - s * at, top + 5 * M, ez - c * at, 1 + 3 * M)
+      soon.at(time + hold)
+      if (!shown || Math.abs(wrapAngle(Math.atan2(soon.x - px, soon.z - pz) - soon.yaw)) > 0.55) continue
+      const value = Math.min(1, 40 * M / at) + peak * 3 - Math.abs(own) * 0.6 + this.random() * 0.4
+      if (value <= best) continue
+      best = value
+      const face = Math.atan2(px - cx, pz - cz)
+      this.brink(ex - s * at, top, ez - c * at, face)
+      this.#stand(px, top, pz, face)
+    }
+    return best > -1e9
+  }
+
+  #bare(ex: number, ey: number, ez: number, ux: number, uz: number, from: number, limit: number) {
+    for (let d = from; d < SKYLINE; d += 11) if (this.height(ex + ux * d, ez + uz * d) - ey >= limit * d) return false
+    return true
+  }
+
+  perch(near: number, far: number, { time = 0.5, hold = 3 } = {}) {
     const { soon, field } = this
     soon.look()
     soon.at(time)
     const { x: cx, y: level, z: cz, yaw } = soon
-    const ex = cx + Math.sin(yaw) * 7.4
-    const ez = cz + Math.cos(yaw) * 7.4
-    let best = 0
-    for (let i = 0; i < tries; i++) {
-      const long = this.dice(near, far) + 7.4
-      const lean = (i % 2 ? 1 : -1) * this.dice(loose ? 0.14 : 0.2, loose ? 0.46 : 0.38)
-      const s = Math.sin(yaw + lean)
-      const c = Math.cos(yaw + lean)
-      const px = ex - s * long
-      const pz = ez - c * long
-      const y = field.floor(px, pz)
-      if (Math.abs(y - level + 0.6) > (loose ? 4 : 2.4) || !this.open(px, pz, loose ? 1.8 : room) || this.crowded(px, pz, 3.2)) continue
-      soon.at(time)
-      if (!soon.open(px, y + 1.4, pz, 3) || !soon.open(px + c * 2.8, y + 3, pz - s * 2.8, 3) || !soon.open(px - c * 2.8, y + 3, pz + s * 2.8, 3)) continue
-      if (hold > 0 && !soon.clear(px, y + 2.4, pz, time + hold)) continue
-      const value = 2 - (long - near - 7.4) * 0.07 - Math.abs(Math.abs(lean) - 0.29) * 3 - this.#folk(ex, ez, px, pz) * 0.45 + this.random() * 0.2
-      if (value <= best) continue
+    const ex = cx + Math.sin(yaw) * BACK
+    const ey = level + EYE
+    const ez = cz + Math.cos(yaw) * BACK
+    soon.at(time + hold)
+    let best = -1e9
+    for (const [x, y, z] of PERCHES) {
+      const dx = x - ex
+      const dz = z - ez
+      const away = Math.hypot(dx, dz)
+      if (away < near || away > far) continue
+      const lean = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - yaw))
+      const rise = (y - ey) / away
+      if (lean > 0.42 || rise < 0.045 || rise > 0.27) continue
+      const value = Math.min(1, (60 * M) / away) + rise * 2 - lean * 0.5 + this.random() * 0.4
+      if (value <= best || field.hits(x, y + 4.6 * M, z, 3.2 * M, 2 * M) || !soon.open(x, y + 5 * M, z, 1 + 3 * M) || (away > CLOSE * 1.4 && !this.#bare(ex, ey, ez, dx / away, dz / away, away + 16, rise + (2 * M) / away))) continue
       best = value
-      this.#stand(px, y, pz, Math.atan2(px - cx, pz - cz))
+      const face = Math.atan2(x - cx, z - cz)
+      this.brink(x, y, z, face)
+      this.#stand(x, y, z, face)
     }
-    return best > (loose ? 0 : 0.5)
+    return best > -1e9
   }
 
   #stand(x: number, y: number, z: number, yaw: number) {
@@ -768,39 +930,6 @@ export class Self {
     place.yaw = yaw
   }
 
-  ground(near: number, far: number, { time = 2, wide = 0.56, room = 1.9 } = {}) {
-    const { soon, field } = this
-    const pace = soon.look()
-    soon.at(time)
-    const { x, y: level, z, yaw } = soon
-    const { position } = this.car
-    let best = -1
-    let least = 1e9
-    for (let i = 0; i < GLADES.length; i++) {
-      const [px, pz, wideness] = GLADES[i]
-      const dx = px - x
-      const dz = pz - z
-      const away = Math.hypot(dx, dz)
-      if (wideness < room || away < near || away > far) continue
-      const lean = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - yaw))
-      if (lean > wide) continue
-      if (Math.hypot(px - position.x, pz - position.z) < 12 || this.between(px, pz, 6)) continue
-      const y = field.floor(px, pz)
-      if (Math.abs(y - level) > 14) continue
-      const worth = this.worth(px, y + 1.6, pz)
-      if (worth < 1.5) continue
-      const cost = -worth * 1.5 - Math.min(wideness, 6) * 0.25 + this.random() * 2 + 6 * Math.max(0, 1 - (this.age - this.#trod[i]) / 500)
-      if (cost >= least || (pace > 3 && soon.nearest(px, pz, 6) < 5.8) || !this.sightly(px, y + 2, pz)) continue
-      least = cost
-      best = i
-    }
-    if (best < 0) return false
-    const [px, pz] = GLADES[best]
-    this.#trod[best] = this.age
-    this.#stand(px, field.floor(px, pz), pz, Math.atan2(px - x, pz - z))
-    return true
-  }
-
   scout(steep = 0.4) {
     const { spot, flyer } = { spot: this.spot, flyer: this.body.flyer }
     let least = 1e9
@@ -809,7 +938,7 @@ export class Self {
       const s = Math.sin(way)
       const c = Math.cos(way)
       let shut = 0
-      for (let d = 8; d <= 88 && !shut; d += 9) if (this.field.hits(spot[0] - s * d, spot[1] + 2 + d * steep, spot[2] - c * d, 6, 3)) shut = 100 - d
+      for (let d = 10; d <= 100 && !shut; d += 10) if (this.field.hits(spot[0] - s * d, spot[1] + 2 + d * steep, spot[2] - c * d, 11 * M, 5 * M)) shut = 112 - d
       const cost = Math.abs(fan) * 11 + shut
       if (cost >= least) continue
       least = cost
@@ -818,40 +947,11 @@ export class Self {
     return least < 60
   }
 
-  *launch(steep = false): Script {
-    const { body } = this
-    const { flyer, wish } = body
-    const { spot } = flyer
-    this.guarded = true
-    for (let t = 0; t < 0.46; t += this.dt) {
-      this.turn(this.out, 2)
-      Object.assign(wish, { stand: 1, crouch: 1.3 * ease(0, 0.36, t), perk: -0.4, droop: 0.2, tuck: 0.3 })
-      body.ahead(this.dt, 0, 0.3)
-      this.stand()
-      yield
-    }
-    flyer.release()
-    body.spring(-9)
-    this.sound('soft', 0.9, 0.36, 26)
-    for (let t = 0; t < 1.25; t += this.dt) {
-      const s = Math.sin(flyer.yaw)
-      const c = Math.cos(flyer.yaw)
-      const out = steep ? Math.min(13, 4 + t * 9) : Math.min(15, 5 + t * 11)
-      const lift = (steep ? 13 : 8.4) - t * 3
-      flyer.join(spot[0] - s * out * 0.4, spot[1] + lift * 0.4, spot[2] - c * out * 0.4, -s * out, lift, -c * out, flyer.yaw, this.dt, 1.2)
-      Object.assign(wish, { stand: 0, power: 1.15, perk: -0.3 })
-      body.ahead(this.dt)
-      yield
-    }
-    flyer.release()
-    return true
-  }
-
   get doomed() {
     const { spot, velocity } = this.body.flyer
     const { field } = this.realm
     for (let t = 0.15; t < 0.6; t += 0.15) if (field.shuts(spot[0] + velocity[0] * t, spot[1] + velocity[1] * t, spot[2] + velocity[2] * t)) return true
-    return this.field.hits(spot[0] + velocity[0] * 0.6, spot[1] + velocity[1] * 0.6, spot[2] + velocity[2] * 0.6, 2.4, 1.6)
+    return this.field.hits(spot[0] + velocity[0] * 0.4, spot[1] + velocity[1] * 0.4, spot[2] + velocity[2] * 0.4, 3 * M, 2 * M)
   }
 
   climb(pace = 25) {
@@ -862,6 +962,7 @@ export class Self {
 
   *away(seconds = this.dice(1.2, 2.2)): Script {
     const { body } = this
+    this.parting = true
     let probe = 0
     this.guarded = true
     body.flyer.trusted = false
@@ -876,7 +977,7 @@ export class Self {
       if (this.doomed) break
       this.climb()
       body.bank = 0
-      if (t > 0.5 && this.gap < 70) this.watch(3, 0.8)
+      if (t > 0.5 && this.gap < 150 * M) this.watch(3, 0.8)
       else body.ahead(this.dt)
       yield
     }
@@ -884,78 +985,63 @@ export class Self {
     return true
   }
 
-  *leave(): Script {
-    const { spot } = this
-    const { standing } = this.body
-    this.guarded = true
-    if (standing > 0.5 && this.random() < 0.55 && this.scout(0.55)) yield* this.launch()
-    else if (standing > 0.5 || spot[1] - this.floor(spot[0], spot[2]) < 4) return yield* this.vanish()
-    return yield* this.away()
-  }
-
-  *swoopTo(x: number, y: number, z: number, yaw: number, time: number, floor: Floor): Script {
+  *plunge(x: number, y: number, z: number, yaw: number, { high = 44 * M, time = 1.15 } = {}): Script {
     const { body } = this
     const { flyer, wish } = body
+    const { spot, velocity } = flyer
     const s = Math.sin(yaw)
     const c = Math.cos(yaw)
-    for (let left = time; left > 0.02; left -= this.dt) {
-      flyer.swoop(x, y + LOW + 0.3, z, -s * 2.4, -1.4, -c * 2.4, left, this.dt, 44)
-      const brake = ease(1.5, 0.75, left)
-      Object.assign(wish, { power: lerp(0.12, 1.15, brake), pace: 1.1, flare: brake * ease(0.05, 0.4, left), stand: left < 0.26 ? 1 : 0, crouch: 1.1 })
-      this.watch(5, ease(2.6, 1.2, left))
+    this.floor = this.earth
+    this.begin(x + s * 9 * M, y + LOW * 1.06 + high, z + c * 9 * M, yaw, 0, 0, (-1.7 * high) / time)
+    body.fade = 1
+    yield
+    body.fade = 0
+    this.blind = 0
+    body.extra.force = true
+    this.sound('fold', 0.7, 0.6, 90, x, y + 8 * M, z)
+    let open = false
+    for (let left = time; left > 0; left -= this.dt) {
+      const k = 1 - left / time
+      const drop = (1 - k) ** 1.7
+      const to = [x + s * 9 * M * drop, y + LOW * 1.06 + high * drop, z + c * 9 * M * drop]
+      for (let i = 0; i < 3; i++) {
+        velocity[i] = (to[i] - spot[i]) / this.dt
+        spot[i] = to[i]
+      }
+      flyer.yaw = yaw
+      flyer.speed = Math.hypot(velocity[0], velocity[1], velocity[2])
+      const brake = ease(0.36, 0.72, k)
+      flyer.pitch += (lerp(-0.5, 0.42, brake) - flyer.pitch) * damp(9, this.dt)
+      flyer.roll *= Math.exp(-6 * this.dt)
+      if (!open && k > 0.42) {
+        open = true
+        this.sound('unfold', 0.9, 0.72, 90)
+        this.gust(1)
+      }
+      Object.assign(wish, { tuck: 1 - brake, power: 0.5 * brake, flare: 1.1 * brake, stand: left < 0.2 ? 1 : 0, glow: 1.6, snarl: 0.6, slant: 1 })
+      this.watch(8)
       yield
     }
-    this.floor = floor
-    body.plant(floor)
-    this.thud(1)
+    body.extra.force = false
+    velocity.fill(0)
+    flyer.speed = 0
+    body.plant(this.floor)
+    body.spring(9)
+    this.stamp(x, this.floor(x, z), z, 1)
     return true
   }
 
-  thud(power: number) {
-    const { spot, realm } = this
-    const y = this.floor(spot[0], spot[2])
-    const wet = y < 0.05
-    this.body.spring(5 * power)
-    for (let i = 0; i < 7; i++) realm.mist.puff(spot[0] + Math.cos(i * 0.9) * 2.4, y + 0.2, spot[2] + Math.sin(i * 0.9) * 2.4, Math.cos(i * 0.9) * 3.4, 1, Math.sin(i * 0.9) * 3.4, 0.9, 0.8)
-    this.sound(wet ? 'splash' : 'thump', 0.75 * power, 0.44, 34)
-  }
-
-  *hop(x: number, z: number, high: number, time: number, floor: Floor = this.floor, face = this.towards(x, z), each: ((k: number) => void) | null = null): Script {
-    const { body } = this
-    const { flyer, wish } = body
-    const { spot } = flyer
-    for (let t = 0; t < 0.24; t += this.dt) {
-      this.turn(face, 5)
-      Object.assign(wish, { stand: 1, crouch: 1.25, perk: -0.3, pupil: 0.6, arch: 0.4 })
-      this.stand()
-      yield
+  brush() {
+    const { realm, body } = this
+    this.#brushed -= this.dt
+    if (this.#brushed > 0 || body.fade > 0.5 || this.gap > 90) return
+    this.#brushed = 0.07
+    for (const own of [1, -1]) {
+      body.tip(own, a)
+      const floor = realm.field.floor(a[0], a[2])
+      if (floor + realm.field.cover(a[0], a[2], 0.8) < a[1] - 1.5 * M || floor < 0.05) continue
+      for (let i = 0; i < 2; i++) realm.mist.dust(a[0] + this.dice(-3, 3) * M, a[1] + this.dice(-2, 1) * M, a[2] + this.dice(-3, 3) * M, this.dice(-3, 3), this.dice(0, 3), this.dice(-3, 3), 0.16 + 0.12 * M, 1.6)
     }
-    const from = [...spot]
-    const to = floor(x, z) + TALL
-    body.spring(-9)
-    this.sound('soft', 0.7, 0.5, 20)
-    for (let t = 0; t < time; t += this.dt) {
-      const k = Math.min(1, t / time)
-      spot[0] = lerp(from[0], x, k)
-      spot[1] = lerp(from[1], to, k) + high * 4 * k * (1 - k)
-      spot[2] = lerp(from[2], z, k)
-      flyer.velocity[0] = (x - from[0]) / time
-      flyer.velocity[2] = (z - from[2]) / time
-      flyer.velocity[1] = (to - from[1]) / time + (high * 4 * (1 - 2 * k)) / time
-      flyer.speed = Math.hypot(flyer.velocity[0], flyer.velocity[1], flyer.velocity[2])
-      this.turn(face, 4)
-      const slope = clamp(Math.atan2(flyer.velocity[1], Math.max(4, Math.hypot(flyer.velocity[0], flyer.velocity[2]))), -0.6, 0.6)
-      flyer.pitch += (slope - flyer.pitch) * damp(8, this.dt)
-      Object.assign(wish, { stand: k > 0.86 ? 1 : 0, power: k < 0.5 ? 0.9 : 0.1, flare: ease(0.55, 0.8, k) * 0.8, tuck: k < 0.4 ? 0.3 : 0, crouch: 0.4, perk: 0.4, pace: 1.5 })
-      body.ahead(this.dt)
-      each?.(k)
-      yield
-    }
-    this.floor = floor
-    body.plant(floor)
-    this.thud(0.8)
-    flyer.velocity.fill(0)
-    return true
   }
 
   roll() {
@@ -969,8 +1055,6 @@ export class Self {
     this.age += dt
     this.clock += dt
     this.horn = Math.max(0, this.horn - dt)
-    this.greeting = Math.max(0, this.greeting - dt)
-    this.mood = Math.max(0, this.mood - dt)
     this.heading()
     this.soon.feel(dt)
     body.bolt *= Math.exp(-3.2 * dt)
@@ -981,6 +1065,10 @@ export class Self {
         this.#spin = 0
         body.spin = 0
       }
+    }
+    if (this.blow > 0) {
+      this.blow = Math.max(0, this.blow - dt * 0.8)
+      uWind.value.multiplyScalar(1 + GUST * ease(0, 1, this.blow))
     }
     volt.calm = realm.calm
     volt.update(dt)
@@ -1011,11 +1099,11 @@ export class Self {
     if (this.#puffed > 0 || this.body.fade > 0.5) return
     this.#puffed = this.realm.calm ? 0.16 : 0.075
     const { spot, yaw } = this.body.flyer
-    const out = this.dice(-2.6, 2.6)
-    const back = this.dice(-0.6, 2)
+    const out = this.dice(-7, 7) * M
+    const back = this.dice(-2, 6) * M
     const s = Math.sin(yaw)
     const c = Math.cos(yaw)
-    this.realm.mist.soot(spot[0] + c * out + s * back, spot[1] + this.dice(0.4, 1.8), spot[2] - s * out + c * back, c * out * 0.3, this.dice(1.4, 2.6), -s * out * 0.3, this.dice(0.5, 1) * Math.min(1, 0.4 + this.smoke), this.dice(0.7, 1.2))
+    this.realm.mist.soot(spot[0] + c * out + s * back, spot[1] + this.dice(0.6, 4) * M, spot[2] - s * out + c * back, c * out * 0.3, this.dice(1.4, 2.6), -s * out * 0.3, (this.dice(1, 2.2) * M + 0.2) * Math.min(1, 0.4 + this.smoke), this.dice(0.7, 1.2))
   }
 
   #thrilled(dt: number) {
@@ -1030,7 +1118,7 @@ export class Self {
   }
 
   get busy() {
-    return this.volt.live || this.charged > 0 || this.hum > 0 || this.greeting > 0
+    return this.volt.live || this.charged > 0 || this.hum > 0
   }
 
   draw(shown: boolean) {
@@ -1048,14 +1136,14 @@ export class Self {
       const { spot, yaw } = body.flyer
       const s = Math.sin(yaw)
       const c = Math.cos(yaw)
-      for (const [out, side] of [[this.right, 0.9], [this.left, -0.9]] as const) {
-        out[0] = spot[0] - s * 1.6 + c * side
-        out[1] = spot[1] + 3
-        out[2] = spot[2] - c * 1.6 - s * side
+      for (const [out, side] of [[this.right, 2.4 * M], [this.left, -2.4 * M]] as const) {
+        out[0] = spot[0] - s * 4.4 * M + c * side
+        out[1] = spot[1] + 8 * M
+        out[2] = spot[2] - c * 4.4 * M - s * side
       }
-      this.nose[0] = spot[0] - s * 5
-      this.nose[1] = spot[1] + 1
-      this.nose[2] = spot[2] - c * 5
+      this.nose[0] = spot[0] - s * 13 * M
+      this.nose[1] = spot[1] + 2.6 * M
+      this.nose[2] = spot[2] - c * 13 * M
     }
     if (!this.busy) {
       if (strokes.count) {
@@ -1067,7 +1155,6 @@ export class Self {
     strokes.begin()
     volt.draw()
     if (this.hum > 0 && shown) this.#sparkle()
-    else if (this.greeting > 0 && shown) this.#answer()
     if (this.charged > 0) this.#arcs()
     strokes.commit()
   }
@@ -1096,19 +1183,6 @@ export class Self {
     }
   }
 
-  hail(seconds = 0.5) {
-    if (this.greeting > 0) return
-    this.greeting = seconds
-    this.body.flicker(0.8)
-    this.sound('spark', 0.55, this.dice(1.3, 1.7), 20)
-  }
-
-  #answer() {
-    const { volt, right, left } = this
-    const wide = 0.06 + volt.fat(right[0], right[1], right[2]) * 0.8
-    volt.jag(right[0], right[1], right[2], left[0], left[1], left[2], volt.beat * 3.31, wide, wide, 0.3, 6)
-  }
-
   #arcs() {
     const { volt, car, charged } = this
     const beat = Math.floor(volt.time * (volt.calm ? 3 : 10))
@@ -1135,10 +1209,6 @@ export class Self {
   }
 }
 
-const BLUE: [number, number, number] = [0.35, 0.62, 1]
-const CROUCHED = { stand: 1, crouch: 1.3, spread: 1, cloak: 1, power: 0, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.45, pupil: 0, perk: -0.2, tuck: 0 }
-const DARTED = { stand: 0, spread: 0, cloak: 0, power: 0.7, flare: 0.5, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.35, pupil: 0, perk: -0.4 }
-
 function turned({ x, y, z, w }: { x: number; y: number; z: number; w: number }, v: readonly number[], out: number[]) {
   const [vx, vy, vz] = v
   const tx = 2 * (y * vz - z * vy)
@@ -1149,4 +1219,4 @@ function turned({ x, y, z, w }: { x: number; y: number; z: number; w: number }, 
   out[2] = vz + w * tz + x * ty - y * tx
 }
 
-export { LEDGES, LOW, TALL }
+export { LOW, TALL }

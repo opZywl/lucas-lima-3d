@@ -1,36 +1,40 @@
 import type { Prey, Quarry, Spot } from '../../hunt/pact.ts'
 import { clamp, damp, ease } from '../math.ts'
-import { snared, startle } from './breu/acts/net.ts'
+import { rouse, snared } from './breu/acts/net.ts'
 import { raid } from './breu/acts/ships.ts'
+import { race } from './breu/acts/sky.ts'
 import { debut } from './breu/acts/strike.ts'
 import { BREU_BONES } from './breu/body.ts'
-import { IDEAS, Plan } from './breu/plan.ts'
-import { Self, type Roost, type Script } from './breu/self.ts'
+import { IDEAS, Plan, type Idea } from './breu/plan.ts'
+import { M, Self, type Roost, type Script } from './breu/self.ts'
 import type { Realm } from './realm.ts'
 
 export { BREU_BONES }
 export type { Roost }
 
-const FIRST = [6.4, 7.6] as const
-const SEEN = [82, 132] as const
-const BRIEF = [9, 24] as const
+const FIRST = [1.6, 2.2] as const
+const SEEN = [62, 96] as const
+const BRIEF = [16, 30] as const
 const UNSEEN = [7, 13] as const
-const AGAIN = [2.4, 5.5] as const
 const RAIDED = [34, 60] as const
 const HOMED = [5, 11] as const
-const ENCORE = 0.3
 const FULL = 2.6
 const GONE = 420
-const BORED = 6.5
+const BORED = 7.5
+const LOST = 1.3
 const HOMELY = new Set(['home', 'raid'])
-const MIEN = { grin: 0, slant: 0.65, squint: 0.3, pupil: 0.1, lids: 0.1, glow: 0.45, perk: 0 }
-const PICKY = 28
+const NEARBY = new Set(['debut', 'block', 'loom'])
+const MIEN = { grin: 0, slant: 1, squint: 0.35, pupil: 0, lids: 0.1, glow: 1, perk: -0.2, brow: 0 }
 const TRIED = 120
-const CLOSE = new Set(['greet', 'hall', 'welcome'])
+const PICKY = 24
+const NEAR = 12 + 36 * M
+const RETURN = 9
+const LEAVE = 5
+const WIDE = 38 + 92 * M
 
 export class Breu implements Prey {
   readonly kin = 'breu'
-  readonly size = 12
+  readonly size = 39 * M
   readonly me: Self
   readonly plan = new Plan()
   wait: number
@@ -38,15 +42,18 @@ export class Breu implements Prey {
   fresh = true
   tried = 0
   #script: Script | null = null
+  #idea: Idea | null = null
+  #until = 0
   #target: Quarry | null = null
   #wary = 0
   #called = 0
-  #encore = 0
+  #rested = 0
   #off: () => void
 
   constructor(realm: Realm) {
     this.me = new Self(realm)
     this.wait = this.me.dice(...FIRST)
+    this.flyer.spot[1] = -1e4
     this.#off = realm.ctx.events.on('horn', () => this.#heard())
   }
 
@@ -106,6 +113,10 @@ export class Breu implements Prey {
     return this.#script !== null && this.body.fade < 0.5
   }
 
+  get home() {
+    return this.#script ? this.me.inside : this.#rested > RETURN && this.wait > LEAVE
+  }
+
   get bolting() {
     return this.me.bolting
   }
@@ -115,7 +126,7 @@ export class Breu implements Prey {
   }
 
   get idle() {
-    return !this.#script || (this.name === 'home' && !CLOSE.has(this.me.act) && this.me.gap > 46)
+    return !this.#script || (this.name === 'home' && this.me.act !== 'warn' && this.me.gap > NEAR)
   }
 
   get striking() {
@@ -152,17 +163,13 @@ export class Breu implements Prey {
   alarm(x: number, z: number, reach: number) {
     const { me } = this
     const far = Math.hypot(this.x - x, this.z - z)
-    if (!this.about) {
-      if (far < 200) me.mood = Math.max(me.mood, 30)
-      return
-    }
+    if (!this.about) return
     if (this.name === 'home') {
       if (far < Math.max(110, reach)) me.flinched = true
       return
     }
-    if (far > reach) return
-    me.mood = 70
-    if (this.name !== 'raid' && this.name !== 'snared' && this.body.standing > 0.6 && me.act !== 'startle') this.#play(this.name, startle(me))
+    if (far > reach || me.grand || me.bolting || this.name === 'raid' || this.name === 'snared' || this.body.standing < 0.6 || me.act === 'rouse') return
+    this.#play(this.name, rouse(me, x, z))
   }
 
   perform(name: string) {
@@ -202,7 +209,7 @@ export class Breu implements Prey {
     }
     this.name = name
     this.#script = script
-    this.body.far = ease(12, 48, me.realm.away(this.x, this.y, this.z))
+    this.body.far = ease(12 + 14 * M, 48 + 50 * M, me.realm.away(this.x, this.y, this.z))
     this.body.update(me.dt)
     return true
   }
@@ -219,6 +226,7 @@ export class Breu implements Prey {
 
   #over() {
     const { me, body } = this
+    this.#rested = me.inside ? RETURN : 0
     me.drop()
     this.#script = null
     this.#target = null
@@ -226,10 +234,11 @@ export class Breu implements Prey {
     this.flyer.spot[1] = -1e4
     const met = me.seen > 1.1 || this.name === 'raid'
     if (met) me.met = true
-    const full = me.seen > FULL
-    const again = met && full && !this.#encore && !HOMELY.has(this.name) && me.pace > 3 && me.random() < ENCORE
-    if (met && full) this.#encore = again ? 1 : 0
-    const [from, to] = this.name === 'raid' ? RAIDED : this.name === 'home' ? HOMED : !met ? UNSEEN : again ? AGAIN : full ? SEEN : BRIEF
+    if (this.name === 'debut') {
+      me.hush(0.8)
+      if (met) me.cheer(me.car.position.x + me.ux * 8, me.car.position.z + me.uz * 8, 0.5)
+    }
+    const [from, to] = this.name === 'raid' ? RAIDED : this.name === 'home' ? HOMED : !met ? UNSEEN : me.seen > FULL ? SEEN : BRIEF
     this.wait = me.dice(from, to)
     this.name = ''
     me.act = 'away'
@@ -240,8 +249,9 @@ export class Breu implements Prey {
     const { vehicle } = (me.realm.joined ?? {}) as any
     if (me.car.afloat || ++this.tried > TRIED) return false
     this.wait = 0.25
-    const loose = this.tried > PICKY
-    if (!me.car.airborne && !vehicle?.ride && (loose || (me.pace < 14 && me.steady > 0.4)) && me.pace < 24 && this.#begin('debut', debut(me, loose))) this.fresh = false
+    if (me.car.airborne || vehicle?.ride || me.pace > 30 || !this.#begin('debut', debut(me, this.tried > PICKY))) return true
+    this.fresh = false
+    me.hush(10)
     return true
   }
 
@@ -252,18 +262,29 @@ export class Breu implements Prey {
       this.wait = 1.5
       return
     }
-    const idea = plan.pick(me)
+    if (!this.#idea || me.age > this.#until || this.#idea.keen(me, plan.now) <= 0) {
+      this.#idea = plan.pick(me)
+      this.#until = me.age + (this.#idea?.patience ?? 0)
+    }
+    const idea = this.#idea
     if (!idea) {
       this.wait = plan.stuck ? 3 : 0.8
       return
     }
-    if (this.#begin(idea.name, idea.run(me))) plan.begun(me, idea.name)
-    else this.wait = 0.05
+    this.wait = 0.12
+    if (!this.#begin(idea.name, idea.run(me))) return
+    plan.begun(me, idea.name)
+    this.#idea = null
   }
 
   #overlooked() {
     const { me, body } = this
     return me.clock > BORED && me.seen < 0.25 && body.standing > 0.6 && !HOMELY.has(this.name) && this.name !== 'snared' && me.pace > 3
+  }
+
+  #lost() {
+    const { me } = this
+    return NEARBY.has(this.name) && !me.parting && me.clock > 1.4 && me.blind > LOST && me.act !== 'race'
   }
 
   #pressed() {
@@ -273,7 +294,7 @@ export class Breu implements Prey {
     const dz = this.z - position.z
     const flat = Math.hypot(dx, dz) || 1
     const closing = (velocity.x * dx + velocity.z * dz) / flat
-    return closing > 2.4 && flat < 5.4 + closing * 0.62 && Math.abs(this.y - position.y) < 7
+    return closing > 2.4 && flat < 4.4 + 8 * M + closing * 0.55 && Math.abs(this.y - position.y) < 5 + 6 * M
   }
 
   update(dt: number) {
@@ -285,26 +306,32 @@ export class Breu implements Prey {
     if (!this.#script) {
       const { started, paused } = (realm.joined ?? {}) as any
       if (started === false || paused) return
+      this.#rested += dt
       this.wait -= dt * (realm.dark > 0.5 ? 1.25 : 1)
       if (this.wait > 0 || (this.fresh && this.#open())) return
       return this.#choose()
     }
     const gap = me.distance()
-    if (gap > GONE && !HOMELY.has(this.name) && !me.bolting) return this.#over()
-    if (!me.bolting && ((me.guarded && this.#pressed()) || this.#overlooked())) this.#play(this.name, me.vanish())
+    if (gap > GONE && this.about && !HOMELY.has(this.name) && !me.bolting) return this.#over()
+    if (!me.bolting) {
+      if ((me.guarded && this.#pressed()) || this.#overlooked()) this.#play(this.name, me.vanish())
+      else if (this.#lost()) this.#play(this.name, me.pace > 6 ? race(me) : me.vanish())
+    }
     body.easy()
     Object.assign(body.wish, MIEN)
     body.dark += (Math.max(realm.ctx.climate.night, realm.dark * 0.7) - body.dark) * damp(1.2, dt)
     if (this.#script.next().done) return this.#over()
     const [x, y, z] = this.flyer.spot
-    body.far = ease(12, 48, realm.away(x, y, z))
+    body.far = ease(12 + 14 * M, 48 + 50 * M, realm.away(x, y, z))
     if (this.name !== 'snared') me.snare.update(this.flyer, dt)
     body.update(dt)
-    me.guest?.update(dt)
     if (!this.about || me.bolting) return
-    if (gap < 160 && me.plain(HOMELY.has(this.name) ? 230 : undefined)) me.seen += dt
-    if (gap < (HOMELY.has(this.name) ? 280 : 90)) realm.heed(x, y + 2.4, z)
-    if (body.beat && gap < 130 && body.standing < 0.4) me.sound('soft', 0.7 * clamp(body.beat, 0, 1.2), 0.34, 22)
+    if (me.plain(HOMELY.has(this.name) || this.name === 'far' ? 330 : undefined)) {
+      me.seen += dt
+      me.blind = 0
+    } else me.blind += dt
+    if (gap < (HOMELY.has(this.name) ? 280 : WIDE)) realm.heed(x, y + 6 * M, z)
+    if (body.beat && gap < 60 + 90 * M && body.standing < 0.4) me.sound('soft', 0.8 * clamp(body.beat, 0, 1.2), 0.42 - 0.12 * M, 26 + 40 * M)
   }
 
   show() {
@@ -313,7 +340,6 @@ export class Breu implements Prey {
     let shown = false
     if (this.#script) {
       me.snare.show(stage)
-      me.guest?.show(stage)
       shown = me.body.show(stage)
     }
     me.draw(shown)

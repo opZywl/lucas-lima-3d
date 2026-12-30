@@ -6,6 +6,8 @@ import { damp, ease } from '../math.ts'
 import type { Flyer } from './flyer.ts'
 import type { Realm } from './realm.ts'
 
+const deep = (rate: number) => Math.max(0.5, rate)
+
 export const NET_BONES = ['body', 'halfR', 'halfL'] as const
 
 export class Snare {
@@ -85,15 +87,15 @@ export class Snare {
         this.down = true
         if (this.wet) {
           mist.burst(spot[0], floor, spot[2], girth, v[0] * 0.1, v[2] * 0.1)
-          this.#realm.sound('splash', spot[0], floor, spot[2], 0.55 + girth * 0.1, 1.15 - girth * 0.12, 14 + girth * 8)
+          this.#realm.sound('splash', spot[0], floor, spot[2], Math.min(1, 0.55 + girth * 0.1), deep(1.15 - girth * 0.12), 14 + girth * 8)
         } else {
-          for (let i = 0; i < 5; i++) mist.puff(spot[0] + Math.cos(i * 1.26) * girth * 0.4, floor + 0.3, spot[2] + Math.sin(i * 1.26) * girth * 0.4, Math.cos(i * 1.26) * 2, 0.8, Math.sin(i * 1.26) * 2, 0.6 + girth * 0.3, 0.8)
-          this.#realm.sound('thump', spot[0], floor, spot[2], 0.5, 1.2 - girth * 0.12, 14 + girth * 5)
+          for (let i = 0; i < 5; i++) mist.puff(spot[0] + Math.cos(i * 1.26) * girth * 0.4, floor + 0.3, spot[2] + Math.sin(i * 1.26) * girth * 0.4, Math.cos(i * 1.26) * 2, 0.8, Math.sin(i * 1.26) * 2, Math.min(2.6, 0.6 + girth * 0.3), 0.8)
+          this.#realm.sound('thump', spot[0], floor, spot[2], 0.5, deep(1.2 - girth * 0.12), 14 + girth * 5)
         }
         v[1] = 0
       }
     } else {
-      const beat = clock * (13 - girth)
+      const beat = clock * Math.max(6, 13 - girth)
       v[0] *= Math.exp(-2.4 * dt)
       v[2] *= Math.exp(-2.4 * dt)
       spot[0] += v[0] * dt
@@ -116,8 +118,8 @@ export class Snare {
     this.left = 0
     this.#torn = 0.001
     if (this.wet) mist.burst(spot[0], floor, spot[2], girth * 0.75)
-    for (let i = 0; i < 6; i++) mist.spark(spot[0], spot[1] + girth * 0.2, spot[2], Math.cos(i * 1.05) * girth * 1.5, girth * (1 + (i % 3) * 0.4), Math.sin(i * 1.05) * girth * 1.5, 0.12 + girth * 0.05, 0.8)
-    this.#realm.sound('strike', spot[0], spot[1], spot[2], 0.5, 1.3 - girth * 0.1, 14 + girth * 5)
+    for (let i = 0; i < 6; i++) mist.spark(spot[0], spot[1] + girth * 0.2, spot[2], Math.cos(i * 1.05) * girth * 1.5, girth * (1 + (i % 3) * 0.4), Math.sin(i * 1.05) * girth * 1.5, Math.min(0.4, 0.12 + girth * 0.05), 0.8)
+    this.#realm.sound('strike', spot[0], spot[1], spot[2], 0.5, deep(1.3 - girth * 0.1), 14 + girth * 5)
     return true
   }
 

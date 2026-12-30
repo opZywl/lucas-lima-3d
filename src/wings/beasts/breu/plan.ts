@@ -1,12 +1,9 @@
 import { clamp } from '../../math.ts'
-import { burrow } from './acts/drift.ts'
-import { beam, gallop, prank, sit, sniff, snow, stroll, sulk, sun, wait } from './acts/ground.ts'
-import { hide } from './acts/hide.ts'
 import { home } from './acts/home.ts'
-import { peep, roof } from './acts/perch.ts'
-import { escort, pass, skim, stunt, tempest } from './acts/sky.ts'
-import { LAMP, boast, lantern } from './acts/spark.ts'
-import { debut, strike } from './acts/strike.ts'
+import { block, loom, peak } from './acts/land.ts'
+import { escort, far, pass, race, sweep, tempest } from './acts/sky.ts'
+import { LAMP, lantern } from './acts/spark.ts'
+import { debut } from './acts/strike.ts'
 import type { Script, Self } from './self.ts'
 
 const AFLOAT = 265
@@ -20,50 +17,39 @@ export interface Idea {
   readonly name: string
   readonly run: (me: Self) => Script
   readonly keen: (me: Self, now: Now) => number
+  readonly patience?: number
 }
 
 export interface Now {
   still: number
   afloat: boolean
   night: number
-  beach: number
   village: number
   storm: number
 }
 
-const land = (value: number) => (_: Self, { afloat }: Now) => (afloat ? 0 : value)
+const land = (value: number, most = 30) => (me: Self, { afloat }: Now) => (afloat || me.pace > most ? 0 : value)
 
 export const IDEAS: readonly Idea[] = [
   { name: 'debut', run: (me) => debut(me, true), keen: () => 0 },
-  { name: 'strike', run: strike, keen: (me, { afloat }) => (afloat || me.pace > 27 ? 0 : 5) },
-  { name: 'peep', run: peep, keen: land(3.4) },
-  { name: 'roof', run: roof, keen: land(3.2) },
-  { name: 'sit', run: sit, keen: (me, { afloat }) => (afloat || me.pace > 26 ? 0 : 1.5) },
-  { name: 'wait', run: wait, keen: (me, { afloat }) => (afloat || me.pace < 3 || me.pace > 28 ? 0 : 1.3) },
-  { name: 'gallop', run: gallop, keen: (me, { afloat }) => (afloat || me.pace < 5 || me.pace > 25 ? 0 : 2.2) },
-  { name: 'hide', run: hide, keen: (me, { afloat }) => (me.pace < 5 || me.pace > 26 ? 0 : afloat ? 2.4 : 2.2) },
-  { name: 'sniff', run: sniff, keen: (_, { afloat, still }) => (afloat || still < 2.4 ? 0 : 5) },
-  { name: 'beam', run: beam, keen: (_, { afloat, still, night }) => (afloat || still < 1 || night < 0.35 ? 0 : 5) },
-  { name: 'stroll', run: stroll, keen: land(1.2) },
-  { name: 'sun', run: sun, keen: (_, { afloat, beach }) => (afloat ? 0 : beach * 3) },
-  { name: 'snow', run: snow, keen: (_, { afloat, village }) => (afloat ? 0 : village * 6) },
-  { name: 'burrow', run: burrow, keen: (me, { afloat, village }) => (afloat || me.pace < 5 || me.pace > 26 ? 0 : village * 3.6) },
-  { name: 'prank', run: prank, keen: land(2.6) },
-  { name: 'sulk', run: sulk, keen: (me, { afloat }) => (afloat ? 0 : me.mood > 0 ? 14 : 0.2) },
-  { name: 'pass', run: (me) => pass(me), keen: (_, { afloat }) => (afloat ? 1.2 : 1) },
-  { name: 'stunt', run: stunt, keen: () => 0.9 },
-  { name: 'boast', run: boast, keen: () => 1.4 },
-  { name: 'skim', run: skim, keen: (_, { afloat }) => (afloat ? 2.2 : 1.5) },
-  { name: 'escort', run: escort, keen: (_, { afloat }) => (afloat ? 2.6 : 0) },
-  { name: 'storm', run: tempest, keen: (_, { storm }) => (storm > 0.45 ? 8 : 0) },
-  { name: 'lantern', run: lantern, keen: ({ car }) => (Math.hypot(car.position.x - LAMP.x, car.position.z - LAMP.z) < 340 ? 1.8 : 0) },
-  { name: 'home', run: (me) => home(me), keen: (me, { afloat }) => (me.throne && me.court < (afloat ? AFLOAT : ASHORE) ? 6 : 0) }
+  { name: 'block', run: block, keen: land(5, 28), patience: 6 },
+  { name: 'loom', run: loom, keen: land(4.5, 24), patience: 6 },
+  { name: 'peak', run: peak, keen: land(4, 26), patience: 5 },
+  { name: 'strafe', run: (me) => sweep(me, true), keen: () => 4.5, patience: 4 },
+  { name: 'sweep', run: (me) => sweep(me), keen: (_, { afloat }) => (afloat ? 3 : 2.2), patience: 3 },
+  { name: 'pass', run: pass, keen: () => 2.4, patience: 1.5 },
+  { name: 'race', run: race, keen: (me) => (me.pace > 8 ? 2.8 : 0), patience: 1.5 },
+  { name: 'far', run: far, keen: (_, { afloat, village, night }) => (afloat ? 1.2 : 1.2 + 2 * village * night), patience: 2 },
+  { name: 'escort', run: escort, keen: (_, { afloat }) => (afloat ? 2.8 : 0), patience: 2 },
+  { name: 'storm', run: tempest, keen: (_, { storm }) => (storm > 0.45 ? 8 : 0), patience: 2 },
+  { name: 'lantern', run: lantern, keen: ({ car }) => (Math.hypot(car.position.x - LAMP.x, car.position.z - LAMP.z) < 340 ? 2 : 0) },
+  { name: 'home', run: home, keen: (me, { afloat }) => (me.throne && me.court < (afloat ? AFLOAT : ASHORE) ? 6 : 0) }
 ]
 
 export class Plan {
   last = ''
   readonly done = new Map<string, number>()
-  readonly now: Now = { still: 0, afloat: false, night: 0, beach: 0, village: 0, storm: 0 }
+  readonly now: Now = { still: 0, afloat: false, night: 0, village: 0, storm: 0 }
   #tried = new Set<string>()
   #rounds = 0
 
@@ -74,7 +60,6 @@ export class Plan {
     now.still = me.pace < 0.8 && !car.airborne ? now.still + dt : 0
     now.afloat = !!car.afloat
     now.night = night
-    now.beach = night > 0.4 ? 0 : (weights.praia ?? 0)
     now.village = weights.natal ?? 0
     now.storm = realm.storm
   }

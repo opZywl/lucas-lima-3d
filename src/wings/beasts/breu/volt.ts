@@ -10,6 +10,7 @@ const BOLTS = 7
 const RINGS = 4
 const SPARKS = 84
 const FAR = 0.0085
+const STRANDS = 7
 const SKY = 78
 const SLANT = 0.13
 
@@ -77,6 +78,7 @@ export class Volt {
   #seed = 1
   #busy = 0
   #omen = { left: 0, x: 0, y: 0, z: 0, size: 1, k: 0 }
+  #flood = { left: 0, power: 0, wide: 1, from: none, to: none }
 
   constructor(room = 760) {
     this.strokes = new Strokes(room)
@@ -115,6 +117,11 @@ export class Volt {
     this.#busy = 1
   }
 
+  pour(from: Anchor, to: Anchor, power: number, wide: number) {
+    Object.assign(this.#flood, { left: 0.05, power, wide, from, to })
+    this.#busy = 1
+  }
+
   ring(x: number, y: number, z: number, reach: number, life = 0.6, many = 13) {
     const ring = this.#rings.find(({ live }) => !live) ?? this.#rings[0]
     Object.assign(ring, { live: true, age: 0, life, reach, x, y, z, seed: (this.#seed += 3.7), many: this.calm ? 7 : many })
@@ -146,6 +153,10 @@ export class Volt {
     if (this.#omen.left > 0) {
       busy++
       this.#omen.left -= dt
+    }
+    if (this.#flood.left > 0) {
+      busy++
+      this.#flood.left -= dt
     }
     for (const bolt of this.#bolts) {
       if (!bolt.live) continue
@@ -277,10 +288,44 @@ export class Volt {
     this.jag(x + Math.cos(turn) * reach, y + SKY, z + Math.sin(turn) * reach, x, y, z, beat * 5.3, wide * 0.5, wide * 0.9, 0.05, 0, 0.9, 1, ease(0.3, 0.9, k), 0, 0.2)
   }
 
+  #pour() {
+    const { beat } = this
+    const { power, wide } = this.#flood
+    if (power < 0.03) return
+    this.#flood.from(a)
+    this.#flood.to(b)
+    const [ax, ay, az] = a
+    const [bx, by, bz] = b
+    const dx = bx - ax
+    const dy = by - ay
+    const dz = bz - az
+    const long = Math.hypot(dx, dy, dz) || 1
+    const flat = Math.hypot(dx, dz) || 1e-3
+    const px = -dz / flat
+    const pz = dx / flat
+    const qx = (-dy * pz) / long
+    const qy = (dx * pz - dz * px) / long
+    const qz = (dy * px) / long
+    const strands = this.calm ? 3 : STRANDS
+    const near = this.fat(ax, ay, az)
+    const far = this.fat(bx, by, bz)
+    for (let i = 0; i < strands; i++) {
+      const core = i < 2
+      const turn = (i / strands) * TAU + roll(beat * 1.3, i) * 1.9
+      const out = wide * (core ? 0.35 : 1.5 + 1.7 * roll(beat * 1.7, i + 3))
+      const cut = core ? 1 : 0.6 + 0.4 * roll(beat * 2.1, i + 5)
+      const c = Math.cos(turn) * out
+      const s = Math.sin(turn) * out
+      const own = (core ? 1 : 0.46) * power
+      this.jag(ax, ay, az, ax + dx * cut + px * c + qx * s, ay + dy * cut + qy * s, az + dz * cut + pz * c + qz * s, beat * 3.7 + i * 17.3, Math.max(wide * 0.3, near) * own, Math.max(wide * 0.62, far) * own, core ? 0.04 : 0.085, core ? 11 : 9, 1, 0, 1, core ? 0 : 3)
+    }
+  }
+
   draw() {
     if (!this.#busy) return
     const { strokes } = this
     if (this.#omen.left > 0) this.#brew()
+    if (this.#flood.left > 0) this.#pour()
     for (const bolt of this.#bolts) {
       if (!bolt.live || bolt.wait > 0) continue
       bolt.from(a)

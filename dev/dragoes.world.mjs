@@ -3,6 +3,8 @@ import { Quaternion, Vector3 } from 'three/webgpu'
 import { createIsland } from './fisica.island.ts'
 import { assets, openStudio } from './dragoes.raster.mjs'
 import { Events } from '../src/core/events.ts'
+import { raise, stamp } from '../src/lair/bulk.ts'
+import { openCrate } from '../src/sanctuary/crate.ts'
 import { Field } from '../src/wings/beasts/field.ts'
 import { Realm } from '../src/wings/beasts/realm.ts'
 
@@ -24,6 +26,9 @@ export async function openWorld({ tier = 'high', ground } = {}) {
   const sounds = []
   const mist = Object.fromEntries(['puff', 'drop', 'ring', 'crown', 'burst', 'spark', 'dust', 'ash', 'soot'].map((name) => [name, () => {}]))
   const field = await Field.open(assets, island)
+  const { meta } = await openCrate(await assets.binary('lair/far.bin'), { x: 0, y: 0, z: 0 })
+  raise(meta)
+  stamp(field, meta)
   const realm = new Realm(studio.ctx, studio.stage, mist, field, layout.roads)
   const natal = JSON.parse(readFileSync(new URL('../public/assets/biomes/natal.json', import.meta.url)))
   realm.joined = { regions: { data: new Map([['natal', natal]]) }, physics: null, rig: { kick() {}, heed: ({ x, y, z }) => Object.assign(brow, { x, y, z, left: 0.3 }) }, audio: { play: (name, options) => sounds.push([name, options]) }, ui: { settings: { reduced: false } } }
