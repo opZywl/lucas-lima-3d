@@ -1,5 +1,6 @@
 import { clamp } from '../../math.ts'
 import { home } from './acts/home.ts'
+import { landing, launch, vista } from './acts/lair.ts'
 import { block, loom, peak } from './acts/land.ts'
 import { escort, far, pass, race, sweep, tempest } from './acts/sky.ts'
 import { FLIGHTS, soar } from './acts/soar.ts'
@@ -45,6 +46,8 @@ export const IDEAS: readonly Idea[] = [
   { name: 'escort', run: escort, keen: (_, { afloat }) => (afloat ? 2.8 : 0), patience: 2 },
   { name: 'storm', run: tempest, keen: (_, { storm }) => (storm > 0.45 ? 8 : 0), patience: 2 },
   { name: 'lantern', run: lantern, keen: ({ car }) => (Math.hypot(car.position.x - LAMP.x, car.position.z - LAMP.z) < 340 ? 2 : 0) },
+  { name: 'launch', run: launch, keen: (me) => (vista(me) ? 11 : 0) },
+  { name: 'landing', run: landing, keen: (me) => (vista(me, 6) ? 8 : 0) },
   { name: 'home', run: home, keen: (me, { afloat }) => (me.throne && me.court < (afloat ? AFLOAT : ASHORE) ? 6 : 0) }
 ]
 

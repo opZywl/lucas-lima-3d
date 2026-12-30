@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { createIsland, REGIONS } from './fisica.island.ts'
 import { regionOf, triangles } from './fisica.glb.mjs'
+import { clearPeak } from '../src/lair/woods.ts'
 import { CELL, HALF, LAYERS, LOW_CELL, LOW_HALF, LOW_STEP, LOW_WIDE, WIDE } from '../src/wings/beasts/field.ts'
 import { HOME } from '../src/wings/beasts/ilheu.ts'
 import { BINS, Lanes, LOWEST, RISE, SHUT } from '../src/wings/beasts/lanes.ts'
@@ -104,9 +105,11 @@ for (const region of REGIONS) {
   stats[region] = [count, moving]
 }
 let trees = 0
+const felled = (x, y, z, height) => clearPeak({ tree: Float32Array.of(x, y, z, 0, 1, 0) }, { tree: { kind: 'tree', height } }) > 0
 for (const { x, z, tall, wide, trunk } of readTrees()) {
-  trees++
   const y = ground.height(x, z)
+  if (felled(x, y, z, tall)) continue
+  trees++
   if (lanes.locate(x, z) >= 0 || lanes.locate(x + wide, z) >= 0 || lanes.locate(x - wide, z) >= 0 || lanes.locate(x, z + wide) >= 0 || lanes.locate(x, z - wide) >= 0) {
     for (let h = 0.3; h < tall; h += 0.25) {
       const r = h < tall * 0.38 ? trunk + 0.1 : wide * 0.9

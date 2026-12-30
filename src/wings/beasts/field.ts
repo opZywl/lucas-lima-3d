@@ -12,6 +12,8 @@ export const LOW_WIDE = 512
 export const LOW_HALF = 512
 export const LOW_STEP = 0.25
 const FAR = 1e4
+const ROOF = LAYERS * CELL - 4
+const SKY = 220
 
 type Floor = Pick<Ground, 'height' | 'water'>
 
@@ -20,6 +22,7 @@ export class Field {
   readonly high: Uint8Array
   readonly roof: Uint8Array
   readonly rest: Uint8Array
+  tower: ((x: number, z: number) => number) | null = null
   #ground: Floor
 
   static async open(assets: Pick<Assets, 'binary'>, ground: Floor) {
@@ -43,8 +46,13 @@ export class Field {
     return land < 0 ? 0 : land
   }
 
+  #towers(x: number, low: number, z: number, radius: number) {
+    const { tower } = this
+    return !!tower && (tower(x, z) > low || tower(x + radius, z) > low || tower(x - radius, z) > low || tower(x, z + radius) > low || tower(x, z - radius) > low)
+  }
+
   hits(x: number, y: number, z: number, radius: number, above = radius) {
-    if (y - above < this.floor(x, z)) return true
+    if (y - above < this.floor(x, z) || (y + above > ROOF && this.#towers(x, y - above, z, radius))) return true
     const i0 = Math.max(0, Math.floor((x - radius + HALF) / CELL))
     const i1 = Math.min(WIDE - 1, Math.floor((x + radius + HALF) / CELL))
     const j0 = Math.max(0, Math.floor((z - radius + HALF) / CELL))
@@ -91,7 +99,7 @@ export class Field {
 
   lowest(x: number, z: number, radius: number, room: number, from = 0) {
     let y = Math.max(this.floor(x, z) + room, from)
-    while (y < 150 && this.hits(x, y, z, radius, room)) y += CELL / 2
+    while (y < SKY && this.hits(x, y, z, radius, room)) y += CELL / 2
     return y
   }
 }

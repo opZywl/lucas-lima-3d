@@ -232,10 +232,10 @@ function* guard(me: Self): Script {
     if (breath < 0 && t > 2) {
       breath = 3.6
       if (eye > 0.4) me.growl(1, 0.82, 120)
-      else me.sound('snore', 0.9, me.dice(0.6, 0.68), 70)
+      else me.sound('snore', 0.9, me.stray(0.6, 0.68), 70)
       const { nose } = me
-      for (let i = 0; i < 5; i++) realm.mist.soot(nose[0], nose[1] + 0.2 * M, nose[2], me.dice(-0.8, 0.8), me.dice(0.8, 1.6), me.dice(-0.8, 0.8), me.dice(0.8, 1.5) * M + 0.2, me.dice(1.4, 2.4), i * 0.09)
-      volt.spark(nose[0], nose[1], nose[2], me.dice(-1, 1), me.dice(1, 2), me.dice(-1, 1), 0.06 + 0.06 * M, 0.7, -0.4)
+      for (let i = 0; i < 5; i++) realm.mist.soot(nose[0], nose[1] + 0.2 * M, nose[2], me.stray(-0.8, 0.8), me.stray(0.8, 1.6), me.stray(-0.8, 0.8), me.stray(0.8, 1.5) * M + 0.2, me.stray(1.4, 2.4), i * 0.09)
+      volt.spark(nose[0], nose[1], nose[2], me.stray(-1, 1), me.stray(1, 2), me.stray(-1, 1), 0.06 + 0.06 * M, 0.7, -0.4)
     }
     woken = t > 2.4 && (me.horn > 0.9 || me.flinched || (me.gap < close * 0.62 && t > 5))
     return woken

@@ -1,5 +1,6 @@
 import type { Prey, Quarry, Spot } from '../../hunt/pact.ts'
 import { clamp, damp, ease } from '../math.ts'
+import { attend, climbs, gaze, guest, lair, visits } from './breu/acts/lair.ts'
 import { rouse, snared } from './breu/acts/net.ts'
 import { raid } from './breu/acts/ships.ts'
 import { race } from './breu/acts/sky.ts'
@@ -19,11 +20,12 @@ const BRIEF = [16, 30] as const
 const UNSEEN = [7, 13] as const
 const RAIDED = [34, 60] as const
 const HOMED = [5, 11] as const
+const HOSTED = [16, 26] as const
 const FULL = 2.6
 const GONE = 420
 const BORED = 7.5
 const LOST = 1.3
-const HOMELY = new Set(['home', 'raid'])
+const HOMELY = new Set(['home', 'raid', 'lair', 'launch', 'landing'])
 const NEARBY = new Set(['debut', 'block', 'loom'])
 const RESERVE = new Set<string>(FLIGHTS)
 const MIEN = { grin: 0, slant: 1, squint: 0.35, pupil: 0, lids: 0.1, glow: 1, perk: -0.2, brow: 0 }
@@ -58,6 +60,7 @@ export class Breu implements Prey {
   #wary = 0
   #called = 0
   #rested = 0
+  #taken = false
   #dry = -1
   #last = 0
   #round = 0
@@ -127,7 +130,7 @@ export class Breu implements Prey {
   }
 
   get home() {
-    return this.#script ? this.me.inside : this.#rested > RETURN && this.wait > LEAVE
+    return this.#script ? this.me.inside : !this.#taken && this.#rested > RETURN && this.wait > LEAVE
   }
 
   get bolting() {
@@ -167,7 +170,7 @@ export class Breu implements Prey {
 
   assault(target: Quarry) {
     if (this.name === 'raid') return this.#target?.id === target.id
-    if (!this.idle) return false
+    if (!this.idle || climbs(this.me)) return false
     this.#target = target
     this.#play('raid', raid(this.me, target))
     return true
@@ -177,7 +180,7 @@ export class Breu implements Prey {
     const { me } = this
     const far = Math.hypot(this.x - x, this.z - z)
     if (!this.about) return
-    if (this.name === 'home') {
+    if (this.name === 'home' || this.name === 'lair') {
       if (far < Math.max(110, reach)) me.flinched = true
       return
     }
@@ -256,7 +259,7 @@ export class Breu implements Prey {
       me.hush(0.8)
       if (met) me.cheer(me.car.position.x + me.ux * 8, me.car.position.z + me.uz * 8, 0.5)
     }
-    const [from, to] = this.name === 'raid' ? RAIDED : this.name === 'home' ? HOMED : !met ? UNSEEN : me.seen > FULL ? SEEN : RESERVE.has(this.name) ? SPARE : BRIEF
+    const [from, to] = this.name === 'raid' ? RAIDED : this.name === 'home' ? HOMED : visits(me) ? HOSTED : this.name === 'lair' && !me.inside ? SEEN : !met ? UNSEEN : me.seen > FULL ? SEEN : RESERVE.has(this.name) ? SPARE : BRIEF
     this.wait = me.dice(from, to)
     this.name = ''
     me.act = 'away'
@@ -313,6 +316,14 @@ export class Breu implements Prey {
     this.#dry = -1
   }
 
+  #host() {
+    const { me } = this
+    if (guest(me) && !this.home) this.#taken = true
+    if (!this.home && this.wait > 0) return
+    this.wait = Math.max(this.wait, 0.5)
+    if (this.home || !(me.realm.joined as any)?.vehicle?.ride) this.#begin('lair', lair(me, this.home))
+  }
+
   #overlooked() {
     const { me, body } = this
     return me.clock > BORED && me.seen < 0.25 && body.standing > 0.6 && !HOMELY.has(this.name) && this.name !== 'snared' && me.pace > 3
@@ -344,6 +355,9 @@ export class Breu implements Prey {
       if (started === false || paused) return
       this.#rested += dt
       this.wait -= dt * (realm.dark > 0.5 ? 1.25 : 1)
+      if (visits(me)) return this.#host()
+      this.#taken = false
+      if (climbs(me) && this.#rested > RETURN) this.wait = Math.max(this.wait, LEAVE + 1)
       if (this.wait > 0 || (this.fresh && this.#open())) return
       return this.#choose()
     }
@@ -358,11 +372,14 @@ export class Breu implements Prey {
     body.dark += (Math.max(realm.ctx.climate.night, realm.dark * 0.7) - body.dark) * damp(1.2, dt)
     if (this.#script.next().done) return this.#over()
     if (this.name !== 'snared') me.tower()
+    if (this.name === 'lair') attend(me)
+    if (this.name === 'launch' || this.name === 'landing') gaze(me)
     const [x, y, z] = this.flyer.spot
     body.far = ease(12 + 14 * M, 48 + 50 * M, realm.away(x, y, z))
     if (this.name !== 'snared') me.snare.update(this.flyer, dt)
     body.update(dt)
     if (!this.about || me.bolting) return
+    me.tread()
     if (me.plain(HOMELY.has(this.name) || this.name === 'far' ? 330 : undefined)) {
       me.seen += dt
       me.blind = 0

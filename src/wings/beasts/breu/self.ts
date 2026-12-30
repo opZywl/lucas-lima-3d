@@ -1,10 +1,12 @@
 import PERCHES from '../../data/perches.json' with { type: 'json' }
-import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../../math.ts'
+import type { Ride } from '../../../physics/vehicle.ts'
+import { TAU, clamp, damp, ease, lerp, seeded, wrapAngle } from '../../math.ts'
 import { HEART } from '../crown.ts'
 import { Foresight } from '../foresight.ts'
 import type { Realm } from '../realm.ts'
 import { Snare } from '../snare.ts'
 import { BREU_BONES, BreuBody, LOW, SIZE, TALL } from './body.ts'
+import { wreath } from './heft.ts'
 import { FACE, PROUD, STOOP, veil } from './sight.ts'
 import { LEAD, Volt, type Anchor } from './volt.ts'
 import { Ward } from './ward.ts'
@@ -46,6 +48,7 @@ const CLOSE = 45 * M + BACK
 const EYE = 2.75
 const TALLEST = 90
 const LOFTY = 0.43
+const FRONT = 0.3
 const RAISE = PROUD.high - STOOP.high
 const LINKS = ([
   ['tipR', 0.1, 'tipL', 0.1], ['tipR', 0.1, 'neck2', 1], ['tipL', 0.1, 'neck2', 1], ['neck3', 0.8, 'chest', 1.3],
@@ -78,6 +81,7 @@ export class Self {
   readonly snare: Snare
   readonly volt = new Volt()
   readonly random: () => number
+  readonly scatter = seeded(5227)
   readonly place: Place = { x: 0, y: 0, z: 0, yaw: 0, proud: false }
   readonly right = [0, 0, 0]
   readonly left = [0, 0, 0]
@@ -99,6 +103,8 @@ export class Self {
   parting = false
   flinched = false
   inside = false
+  flight: (Ride & { readonly far: boolean }) | null = null
+  lens = 1
   horn = 0
   hum = 0
   blow = 0
@@ -235,6 +241,7 @@ export class Self {
     const { body } = this
     this.guarded = this.bolting = this.flinched = this.grand = this.sunk = this.parting = this.inside = false
     this.hum = this.#spin = this.blind = this.tall = 0
+    this.flight = null
     body.extra.force = false
     body.holds.fill(null)
     body.charge = body.spin = body.bank = body.twirl = 0
@@ -246,6 +253,10 @@ export class Self {
     return from + (to - from) * this.random()
   }
 
+  stray(from: number, to: number) {
+    return from + (to - from) * this.scatter()
+  }
+
   tell(act: string, x = this.spot[0], y = this.spot[1], z = this.spot[2]) {
     this.realm.tell('breu', act, x, y, z)
   }
@@ -254,11 +265,11 @@ export class Self {
     this.realm.sound(name, x, y, z, volume, rate, near)
   }
 
-  growl(volume = 1, rate = this.dice(0.94, 1.04), near = 70) {
+  growl(volume = 1, rate = this.stray(0.94, 1.04), near = 70) {
     this.sound('purr', volume, rate * 0.62, near)
   }
 
-  roar(volume = 1, rate = this.dice(0.95, 1.03)) {
+  roar(volume = 1, rate = this.stray(0.95, 1.03)) {
     const { calm, joined } = this.realm
     this.sound('roar', volume, rate, 150)
     const shake = 0.5 * (1 - this.gap / (30 + 80 * M))
@@ -479,7 +490,7 @@ export class Self {
   #land(x: number, y: number, z: number, standing: 0 | 1, earthly: boolean) {
     const { volt } = this
     this.smoke = SMOKE
-    this.sound('unfold', 1, this.dice(0.95, 1.04), 110, x, y + 2, z)
+    this.sound('unfold', 1, this.stray(0.95, 1.04), 110, x, y + 2, z)
     this.#rumble(0.7, x, y, z)
     this.flash(x, y + 5 * M, z, 1)
     volt.shower(x, y + 0.4, z, standing ? 26 : 16, (standing ? 18 : 12) * V, 0.08 + 0.12 * M, standing ? 0.95 : 0.4)
@@ -503,23 +514,15 @@ export class Self {
       if (near < reach && !calm) joined?.rig.kick(0.3 * power * (1 - near / reach))
       return
     }
-    const many = calm ? 8 : 18
-    for (let i = 0; i < many; i++) {
-      const turn = ((i + this.random() * 0.6) / many) * TAU
-      const c = Math.cos(turn)
-      const s = Math.sin(turn)
-      const pace = this.dice(9, 14) * V * power
-      mist.puff(x + c * 2.4 * M, y + 0.3, z + s * 2.4 * M, c * pace, this.dice(0.8, 2), s * pace, this.dice(0.9, 1.7) * M + 0.4, this.dice(0.8, 1.3))
-    }
+    wreath(realm, x, y, z, power)
     this.sound('thump', 1, 0.52 - 0.14 * M, 80, x, y, z)
     if (earthly) {
-      ;(joined as any)?.blast?.show?.ring(x, y, z, 4 + 13 * M, 0.55, BLUE)
       joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, 2.4 + 6 * M, 3.4 * power)
       this.scare(x, z, 1 + 2.4 * M)
     }
     if (near > reach) return
     const force = power * (1 - near / reach)
-    if (!calm) joined?.rig.kick(0.9 * force)
+    if (!calm) joined?.rig.kick(0.5 * force)
     const vehicle = (joined as any)?.vehicle
     const hull = vehicle?.body
     if (!hull || vehicle.ride || this.car.airborne || this.car.afloat || calm) return
@@ -529,22 +532,24 @@ export class Self {
 
   tread() {
     const { body, realm } = this
-    if (body.landed < 0) return
-    const { x, y, z } = body.feet[body.landed]
-    const { weight } = body
-    this.sound('thump', 0.4 + 0.4 * weight, this.dice(0.44, 0.52), 50, x, y, z)
-    for (let i = 0; i < (realm.calm ? 1 : 3); i++) realm.mist.puff(x + this.dice(-1, 1) * M, y + 0.2, z + this.dice(-1, 1) * M, this.dice(-3, 3), this.dice(0.4, 1.2), this.dice(-3, 3), this.dice(0.5, 1.1) * M + 0.2, 0.8)
+    const step = body.landed >= 0
+    const { x, y, z } = step ? body.feet[body.landed] : body.blow
+    const weight = step ? body.weight : body.blow.force
+    if (!weight) return
+    if (!step) wreath(realm, x, y, z, 0.6 * weight)
+    this.sound('thump', 0.4 + 0.4 * weight, this.stray(0.44, 0.52), 50, x, y, z)
+    for (let i = 0; i < (realm.calm ? 1 : 3); i++) realm.mist.puff(x + this.stray(-1, 1) * M, y + 0.2, z + this.stray(-1, 1) * M, this.stray(-3, 3), this.stray(0.4, 1.2), this.stray(-3, 3), this.stray(0.5, 1.1) * M + 0.2, 0.8)
     const near = 1 - this.gap / (50 * M)
-    if (near > 0 && !realm.calm) realm.joined?.rig.kick(0.24 * weight * near)
+    if (near > 0 && !realm.calm) realm.joined?.rig.kick((step ? 0.24 : 0.5) * weight * near)
   }
 
   soot(x: number, y: number, z: number, count: number, pace: number) {
     const { mist, calm } = this.realm
     const many = calm ? Math.ceil(count / 2) : count
     for (let i = 0; i < many; i++) {
-      const turn = ((i + this.random() * 0.7) / many) * TAU
-      const out = pace * this.dice(0.55, 1)
-      mist.soot(x + Math.cos(turn) * 2 * M, y + this.dice(0, 4) * M, z + Math.sin(turn) * 2 * M, Math.cos(turn) * out, this.dice(0.8, 3.6), Math.sin(turn) * out, this.dice(1.6, 3) * M + 0.5, this.dice(0.8, 1.6), i % 3 ? 0 : 0.05)
+      const turn = ((i + this.scatter() * 0.7) / many) * TAU
+      const out = pace * this.stray(0.55, 1)
+      mist.soot(x + Math.cos(turn) * 2 * M, y + this.stray(0, 4) * M, z + Math.sin(turn) * 2 * M, Math.cos(turn) * out, this.stray(0.8, 3.6), Math.sin(turn) * out, this.stray(1.6, 3) * M + 0.5, this.stray(0.8, 1.6), i % 3 ? 0 : 0.05)
     }
   }
 
@@ -575,7 +580,7 @@ export class Self {
     this.hum = body.charge = 0
     const y = still ? this.floor(x(), spot[2]) : spot[1]
     volt.strike(x(), y, spot[2], { wide: 0.5 + 0.8 * M, forks: 6 })
-    this.sound('fold', 1, this.dice(0.95, 1.05), 110)
+    this.sound('fold', 1, this.stray(0.95, 1.05), 110)
     this.#rumble(0.5, x(), y, spot[2])
     for (let t = 0; t < LEAD + BURN; t += this.dt) {
       Object.assign(wish, still ? CROUCHED : DARTED, { night: t >= LEAD ? 1 : 0, glow: 2, snarl: 1 })
@@ -651,7 +656,7 @@ export class Self {
 
   crack(power: number, x = this.spot[0], y = this.spot[1], z = this.spot[2]) {
     const { position } = this.realm.ctx.camera
-    if (Math.hypot(x - position.x, y - position.y, z - position.z) < 320) this.sound('bolt', power, this.dice(0.88, 1.02), 90, x, y, z)
+    if (Math.hypot(x - position.x, y - position.y, z - position.z) < 320) this.sound('bolt', power, this.stray(0.88, 1.02), 90, x, y, z)
     this.#rumble(power, x, y, z)
   }
 
@@ -674,8 +679,8 @@ export class Self {
       mist.crown(x, 0, z, 1.6, 4.4, 0.95)
       for (let i = 0; i < 2; i++) mist.ring(x, 0, z, 0.8, 7 + i * 4, 1.5 + i * 0.4, i * 0.16)
       for (let i = 0; i < (calm ? 4 : 10); i++) {
-        const turn = (i / (calm ? 4 : 10)) * TAU + this.random()
-        mist.drop(x, 0.3, z, Math.cos(turn) * 3.6, 6 + this.random() * 4, Math.sin(turn) * 3.6, 0.3 + this.random() * 0.2, 1.1)
+        const turn = (i / (calm ? 4 : 10)) * TAU + this.scatter()
+        mist.drop(x, 0.3, z, Math.cos(turn) * 3.6, 6 + this.scatter() * 4, Math.sin(turn) * 3.6, 0.3 + this.scatter() * 0.2, 1.1)
       }
       this.sound('splash', 0.7, 0.9, 34, x, y, z)
     } else {
@@ -684,7 +689,7 @@ export class Self {
         show?.scorch(x, floor, z, 2.6, 14)
         show?.ring(x, floor, z, 7.5, 0.5, BLUE)
       }
-      for (let i = 0; i < (calm ? 2 : 4); i++) mist.ash(x, y + 0.5, z, (this.random() - 0.5) * 2.4, 2.4 + i * 0.5, (this.random() - 0.5) * 2.4, 1.2 + this.random(), 1.1 + i * 0.3, i * 0.06)
+      for (let i = 0; i < (calm ? 2 : 4); i++) mist.ash(x, y + 0.5, z, (this.scatter() - 0.5) * 2.4, 2.4 + i * 0.5, (this.scatter() - 0.5) * 2.4, 1.2 + this.scatter(), 1.1 + i * 0.3, i * 0.06)
       this.sound('thump', 0.75, 0.9, 40, x, y, z)
     }
     if (power > 0) joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, reach, power)
@@ -704,10 +709,10 @@ export class Self {
     this.#loud -= this.dt
     if (power < 0.35) return
     const [x, y, z] = goal
-    this.flash(x, y + 2 + 2 * M, z, 0.7 + 0.3 * this.random())
+    this.flash(x, y + 2 + 2 * M, z, 0.7 + 0.3 * this.scatter())
     if (this.#loud < 0) {
-      this.#loud = this.dice(0.16, 0.24)
-      this.sound('bolt', 0.7, this.dice(0.62, 0.86), 80, (nose[0] + x) / 2, (nose[1] + y) / 2, (nose[2] + z) / 2)
+      this.#loud = this.stray(0.16, 0.24)
+      this.sound('bolt', 0.7, this.stray(0.62, 0.86), 80, (nose[0] + x) / 2, (nose[1] + y) / 2, (nose[2] + z) / 2)
       if (push) joined?.physics?.dynamics?.blast({ x, y: y + 0.2, z }, 3 + 4 * M, 2.4)
     }
     if (this.#poured > 0) return
@@ -716,17 +721,17 @@ export class Self {
     const dy = y - nose[1]
     const dz = z - nose[2]
     const long = Math.hypot(dx, dy, dz) || 1
-    const k = this.random()
+    const k = this.scatter()
     const drift = 16 * V
-    if (this.random() < 0.5) mist.soot(nose[0] + dx * k, nose[1] + dy * k - 0.6 * M, nose[2] + dz * k, (dx / long) * drift, (dy / long) * drift + 3, (dz / long) * drift, this.dice(0.7, 1.5) * M + 0.3, this.dice(0.5, 0.9))
+    if (this.scatter() < 0.5) mist.soot(nose[0] + dx * k, nose[1] + dy * k - 0.6 * M, nose[2] + dz * k, (dx / long) * drift, (dy / long) * drift + 3, (dz / long) * drift, this.stray(0.7, 1.5) * M + 0.3, this.stray(0.5, 0.9))
     volt.shower(x, y + 0.3, z, 4, 15 * V, 0.08 + 0.1 * M, 1.1)
     if (y < 0.06) {
-      mist.puff(x, 0.3, z, this.dice(-3, 3), this.dice(3, 6), this.dice(-3, 3), this.dice(1.2, 2.2) * M + 0.4, 1.1)
+      mist.puff(x, 0.3, z, this.stray(-3, 3), this.stray(3, 6), this.stray(-3, 3), this.stray(1.2, 2.2) * M + 0.4, 1.1)
       mist.ring(x, 0, z, M, 7 * M + 2, 1.1)
       if (k < 0.3) mist.crown(x, 0, z, 1.5 * M + 0.4, 4 * M + 1, 0.8)
       return
     }
-    if (this.random() < 0.6) mist.soot(x, y + 0.5, z, this.dice(-2, 2), this.dice(3, 6), this.dice(-2, 2), this.dice(0.9, 1.9) * M + 0.4, this.dice(0.8, 1.4))
+    if (this.scatter() < 0.6) mist.soot(x, y + 0.5, z, this.stray(-2, 2), this.stray(3, 6), this.stray(-2, 2), this.stray(0.9, 1.9) * M + 0.4, this.stray(0.8, 1.4))
     if (Math.hypot(x - this.#burnt[0], z - this.#burnt[2]) < 2.6 * M + 0.6) return
     for (let i = 0; i < 3; i++) this.#burnt[i] = goal[i]
     const show = (joined as any)?.blast?.show
@@ -825,18 +830,27 @@ export class Self {
     const { body, dt } = this
     const { wish } = body
     const able = !this.sunk && body.standing > 0.5 && wish.lie < 0.3 && wish.sit < 0.3 && wish.over < 0.3
-    const need = able ? this.hidden() + RAISE * ease(0, 1, this.tall) * Math.min(1, wish.cloak) : -9
-    this.tall = clamp(this.tall + (need > 0 ? 2.6 : need > -M ? 0 : -0.8) * dt, 0, 1)
+    const arms = Math.min(1, wish.cloak)
+    const need = able ? this.hidden() + RAISE * ease(0, 1, this.tall) * arms : -9
+    const up = need > 0 || (able && arms > 0.5 && !this.bolting && this.faced)
+    this.tall = clamp(this.tall + (up ? 2.6 : need > -M ? 0 : -0.8) * dt, 0, 1)
     if (!able || this.tall <= 0) return
     const k = ease(0, 1, this.tall)
-    wish.spread = lerp(wish.spread, 0.4 + 0.06 * Math.sin(this.clock * 1.3), wish.cloak * k)
-    wish.cloak *= 1 - 0.6 * k
+    wish.spread = lerp(wish.spread, 0.04 * Math.sin(this.clock * 1.3) ** 2, arms * k)
     wish.bow *= 1 - k
-    wish.rear *= 1 - k
-    wish.crouch = lerp(wish.crouch, -0.12, k)
-    wish.arch = Math.max(wish.arch, k)
-    wish.lean = Math.max(wish.lean, 0.3 * k)
+    wish.rear = lerp(wish.rear, 0.3 * arms, k)
+    wish.crouch = lerp(wish.crouch, -0.12 * (1 - arms), k)
+    wish.arch = Math.max(wish.arch, (1 - 0.5 * arms) * k)
+    wish.lean = Math.max(wish.lean, 0.3 * (1 - arms) * k)
     wish.droop = Math.min(wish.droop, -0.3 * k)
+  }
+
+  get faced() {
+    const { spot, yaw } = this.body.flyer
+    const { position } = this.car
+    const dx = position.x - spot[0]
+    const dz = position.z - spot[2]
+    return -(Math.sin(yaw) * dx + Math.cos(yaw) * dz) > FRONT * Math.hypot(dx, dz)
   }
 
   height(x: number, z: number) {
@@ -1128,7 +1142,7 @@ export class Self {
       body.tip(own, a)
       const floor = realm.field.floor(a[0], a[2])
       if (floor + realm.field.cover(a[0], a[2], 0.8) < a[1] - 1.5 * M || floor < 0.05) continue
-      for (let i = 0; i < 2; i++) realm.mist.dust(a[0] + this.dice(-3, 3) * M, a[1] + this.dice(-2, 1) * M, a[2] + this.dice(-3, 3) * M, this.dice(-3, 3), this.dice(0, 3), this.dice(-3, 3), 0.16 + 0.12 * M, 1.6)
+      for (let i = 0; i < 2; i++) realm.mist.dust(a[0] + this.stray(-3, 3) * M, a[1] + this.stray(-2, 1) * M, a[2] + this.stray(-3, 3) * M, this.stray(-3, 3), this.stray(0, 3), this.stray(-3, 3), 0.16 + 0.12 * M, 1.6)
     }
   }
 
@@ -1197,11 +1211,11 @@ export class Self {
     if (this.#puffed > 0 || this.body.fade > 0.5) return
     this.#puffed = this.realm.calm ? 0.16 : 0.075
     const { spot, yaw } = this.body.flyer
-    const out = this.dice(-7, 7) * M
-    const back = this.dice(-2, 6) * M
+    const out = this.stray(-7, 7) * M
+    const back = this.stray(-2, 6) * M
     const s = Math.sin(yaw)
     const c = Math.cos(yaw)
-    this.realm.mist.soot(spot[0] + c * out + s * back, spot[1] + this.dice(0.6, 4) * M, spot[2] - s * out + c * back, c * out * 0.3, this.dice(1.4, 2.6), -s * out * 0.3, (this.dice(1, 2.2) * M + 0.2) * Math.min(1, 0.4 + this.smoke), this.dice(0.7, 1.2))
+    this.realm.mist.soot(spot[0] + c * out + s * back, spot[1] + this.stray(0.6, 4) * M, spot[2] - s * out + c * back, c * out * 0.3, this.stray(1.4, 2.6), -s * out * 0.3, (this.stray(1, 2.2) * M + 0.2) * Math.min(1, 0.4 + this.smoke), this.stray(0.7, 1.2))
   }
 
   #thrilled(dt: number) {
@@ -1271,21 +1285,21 @@ export class Self {
       if (snap.rest > 0) {
         snap.rest -= dt
         if (snap.rest > 0) continue
-        snap.link = (snap.link + 1 + Math.floor(this.random() * (LINKS.length - 1))) % LINKS.length
-        snap.life = calm ? 0.3 : this.dice(0.1, 0.22)
-        snap.wide = this.dice(0.5, 1)
-        snap.seed = this.random() * 100
+        snap.link = (snap.link + 1 + Math.floor(this.scatter() * (LINKS.length - 1))) % LINKS.length
+        snap.life = calm ? 0.3 : this.stray(0.1, 0.22)
+        snap.wide = this.stray(0.5, 1)
+        snap.seed = this.scatter() * 100
         snap.age = 0
       }
       const [from, up, to, over] = LINKS[snap.link]
       realm.stage.spot(from, a)
       realm.stage.spot(to, b)
-      if (!snap.age && !calm) volt.spark(b[0], b[1] + over, b[2], this.dice(-4, 4), this.dice(1, 5), this.dice(-4, 4), 0.09, 0.35)
+      if (!snap.age && !calm) volt.spark(b[0], b[1] + over, b[2], this.stray(-4, 4), this.stray(1, 5), this.stray(-4, 4), 0.09, 0.35)
       const k = snap.age / snap.life
       const wide = (0.07 + 0.12 * hum + volt.fat(a[0], a[1], a[2]) * 0.4) * snap.wide * (1 - 0.7 * k)
       volt.jag(a[0], a[1] + up, a[2], b[0], b[1] + over, b[2], snap.seed + (k > 0.5 ? 17.3 : 0), wide, wide * 0.5, 0.2, 0, 1, 0, 1, calm ? 0 : 2)
       snap.age += dt
-      if (snap.age >= snap.life) snap.rest = (calm ? 0.8 : this.dice(0.05, 0.34)) / Math.max(0.3, hum)
+      if (snap.age >= snap.life) snap.rest = (calm ? 0.8 : this.stray(0.05, 0.34)) / Math.max(0.3, hum)
     }
   }
 
@@ -1305,7 +1319,7 @@ export class Self {
     }
     if (beat !== this.#crackle && beat % 2 === 0) {
       this.#crackle = beat
-      volt.spark(position.x + this.dice(-1, 1), position.y + 0.8, position.z + this.dice(-1.6, 1.6), car.velocity.x * 0.6 + this.dice(-2, 2), this.dice(1, 4), car.velocity.z * 0.6 + this.dice(-2, 2), 0.05, 0.35)
+      volt.spark(position.x + this.stray(-1, 1), position.y + 0.8, position.z + this.stray(-1.6, 1.6), car.velocity.x * 0.6 + this.stray(-2, 2), this.stray(1, 4), car.velocity.z * 0.6 + this.stray(-2, 2), 0.05, 0.35)
     }
   }
 

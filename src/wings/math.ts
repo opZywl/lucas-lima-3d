@@ -47,6 +47,9 @@ export function rotate(q: Quat, at: number, x: number, y: number, z: number, out
   out[to + 2] = z + qw * tz + qx * ty - qy * tx
 }
 
+export const bend = (k: number, from: number, to: number, leave: number, reach: number) =>
+  from * (1 + 2 * k) * (1 - k) ** 2 + leave * k * (1 - k) ** 2 + to * k * k * (3 - 2 * k) + reach * k * k * (k - 1)
+
 export function curve(keys: readonly number[], t: number) {
   const last = keys.length - 2
   if (t <= keys[0]) return keys[1]
@@ -63,8 +66,5 @@ export function curve(keys: readonly number[], t: number) {
   const after = i + 2 < last ? (keys[i + 5] - v1) / (keys[i + 4] - t1) : 0
   const m0 = i > 0 ? (before * mid <= 0 ? 0 : (2 * before * mid) / (before + mid)) : 0
   const m1 = i + 2 < last ? (after * mid <= 0 ? 0 : (2 * after * mid) / (after + mid)) : 0
-  const s = (t - t0) / gap
-  const s2 = s * s
-  const s3 = s2 * s
-  return v0 * (2 * s3 - 3 * s2 + 1) + m0 * gap * (s3 - 2 * s2 + s) + v1 * (3 * s2 - 2 * s3) + m1 * gap * (s3 - s2)
+  return bend((t - t0) / gap, v0, v1, m0 * gap, m1 * gap)
 }

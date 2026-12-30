@@ -9,6 +9,7 @@ const OVER = 3 + 11.6 * M
 const GIRTH = 8 * M
 const DEPTH = 3.6 * M
 const ROUND = 16
+const BRISK = 42
 const SLIM = 4.4 * M
 
 interface Line {
@@ -39,9 +40,9 @@ export function wash(me: Self) {
     const wide = 2.8 + (i % 4) * (0.5 + 1.3 * M)
     const x = position.x + ux * along - uz * own * wide + velocity.x * 0.15
     const z = position.z + uz * along + ux * own * wide + velocity.z * 0.15
-    mist.puff(x, floor + 0.2, z, velocity.x * 0.9 - uz * own * 7 + ux * 8, 1, velocity.z * 0.9 + ux * own * 7 + uz * 8, 0.5 + me.random() * (0.4 + 0.6 * M), 0.7 + me.random() * 0.45, i * 0.012)
+    mist.puff(x, floor + 0.2, z, velocity.x * 0.9 - uz * own * 7 + ux * 8, 1, velocity.z * 0.9 + ux * own * 7 + uz * 8, 0.5 + me.scatter() * (0.4 + 0.6 * M), 0.7 + me.scatter() * 0.45, i * 0.012)
     if (wet && i % 2) mist.drop(x, 0.4, z, velocity.x + ux * 4, 3.4, velocity.z + uz * 4, 0.3, 0.9)
-    if (i % 3 === 0) mist.dust(x, position.y + 2 + me.random() * 3, z, velocity.x * 0.8 + ux * 6, -0.6, velocity.z * 0.8 + uz * 6, 0.13, 1.8)
+    if (i % 3 === 0) mist.dust(x, position.y + 2 + me.scatter() * 3, z, velocity.x * 0.8 + ux * 6, -0.6, velocity.z * 0.8 + uz * 6, 0.13, 1.8)
   }
   me.gust(1.2)
   me.sound('thump', 1, 0.3, 60)
@@ -294,7 +295,10 @@ export function* overhead(me: Self): Script {
   const { position: eye } = realm.ctx.camera
   me.guarded = false
   me.parting = true
-  if (!me.free(position.x, Math.max(position.y + OVER, eye.y + 10 + 1.6 * M), position.z)) return yield* me.vanish()
+  let lift = 0
+  const top = () => Math.max(position.y + OVER, eye.y + 10 + 1.6 * M) + lift
+  while (lift < 9 && !me.free(position.x, top(), position.z)) lift += 3
+  if (lift > 6) return yield* me.vanish()
   if (body.standing > 0.5) {
     me.sound('charge', 0.5, 0.7, 60)
     yield* hold(me, 0.34, (k) => {
@@ -313,7 +317,7 @@ export function* overhead(me: Self): Script {
   const dx = position.x - spot[0]
   const dz = position.z - spot[2]
   const far = Math.hypot(dx, dz) || 1
-  const time = clamp(far / (17 + 13 * V), 0.9, 4.6)
+  const time = clamp(far / (17 + 13 * V), 0.9, 7.5)
   const hx = dx / far
   const hz = dz / far
   me.side = me.random() < 0.5 ? 1 : -1
@@ -321,8 +325,8 @@ export function* overhead(me: Self): Script {
   const rush = (20 + 8 * V)
   let washed = false
   let beat = 0
-  for (let left = time; left > 0; left -= me.dt) {
-    const high = Math.max(position.y + OVER, eye.y + 10 + 1.6 * M)
+  for (let left = time; left > 0; left -= me.dt * clamp((BRISK * left) / Math.hypot(position.x + velocity.x * left - spot[0], position.z + velocity.z * left - spot[2]), 0.4, 1)) {
+    const high = top()
     flyer.swoop(position.x + velocity.x * left - hz * lat, high, position.z + velocity.z * left + hx * lat, hx * rush, 2, hz * rush, left, me.dt, 64)
     beat -= me.dt
     if (beat < 0 && left > 0.4) {
@@ -346,7 +350,7 @@ export function* overhead(me: Self): Script {
   body.extra.force = false
   const { position: lens } = realm.ctx.camera
   const wide = realm.calm ? 6 : 22
-  for (let i = 0; i < wide; i++) me.volt.spark(lens.x + hx * 6 + me.dice(-7, 7), lens.y + me.dice(2, 7), lens.z + hz * 6 + me.dice(-7, 7), -hx * me.dice(9, 20), me.dice(-1, 4), -hz * me.dice(9, 20), 0.05 + 0.05 * me.random(), me.dice(0.5, 1))
+  for (let i = 0; i < wide; i++) me.volt.spark(lens.x + hx * 6 + me.stray(-7, 7), lens.y + me.stray(2, 7), lens.z + hz * 6 + me.stray(-7, 7), -hx * me.stray(9, 20), me.stray(-1, 4), -hz * me.stray(9, 20), 0.05 + 0.05 * me.scatter(), me.stray(0.5, 1))
   me.flash(lens.x + hx * 4, lens.y + 7, lens.z + hz * 4, 0.8)
   return true
 }

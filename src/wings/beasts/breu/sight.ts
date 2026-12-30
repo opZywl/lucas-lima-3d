@@ -42,4 +42,4 @@ export function veil(eye: Point, car: Point, yaw: number, x: number, y: number, 
 
 export const FACE = 1.25 * M
 export const STOOP = { high: 1.8 * M, front: 9.2 * M } as const
-export const PROUD = { high: 8.2 * M, front: 8.6 * M } as const
+export const PROUD = { high: 7.9 * M, front: 8.5 * M } as const

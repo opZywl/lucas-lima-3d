@@ -1,5 +1,6 @@
 import type { Ctx } from '../../core/context.ts'
 import type { Fleet } from '../../hunt/pact.ts'
+import { peakHeight } from '../../lair/bulk.ts'
 import type { Stage } from '../draw/stage.ts'
 import { damp, ease } from '../math.ts'
 import { Crown } from './crown.ts'
@@ -22,7 +23,7 @@ export interface Mist {
 
 export interface Joined {
   physics: any
-  rig: { kick(force: number): void; heed?(at: { x: number; y: number; z: number }): void }
+  rig: { kick(force: number): void; heed?(at: { x: number; y: number; z: number }): void; survey?(at: { x: number; y: number; z: number }, high: number, aside: number, dt: number, facing?: boolean): void }
   audio: { play(name: any, options?: any): unknown; learn?(sheet: { file: string; mark: number; clips: Record<string, number[][]> }): void }
   ui: { settings: { reduced: boolean } }
 }
@@ -62,6 +63,7 @@ export class Realm {
     this.stage = stage
     this.mist = mist
     this.field = field
+    field.tower = peakHeight
     this.#off = ctx.events.on('happening', ({ id, state }) => {
       if (STORMS.includes(id)) this.#raging = state === 'start'
     })

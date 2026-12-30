@@ -89,7 +89,7 @@ export function* loom(me: Self): Script {
     Object.assign(wish, CLOAK, { spread: 0, crouch: lerp(1.25, 0.2, ease(0.2, 1, k)), glow: 1.4 + 0.6 * k, jaw: 0.1 + answer(me) })
     me.glare(7)
     me.stand(1.4)
-    if (k < 0.7 && me.random() < me.dt * 20) realm.mist.dust(spot[0] + me.dice(-5, 5) * M, y, spot[2] + me.dice(-2, 2) * M, 0, me.dice(-1, 1), 0, 0.16 + 0.1 * M, 1.3)
+    if (k < 0.7 && me.scatter() < me.dt * 20) realm.mist.dust(spot[0] + me.stray(-5, 5) * M, y, spot[2] + me.stray(-2, 2) * M, 0, me.stray(-1, 1), 0, 0.16 + 0.1 * M, 1.3)
     return near()
   })
   me.floor = me.sill

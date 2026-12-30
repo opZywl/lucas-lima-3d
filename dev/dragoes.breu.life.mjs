@@ -6,6 +6,7 @@ const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { SIZE, TALL } = await import('../src/wings/beasts/breu/body.ts')
 const { Route } = await import('../src/wings/sky/route.ts')
 const { Eye } = await import('./dragoes.breu.eye.mjs')
+const { inward } = await import('../src/lair/plan.ts')
 
 const { roads } = layout
 const FAR = 300
@@ -164,7 +165,7 @@ export async function life(name, { minutes = 60, DT = 1 / 48, seed = 1, watch = 
         found.near = gap
         found.close = where
       }
-      const own = home && Math.hypot(spot[0] + 606, spot[2] + 40) < 84
+      const own = (home && Math.hypot(spot[0] + 606, spot[2] + 40) < 84) || (breu.flyer.trusted && Math.hypot(...inward(spot[0], spot[2])) < 75)
       if (!stood && !own && field.shuts(spot[0], spot[1], spot[2])) {
         found.touch += DT
         if (process.env.TOQUE) console.log('  toque', breu.act, 'fase', breu.clock.toFixed(2), 'em', [...spot].map((v) => v.toFixed(1)).join(','), 'chao', field.floor(spot[0], spot[2]).toFixed(1), 'capa', field.cover(spot[0], spot[2], 0.3).toFixed(1), 'vel', [...breu.flyer.velocity].map((v) => v.toFixed(1)).join(','), 'livre', breu.flyer.trusted, 'dobra', breu.bolting)

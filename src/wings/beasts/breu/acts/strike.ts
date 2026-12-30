@@ -88,7 +88,7 @@ function claw(me: Self, struck: boolean[], top: number) {
     struck[i] = true
     me.sound('thump', 0.9, 0.7, 60, x, y, z)
     me.volt.shower(x, y + 0.1, z, 10, 9 * V, 0.06 + 0.06 * M, 0.8)
-    for (let k = 0; k < 4; k++) me.realm.mist.dust(x, y, z, me.dice(-3, 3), me.dice(-1, 1.6), me.dice(1, 4), 0.2, 1.1)
+    for (let k = 0; k < 4; k++) me.realm.mist.dust(x, y, z, me.stray(-3, 3), me.stray(-1, 1.6), me.stray(1, 4), 0.2, 1.1)
     if (!me.realm.calm) me.realm.joined?.rig.kick(0.16)
   }
 }
@@ -101,8 +101,8 @@ export function* unfurl(me: Self, seconds: number, each?: () => unknown): Script
   const s = Math.sin(body.flyer.yaw)
   const c = Math.cos(body.flyer.yaw)
   for (let i = 0; i < (realm.calm ? 4 : 12); i++) {
-    const own = (i % 2 ? 1 : -1) * me.dice(4, 17) * M
-    realm.mist.soot(spot[0] + c * own, spot[1] + me.dice(-1, 5) * M, spot[2] - s * own, -s * 9 * V + c * own * 0.3, 1, -c * 9 * V - s * own * 0.3, (0.6 + me.random()) * M + 0.3, 0.9, i * 0.012)
+    const own = (i % 2 ? 1 : -1) * me.stray(4, 17) * M
+    realm.mist.soot(spot[0] + c * own, spot[1] + me.stray(-1, 5) * M, spot[2] - s * own, -s * 9 * V + c * own * 0.3, 1, -c * 9 * V - s * own * 0.3, (0.6 + me.scatter()) * M + 0.3, 0.9, i * 0.012)
   }
   return yield* hold(me, seconds, (k) => {
     Object.assign(me.wish, RISEN, { jaw: 0.12, snarl: 0.6, spread: 1, rear: 0.2 * k })
