@@ -28,7 +28,7 @@
 .hap[data-phase='soon'] .hap-count, .hap[data-phase='done'] .hap-side, .hap[data-phase='done'] .hap-line, .hap[data-phase='done'] .hap-count { display: none; }
 .hap[data-phase='done'].is-won .hap-card { border-color: #ffffff80; }
 
-.ui[data-happening='soon'] .toasts { top: calc(var(--edge) + var(--safe-top) + 84px); }
+.ui:is([data-happening='soon'], [data-happening='done']) .toasts { top: calc(var(--edge) + var(--safe-top) + 84px); }
 .ui[data-screen='panel'] .hap, .ui[data-screen='photo'] .hap { visibility: hidden; }
 
 @media (max-width: 640px) {
@@ -36,17 +36,18 @@
   .hap[data-phase='soon'] .hap-text { flex: 1; }
   .hap[data-phase='done'] .hap-card { justify-content: center; }
   .hap { --hap-top: calc(var(--edge) + var(--safe-top) + 52px); }
+  .ui:is([data-happening='soon'], [data-happening='done']) .toasts { top: calc(var(--edge) + var(--safe-top) + 142px); }
 }
 @media (max-width: 640px) {
   .ui[data-device='touch'] .hap[data-phase='soon'], .ui[data-device='touch'] .hap[data-phase='done'] { top: calc(var(--edge) + var(--safe-top) + 168px); }
   .ui[data-device='touch'] .hap[data-phase='run'] .hap-card { flex-direction: column; gap: 0; min-width: 92px; padding: 8px 12px 14px; }
   .ui[data-device='touch'] .hap[data-phase='run'] .hap-icon { display: none; }
   .ui[data-device='touch'] .hap[data-phase='run'] .hap-side { flex-direction: column; align-items: center; gap: 0; }
-  .ui[data-device='touch'][data-happening='soon'] .toasts { top: calc(var(--edge) + var(--safe-top) + 252px); }
+  .ui[data-device='touch']:is([data-happening='soon'], [data-happening='done']) .toasts { top: calc(var(--edge) + var(--safe-top) + 252px); }
 }
 @media (max-height: 480px) {
   .ui[data-device] .hap { top: calc(var(--edge) + var(--safe-top)); max-width: calc(100% - 420px); }
   .ui[data-device] .hap .hap-name { font-size: 16px; line-height: 18px; }
-  .ui[data-device][data-happening='soon'] .toasts { top: calc(var(--edge) + var(--safe-top) + 72px); }
+  .ui[data-device]:is([data-happening='soon'], [data-happening='done']) .toasts { top: calc(var(--edge) + var(--safe-top) + 72px); }
   .ui[data-device][data-happening='run'] .toasts { top: calc(var(--edge) + var(--safe-top) + 54px); }
 }

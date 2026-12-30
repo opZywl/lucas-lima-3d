@@ -124,7 +124,17 @@
   width: min(420px, calc(100% - 2 * var(--edge)));
   transform: translateX(-50%);
 }
-.hud:has(.arrival:not([hidden])) ~ .toasts { top: calc(var(--edge) + var(--safe-top) + clamp(44px, min(8.4vw, 15vh), 112px) * 0.86 + 84px); }
+.shelf {
+  position: absolute;
+  z-index: 8;
+  top: calc(var(--edge) + var(--safe-top) + 56px);
+  right: calc(var(--edge) + var(--safe-right));
+  display: grid;
+  justify-items: end;
+  width: min(330px, calc(100% - 2 * var(--edge)));
+  pointer-events: none;
+}
+.hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + clamp(44px, min(8.4vw, 15vh), 112px) * 0.86 + 84px); }
 .toast { display: flex; align-items: center; gap: 14px; min-width: 260px; max-width: 100%; min-height: 56px; padding: 10px 20px 10px 16px; }
 .toast-text { display: grid; gap: 1px; min-width: 0; }
 .toast-text b { font-size: 16px; line-height: 20px; font-weight: 700; letter-spacing: 0.01em; }
@@ -169,10 +179,11 @@
   max-width: calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right) - 170px);
   transform: none;
 }
-.ui[data-device='touch'] .toasts { top: calc(var(--edge) + var(--safe-top) + 168px); }
+.ui[data-device='touch'] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px); }
 .ui[data-device='touch'] .arrival { top: 168px; width: calc(100vw - 2 * var(--edge) - var(--safe-left) - var(--safe-right)); display: grid; justify-items: center; }
 .ui[data-device='touch'] .hud { --name: clamp(40px, 13.4vw, 84px); }
-.ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ .toasts { top: calc(var(--edge) + var(--safe-top) + 168px + clamp(40px, 13.4vw, 84px) * 0.86 + 80px); }
+.ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px + clamp(40px, 13.4vw, 84px) * 0.86 + 80px); }
+.ui[data-device='touch'] .toasts:not(:empty) ~ .shelf { margin-top: 72px; }
 
 @media (max-width: 640px) {
   .badge, .gems { height: 44px; }
@@ -182,10 +193,11 @@
 @media (max-height: 480px) {
   .ui[data-device='touch'] .minimap { width: 100px; height: 100px; }
   .ui[data-device='touch'] .hud-bottom { left: 50%; bottom: calc(var(--edge) + var(--safe-bottom)); justify-items: center; max-width: calc(100% - 420px); transform: translateX(-50%); }
-  .ui[data-device] .toasts { top: calc(var(--edge) + var(--safe-top)); }
-  .hud:has(.lap:not([hidden])) ~ .toasts { top: calc(var(--edge) + var(--safe-top) + 52px); }
+  .ui[data-device] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top)); }
+  .ui[data-device='touch'] .shelf { right: 50%; width: min(330px, calc(100% - 420px)); transform: translateX(50%); }
+  .hud:has(.lap:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 52px); }
   .ui[data-device='touch'] .hud { --name: 46px; }
   .ui[data-device='touch'] .arrival { top: 0; }
   .ui[data-device='touch'] .arrival-card { padding: 14px 22px 15px 18px; gap: 7px; }
-  .ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ .toasts { top: calc(var(--edge) + var(--safe-top) + 104px); }
+  .ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 104px); }
 }

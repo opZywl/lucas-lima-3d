@@ -76,6 +76,7 @@ export class Banner {
     this.element.classList.remove('is-won')
     this.write()
     this.#enter('soon')
+    this.#ui.notes.hold(true)
     const { t } = this.#ui.locale
     setText(this.#live, t(says.ready(t(words.name), t(words.task), Math.round(seconds))))
   }
@@ -99,6 +100,7 @@ export class Banner {
     clearTimeout(this.#hide)
     this.#phase = null
     this.element.hidden = true
+    this.#ui.notes.hold(false)
     delete this.#ui.element.dataset.happening
   }
 

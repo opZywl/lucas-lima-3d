@@ -10,6 +10,7 @@ import { drawing, h } from './dom'
 import { icon, type IconName } from './icons'
 import type { Locale } from './i18n'
 import type { Request } from './shell'
+import { Shelf, type Bundle } from './shelf'
 
 export type EntryKind = 'plain' | 'unlock' | 'step' | 'place' | 'reward'
 
@@ -26,9 +27,8 @@ export interface Entry {
 }
 
 const VISIBLE = 2
-const WAITING = 14
-const STAY: Record<EntryKind, number> = { plain: 3600, unlock: 4800, step: 2800, place: 3600, reward: 4200 }
-const RANK: Record<EntryKind, number> = { unlock: 0, reward: 1, place: 2, step: 3, plain: 2 }
+const WAITING = 6
+const STAY: Record<EntryKind, number> = { plain: 3600, unlock: 4400, step: 2600, place: 3400, reward: 4000 }
 const SPOKEN: Partial<Record<EntryKind, Text>> = { unlock: { en: 'Achievement', pt: 'Conquista' }, place: { en: 'New place', pt: 'Lugar novo' }, reward: { en: 'New in the wardrobe', pt: 'Novo no guarda-roupa' } }
 
 const iconOf = (goal: Reading) => (goal.icon ?? groupOf.get(goal.group)!.icon) as IconName
@@ -48,19 +48,40 @@ export const rewardNote = (reward: Reward): Entry => ({
 
 export const arrivalNote = (place: PlaceData): Entry => ({ text: { en: 'YOU MADE IT.', pt: 'CHEGOU.' }, detail: place.name, icon: 'locate', key: 'arrival' })
 
+const spoken = (title: string) => title.charAt(0) + title.slice(1).toLowerCase().replace(/\.$/, '')
+
+const named = (list: Entry[]): Text => {
+  const more = list.length - 2
+  const names = (lang: 'en' | 'pt') => list.slice(0, 2).map(({ text }) => spoken(text[lang])).join(', ')
+  if (more <= 0) return { en: names('en'), pt: names('pt') }
+  return { en: `${names('en')} and\u00a0${more}\u00a0more`, pt: `${names('pt')} e\u00a0mais\u00a0${more}` }
+}
+
+export const bundleNote = ({ kind, list }: Bundle<Entry>): Entry =>
+  kind === 'unlock'
+    ? { kind, text: { en: `${list.length} ACHIEVEMENTS.`, pt: `${list.length} CONQUISTAS.` }, detail: named(list), icon: 'trophy', key: 'bundle unlock', open: { kind: 'achievements' } }
+    : { kind, text: { en: `${list.length} NEW THINGS TO WEAR.`, pt: `${list.length} NOVIDADES NO GUARDA-ROUPA.` }, detail: named(list), icon: 'hat', key: 'bundle reward', open: { kind: 'achievements', part: 'wardrobe' } }
+
+const seconds = () => performance.now() / 1000
+
 interface Shown {
   entry: Entry
   node: HTMLElement
   left: number
   held: boolean
+  side: boolean
 }
 
 export class Toasts {
   readonly element = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' })
+  readonly side = h('div', { class: 'shelf', role: 'status', 'aria-live': 'polite' })
   onOpen: (request: Request) => void = () => {}
+  onPrize: () => void = () => {}
+  covered: () => boolean = () => false
   #locale: Locale
   #reduced: () => boolean
   #queue: Entry[] = []
+  #shelf = new Shelf<Entry>()
   #shown: Shown[] = []
   #timer: ReturnType<typeof setInterval> | undefined
   #quiet = 0
@@ -74,43 +95,64 @@ export class Toasts {
     achievements.onUnlock = (goal) => this.show(goalNote(goal))
     achievements.onStep = (goal) => this.show(goalNote(goal))
     achievements.wardrobe.onUnlock = (reward) => this.show(rewardNote(reward))
+    this.onPrize = () => achievements.onParty()
   }
 
   show(entry: Entry) {
     const same = entry.key && this.#shown.find((item) => item.entry.key === entry.key)
-    if (same) return this.#renew(same, entry)
-    const waiting = entry.key ? this.#queue.findIndex((item) => item.key === entry.key) : -1
-    if (waiting >= 0) this.#queue[waiting] = entry
+    if (same && same.entry.kind === entry.kind) return this.#renew(same, entry)
+    if ((entry.kind ?? 'plain') !== 'plain') this.#shelf.push(entry, seconds())
     else {
-      const rank = RANK[entry.kind ?? 'plain']
-      if (this.#queue.length >= WAITING && rank > 0) return
-      const at = this.#queue.findIndex((item) => RANK[item.kind ?? 'plain'] > rank)
-      this.#queue.splice(at < 0 ? this.#queue.length : at, 0, entry)
+      const waiting = entry.key ? this.#queue.findIndex((item) => item.key === entry.key) : -1
+      if (waiting >= 0) this.#queue[waiting] = entry
+      else if (this.#queue.length < WAITING) this.#queue.push(entry)
     }
     this.#next()
   }
 
-  hush(seconds: number) {
-    this.#quiet = performance.now() + seconds * 1000
+  hold(on: boolean) {
+    this.#shelf.hold(on, seconds())
+    if (on) for (const item of this.#shown) if (item.side) item.left = Math.min(item.left, 900)
+  }
+
+  hush(wait: number) {
+    this.#quiet = seconds() + wait
+    this.#shelf.rest(this.#quiet)
+  }
+
+  #count(side: boolean) {
+    let count = 0
+    for (const item of this.#shown) if (item.side === side) count++
+    return count
   }
 
   #next() {
-    if (this.#shown.length >= VISIBLE || !this.#queue.length) return
+    if (!this.#queue.length && !this.#shelf.length) return
     this.#timer ??= setInterval(() => this.#tick(), 100)
-    if (performance.now() < this.#quiet) return
-    const entry = this.#queue.shift()!
+    const now = seconds()
+    if (now < this.#quiet || this.covered()) return
+    while (this.#queue.length && this.#count(false) < VISIBLE) this.#put(this.#queue.shift()!, false)
+    if (this.#count(true)) return
+    const prize = this.#shelf.take(now)
+    if (!prize) return
+    const entry = 'list' in prize ? bundleNote(prize) : prize
+    this.#put(entry, true)
+    if (entry.kind === 'unlock') this.onPrize()
+  }
+
+  #put(entry: Entry, side: boolean) {
     const node = this.#draw(entry)
-    this.#shown.push({ entry, node, left: this.#stay(entry), held: false })
-    this.element.append(node)
-    this.#enter(node, entry)
-    this.#next()
+    this.#shown.push({ entry, node, left: this.#stay(entry), held: false, side })
+    ;(side ? this.side : this.element).append(node)
+    this.#enter(node, entry, side)
   }
 
   #stay(entry: Entry) {
-    return STAY[entry.kind ?? 'plain'] * (this.#queue.length > 3 ? 0.6 : 1)
+    return STAY[entry.kind ?? 'plain'] * (this.#shelf.length > 1 ? 0.75 : 1)
   }
 
   #tick() {
+    if (this.covered()) return
     for (const item of [...this.#shown]) {
       if (item.held || document.hidden) continue
       item.left -= 100
@@ -158,13 +200,14 @@ export class Toasts {
     if (!this.#reduced()) node.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
   }
 
-  #enter(node: HTMLElement, entry: Entry) {
+  #enter(node: HTMLElement, entry: Entry, side: boolean) {
     if (this.#reduced()) return
     const big = entry.kind === 'unlock' || entry.kind === 'reward'
+    const [from, past] = side ? ['translateX(34px)', 'translateX(-4px)'] : ['translateY(-14px)', 'translateY(2px)']
     node.animate(
       [
-        { opacity: 0, transform: `translateY(${big ? -26 : -14}px) scale(0.94)`, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
-        { opacity: 1, transform: `translateY(${big ? 5 : 2}px) scale(${big ? 1.03 : 1.01})`, offset: 0.55, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
+        { opacity: 0, transform: `${from} scale(0.94)`, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+        { opacity: 1, transform: `${past} scale(1.01)`, offset: 0.55, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
         { opacity: 1, transform: 'none' }
       ],
       { duration: big ? 420 : 280 }
@@ -175,13 +218,16 @@ export class Toasts {
   }
 
   async #leave(item: Shown) {
+    if (!this.#shown.includes(item)) return
+    item.held = true
+    item.left = Infinity
+    if (!this.#reduced()) await item.node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: item.side ? 'translateX(24px)' : 'translateY(-10px)' }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.catch(() => {})
     this.#shown = this.#shown.filter((shown) => shown !== item)
-    if (!this.#shown.length && !this.#queue.length) {
+    item.node.remove()
+    if (!this.#shown.length && !this.#queue.length && !this.#shelf.length) {
       clearInterval(this.#timer)
       this.#timer = undefined
     }
-    if (!this.#reduced()) await item.node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.catch(() => {})
-    item.node.remove()
     this.#next()
   }
 }

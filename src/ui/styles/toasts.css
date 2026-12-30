@@ -16,7 +16,14 @@
 .note.is-step { min-height: 48px; padding: 7px 18px 10px 10px; }
 .note.is-step .note-text b { font-size: 14px; }
 
-.ui[data-screen='panel'] .toasts { visibility: hidden; }
+.shelf .note { width: auto; min-width: 250px; max-width: 100%; min-height: 52px; gap: 0 12px; padding: 9px 15px 12px 10px; }
+.shelf .note.is-unlock { min-height: 58px; }
+.shelf .note.is-unlock .note-icon, .shelf .note.is-reward .note-icon { width: 38px; height: 38px; }
+.shelf .note .note-text { gap: 1px; }
+.shelf .note.is-unlock .note-text b { font-size: 16px; line-height: 20px; letter-spacing: 0; }
+.shelf .note-text > span { font-size: 13px; line-height: 17px; }
+
+.ui[data-screen='panel'] :is(.toasts, .shelf) { visibility: hidden; }
 
 @media (max-width: 420px) {
   .note { gap: 0 10px; padding-right: 14px; }

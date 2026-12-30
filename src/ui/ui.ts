@@ -85,7 +85,7 @@ export class Ui implements Shell {
     this.#photo.onSave = () => void this.#shoot()
     this.#photo.onExit = () => this.#leavePhoto()
     this.#toasts = new Toasts(this.locale, reduced)
-    this.element.append(this.#hud.element, this.#photo.element, this.#loader.element, this.#panel.element, this.#toasts.element)
+    this.element.append(this.#hud.element, this.#photo.element, this.#loader.element, this.#panel.element, this.#toasts.element, this.#toasts.side)
     this.element.dataset.device = this.device
     root.append(this.element)
     document.documentElement.lang = htmlLang(lang)
@@ -297,6 +297,7 @@ export class Ui implements Shell {
     this.achievements.onUnlock = (item) => this.#toasts.show({ text: item.title, detail: { en: `${L.unlocked.en}: ${item.hint.en}`, pt: `${L.unlocked.pt}: ${item.hint.pt}` }, icon: 'trophy' })
     this.#toasts.watch(this.achievements)
     this.#toasts.onOpen = (request) => this.started && !this.modal && this.open(request)
+    this.#toasts.covered = () => this.modal
     this.#offs.push(
       this.settings.on((values, changed) => {
         if (changed === 'muted') this.#hud.setMuted(values.muted)

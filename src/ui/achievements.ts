@@ -43,7 +43,6 @@ export class Achievements {
     board.settle()
     board.onUnlock = (goal) => {
       this.onUnlock(goal)
-      this.onParty()
       this.wardrobe.review()
       events.emit('unlock', { id: goal.id })
     }
