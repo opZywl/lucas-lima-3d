@@ -7,6 +7,7 @@ import { Swarm, ageOf, aliveAt, clock, drifted, traits } from './swarm'
 
 const SPIKES = 11
 const LAYERS = [1, 0.74, 0.46]
+const WIDEST = 0.36
 
 const uneven = (k: number) => {
   const s = Math.sin(k * 127.1 + 3.7) * 43758.5453
@@ -43,9 +44,10 @@ export function makePops(count: number) {
     const level = (positionLocal as any).z
     const late = age.sub(level.mul(0.07)).max(0)
     const jump = sin(smoothstep(0, 0.42, late).mul(2.05)).mul(1.13)
-    const size = form.x.mul(jump).mul(smoothstep(1, 0.66, age)).mul(aliveAt(age)).toVar()
     const at = drifted(clock.now).toVar()
-    const towards = normalize((cameraPosition as any).sub(at))
+    const view = (cameraPosition as any).sub(at).toVar()
+    const size = form.x.min(view.length().mul(WIDEST)).mul(jump).mul(smoothstep(1, 0.66, age)).mul(aliveAt(age)).toVar()
+    const towards = normalize(view)
     const spin = tint.w.mul(6.28).add(age.mul(tint.w.sub(0.5)).mul(0.9))
     layer.assign(level)
     dye.assign(tint.rgb)
