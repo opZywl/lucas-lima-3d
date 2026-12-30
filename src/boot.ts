@@ -69,7 +69,7 @@ export async function boot({ canvas, query, sketch }: BootOptions) {
     world?.keep()
     void rescue(modern(), trouble === 'lost' && !!world?.started && tookAway()).then((saved) => {
       if (saved) return
-      if (world) offer('The graphics stopped. Open again', 'O desenho parou. Abrir de novo')
+      if (world) offer('The graphics stopped. Open again', 'A imagem travou. Abrir de novo')
       else ui.fail()
     })
   })

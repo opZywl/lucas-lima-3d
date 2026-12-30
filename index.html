@@ -37,9 +37,13 @@
         } catch {}
         const look = () => fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(({ ok }) => (ok ? location.reload() : Promise.reject())).catch(() => setTimeout(look, 4000))
         if (tries < 4) return setTimeout(look, 500 * 2 ** tries)
+        let lang = navigator.language
+        try {
+          lang = JSON.parse(localStorage.getItem('lucas-lima-3d:settings')).lang || lang
+        } catch {}
         const retry = document.createElement('button')
         retry.className = 'lost'
-        retry.textContent = /^pt/i.test(navigator.language) ? 'A conexão caiu. Tentar de novo' : 'The connection dropped. Try again'
+        retry.textContent = /^pt/i.test(lang) ? 'A conexão caiu. Tentar de novo' : 'The connection dropped. Try again'
         retry.onclick = () => location.reload()
         document.body.append(retry)
       }, true)
@@ -50,6 +54,7 @@
     <div id="ui"></div>
     <noscript>
       <p>This world needs JavaScript. My portfolio is also at <a href="https://lucas-lima.xyz">lucas-lima.xyz</a>.</p>
+      <p lang="pt-BR">Este mundo precisa de JavaScript. Meu portfólio também está em <a href="https://lucas-lima.xyz">lucas-lima.xyz</a>.</p>
     </noscript>
     <script type="module" src="./src/main.ts"></script>
   </body>

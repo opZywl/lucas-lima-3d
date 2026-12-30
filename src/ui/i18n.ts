@@ -1,5 +1,5 @@
 import type { Lang, Text } from '../types'
-import { readStore } from './storage'
+import { readStore } from './storage.ts'
 
 export const same = (value: string): Text => ({ en: value, pt: value })
 

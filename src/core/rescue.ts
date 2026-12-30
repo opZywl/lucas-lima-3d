@@ -1,3 +1,4 @@
+import { detectLang } from '../ui/i18n.ts'
 import { reachable } from './net.ts'
 
 const MARK = 'lucas-lima-3d:rescue'
@@ -73,7 +74,7 @@ export async function rescue(webgpu: boolean, innocent = false) {
 export function offer(en: string, pt: string) {
   const retry = document.createElement('button')
   retry.className = 'lost'
-  retry.textContent = /^pt/i.test(navigator.language) ? pt : en
+  retry.textContent = detectLang() === 'pt' ? pt : en
   retry.onclick = () => location.reload()
   document.querySelector('#ui')!.append(retry)
 }
