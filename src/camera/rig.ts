@@ -1,9 +1,10 @@
-import { MathUtils, Vector3, type Matrix4, type PerspectiveCamera } from 'three/webgpu'
+import { MathUtils, Quaternion, Vector3, type Matrix4, type PerspectiveCamera } from 'three/webgpu'
 import { rest } from '../core/rest.ts'
 import { felt } from '../physics/felt.ts'
-import { approach } from '../physics/math.ts'
 import type { CarState, Frame, Ground } from '../types'
+import { bulkOf, leanOf, slant } from './cut.ts'
 import { Diorama } from './diorama.ts'
+import { LEAST, NEAREST, Shelter } from './shelter.ts'
 import { Spring } from './spring.ts'
 import { Veils, loadVeils } from './veil.ts'
 
@@ -22,18 +23,6 @@ const TRAIL = 0.02
 const SURGE = 1.1
 const TELEPORT = 16
 const MARGIN = 0.4
-const NEAREST = 3.4
-const ROOMY = 6.5
-const STEEP = 1.05
-const TIGHT = 4.2
-const RAISE = 4
-const HURRY = 10
-const LOWER = 0.9
-const NOTCHES = 5
-const NOTCH = 1 / NOTCHES
-const LOOK = 0.1
-const GAIN = 0.2
-const PATIENCE = 0.4
 const SWIVEL = 4.2
 const AWAY = 1.45
 const CASCADE = 2.5
@@ -46,6 +35,8 @@ const HARD = 0.3
 const AWE = 0.3
 const MOURN = 2.6
 const LAUNCH = 6
+const FILM = 0.12
+const SIDES = [-1, 0, 1]
 const SEAT = new Vector3(-0.3, 1.66, -0.05)
 const GAZE = new Vector3(0.6, -2.7, -20)
 const NOD = 0.5
@@ -74,9 +65,15 @@ export class CameraRig {
   readonly veils = new Veils()
   #camera: PerspectiveCamera
   #ground: Ground
-  #blocked: (from: Vector3, to: Vector3) => number = () => 1
+  #solid: (from: Vector3, to: Vector3) => number = () => 1
+  #blocked = (from: Vector3, to: Vector3) => Math.min(this.#solid(from, to), this.veils.clearance(from, to))
   #diorama = new Diorama(
     (from, to) => this.#blocked(from, to),
+    (x, z) => this.#ground.height(x, z)
+  )
+  #shelter = new Shelter(
+    this.veils,
+    (from, to) => this.#solid(from, to),
     (x, z) => this.#ground.height(x, z)
   )
   #yaw = 0
@@ -99,12 +96,6 @@ export class CameraRig {
   #open = 0
   #fov = 50
   #reach = 1
-  #raised = 0
-  #lift = 0
-  #settled = 0
-  #wanted = 0
-  #wait = 0
-  #free = 0
   #back = 1
   #perch = 0
   #inside = false
@@ -132,6 +123,8 @@ export class CameraRig {
   #watching = 0
   #wrecked = false
   #spot = new Vector3()
+  #pose = new Quaternion()
+  #afloat = false
   #trail = new Vector3()
   #grave = new Vector3()
   #shown: View = 'chase'
@@ -146,7 +139,7 @@ export class CameraRig {
   }
 
   set obstacle(test: (from: Vector3, to: Vector3) => number) {
-    this.#blocked = (from, to) => Math.min(test(from, to), this.veils.clearance(from, to))
+    this.#solid = test
   }
 
   cycle() {
@@ -252,11 +245,13 @@ export class CameraRig {
     this.#dip.reset()
     this.#from.seconds = 0
     this.#reach = 1
-    this.#raised = this.#lift = this.#settled = this.#wanted = this.#wait = 0
+    this.#shelter.reset()
     this.#back = 1
     this.#swivel = 0
     this.#up.set(0, 1, 0)
     this.#seen.copy(car.position)
+    this.#pose.copy(car.quaternion)
+    this.#afloat = car.afloat === true
     this.#diorama.snap(car)
     this.#place(car, 0)
     if (this.#diorama.sheltered) this.#place(car, 0)
@@ -274,6 +269,8 @@ export class CameraRig {
       this.view = view
     }
     this.#seen.copy(car.position)
+    this.#pose.copy(car.quaternion)
+    this.#afloat = car.afloat === true
     this.#mourn(car)
     this.#follow(car, speed, dt)
     const mourned = this.#watching > 0
@@ -407,8 +404,7 @@ export class CameraRig {
       wish.y += this.#high * crane
       wish.z -= Math.sin(angle) * this.#aside * crane
     }
-    this.#shelter(wish, photo, dt)
-    this.eye.copy(wish)
+    this.eye.copy(photo ? this.#shorten(wish, dt) : this.#hide(wish, shape.fov, car, dt))
     this.target.copy(look)
     if (crane > 0.001) this.#regard(crane)
     if (calm) {
@@ -421,64 +417,20 @@ export class CameraRig {
     this.#fov = shape.fov + calm * (pace * WIDEN + this.#open * RUSH)
   }
 
-  #shelter(wish: Vector3, photo: boolean, dt: number) {
+  #hide(wish: Vector3, fov: number, car: CarState, dt: number) {
+    this.#origin.copy(this.#spot).y += 1.3
+    const tall = Math.tan((fov * Math.PI) / 360)
+    return this.#shelter.step(this.#origin, wish, car, this.#swivel, tall, this.#camera.aspect, dt, this.#watching > 0)
+  }
+
+  #shorten(wish: Vector3, dt: number) {
     const from = this.#origin.copy(this.#spot)
     from.y += 1.3
-    if (photo) this.#raised = this.#lift = 0
-    else if (dt === 0) this.#lift = this.#raised = this.#wanted = this.#choose(wish)
-    else {
-      this.#wait -= dt
-      if (!this.#roomy(wish, this.#raised)) {
-        const tight = this.#free < TIGHT
-        if (this.#wait <= 0) {
-          this.#wanted = this.#choose(wish)
-          this.#wait = LOOK
-        }
-        this.#raised = approach(this.#raised, this.#wanted, dt * (tight ? HURRY : RAISE))
-        this.#settled = 0
-      } else if (this.#raised > 0) {
-        this.#settled = this.#roomy(wish, Math.max(0, this.#raised - NOTCH)) ? this.#settled + dt : 0
-        if (this.#settled > PATIENCE) this.#raised = Math.max(0, this.#raised - dt * LOWER)
-      }
-      this.#lift = damp(this.#lift, this.#raised, 9, dt)
-    }
-    const far = this.#swing(wish, this.#lift)
-    const room = this.#blocked(from, this.#probe) * far
+    const far = wish.distanceTo(from)
+    const room = this.#blocked(from, wish) * far
     const reach = room < far ? Math.min(1, Math.max(NEAREST, room - MARGIN) / far) : 1
     this.#reach = dt === 0 ? reach : damp(this.#reach, reach, reach < this.#reach ? 10 : 3.4, dt)
-    wish.lerpVectors(from, this.#probe, this.#reach)
-  }
-
-  #roomy(wish: Vector3, lift: number) {
-    const far = this.#swing(wish, lift)
-    this.#free = this.#blocked(this.#origin, this.#probe) * far
-    return this.#free >= Math.min(far, ROOMY)
-  }
-
-  #choose(wish: Vector3) {
-    let best = 0
-    let most = -GAIN
-    for (let k = 0; k <= NOTCHES; k++) {
-      if (this.#roomy(wish, k / NOTCHES)) return k / NOTCHES
-      if (this.#free <= most + GAIN) continue
-      most = this.#free
-      best = k / NOTCHES
-    }
-    return best
-  }
-
-  #swing(wish: Vector3, lift: number) {
-    const from = this.#origin
-    const x = wish.x - from.x
-    const y = wish.y - from.y
-    const z = wish.z - from.z
-    const flat = Math.max(0.01, Math.hypot(x, z))
-    const low = Math.atan2(y, flat)
-    const tilt = low + lift * Math.max(0, STEEP - low)
-    const far = Math.hypot(flat, y) * (1 - lift * 0.2)
-    const share = (Math.cos(tilt) * far) / flat
-    this.#probe.set(from.x + x * share, from.y + Math.sin(tilt) * far, from.z + z * share)
-    return far
+    return wish.lerpVectors(from, this.#probe.copy(wish), this.#reach)
   }
 
   #hood(car: CarState, dt: number) {
@@ -556,5 +508,36 @@ export class CameraRig {
     }
     camera.fov = dt === 0 || from.seconds > 0 ? fov : damp(camera.fov, fov, 9, dt)
     camera.updateProjectionMatrix()
+    if (this.#shown === 'chase' || this.#shown === 'close' || this.#inside) this.#slice()
+  }
+
+  #slice() {
+    const camera = this.#camera
+    const { position, aspect } = camera
+    camera.updateMatrixWorld()
+    const e = camera.matrixWorld.elements
+    const { x, y, z } = this.#seen
+    const dx = x - position.x
+    const dz = z - position.z
+    const flat = Math.hypot(dx, dz)
+    if (flat < 0.5) return
+    const lean = leanOf(Math.asin(clamp(e[9], -1, 1)))
+    const nx = (dx / flat) * Math.cos(lean)
+    const ny = -Math.sin(lean)
+    const nz = (dz / flat) * Math.cos(lean)
+    const tall = Math.tan((camera.fov * Math.PI) / 360)
+    let deep = Math.min(this.#shelter.deep, nx * dx + ny * (y - position.y) + nz * dz + bulkOf(this.#pose, nx, ny, nz, this.#afloat))
+    for (const side of SIDES) {
+      const bx = e[0] * tall * aspect * side - e[4] * tall - e[8]
+      const by = e[1] * tall * aspect * side - e[5] * tall - e[9]
+      const bz = e[2] * tall * aspect * side - e[6] * tall - e[10]
+      if (by > -0.05) continue
+      const toward = nx * bx + ny * by + nz * bz
+      for (let k = 0; k < 3; k++) {
+        const far = deep / toward
+        deep = Math.min(deep, ((position.y - this.#floor(position.x + bx * far, position.y, position.z + bz * far) - FILM) / -by) * toward)
+      }
+    }
+    if (deep > LEAST) slant(camera, nx, ny, nz, deep)
   }
 }

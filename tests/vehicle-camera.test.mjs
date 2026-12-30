@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3, WebGLCoordinateSystem, WebGPUCoordinateSystem } from 'three/webgpu'
 import { createRig } from '../dev/fisica.rig.ts'
+import { bulkOf, slant } from '../src/camera/cut.ts'
 import { CameraRig } from '../src/camera/rig.ts'
 import { CELL, LOW, SIDE, Veils, packVeil, readVeil } from '../src/camera/veil.ts'
 import { Beat } from '../src/car/beat.ts'
@@ -40,6 +41,21 @@ const film = async (options = {}, spot = { x: 0, z: 0 }) => {
   stage.run(0.5)
   rig.snap(stage.state)
   return { ...stage, camera, rig, shoot }
+}
+
+const drawn = (camera, x, y, z) => {
+  const m = camera.projectionMatrix.elements
+  const at = new Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+  return (m[2] + m[3]) * at.x + (m[6] + m[7]) * at.y + (m[10] + m[11]) * at.z + m[14] + m[15]
+}
+
+const covered = ({ camera, state, physics, rig }) => {
+  const eye = camera.position
+  const head = state.position.clone()
+  head.y += 1.3
+  const own = drawn(camera, head.x, head.y, head.z)
+  const cut = own / (own - drawn(camera, eye.x, eye.y, eye.z)) - 0.03
+  return physics.clearance(head, eye, 'camera') < cut || rig.veils.meets(head.x, head.y, head.z, eye.x, eye.y, eye.z, 0.2, cut) < 1
 }
 
 const steadiness = (stage, seconds, driver, rate, from = 1) => {
@@ -115,9 +131,7 @@ test('the eye never goes under the ground or into a wall', async () => {
       low = Math.min(low, y - stage.ground.height(x, z))
       frames++
       if (Math.abs(Math.abs(x) - 14) < 1 && Math.abs(z - 60) < 60 && y < 22) blocked++
-      const head = stage.state.position.clone()
-      head.y += 1.3
-      if (stage.physics.clearance(head, stage.camera.position, 'camera') < 0.97) hidden++
+      if (covered(stage)) hidden++
     })
     within(low, 0.5, 100, `${view}: metres above the ground`)
     assert.equal(blocked, 0, `${view}: frames inside a wall`)
@@ -129,15 +143,13 @@ const strides = (stage, seconds, driver, rate = 60) => {
   const rel = new Vector3()
   const past = new Vector3()
   let seen = 0
-  const head = new Vector3()
   const worst = { step: 0, near: 100, low: 100, hidden: 0 }
   let fetched = false
   const off = stage.events.on('respawn', () => (fetched = true))
   stage.shoot(seconds, driver, (_, dt) => {
     const { x, y, z } = stage.camera.position
     worst.low = Math.min(worst.low, y - stage.ground.height(x, z))
-    head.copy(stage.state.position).y += 1.3
-    if (stage.physics.clearance(head, stage.camera.position, 'camera') < 0.97) worst.hidden += dt
+    if (covered(stage)) worst.hidden += dt
     rel.copy(stage.camera.position).sub(stage.state.position)
     if (seen++ && !fetched) worst.step = Math.max(worst.step, rel.distanceTo(past) / dt)
     worst.near = Math.min(worst.near, rel.length())
@@ -148,20 +160,23 @@ const strides = (stage, seconds, driver, rate = 60) => {
   return worst
 }
 
-test('with a wall at its back the eye climbs over the car instead of going into it', async () => {
+test('with a wall at its back the wall opens and the car stays in the picture', async () => {
   for (const view of ['chase', 'close']) {
     const stage = await film()
     stage.physics.addStatics([{ shape: 'box', half: [30, 12, 1], at: [0, 12, 5], surface: 'stone' }])
     stage.rig.view = view
     stage.shoot(0.2)
     stage.rig.snap(stage.state)
+    stage.camera.updateMatrixWorld()
     const { position } = stage.camera
+    assert.equal(covered(stage), false, `${view}: the car right after a cut`)
     within(position.distanceTo(stage.state.position), 3.2, 9, `${view}: metres to the car`)
-    within(position.y - stage.state.position.y, 2.8, 9, `${view}: metres above the car`)
-    const { near, step } = strides(stage, 4, () => ({ throttle: 1 }))
+    within(position.y - stage.state.position.y, 1, 5, `${view}: metres above the car`)
+    const { near, step, hidden } = strides(stage, 4, () => ({ throttle: 1 }))
     within(near, 3.2, 9, `${view}: nearest`)
-    within(step, 0, 45, `${view}: metres per second around the car`)
-    within(position.y - stage.state.position.y, 1, 5, `${view}: comes down again`)
+    within(step, 0, 25, `${view}: metres per second around the car`)
+    within(hidden, 0, 0.1, `${view}: seconds without the car`)
+    within(position.y - stage.state.position.y, 1, 5, `${view}: metres above the car while it leaves`)
   }
 })
 
@@ -446,6 +461,107 @@ test('with an awning behind the car the eye finds a place that sees it', async (
     if (spent > 0.4 && seen() < 1) hidden++
   })
   assert.equal(hidden, 0)
+})
+
+test('what is no roof only counts for the cut, not for the high view, also with a lower floor', () => {
+  const veils = new Veils()
+  const post = (x, z, floor, mask) => packVeil([[placeOf(x, z), floor, mask]])
+  const meets = (y) => veils.meets(0, y, 0, 0, y, 8, 0, 1)
+  veils.add(post(0, 4, -1, 0b11111), true)
+  within(meets(1), 0.5, 0.57, 'share of the way to the post')
+  assert.equal(meets(4), 1, 'over the post')
+  assert.equal(veils.clearance(new Vector3(0, 1.2, 0), new Vector3(0, 1.2, 8)), 1, 'the high view does not care')
+  veils.add(post(0, 4, 0, 1 << 6))
+  assert.ok(meets(1) < 1 && meets(4.2) < 1 && meets(3.4) === 1, 'post and roof share a column')
+  assert.ok(veils.clearance(new Vector3(0, 4.2, 0), new Vector3(0, 4.2, 8)) < 1)
+  veils.add(post(0, 4, -3, 1), true)
+  assert.ok(meets(-0.4) < 1 && meets(1) < 1 && meets(4.2) < 1 && meets(3.4) === 1, 'a lower floor moves nothing')
+  assert.ok(veils.maps(0, 4) && !veils.maps(60, 4))
+})
+
+test('the leaning cut starts where it is asked to, in both kinds of depth', () => {
+  for (const system of [WebGLCoordinateSystem, WebGPUCoordinateSystem]) {
+    const camera = new PerspectiveCamera(49, 16 / 9, 0.2, 5200)
+    camera.coordinateSystem = system
+    camera.position.set(3, 4, 5)
+    camera.lookAt(0, 1, -4)
+    camera.updateMatrixWorld()
+    camera.updateProjectionMatrix()
+    const way = new Vector3(-3, 0, -9).normalize().multiplyScalar(Math.cos(0.5)).setY(-Math.sin(0.5))
+    slant(camera, way.x, way.y, way.z, 3)
+    const depth = (far, across) => new Vector3(across, 0, 0).addScaledVector(way, far).add(camera.position).project(camera).z
+    const first = system === WebGLCoordinateSystem ? -1 : 0
+    for (const across of [-1, 0, 1]) {
+      const own = 3 - across * way.x
+      assert.ok(Math.abs(depth(own, across) - first) < 1e-5, 'the plane itself')
+      assert.ok(depth(own - 0.1, across) < first && depth(own + 0.1, across) > first, 'nearer goes, farther stays')
+      within(depth(400, across), first, 1, 'far things stay in the picture')
+    }
+    const back = camera.projectionMatrix.clone().multiply(camera.projectionMatrixInverse)
+    assert.ok(back.elements.every((value, i) => Math.abs(value - (i % 5 ? 0 : 1)) < 1e-6), 'the inverse follows')
+  }
+})
+
+test('the outline of the car follows its turns and grows with the floats', () => {
+  const level = new Quaternion()
+  within(-bulkOf(level, 0, 0, -1), 2.04, 2.3, 'metres to the back of the car')
+  within(-bulkOf(level, 1, 0, 0), 1.17, 1.4, 'metres to its side')
+  within(-bulkOf(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2), 0, 0, -1), 1.17, 1.4, 'metres to its side when it stands across')
+  within(-bulkOf(level, 0, -1, 0), 3.1, 3.3, 'metres to the top')
+  within(-bulkOf(level, 0, 0, -1, true), 3.25, 3.5, 'metres to the motor behind the floats')
+})
+
+test('posts, awnings and hills: the cut opens them and never touches the car or the ground in view', async () => {
+  const height = (x, z) => 1.6 * Math.sin(x * 0.07) * Math.cos(z * 0.05)
+  const stage = await film({ height, cell: 2, size: 800 }, { x: 0, z: 180 })
+  const { rig, camera, state, ground } = stage
+  const posts = Array.from({ length: 50 }, (_, k) => [1.8 * Math.sin(k * 2.4), 172 - k * 7])
+  rig.veils.add(packVeil(posts.map(([x, z]) => [placeOf(x, z), Math.floor(height(x, z) / CELL) - 1, 0b1111111111]).sort((a, b) => a[0] - b[0])), true)
+  rig.veils.add(packVeil(roof(-6, 6, 60, 64, 4.4)))
+  const corners = [[1.06, -0.3, 2.04], [1.06, 1.3, 2.04], [1.06, -0.3, -2.04], [1.06, 1.3, -2.04], [0.75, 2.85, 1.98], [0.75, 2.85, -0.9], [1.17, 3.1, 1.07]].flatMap(([x, y, z]) => [new Vector3(x, y, z), new Vector3(-x, y, z)])
+  const at = new Vector3()
+  let sliced = 0
+  let torn = 0
+  let opened = 0
+  let frames = 0
+  const pace = new Vector3()
+  const past = new Vector3()
+  let hidden = 0
+  let longest = 0
+  let step = 0
+  const weave = () => {
+    const { x, z } = state.position
+    const want = 3 * Math.sin(z * 0.11)
+    return { throttle: state.speed < 14 ? 0.8 : 0, steer: Math.max(-0.6, Math.min(0.6, (want - x) * 0.2 - state.forward.x * 1.4)) }
+  }
+  stage.shoot(14, weave, (_, dt) => {
+    for (const corner of corners) {
+      at.copy(corner).applyQuaternion(state.quaternion).add(state.position)
+      if (drawn(camera, at.x, at.y, at.z) < 0) sliced++
+    }
+    const e = camera.matrixWorld.elements
+    const tall = Math.tan((camera.fov * Math.PI) / 360)
+    for (const side of [-0.98, -0.5, 0, 0.5, 0.98]) {
+      at.set(e[0] * side * tall * camera.aspect - e[4] * tall * 0.98 - e[8], e[1] * side * tall * camera.aspect - e[5] * tall * 0.98 - e[9], e[2] * side * tall * camera.aspect - e[6] * tall * 0.98 - e[10])
+      for (let far = 0; far < 14; far += 0.05) {
+        const { x, y, z } = camera.position
+        if (y + at.y * far > ground.height(x + at.x * far, z + at.z * far)) continue
+        if (drawn(camera, x + at.x * far, y + at.y * far, z + at.z * far) < 0) torn++
+        break
+      }
+    }
+    if (drawn(camera, ...camera.position.clone().lerp(state.position, 0.3).toArray()) < 0) opened++
+    pace.copy(camera.position).sub(state.position)
+    if (frames++) step = Math.max(step, pace.distanceTo(past) / dt)
+    past.copy(pace)
+    hidden = covered(stage) ? hidden + dt : 0
+    longest = Math.max(longest, hidden)
+  })
+  assert.equal(sliced, 0, 'corners of the car cut off')
+  assert.equal(torn, 0, 'holes in the ground')
+  within(opened / frames, 0.3, 0.9, 'share of the frames with the cut wide open')
+  within(longest, 0, 0.25, 'seconds a post stays in front of the car')
+  within(step, 0, 20, 'metres per second around the car')
 })
 
 test('the diorama stays up over a row of awnings and comes down once for two halls', async () => {

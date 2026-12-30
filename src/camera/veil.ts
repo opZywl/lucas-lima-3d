@@ -2,10 +2,12 @@ export const CELL = 0.5
 export const SIDE = 2048
 export const LOW = 2
 export const TALL = 28
+export const MORE = '+'
 
 const HALF = (SIDE * CELL) / 2
 const SKIP = 1.1
 const EMPTY = -1
+const TILE = 16
 
 interface Point {
   x: number
@@ -68,88 +70,116 @@ export class Veils {
   count = 0
   #places = new Int32Array(0)
   #floors = new Int16Array(0)
-  #masks = new Uint32Array(0)
+  #roofs = new Uint32Array(0)
+  #whole = new Uint32Array(0)
   #wrap = 0
+  readonly #tiles = new Uint8Array((SIDE / TILE) ** 2)
 
-  add(text: string) {
+  add(text: string, more = false) {
     let size = 0
     readVeil(text, () => size++)
     this.#reserve(this.count + size)
-    readVeil(text, (place, floor, mask) => this.#put(place, floor, mask))
+    readVeil(text, (place, floor, mask) => {
+      this.#put(place, floor, more ? 0 : mask, mask)
+      if (more) this.#tiles[(Math.floor(place / SIDE / TILE) * SIDE) / TILE + Math.floor((place % SIDE) / TILE)] = 1
+    })
   }
 
   clearance(from: Point, to: Point) {
-    if (!this.count) return 1
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const dz = to.z - from.z
-    const length = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    let t = SKIP / Math.max(length, 1e-6)
-    if (t >= 1) return 1
-    let i = Math.floor((from.x + dx * t + HALF) / CELL)
-    let j = Math.floor((from.z + dz * t + HALF) / CELL)
+    const long = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
+    return this.#walk(this.#roofs, from.x, from.y, from.z, to.x, to.y, to.z, SKIP / Math.max(long, 1e-6), 1, 0)
+  }
+
+  maps(x: number, z: number) {
+    const i = Math.floor((x + HALF) / CELL / TILE)
+    const j = Math.floor((z + HALF) / CELL / TILE)
+    return i >= 0 && j >= 0 && i < SIDE / TILE && j < SIDE / TILE && this.#tiles[(j * SIDE) / TILE + i] === 1
+  }
+
+  meets(x: number, y: number, z: number, toX: number, toY: number, toZ: number, start: number, end: number) {
+    return this.#walk(this.#whole, x, y, z, toX, toY, toZ, start, end, 0.5)
+  }
+
+  #walk(masks: Uint32Array, x: number, y: number, z: number, toX: number, toY: number, toZ: number, start: number, end: number, deep: number) {
+    if (!this.count || start >= end) return 1
+    const places = this.#places
+    const floors = this.#floors
+    const dx = toX - x
+    const dy = toY - y
+    const dz = toZ - z
+    let t = start
+    let i = Math.floor((x + dx * t + HALF) / CELL)
+    let j = Math.floor((z + dz * t + HALF) / CELL)
     const right = dx > 0 ? 1 : -1
     const down = dz > 0 ? 1 : -1
     const wide = dx ? CELL / Math.abs(dx) : Infinity
-    const deep = dz ? CELL / Math.abs(dz) : Infinity
-    let nextX = dx ? ((i + (dx > 0 ? 1 : 0)) * CELL - HALF - from.x) / dx : Infinity
-    let nextZ = dz ? ((j + (dz > 0 ? 1 : 0)) * CELL - HALF - from.z) / dz : Infinity
-    while (t < 1) {
-      const next = Math.min(nextX, nextZ, 1)
-      if (this.#meets(j * SIDE + i, from.y + dy * t, from.y + dy * next)) return t
+    const long = dz ? CELL / Math.abs(dz) : Infinity
+    let nextX = dx ? ((i + (dx > 0 ? 1 : 0)) * CELL - HALF - x) / dx : Infinity
+    let nextZ = dz ? ((j + (dz > 0 ? 1 : 0)) * CELL - HALF - z) / dz : Infinity
+    while (t < end) {
+      const next = Math.min(nextX, nextZ, end)
+      const place = j * SIDE + i
+      const slot = this.#find(place)
+      if (places[slot] === place) {
+        const base = floors[slot] + LOW
+        const one = y + dy * t
+        const two = y + dy * next
+        const low = Math.max(0, Math.floor(Math.min(one, two) / CELL) - base)
+        const high = Math.min(TALL - 1, Math.floor(Math.max(one, two) / CELL) - base)
+        if (low <= high && ((masks[slot] >>> low) & ((2 << (high - low)) - 1)) !== 0) return t + (next - t) * deep
+      }
       if (nextX < nextZ) {
         i += right
         nextX += wide
       } else {
         j += down
-        nextZ += deep
+        nextZ += long
       }
       t = next
     }
     return 1
   }
 
-  #meets(place: number, one: number, two: number) {
-    const slot = this.#find(place)
-    if (this.#places[slot] !== place) return false
-    const base = this.#floors[slot] + LOW
-    const low = Math.max(0, Math.floor(Math.min(one, two) / CELL) - base)
-    const high = Math.min(TALL - 1, Math.floor(Math.max(one, two) / CELL) - base)
-    return low <= high && ((this.#masks[slot] >>> low) & ((2 << (high - low)) - 1)) !== 0
-  }
-
   #find(place: number) {
+    const places = this.#places
     const wrap = this.#wrap
     let slot = (Math.imul(place, 0x9e3779b1) >>> 8) & wrap
-    while (this.#places[slot] !== place && this.#places[slot] !== EMPTY) slot = (slot + 1) & wrap
+    while (places[slot] !== place && places[slot] !== EMPTY) slot = (slot + 1) & wrap
     return slot
   }
 
-  #put(place: number, floor: number, mask: number) {
+  #put(place: number, floor: number, roof: number, whole: number) {
     const slot = this.#find(place)
     if (this.#places[slot] === place) {
       const shift = floor - this.#floors[slot]
-      this.#masks[slot] |= shift < 0 ? mask >>> Math.min(31, -shift) : mask << Math.min(31, shift)
+      const own = Math.min(31, Math.max(0, -shift))
+      const its = Math.min(31, Math.max(0, shift))
+      this.#floors[slot] -= own
+      this.#roofs[slot] = (this.#roofs[slot] << own) | (roof << its)
+      this.#whole[slot] = (this.#whole[slot] << own) | (whole << its)
       return
     }
     this.#places[slot] = place
     this.#floors[slot] = floor
-    this.#masks[slot] = mask
+    this.#roofs[slot] = roof
+    this.#whole[slot] = whole
     this.count++
   }
 
   #reserve(count: number) {
-    if (count * 2 <= this.#places.length) return
+    if (count * 1.5 <= this.#places.length) return
     const places = this.#places
     const floors = this.#floors
-    const masks = this.#masks
-    const room = 2 ** Math.ceil(Math.log2(Math.max(1024, count * 2)))
+    const roofs = this.#roofs
+    const whole = this.#whole
+    const room = 2 ** Math.ceil(Math.log2(Math.max(1024, count * 1.5)))
     this.#places = new Int32Array(room).fill(EMPTY)
     this.#floors = new Int16Array(room)
-    this.#masks = new Uint32Array(room)
+    this.#roofs = new Uint32Array(room)
+    this.#whole = new Uint32Array(room)
     this.#wrap = room - 1
     this.count = 0
-    for (let slot = 0; slot < places.length; slot++) if (places[slot] !== EMPTY) this.#put(places[slot], floors[slot], masks[slot])
+    for (let slot = 0; slot < places.length; slot++) if (places[slot] !== EMPTY) this.#put(places[slot], floors[slot], roofs[slot], whole[slot])
   }
 }
 
@@ -157,6 +187,6 @@ export const loadVeils = async (veils: Veils, pause?: () => Promise<unknown> | n
   const packs = ((await import('./veils.json')) as unknown as { default: Record<string, string> }).default
   for (const id in packs) {
     await pause?.()
-    veils.add(packs[id])
+    veils.add(packs[id], id.endsWith(MORE))
   }
 }
