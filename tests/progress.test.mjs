@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
+import { ROSTER } from '../src/happenings/roster.ts'
 import { Board } from '../src/progress/board.ts'
 import { goals, groups } from '../src/progress/catalogue.ts'
 import { Driving } from '../src/progress/driving.ts'
@@ -62,6 +63,18 @@ test('old saves keep their progress and only jump distances change unit', () => 
   assert.equal(ledger.value('leap'), 25)
   assert.deepEqual([...ledger.done].sort(), ['gallery1', 'horn', 'lap', 'leap', 'photo'])
   assert.deepEqual(log, [])
+})
+
+test('a reload before the world is ready gives nothing away', () => {
+  const total = (id) => goals.find((goal) => goal.id === id).total
+  assert.equal(total('wonAll'), ROSTER.length)
+  const { store, ledger } = make()
+  for (const { id } of ROSTER.slice(1)) ledger.mark('won', id)
+  for (let i = 1; i < total('freedAll'); i++) ledger.mark('freed', `cage${i}`)
+  ledger.flush()
+  const { board } = make(store.value)
+  board.settle()
+  assert.deepEqual(['wonAll', 'freedAll'].map((id) => board.get(id).done), [false, false])
 })
 
 test('counting unlocks once, tells sensible steps and survives a reload', () => {

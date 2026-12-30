@@ -90,7 +90,7 @@ export const goals: Goal[] = [
 
   goal('events', 'witness', 'seen', 1, ['WHAT IS THAT NOISE.', 'Be there when an event starts.'], ['QUE BARULHO É ESSE.', 'Esteja lá quando um evento começar.']),
   goal('events', 'won', 'won', 1, ['BEGINNER’S LUCK.', 'Win an event.'], ['SORTE DE PRINCIPIANTE.', 'Vença um evento.'], { icon: 'trophy' }),
-  goal('events', 'wonAll', 'won', 5, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
+  goal('events', 'wonAll', 'won', 13, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
   goal('events', 'wins10', 'wins', 10, ['RESERVED SEAT.', 'Win 10 events.'], ['LUGAR MARCADO.', 'Vença 10 eventos.'], { icon: 'trophy', tell: [5] }),
 
   goal('folio', 'gallery1', 'gallery', 1, ['KNOCK, KNOCK.', 'Open a project.'], ['TOC, TOC.', 'Abra um projeto.']),
@@ -139,7 +139,7 @@ export const goals: Goal[] = [
   goal('dragons', 'roadblock', 'breu:block', 1, ['ROAD CLOSED.', 'Find the night dragon standing in your way.'], ['ESTRADA FECHADA.', 'Dê de cara com o dragão da noite no meio da estrada.'], { icon: 'horn' }),
   goal('dragons', 'side', 'brasa:side', 1, ['SAME HURRY.', 'Keep up with a red dragon.'], ['MESMA PRESSA.', 'Acompanhe um dragão vermelho.'], { icon: 'boost' }),
   goal('dragons', 'freed', 'freed', 1, ['WRONG ADDRESS.', 'Free a caged dragon.'], ['ENDEREÇO ERRADO.', 'Solte um dragão preso.'], { icon: 'lock' }),
-  goal('dragons', 'freedAll', 'freed', 8, ['OPEN HOUSE.', 'Free every caged dragon.'], ['PORTAS ABERTAS.', 'Solte todos os dragões presos.'], { icon: 'lock' }),
+  goal('dragons', 'freedAll', 'freed', 11, ['OPEN HOUSE.', 'Free every caged dragon.'], ['PORTAS ABERTAS.', 'Solte todos os dragões presos.'], { icon: 'lock' }),
   goal('dragons', 'sunk', 'sunk', 1, ['MAN OVERBOARD.', 'Sink a hunters’ ship.'], ['HOMEM AO MAR.', 'Afunde um navio dos caçadores.'], { icon: 'wave' }),
   goal('dragons', 'sunk10', 'sunk', 10, ['NO REFUNDS.', 'Sink 10 hunters’ ships.'], ['SEM DEVOLUÇÃO.', 'Afunde 10 navios dos caçadores.'], { icon: 'wave', tell: [5] }),
   goal('dragons', 'netted', 'netted', 1, ['CATCH OF THE DAY.', 'Get caught in a net.'], ['PEIXE DO DIA.', 'Caia numa rede dos caçadores.'], { icon: 'car' }),
