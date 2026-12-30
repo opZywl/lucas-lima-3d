@@ -9,7 +9,6 @@
   .panel[data-layout='menu'] .panel-bar > :not(.panel-close) { display: none; }
   .panel[data-layout='menu'] .panel-close { width: var(--door); height: 100%; border-radius: 12px; }
   .bento-actions { margin-right: calc(var(--door) + 8px); }
-  .bento .bento-intro > .split-art, .bento .bento-intro > .split-art > svg { display: block; }
   .ui:not([data-device='keyboard']) .panel[data-layout='menu'] { --door: 52px; }
 }
 
@@ -51,9 +50,10 @@
 .bento-card:hover .title::after, .bento-card:focus-visible .title::after, .bento-label:hover .title::after, .bento-label:focus-visible .title::after { transform: scaleX(1); }
 .bento-card > .mono:last-child { margin-top: auto; }
 
-.bento-intro { grid-area: intro; container-type: inline-size; display: flex; flex-direction: column; padding: 22px 24px; }
+.bento-intro { grid-area: intro; container-type: inline-size; display: flex; flex-direction: column; overflow: clip; padding: 22px 24px; }
 .bento-intro .title { --cap: clamp(44px, 7.4vh, 62px); line-height: 0.88; margin-left: -0.04em; }
-.bento-intro > .split-art { display: none; position: absolute; top: 20px; right: 20px; width: 34%; height: calc(clamp(44px, 7.4vh, 62px) * 1.76); margin: 0; }
+.bento .bento-intro > .split-art { position: absolute; top: 20px; right: 20px; width: 34%; height: calc(clamp(44px, 7.4vh, 62px) * 1.76); margin: 0; }
+.bento .bento-intro > .split-art > svg { display: block; }
 .bento-bio { margin-top: 12px; color: var(--meta); font-size: 14px; line-height: 22px; }
 .bento-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; }
 .bento-links .button { height: 40px; padding: 0 14px; }
@@ -109,7 +109,7 @@
 .bento-facts { display: grid; gap: 12px; margin-top: 4px; }
 .bento-facts > span { display: grid; gap: 2px; }
 .bento-facts .mono { color: var(--muted); }
-.bento-facts > span > span:last-child { display: -webkit-box; overflow: hidden; color: #e4e4e7; font-size: 14px; line-height: 19px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.bento-facts > span > span:last-child { display: -webkit-box; overflow: hidden; color: #e4e4e7; font-size: 14px; line-height: 19px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 .bento-about { flex-direction: row; justify-content: space-between; align-items: flex-end; }
 .bento-about .title { align-self: flex-start; }
 
@@ -119,7 +119,15 @@
 
 @media (max-height: 720px) {
   .bento-job:nth-child(n + 5) { display: none; }
-  .bento-facts > span > span:last-child { -webkit-line-clamp: 1; line-clamp: 1; }
+  .bento-facts > span:nth-child(3) { display: none; }
+}
+@media (min-width: 1001px) and (max-width: 1140px) and (min-height: 641px) {
+  .bento-intro { padding: 20px 18px 16px; }
+  .bento-bio { margin-top: 8px; font-size: 13px; line-height: 19px; }
+  .bento-links { gap: 6px; padding-top: 8px; }
+  .bento-links .button { gap: 6px; padding: 0 10px; font-size: 13px; }
+  .bento-links .lang { gap: 0; }
+  .ui[data-device] .bento-links .lang-option { min-width: 34px; }
 }
 @media (max-width: 1000px), (max-height: 640px) {
   .bento {
@@ -144,10 +152,14 @@
       'certs certs downs downs about about';
   }
   .bento-intro .title { --cap: 52px; }
+  .bento .bento-intro > .split-art { right: 112px; width: 110px; height: 92px; }
   .bento-intro .lang { z-index: 1; position: absolute; top: 12px; right: 12px; }
   .bento-projects .title { --cap: 40px; }
   .bento-about { flex-direction: column; align-items: flex-start; }
   .bento-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 641px) and (max-width: 760px) {
+  .bento .bento-intro > .split-art { display: none; }
 }
 @media (max-width: 640px) {
   .bento {
@@ -167,4 +179,10 @@
   .bento-certificates, .bento-downloads { min-height: 128px; }
   .bento-about { min-height: 96px; flex-direction: row; align-items: flex-end; }
   .bento-actions { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) and (min-height: 481px) {
+  .bento .bento-intro > .split-art { top: 60px; right: 18px; width: 90px; height: 74px; }
+}
+@media (max-width: 380px) and (min-height: 481px) {
+  .bento .bento-intro > .split-art { right: 14px; width: 76px; }
 }
