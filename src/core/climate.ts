@@ -38,6 +38,7 @@ export class Climate implements ClimateState {
   night = 1
   wet = 0
   wind = new Vector3(0.8, 0, 0.35)
+  squall = 0
   #target: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
   #raw: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
   #map: Pixels
@@ -99,7 +100,7 @@ export class Climate implements ClimateState {
     }
     this.night = night
     this.wet = wet
-    const gust = 1 + Math.sin(time * 0.43) * 0.22 + Math.sin(time * 1.31 + 2) * 0.12
+    const gust = (1 + Math.sin(time * 0.43) * 0.22 + Math.sin(time * 1.31 + 2) * 0.12) * (1 + this.squall)
     const turn = 0.42 + Math.sin(time * 0.07) * 0.25
     this.wind.set(Math.cos(turn) * wind * gust, 0, Math.sin(turn) * wind * gust)
     uNight.value = night

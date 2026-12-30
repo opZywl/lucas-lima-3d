@@ -21,8 +21,6 @@ export async function openWorld({ tier = 'high', ground } = {}) {
   const car = { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3(), forward: new Vector3(0, 0, -1), speed: 0, airborne: false, afloat: false }
   const climate = { weights: {}, biome: 'lucas', night: 0, wind: new Vector3(), wet: 0 }
   const studio = await openStudio({ tier, ctx: { events, car, climate, ground: island } })
-  studio.camera.fov = 51
-  studio.camera.updateProjectionMatrix()
   const sounds = []
   const mist = Object.fromEntries(['puff', 'drop', 'ring', 'crown', 'burst', 'spark', 'dust', 'ash', 'soot'].map((name) => [name, () => {}]))
   const field = await Field.open(assets, island)
@@ -37,7 +35,11 @@ export async function openWorld({ tier = 'high', ground } = {}) {
 
 const back = new Vector3()
 const brow = { x: 0, y: 0, z: 0, left: 0, up: 0 }
-export function follow(camera, car, dt, away = 8.5, high = 3.4) {
+export function follow(camera, car, dt, away = 7.7, high = 2.75) {
+  const pace = Math.min(52, Math.hypot(car.velocity.x, car.velocity.z))
+  camera.fov = 49 + pace * 0.26
+  camera.updateProjectionMatrix()
+  away += pace * 0.02
   back.copy(car.position).addScaledVector(car.forward, -away)
   back.y += high
   if (dt) camera.position.lerp(back, 1 - Math.exp(-6 * dt))
@@ -49,7 +51,7 @@ export function follow(camera, car, dt, away = 8.5, high = 3.4) {
   const flat = Math.max(1, Math.hypot(dx, dz))
   const ahead = brow.left > 0 && car.forward.x * dx + car.forward.z * dz > flat * 0.7
   brow.up += ((ahead ? Math.min(0.2, Math.max(0, (brow.y - camera.position.y) / flat - 0.12)) : 0) - brow.up) * (1 - Math.exp(-2.4 * dt))
-  camera.lookAt(car.position.x, car.position.y + 1.2 + brow.up * away, car.position.z)
+  camera.lookAt(car.position.x + car.forward.x * pace * 0.05, car.position.y + 1.3 + brow.up * away, car.position.z + car.forward.z * pace * 0.05)
   camera.updateMatrixWorld()
 }
 

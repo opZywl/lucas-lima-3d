@@ -1,4 +1,3 @@
-import { uWind } from '../../../core/uniforms.ts'
 import PERCHES from '../../data/perches.json' with { type: 'json' }
 import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../../math.ts'
 import { HEART } from '../crown.ts'
@@ -6,6 +5,7 @@ import { Foresight } from '../foresight.ts'
 import type { Realm } from '../realm.ts'
 import { Snare } from '../snare.ts'
 import { BREU_BONES, BreuBody, LOW, SIZE, TALL } from './body.ts'
+import { FACE, PROUD, STOOP, veil } from './sight.ts'
 import { LEAD, Volt, type Anchor } from './volt.ts'
 import { Ward } from './ward.ts'
 
@@ -19,6 +19,7 @@ export interface Place {
   y: number
   z: number
   yaw: number
+  proud?: boolean
 }
 
 export interface Roost extends Readonly<Place> {
@@ -37,15 +38,25 @@ export const COURT = 640
 const NEVER = -1e4
 const SOUND = 300
 const GUST = 3.2
-const BACK = 7.4
+const DIM = 1.5
+const FRIGHT = [10, 8, 6.5, 5, 4, 2.5]
+const BACK = 7.7
 const SKYLINE = 560
-const CLOSE = 74 * M + 8
-const EYE = 2.8
+const CLOSE = 45 * M + BACK
+const EYE = 2.75
 const TALLEST = 90
-const ARC = [BREU_BONES.indexOf('blade'), BREU_BONES.indexOf('tail4'), BREU_BONES.indexOf('tail2'), BREU_BONES.indexOf('hips'), BREU_BONES.indexOf('chest'), BREU_BONES.indexOf('neck2'), BREU_BONES.indexOf('head')]
+const LOFTY = 0.43
+const RAISE = PROUD.high - STOOP.high
+const LINKS = ([
+  ['tipR', 0.1, 'tipL', 0.1], ['tipR', 0.1, 'neck2', 1], ['tipL', 0.1, 'neck2', 1], ['neck3', 0.8, 'chest', 1.3],
+  ['chest', 1.3, 'wing2R', 0.5], ['chest', 1.3, 'wing2L', 0.5], ['wing2R', 0.5, 'wing3R', 0.5], ['wing2L', 0.5, 'wing3L', 0.5],
+  ['wing3R', 0.5, 'wing4R', 0.4], ['wing3L', 0.5, 'wing4L', 0.4], ['wing4R', 0.4, 'ray3R', 0.2], ['wing4L', 0.4, 'ray3L', 0.2],
+  ['chest', 1.3, 'hips', 1.3], ['hips', 1.3, 'tail2', 0.6], ['tail2', 0.6, 'blade', 0.3]
+] as const).map(([from, up, to, over]) => [BREU_BONES.indexOf(from), up * M, BREU_BONES.indexOf(to), over * M] as const)
 const TIP_R = BREU_BONES.indexOf('tipR')
 const TIP_L = BREU_BONES.indexOf('tipL')
 const NOSE = BREU_BONES.indexOf('nose')
+const HEAD = BREU_BONES.indexOf('head')
 const ASIDE = 0.21
 const ROOF = -0.085
 const FAN = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3]
@@ -67,10 +78,11 @@ export class Self {
   readonly snare: Snare
   readonly volt = new Volt()
   readonly random: () => number
-  readonly place: Place = { x: 0, y: 0, z: 0, yaw: 0 }
+  readonly place: Place = { x: 0, y: 0, z: 0, yaw: 0, proud: false }
   readonly right = [0, 0, 0]
   readonly left = [0, 0, 0]
   readonly nose = [0, 0, 0]
+  readonly skull = [0, 0, 0]
   act = 'away'
   clock = 0
   dt = 1 / 60
@@ -83,6 +95,7 @@ export class Self {
   smoke = 0
   guarded = false
   grand = false
+  sunk = false
   parting = false
   flinched = false
   inside = false
@@ -90,6 +103,7 @@ export class Self {
   hum = 0
   blow = 0
   charged = 0
+  tall = 0
   ux = 0
   uz = -1
   pace = 0
@@ -100,14 +114,13 @@ export class Self {
   bed: Roost | null = null
   wanted = ''
   #seat = [0, 0, 0]
-  #brink = { x: 0, y: 0, z: 0, s: 0, c: 1 }
+  #brink = { x: 0, y: 0, z: 0, s: 0, c: 1, edge: 0 }
   #spin = 0
   #spun = 0
   #crackle = 0
   #glow = 0
   #lit = false
   #thunder: { at: number; x: number; y: number; z: number; volume: number; rate: number }[] = []
-  #snap = 0
   #looked = 0
   #open = true
   #puffed = 0
@@ -118,6 +131,10 @@ export class Self {
   #loud = 0
   #burnt = [0, 0, 0]
   #cheers: { at: number; x: number; z: number } | null = null
+  #dimmed = DIM
+  #drawn = -1
+  readonly #snaps = Array.from({ length: 4 }, (_, i) => ({ link: i * 3, seed: i, age: 0, life: 0, rest: i * 0.07, wide: 0 }))
+  readonly #gloom = { mood: { lamp: 0.04 }, weight: 0 }
 
   constructor(realm: Realm) {
     this.realm = realm
@@ -177,9 +194,9 @@ export class Self {
   readonly bough: Floor = (x, z) => this.bed?.floor(x, z) ?? this.realm.field.floor(x, z)
 
   readonly sill: Floor = (x, z) => {
-    const { x: ox, y, z: oz, s, c } = this.#brink
+    const { x: ox, y, z: oz, s, c, edge } = this.#brink
     const along = (x - ox) * s + (z - oz) * c
-    return along < 1.4 * M ? y : Math.max(this.earth(x, z), y - Math.min(3.4 * M, (along - 1.4 * M) * 0.8))
+    return along < edge ? y : Math.max(this.earth(x, z), y - Math.min(3.4 * M, (along - edge) * 0.8))
   }
 
   readonly cap: Floor = (x, z) => {
@@ -188,8 +205,8 @@ export class Self {
     return high === high ? clamp(high, y - 2.4 * M, y + 0.7 * M) : y
   }
 
-  brink(x: number, y: number, z: number, yaw: number) {
-    Object.assign(this.#brink, { x, y, z, s: Math.sin(yaw), c: Math.cos(yaw) })
+  brink(x: number, y: number, z: number, yaw: number, edge = 1.4 * M) {
+    Object.assign(this.#brink, { x, y, z, s: Math.sin(yaw), c: Math.cos(yaw), edge })
   }
 
   floor: Floor = this.earth
@@ -216,9 +233,10 @@ export class Self {
 
   drop() {
     const { body } = this
-    this.guarded = this.bolting = this.flinched = this.grand = this.parting = this.inside = false
-    this.hum = this.#spin = this.blind = 0
+    this.guarded = this.bolting = this.flinched = this.grand = this.sunk = this.parting = this.inside = false
+    this.hum = this.#spin = this.blind = this.tall = 0
     body.extra.force = false
+    body.holds.fill(null)
     body.charge = body.spin = body.bank = body.twirl = 0
     body.flyer.trusted = false
     body.flyer.haste = 1
@@ -254,6 +272,19 @@ export class Self {
 
   gust(power = 1) {
     if (!this.realm.calm) this.blow = Math.max(this.blow, power)
+  }
+
+  dim() {
+    if (!this.realm.calm && this.#dimmed >= DIM) this.#dimmed = 0
+  }
+
+  quake(power: number) {
+    if (!this.realm.calm && power > 0.01) this.realm.joined?.rig.kick(power * Math.sqrt(14 * this.dt))
+  }
+
+  tremble(seconds: number) {
+    const letters = (this.realm.joined as any)?.blast?.letters
+    if (!this.realm.calm) letters?.tremble?.(seconds)
   }
 
   heading() {
@@ -320,6 +351,10 @@ export class Self {
 
   alert(x: number, z: number, high: number, seconds = 2) {
     ;(this.realm.joined as any)?.people?.mind?.news?.hail(x, z, high, seconds)
+  }
+
+  panic(x: number, z: number) {
+    for (const radius of FRIGHT) if (!this.crowded(x, z, 1.15 * radius + 0.6)) return this.scare(x, z, radius)
   }
 
   scare(x: number, z: number, radius: number) {
@@ -403,6 +438,7 @@ export class Self {
     body.fade = 1
     this.floor = floor
     this.begin(x, y, z, yaw, standing, speed, climb)
+    this.tall = standing && this.place.proud ? 1 : 0
     const foot = () => (standing ? floor(spot[0], spot[2]) : spot[1])
     if (!quiet) {
       this.sound('spark', 0.55, 0.62, 40)
@@ -489,6 +525,17 @@ export class Self {
     if (!hull || vehicle.ride || this.car.airborne || this.car.afloat || calm) return
     const v = hull.linvel()
     hull.setLinvel({ x: v.x, y: v.y + 3.2 * force, z: v.z }, true)
+  }
+
+  tread() {
+    const { body, realm } = this
+    if (body.landed < 0) return
+    const { x, y, z } = body.feet[body.landed]
+    const { weight } = body
+    this.sound('thump', 0.4 + 0.4 * weight, this.dice(0.44, 0.52), 50, x, y, z)
+    for (let i = 0; i < (realm.calm ? 1 : 3); i++) realm.mist.puff(x + this.dice(-1, 1) * M, y + 0.2, z + this.dice(-1, 1) * M, this.dice(-3, 3), this.dice(0.4, 1.2), this.dice(-3, 3), this.dice(0.5, 1.1) * M + 0.2, 0.8)
+    const near = 1 - this.gap / (50 * M)
+    if (near > 0 && !realm.calm) realm.joined?.rig.kick(0.24 * weight * near)
   }
 
   soot(x: number, y: number, z: number, count: number, pace: number) {
@@ -735,13 +782,8 @@ export class Self {
     const dz = z - eye.z
     const far = Math.hypot(dx, dz)
     if (body.fade > 0.5 || far > reach + (1 - body.standing) * 130 * M || realm.hidden(x, y + 1.6 * M, z, 4 * M)) return false
-    const cx = position.x - eye.x
-    const cz = position.z - eye.z
-    const near = Math.hypot(cx, cz)
-    if (near > 3 && far > near) {
-      const lean = Math.abs(wrapAngle(Math.atan2(dx, dz) - Math.atan2(cx, cz)))
-      if (lean < 0.13 + 1 / far && (y + 6 * M - eye.y) / far < (position.y + 2.7 - eye.y) / (near - 2)) return false
-    }
+    if (this.hidden(0.4 * FACE) > 0) return false
+    const near = Math.hypot(position.x - eye.x, position.z - eye.z)
     if (this.#looked++ % 6) return this.#open
     const long = Math.hypot(dx, y + 5 * M - eye.y, dz)
     this.#open = true
@@ -762,13 +804,39 @@ export class Self {
     return true
   }
 
-  get masked() {
-    const { spot } = this
+  hidden(round = FACE) {
+    if (this.age > this.#drawn + 0.15) this.#guess()
+    const { skull, nose, car, realm } = this
+    const { position, forward } = car
+    return veil(realm.ctx.camera.position, position, Math.atan2(-forward.x, -forward.z), (skull[0] + nose[0]) / 2, (skull[1] + nose[1]) / 2, (skull[2] + nose[2]) / 2, round, realm.ctx.climate.biome)
+  }
+
+  get slope() {
+    const { skull } = this
     const { position: eye } = this.realm.ctx.camera
-    const { position } = this.car
-    const lean = Math.abs(wrapAngle(Math.atan2(spot[0] - eye.x, spot[2] - eye.z) - Math.atan2(position.x - eye.x, position.z - eye.z)))
-    const near = Math.hypot(position.x - eye.x, position.z - eye.z)
-    return near > 3 && lean < 0.19 && spot[1] + 0.6 * M < eye.y + 1
+    return (skull[1] - eye.y) / Math.max(1, Math.hypot(skull[0] - eye.x, skull[2] - eye.z))
+  }
+
+  get lofty() {
+    return this.slope > LOFTY
+  }
+
+  tower() {
+    const { body, dt } = this
+    const { wish } = body
+    const able = !this.sunk && body.standing > 0.5 && wish.lie < 0.3 && wish.sit < 0.3 && wish.over < 0.3
+    const need = able ? this.hidden() + RAISE * ease(0, 1, this.tall) * Math.min(1, wish.cloak) : -9
+    this.tall = clamp(this.tall + (need > 0 ? 2.6 : need > -M ? 0 : -0.8) * dt, 0, 1)
+    if (!able || this.tall <= 0) return
+    const k = ease(0, 1, this.tall)
+    wish.spread = lerp(wish.spread, 0.4 + 0.06 * Math.sin(this.clock * 1.3), wish.cloak * k)
+    wish.cloak *= 1 - 0.6 * k
+    wish.bow *= 1 - k
+    wish.rear *= 1 - k
+    wish.crouch = lerp(wish.crouch, -0.12, k)
+    wish.arch = Math.max(wish.arch, k)
+    wish.lean = Math.max(wish.lean, 0.3 * k)
+    wish.droop = Math.min(wish.droop, -0.3 * k)
   }
 
   height(x: number, z: number) {
@@ -835,10 +903,12 @@ export class Self {
       soon.at(time)
       if (!soon.open(px, y + 5 * M, pz, room)) continue
       if (hold > 0 && (soon.nearest(px, pz, time + hold) < 3 + 8 * M || !soon.at(time + hold * 0.6).open(px, y + 5 * M, pz, room))) continue
-      const value = -0.7 * ((long - near) / (far - near)) - Math.abs(lean - 0.25) * 2.2 + this.random() * 0.3
+      const low = this.#shows(px, y, pz, face, time + (pace > 3 ? 1.1 : 0))
+      if (low === null) continue
+      const value = -0.7 * ((long - near) / (far - near)) - Math.abs(lean - 0.25) * 1.6 + (low ? 0.4 : 0) + this.random() * 0.3
       if (value <= best) continue
       best = value
-      this.#stand(px, y, pz, face)
+      this.#stand(px, y, pz, face, !low)
     }
     return best > -1e9
   }
@@ -879,12 +949,14 @@ export class Self {
       for (const k of [1, 0.5, 1.6]) shown &&= soon.at(time + hold * k).open(ex - s * at, top + 5 * M, ez - c * at, 1 + 3 * M)
       soon.at(time + hold)
       if (!shown || Math.abs(wrapAngle(Math.atan2(soon.x - px, soon.z - pz) - soon.yaw)) > 0.55) continue
-      const value = Math.min(1, 40 * M / at) + peak * 3 - Math.abs(own) * 0.6 + this.random() * 0.4
+      const face = Math.atan2(px - cx, pz - cz)
+      const low = this.#shows(px, top, pz, face, time + 0.5)
+      if (low === null) continue
+      const value = Math.min(1, 40 * M / at) + peak * 3 - Math.abs(own) * 0.6 + (low ? 0.4 : 0) + this.random() * 0.4
       if (value <= best) continue
       best = value
-      const face = Math.atan2(px - cx, pz - cz)
       this.brink(ex - s * at, top, ez - c * at, face)
-      this.#stand(px, top, pz, face)
+      this.#stand(px, top, pz, face, !low)
     }
     return best > -1e9
   }
@@ -902,7 +974,10 @@ export class Self {
     const ex = cx + Math.sin(yaw) * BACK
     const ey = level + EYE
     const ez = cz + Math.cos(yaw) * BACK
-    soon.at(time + hold)
+    const shown = (x: number, y: number, z: number) => {
+      for (const k of [0, 0.35, 0.7]) if (!soon.at(time + hold * k).open(x, y + 5 * M, z, 1 + 3 * M)) return false
+      return true
+    }
     let best = -1e9
     for (const [x, y, z] of PERCHES) {
       const dx = x - ex
@@ -912,18 +987,30 @@ export class Self {
       const lean = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - yaw))
       const rise = (y - ey) / away
       if (lean > 0.42 || rise < 0.045 || rise > 0.27) continue
-      const value = Math.min(1, (60 * M) / away) + rise * 2 - lean * 0.5 + this.random() * 0.4
-      if (value <= best || field.hits(x, y + 4.6 * M, z, 3.2 * M, 2 * M) || !soon.open(x, y + 5 * M, z, 1 + 3 * M) || (away > CLOSE * 1.4 && !this.#bare(ex, ey, ez, dx / away, dz / away, away + 16, rise + (2 * M) / away))) continue
-      best = value
       const face = Math.atan2(x - cx, z - cz)
+      const low = this.#shows(x, y, z, face, time + 0.5)
+      const value = Math.min(1, (60 * M) / away) + rise * 2 - lean * 0.5 + (low ? 0.4 : 0) + this.random() * 0.4
+      if (low === null || value <= best || field.hits(x, y + 4.6 * M, z, 3.2 * M, 2 * M) || !shown(x, y, z) || (away > CLOSE && !this.#bare(ex, ey, ez, dx / away, dz / away, away + 16, rise + (2 * M) / away))) continue
+      best = value
       this.brink(x, y, z, face)
-      this.#stand(x, y, z, face)
+      this.#stand(x, y, z, face, !low)
     }
     return best > -1e9
   }
 
-  #stand(x: number, y: number, z: number, yaw: number) {
+  #shows(x: number, y: number, z: number, face: number, time: number) {
+    const { x: cx, y: cy, z: cz, yaw } = this.soon.at(time)
+    const eye = { x: cx + Math.sin(yaw) * BACK, y: cy + EYE, z: cz + Math.cos(yaw) * BACK }
+    const car = { x: cx, y: cy, z: cz }
+    const s = Math.sin(face)
+    const c = Math.cos(face)
+    const over = ({ high, front }: { high: number; front: number }) => veil(eye, car, yaw, x - s * front, y + high, z - c * front, FACE, this.realm.ctx.climate.biome) < 0
+    return over(PROUD) ? over(STOOP) : null
+  }
+
+  #stand(x: number, y: number, z: number, yaw: number, proud = false) {
     const { place } = this
+    place.proud = proud
     place.x = x
     place.y = y
     place.z = z
@@ -1028,6 +1115,7 @@ export class Self {
     body.plant(this.floor)
     body.spring(9)
     this.stamp(x, this.floor(x, z), z, 1)
+    if (this.place.proud) this.tall = 1
     return true
   }
 
@@ -1068,7 +1156,7 @@ export class Self {
     }
     if (this.blow > 0) {
       this.blow = Math.max(0, this.blow - dt * 0.8)
-      uWind.value.multiplyScalar(1 + GUST * ease(0, 1, this.blow))
+      ;(realm.ctx.climate as { squall?: number }).squall = GUST * ease(0, 1, this.blow)
     }
     volt.calm = realm.calm
     volt.update(dt)
@@ -1085,12 +1173,22 @@ export class Self {
       light?.color.value.setRGB(gain * 0.34, gain * 0.62, gain)
       this.#lit = this.#glow > 0
     }
+    if (this.#dimmed < DIM) this.#flicker(dt)
     if (this.charged > 0) this.#thrilled(dt)
     if (this.smoke > 0) this.#smoulder(dt)
     if (this.#cheers && this.age > this.#cheers.at) {
       ;(realm.joined as any)?.people?.applaud?.(this.#cheers.x, this.#cheers.z)
       this.#cheers = null
     }
+  }
+
+  #flicker(dt: number) {
+    const spells = (this.realm.joined as any)?.engine?.sky?.spells as object[] | undefined
+    if (!spells) return
+    if (!spells.includes(this.#gloom)) spells.push(this.#gloom)
+    const t = (this.#dimmed += dt)
+    const dip = (a: number, b: number, c: number, d: number) => ease(a, b, t) * (1 - ease(c, d, t))
+    this.#gloom.weight = t < DIM ? 0.9 * Math.max(dip(0, 0.1, 0.2, 0.36), 0.75 * dip(0.46, 0.56, 0.7, DIM)) : 0
   }
 
   #smoulder(dt: number) {
@@ -1121,8 +1219,23 @@ export class Self {
     return this.volt.live || this.charged > 0 || this.hum > 0
   }
 
+  #guess() {
+    const { spot, yaw } = this.body.flyer
+    const s = Math.sin(yaw)
+    const c = Math.cos(yaw)
+    for (const [out, side] of [[this.right, 2.4 * M], [this.left, -2.4 * M]] as const) {
+      out[0] = spot[0] - s * 4.4 * M + c * side
+      out[1] = spot[1] + 8 * M
+      out[2] = spot[2] - c * 4.4 * M - s * side
+    }
+    this.nose[0] = spot[0] - s * 13 * M
+    this.nose[1] = spot[1] + 2.6 * M
+    this.nose[2] = spot[2] - c * 13 * M
+    for (let i = 0; i < 3; i++) this.skull[i] = lerp(spot[i], this.nose[i], 0.8)
+  }
+
   draw(shown: boolean) {
-    const { volt, realm, body } = this
+    const { volt, realm } = this
     const { strokes, eye } = volt
     const { camera } = realm.ctx
     eye.x = camera.position.x
@@ -1132,19 +1245,9 @@ export class Self {
       realm.stage.spot(TIP_R, this.right)
       realm.stage.spot(TIP_L, this.left)
       realm.stage.spot(NOSE, this.nose)
-    } else {
-      const { spot, yaw } = body.flyer
-      const s = Math.sin(yaw)
-      const c = Math.cos(yaw)
-      for (const [out, side] of [[this.right, 2.4 * M], [this.left, -2.4 * M]] as const) {
-        out[0] = spot[0] - s * 4.4 * M + c * side
-        out[1] = spot[1] + 8 * M
-        out[2] = spot[2] - c * 4.4 * M - s * side
-      }
-      this.nose[0] = spot[0] - s * 13 * M
-      this.nose[1] = spot[1] + 2.6 * M
-      this.nose[2] = spot[2] - c * 13 * M
-    }
+      realm.stage.spot(HEAD, this.skull)
+      this.#drawn = this.age
+    } else this.#guess()
     if (!this.busy) {
       if (strokes.count) {
         strokes.begin()
@@ -1160,26 +1263,29 @@ export class Self {
   }
 
   #sparkle() {
-    const { volt, hum, right, left, realm } = this
-    const { beat } = volt
-    const wide = 0.05 + 0.1 * hum + volt.fat(right[0], right[1], right[2]) * 0.3
-    volt.jag(right[0], right[1], right[2], left[0], left[1], left[2], beat * 3.31, wide, wide, 0.26, 6)
-    if (hum > 0.6 && !volt.calm) volt.jag(left[0], left[1], left[2], right[0], right[1], right[2], beat * 5.17 + 9, wide * 0.6, wide * 0.6, 0.34, 6)
-    const many = ARC.length - 1
-    const reach = hum * many * 1.2
+    const { volt, hum, realm, dt } = this
+    const { calm } = volt
+    const many = calm ? 1 : hum > 0.7 ? 4 : hum > 0.35 ? 3 : 2
     for (let i = 0; i < many; i++) {
-      if (i > reach || (beat * 7 + i * 5) % 3 === 0) continue
-      realm.stage.spot(ARC[i], a)
-      realm.stage.spot(ARC[i + 1], b)
-      const lift = [0.3, 0.4, 0.5, 0.95, 1.15, 0.6, 0.7][i]
-      const side = ((beat + i) % 2 ? 0.45 : -0.45) * (i > 2 ? 1 : 0.4)
-      const { yaw } = this.body.flyer
-      volt.jag(a[0] + Math.cos(yaw) * side, a[1] + lift, a[2] - Math.sin(yaw) * side, b[0] - Math.cos(yaw) * side, b[1] + lift, b[2] + Math.sin(yaw) * side, beat * 2.7 + i * 11, wide * 0.55, wide * 0.3, 0.17, 5)
-    }
-    if (beat !== this.#snap && hum > 0.4) {
-      this.#snap = beat
-      const from = beat % 2 ? right : left
-      volt.spark(from[0], from[1], from[2], this.dice(-4, 4), this.dice(1, 5), this.dice(-4, 4), 0.09, 0.3)
+      const snap = this.#snaps[i]
+      if (snap.rest > 0) {
+        snap.rest -= dt
+        if (snap.rest > 0) continue
+        snap.link = (snap.link + 1 + Math.floor(this.random() * (LINKS.length - 1))) % LINKS.length
+        snap.life = calm ? 0.3 : this.dice(0.1, 0.22)
+        snap.wide = this.dice(0.5, 1)
+        snap.seed = this.random() * 100
+        snap.age = 0
+      }
+      const [from, up, to, over] = LINKS[snap.link]
+      realm.stage.spot(from, a)
+      realm.stage.spot(to, b)
+      if (!snap.age && !calm) volt.spark(b[0], b[1] + over, b[2], this.dice(-4, 4), this.dice(1, 5), this.dice(-4, 4), 0.09, 0.35)
+      const k = snap.age / snap.life
+      const wide = (0.07 + 0.12 * hum + volt.fat(a[0], a[1], a[2]) * 0.4) * snap.wide * (1 - 0.7 * k)
+      volt.jag(a[0], a[1] + up, a[2], b[0], b[1] + over, b[2], snap.seed + (k > 0.5 ? 17.3 : 0), wide, wide * 0.5, 0.2, 0, 1, 0, 1, calm ? 0 : 2)
+      snap.age += dt
+      if (snap.age >= snap.life) snap.rest = (calm ? 0.8 : this.dice(0.05, 0.34)) / Math.max(0.3, hum)
     }
   }
 
@@ -1204,6 +1310,8 @@ export class Self {
   }
 
   dispose() {
+    const spells = (this.realm.joined as any)?.engine?.sky?.spells as object[] | undefined
+    if (spells?.includes(this.#gloom)) spells.splice(spells.indexOf(this.#gloom), 1)
     this.volt.strokes.mesh.removeFromParent()
     this.volt.strokes.dispose()
   }

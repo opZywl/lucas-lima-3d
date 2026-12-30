@@ -215,9 +215,11 @@ export class Breu implements Prey {
   }
 
   #play(name: string, script: Script) {
-    const { body } = this
+    const { me, body } = this
     const { fade, twirl } = body
-    this.me.drop()
+    const { tall } = me
+    me.drop()
+    me.tall = tall
     body.fade = fade >= 1 ? 1 : fade
     body.twirl = twirl
     this.name = name
@@ -321,6 +323,7 @@ export class Breu implements Prey {
     Object.assign(body.wish, MIEN)
     body.dark += (Math.max(realm.ctx.climate.night, realm.dark * 0.7) - body.dark) * damp(1.2, dt)
     if (this.#script.next().done) return this.#over()
+    if (this.name !== 'snared') me.tower()
     const [x, y, z] = this.flyer.spot
     body.far = ease(12 + 14 * M, 48 + 50 * M, realm.away(x, y, z))
     if (this.name !== 'snared') me.snare.update(this.flyer, dt)

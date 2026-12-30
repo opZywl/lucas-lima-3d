@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const { DT, TRACKS, kit, play, sanctuary } = await import('../dev/dragoes.breu.acts.mjs')
 const { follow } = await import('../dev/dragoes.world.mjs')
+const { Eye } = await import('../dev/dragoes.breu.eye.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { IDEAS } = await import('../src/wings/beasts/breu/plan.ts')
 const { M } = await import('../src/wings/beasts/breu/self.ts')
@@ -61,9 +62,16 @@ test('the first meeting: he rises behind the letters, roars, passes over the car
   climate.weights = { lucas: 1 }
   climate.biome = 'lucas'
   climate.night = 0.4
-  const { blast } = realm.joined
-  realm.joined.blast = { letters: { down: 0 } }
+  const { blast, engine, people } = realm.joined
+  const shaken = []
+  const frights = []
+  const sky = { spells: [] }
+  realm.joined.blast = { letters: { down: 0, tremble: (seconds) => shaken.push(seconds) } }
+  realm.joined.engine = { sky }
+  realm.joined.people = { bodies: () => [{ x: 4, y: 14, z: 48 }], mind: { news: { hail() {}, boom: ({ x, z }, radius) => frights.push(Math.hypot(x - 4, z - 48) / radius) } }, applaud() {} }
   const hushes = []
+  let dark = 0
+  let windy = 0
   const tales = []
   const offs = [events.on('hush', ({ seconds }) => hushes.push(seconds)), events.on('dragon', ({ kin, act }) => kin === 'breu' && tales.push(act))]
   stand(0.2, 61, 0)
@@ -77,8 +85,10 @@ test('the first meeting: he rises behind the letters, roars, passes over the car
     studio.stage.sight.aim(studio.camera)
     realm.update(DT, time)
     breu.update(DT)
+    dark = Math.max(dark, sky.spells[0]?.weight ?? 0)
+    windy = Math.max(windy, climate.squall ?? 0)
     if (breu.act === 'away') {
-      if (long) break
+      if (long > 0 && time > 100 + long + 6) break
       continue
     }
     long += DT
@@ -88,13 +98,52 @@ test('the first meeting: he rises behind the letters, roars, passes over the car
     if (breu.body.standing > 0.8 && z < 36.6 && Math.abs(x) < 9 && y > 17.28) above += DT
   }
   for (const off of offs) off?.()
+  const after = [sky.spells[0].weight, climate.squall]
   breu.dispose()
-  realm.joined.blast = blast
+  Object.assign(realm.joined, { blast, engine, people })
   assert.ok(tales.includes('debut') && tales.includes('roar') && tales.at(-1) === 'gone', tales.join())
   assert.ok(long > 5 && long < 10, `${long.toFixed(1)} s`)
   assert.ok(above > 2.4, `only ${above.toFixed(1)} s above the letters`)
   assert.ok(near > 3 + 8 * M, `${near.toFixed(1)} m from the car`)
   assert.ok(hushes[0] >= 8 && hushes.at(-1) <= 1, `the cards waited ${hushes.join()} s`)
+  assert.ok(shaken.length === 1 && shaken[0] > 1, 'the letters tremble with his roar')
+  assert.ok(frights.some((far) => far < 3.2) && frights.every((far) => far > 1.15), `people run, and nobody is thrown: ${frights.map((far) => far.toFixed(1))}`)
+  assert.ok(dark > 0.6 && windy > 1, `lamps ${dark.toFixed(2)}, wind ${windy.toFixed(1)}`)
+  assert.deepEqual(after, [0, 0], 'lamps and wind come back')
+  assert.equal(sky.spells.length, 0)
+})
+
+test('the car never hides his face', () => {
+  for (const [name, still, enough] of [['block', false, 8], ['block', true, 10], ['loom', false, 5], ['loom', true, 6], ['peak', false, 5], ['peak', true, 8]]) {
+    let [stood, masked, faced, high, count] = [0, 0, 0, 0, 0]
+    for (const from of FINE)
+      for (const track of ROADS) {
+        if (count >= enough) break
+        const breu = new Breu(realm)
+        const eye = new Eye()
+        let own = 0
+        play(breu, name, track, {
+          from,
+          still,
+          watch: (_, { me, body, bolting }) => {
+            if (body.standing < 0.8 || bolting || me.clock < 1 || body.fade > 0.1) return
+            eye.judge(realm, car, field, me.spot, true, DT)
+            own += DT
+            if (eye.masked) masked += DT
+            if (eye.face) faced += DT
+            high += eye.tall * DT
+          }
+        })
+        breu.dispose()
+        stood += own
+        if (own > 0) count++
+      }
+    const note = `${name} ${still ? 'before a car that stands' : 'before a car that drives'}, ${count} times:`
+    assert.ok(count >= 3, `${note} too seldom`)
+    assert.ok(masked < 0.12 * stood, `${note} hidden by the car ${((100 * masked) / stood).toFixed(0)}% of ${stood.toFixed(0)} s`)
+    assert.ok(faced > 0.8 * stood, `${note} face to be seen ${((100 * faced) / stood).toFixed(0)}%`)
+    assert.ok(high < 0.98 * stood, `${note} head at ${(high / stood).toFixed(2)} of the picture`)
+  }
 })
 
 test('at home he keeps guard, circles, crowns himself and warns every boat', () => {

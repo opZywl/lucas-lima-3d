@@ -53,7 +53,7 @@ export function play(breu, name, track, { from = 0.3, seconds = 60, still = fals
   const driver = new Driver(car, points, { speed: still ? 0 : speed, afloat })
   driver.at = driver.length * from
   driver.now = still ? 0 : speed
-  driver.step(DT)
+  driver.step(0)
   driver.step(DT)
   if (still) car.velocity.set(0, 0, 0)
   follow(studio.camera, car, 0)

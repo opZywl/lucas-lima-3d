@@ -6,6 +6,12 @@ const ASPECT = 16 / 9
 const HIGH = 1080
 const BROW = 0.12
 const UPWARD = 0.2
+const FACE = 1.2
+const CAR = [
+  [1.17, 2.15, 2.05],
+  [0.92, 3.36, 1.42]
+]
+const LOAD = { lucas: 3.11, natal: 3.32, praia: 3.11, serra: 2.72 }
 
 export class Eye {
   size = 0
@@ -16,9 +22,11 @@ export class Eye {
   face = 0
   up = 0
   good = false
+  masked = false
+  tall = 0
   #at = [0, 0, 0]
 
-  judge({ stage }, car, field, spot, heeded, dt) {
+  judge({ stage, ctx }, car, field, spot, heeded, dt) {
     const { position, forward } = car
     const flat = Math.hypot(forward.x, forward.z) || 1
     const fx = forward.x / flat
@@ -30,7 +38,7 @@ export class Eye {
     const ey = Math.max(position.y + 2.75, field.floor(ex, ez) + 0.6)
     const wide = Math.hypot(spot[0] - ex, spot[2] - ez) || 1
     const ahead = heeded && (spot[0] - ex) * fx + (spot[2] - ez) * fz > wide * 0.7
-    this.up += ((ahead ? Math.min(UPWARD, Math.max(0, (spot[1] + 2.4 - ey) / wide - BROW)) : 0) - this.up) * (1 - Math.exp(-2.4 * dt))
+    this.up += ((ahead ? Math.min(UPWARD, Math.max(0, (spot[1] + 6 - ey) / wide - BROW)) : 0) - this.up) * (1 - Math.exp(-2.4 * dt))
     const lean = Math.atan2(position.y + 1.3 + this.up * far - ey, far)
     const [ax, ay, az] = [fx * Math.cos(lean), Math.sin(lean), fz * Math.cos(lean)]
     const [ux, uy, uz] = [-fx * Math.sin(lean), Math.cos(lean), -fz * Math.sin(lean)]
@@ -74,6 +82,30 @@ export class Eye {
       x1 = Math.max(x1, x + pad / ASPECT)
       y0 = Math.min(y0, y - pad)
       y1 = Math.max(y1, y + pad)
+    }
+    stage.spot(POINTS[0], this.#at)
+    const skull = [...this.#at]
+    stage.spot(POINTS[1], this.#at)
+    const see = (x, y, z) => {
+      const [dx, dy, dz] = [x - ex, y - ey, z - ez]
+      const deep = Math.max(0.5, dx * ax + dy * ay + dz * az)
+      return [(dz * fx - dx * fz) / (deep * tan * ASPECT), (dx * ux + dy * uy + dz * uz) / (deep * tan), deep]
+    }
+    const [hx, hy, deep] = see((skull[0] + this.#at[0]) / 2, (skull[1] + this.#at[1]) / 2, (skull[2] + this.#at[2]) / 2)
+    const round = FACE / (deep * tan)
+    this.tall = hy
+    this.masked = false
+    for (const [side, roof, long] of CAR) {
+      const top = roof > 3 ? LOAD[ctx.climate.biome] : roof
+      let [x2, x3, y3] = [9, -9, -9]
+      for (const own of [-side, side])
+        for (const back of [-long, long]) {
+          const [x, y] = see(position.x - fz * own + fx * back, position.y + top, position.z + fx * own + fz * back)
+          x2 = Math.min(x2, x)
+          x3 = Math.max(x3, x)
+          y3 = Math.max(y3, y)
+        }
+      if (deep > far + 2 && hx + (0.6 * round) / ASPECT > x2 && hx - (0.6 * round) / ASPECT < x3 && hy - 0.6 * round < y3) this.masked = true
     }
     this.share = seen / POINTS.length
     this.size = seen ? Math.sqrt(((x1 - x0) / 2) * HIGH * ASPECT * ((y1 - y0) / 2) * HIGH) : 0

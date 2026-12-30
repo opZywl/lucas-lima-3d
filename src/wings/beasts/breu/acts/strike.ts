@@ -3,7 +3,7 @@ import { CLOAK, LOW, M, RISEN, V, type Script, type Self } from '../self.ts'
 import { block, loom } from './land.ts'
 import { hold, overhead, race, sweep } from './sky.ts'
 
-const NAME = { x: -0.5, z: 36.6, turn: 0.2, top: 17.28 } as const
+const NAME = { x: -0.5, z: 36.6, turn: 0.2, top: 17.28, edge: 0.5, seat: [0.04, 33.73], holds: [[-3.167, 36.243], [2.012, 37.293]] } as const
 const NEAR = 14
 const FAR = 62
 const HUNCHED = { stand: 1, crouch: 1.25, spread: 0, cloak: 1, power: 0, glow: 1.6, slant: 1, squint: 0.4, snarl: 0.5, pupil: 0, perk: -0.2, tuck: 0 }
@@ -19,10 +19,9 @@ export function answer(me: Self) {
 }
 
 export function* stare(me: Self, seconds: number, each?: (k: number, t: number) => unknown): Script {
-  const over = me.masked ? 1 : 0
   return yield* hold(me, seconds, (k, t) => {
     const loud = answer(me)
-    Object.assign(me.wish, CLOAK, { crouch: 0.85 - 0.75 * over, jaw: 0.08 + 0.05 * Math.sin(t * 17) + loud, snarl: 0.55 + 0.45 * loud, rear: Math.max(0.4 * over, 0.3 * loud) })
+    Object.assign(me.wish, CLOAK, { jaw: 0.08 + 0.05 * Math.sin(t * 17) + loud, snarl: 0.55 + 0.45 * loud, rear: 0.3 * loud })
     if (me.floor === me.earth) me.turn(me.towards(me.car.position.x, me.car.position.z), 1.1)
     me.glare(6)
     me.stand()
@@ -30,19 +29,37 @@ export function* stare(me: Self, seconds: number, each?: (k: number, t: number) 
   })
 }
 
+export function* inhale(me: Self, seconds: number, each?: () => unknown): Script {
+  const { body } = me
+  me.sound('charge', 0.7, 0.5, 110)
+  return yield* hold(me, seconds, (k) => {
+    Object.assign(me.wish, RISEN, { spread: 1 - 0.3 * k, crouch: 0.15 * k, arch: k, lean: 0.35 * k, jaw: 0.2 * k })
+    body.charge = 0.6 * k
+    me.hum = 0.6 * k
+    if (me.floor === me.earth) me.turn(me.towards(me.car.position.x, me.car.position.z), 0.8)
+    me.glare(7)
+    me.stand()
+    return each?.()
+  })
+}
+
 export function* bellow(me: Self, seconds: number, { bolts = 2, rear = 0.5, each = null as (() => unknown) | null } = {}): Script {
   const { body, volt } = me
   const { spot, yaw } = body.flyer
+  const bow = 0.6 * ease(0.12, 0.22, me.slope)
   me.roar(1)
+  me.dim()
+  me.gust(1.4)
   body.spring(-7)
   let next = 0.2
   let left = me.realm.calm ? Math.min(1, bolts) : bolts
   let side = me.random() < 0.5 ? -1 : 1
   return yield* hold(me, seconds, (k, t) => {
     const loud = ease(0, 0.14, k) * (1 - ease(0.8, 1, k))
-    Object.assign(me.wish, RISEN, { jaw: loud, rear: rear * loud, lean: -0.3 * loud })
+    Object.assign(me.wish, RISEN, { jaw: loud, rear: rear * loud * (1 - bow), bow: bow * ease(0, 0.2, k), lean: -0.3 * loud })
     body.charge = 0.7 * loud
     me.hum = 0.8 * loud
+    me.quake(0.42 * loud * clamp(1.4 - me.gap / 60, 0, 1))
     if (me.floor === me.earth) me.turn(me.towards(me.car.position.x, me.car.position.z), 0.8)
     me.glare(6)
     me.stand()
@@ -83,9 +100,9 @@ export function* unfurl(me: Self, seconds: number, each?: () => unknown): Script
   body.spring(-6)
   const s = Math.sin(body.flyer.yaw)
   const c = Math.cos(body.flyer.yaw)
-  for (let i = 0; i < (realm.calm ? 4 : 14); i++) {
+  for (let i = 0; i < (realm.calm ? 4 : 12); i++) {
     const own = (i % 2 ? 1 : -1) * me.dice(4, 17) * M
-    realm.mist.puff(spot[0] + c * own, spot[1] + me.dice(-1, 5) * M, spot[2] - s * own, -s * 9 * V + c * own * 0.3, 1, -c * 9 * V - s * own * 0.3, (0.5 + me.random()) * M + 0.3, 0.9, i * 0.012)
+    realm.mist.soot(spot[0] + c * own, spot[1] + me.dice(-1, 5) * M, spot[2] - s * own, -s * 9 * V + c * own * 0.3, 1, -c * 9 * V - s * own * 0.3, (0.6 + me.random()) * M + 0.3, 0.9, i * 0.012)
   }
   return yield* hold(me, seconds, (k) => {
     Object.assign(me.wish, RISEN, { jaw: 0.12, snarl: 0.6, spread: 1, rear: 0.2 * k })
@@ -108,26 +125,23 @@ function* overture(me: Self): Script {
   const out = (soon.z - NAME.z) * c - (soon.x - NAME.x) * s
   const lean = Math.atan2(eye.x - NAME.x, eye.z - NAME.z)
   if (out < NEAR || out > FAR || Math.abs(wrapAngle(lean - soon.yaw)) > 0.42 || Math.abs(wrapAngle(lean - realm.view)) > 0.42) return false
-  const along = clamp(((soon.x - NAME.x) * c + (soon.z - NAME.z) * s) * 0.25, -4, 4)
-  const x = NAME.x + c * along
-  const z = NAME.z + s * along
-  const front = Math.PI - NAME.turn
-  const yaw = front + clamp(wrapAngle(Math.atan2(x - soon.x, z - soon.z) - front), -0.3, 0.3)
+  const { x, z, seat } = NAME
+  const yaw = Math.PI - NAME.turn
   const bx = Math.sin(yaw)
   const bz = Math.cos(yaw)
   me.enter('debut')
-  me.grand = true
-  me.brink(x, NAME.top, z, yaw)
+  me.grand = me.sunk = true
+  me.brink(x, NAME.top, z, yaw, NAME.edge)
   me.alert(x, z, NAME.top + 5, 4)
   const near = () => me.gap < 10 + 7 * M
-  const px = x + bx * 8 * M
-  const pz = z + bz * 8 * M
+  const px = seat[0] + bx * 5 * M
+  const pz = seat[1] + bz * 5 * M
   yield* me.arrive(px, me.sill(px, pz) + LOW, pz, yaw, { floor: me.sill, pose: HUNCHED })
   me.scare(x, z, 4)
   const struck = [false, false]
   me.growl(1, 0.9, 90)
   const rise = yield* hold(me, 1.1, (k) => {
-    me.step(x + bx * 3.1 * M, z + bz * 3.1 * M, 6 * M)
+    if (me.step(seat[0], seat[1], 6 * M) < 2.6) NAME.holds.forEach((hold, i) => (body.holds[i] = hold))
     Object.assign(wish, CLOAK, { spread: 0.05, crouch: lerp(1.25, 0, ease(0.1, 0.9, k)), glow: 1.5 + 0.5 * k, jaw: 0.12 * k })
     me.glare(8)
     me.stand(1.8)
@@ -135,8 +149,13 @@ function* overture(me: Self): Script {
     me.backlight(0.35 + 0.25 * k)
     return near()
   })
-  const soonOver = rise || (yield* unfurl(me, 0.7, near)) || (yield* stare(me, 0.45, near))
-  if (!soonOver) yield* bellow(me, 1.35, { bolts: 3, each: near })
+  const soonOver = rise || (yield* unfurl(me, 0.75, near)) || (yield* inhale(me, 0.5, near))
+  if (!soonOver) {
+    me.tremble(1.7)
+    me.panic(x, z)
+    yield* bellow(me, 1.7, { bolts: 3, rear: 0.35, each: near })
+  }
+  body.holds.fill(null)
   me.tell('debut')
   return yield* overhead(me)
 }

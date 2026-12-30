@@ -8,7 +8,7 @@ export function* block(me: Self): Script {
   const { body, car, spot, soon, field } = me
   const pace = soon.look()
   if (car.afloat || pace > 29) return false
-  const stage = (time: number) => me.stage(24 * M + 6 + me.pace * 2.1, 33 * M + 8 + me.pace * 2.8, { time, hold: me.pace > 3 ? 1 : 2.4 })
+  const stage = (time: number) => me.stage(18 * M + 6 + me.pace * 2.55, 24 * M + 8 + me.pace * 3.5, { time, hold: me.pace > 3 ? 1 : 2.4 })
   if (!stage(pace > 3 ? 2.5 : 0.3)) return false
   me.enter('block')
   me.grand = true
@@ -69,7 +69,7 @@ export function* loom(me: Self): Script {
   const pace = soon.look()
   if (me.car.afloat || pace > 25) return false
   const lead = pace > 3 ? pace * 1.4 : 0
-  if (!me.crest(11 * M + 7 + lead * 0.8, 58 * M + 14 + lead * 1.4, { time: pace > 3 ? 1.1 : 0.3, hold: 1.8, behind: 2.8 * M, broad: 4.4 })) return false
+  if (!me.crest(11 * M + 7 + lead * 1.7, 58 * M + 14 + lead * 1.4, { time: pace > 3 ? 1.1 : 0.3, hold: 1.8, behind: 2.8 * M, broad: 4.4 })) return false
   const { x, y, z, yaw } = me.place
   me.enter('loom')
   me.grand = true
@@ -83,7 +83,7 @@ export function* loom(me: Self): Script {
     sink -= step
     body.carry(0, step, 0)
   }
-  const near = () => me.gap < 9 + 7 * M
+  const near = () => me.gap < 9 + 7 * M || me.lofty
   let cut = yield* hold(me, 1.7, (k) => {
     up(((6.4 * M) / 1.35) * me.dt * (0.6 + 0.8 * k))
     Object.assign(wish, CLOAK, { spread: 0, crouch: lerp(1.25, 0.2, ease(0.2, 1, k)), glow: 1.4 + 0.6 * k, jaw: 0.1 + answer(me) })
@@ -108,24 +108,26 @@ export function* peak(me: Self): Script {
   const pace = soon.look()
   if (pace > 27) return false
   const time = pace > 3 ? 2 : 0.4
-  if (!me.perch(38 * M + 14, 150 * M + 24, { time, hold: 5 }) && !me.crest(44 * M + 14, 118 * M + 24, { time, hold: 5, behind: 0.6 * M, least: 0.05, broad: 2.6, sky: true })) return false
+  if (!me.perch(24 * M + 14, 150 * M + 24, { time, hold: 5 }) && !me.crest(28 * M + 14, 118 * M + 24, { time, hold: 5, behind: 0.6 * M, least: 0.05, broad: 2.6, sky: true })) return false
   const { x, y, z, yaw } = me.place
   me.enter('peak')
   me.grand = true
   me.alert(x, z, y + 4, 3)
   yield* me.arrive(x, me.cap(x, z) + LOW, z, yaw, { floor: me.cap })
-  yield* hold(me, 1.6, (_, t) => {
+  const near = () => me.lofty
+  let cut = yield* hold(me, 1.6, (_, t) => {
     Object.assign(wish, CLOAK, { jaw: 0.1 + answer(me), crouch: 0.5 })
     me.watch(4)
     body.wish.lean = 0.06 * Math.sin(t * 1.4)
     me.stand()
+    return near()
   })
-  yield* unfurl(me, 0.7)
+  cut ||= yield* unfurl(me, 0.7, near)
   const s = Math.sin(yaw)
   const c = Math.cos(yaw)
   const { position: eye } = realm.ctx.camera
   const side = Math.sign((eye.x - x) * c - (eye.z - z) * s) || 1
-  yield* breathe(me, 1.4, (k, out) => {
+  cut ||= !(yield* breathe(me, 1.4, (k, out) => {
     const turn = lerp(-0.7, 0.7, k) * side
     out[0] = x - Math.sin(yaw + turn) * 27 * M
     out[1] = y + (TALL / M + 7 + 7 * Math.sin(k * Math.PI)) * M
@@ -133,9 +135,10 @@ export function* peak(me: Self): Script {
   }, () => {
     Object.assign(wish, { stand: 1, spread: 1, cloak: 0, crouch: -0.1, hunt: 1 })
     me.stand()
-  }, 0.55)
+    return near()
+  }, 0.55))
   me.tell('peak')
-  yield* stare(me, 0.9)
+  if (!cut) yield* stare(me, 0.9, near)
   if (me.gap < 130 * M + 20 && !me.car.afloat) return yield* overhead(me)
   yield* leap(me, 1.2)
   return yield* me.away(1)

@@ -55,6 +55,8 @@ export class Letters {
   #down = 0
   #quiet = 0
   #rising = -1
+  #shiver = 0
+  #beat = 0
   #target = { handles: [] as number[], positions: new Float32Array(0), quaternions: new Float32Array(0), seen: 0 }
 
   constructor(physics: Physics, models: Map<string, Model>, tier: keyof typeof SIGHT, hooks: LettersHooks) {
@@ -125,6 +127,21 @@ export class Letters {
     this.#rising = 1
   }
 
+  tremble(seconds: number) {
+    this.#shiver = Math.max(this.#shiver, seconds)
+  }
+
+  #rattle(dt: number) {
+    this.#shiver = Math.max(0, this.#shiver - dt)
+    this.#beat += dt * 34
+    const power = Math.min(1, this.#shiver * 2.4)
+    this.#letters.forEach((letter, k) => {
+      if (letter.down || letter.hop >= 0) return
+      const beat = this.#beat + k * 2.3
+      this.#draw(letter, Math.abs(Math.sin(beat)) * 0.17 * power, Math.sin(beat * 1.3) * 0.05 * power)
+    })
+  }
+
   #hop(letter: Letter, order: number) {
     letter.from.copy(letter.at)
     letter.lean.copy(letter.spin)
@@ -147,7 +164,10 @@ export class Letters {
     const { positions, quaternions } = this.#target
     const moved = this.#physics.sync(this.#target)
     const away = Math.hypot(car.x - this.#centre.x, car.z - this.#centre.z)
-    if (!moved && !this.#down && this.#rising < 0) return
+    if (!moved && !this.#down && this.#rising < 0) {
+      if (this.#shiver > 0) this.#rattle(dt)
+      return
+    }
     this.#quiet = moved ? 0 : this.#quiet + dt
     if (this.#down && mayRise(this.#quiet, away)) {
       this.#rise()
@@ -200,6 +220,7 @@ export class Letters {
     const before = this.#down
     this.#down = down
     if (fresh && down > before) this.#hooks.onDown(down, this.total, (fresh as Letter).at)
+    if (this.#shiver > 0) this.#rattle(dt)
   }
 
   dispose() {
