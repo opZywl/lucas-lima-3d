@@ -12,6 +12,7 @@
 .slider { display: inline-flex; align-items: center; gap: 16px; }
 .slider output { min-width: 28px; text-align: right; }
 .slider input { width: 240px; height: 32px; margin: 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.ui[data-device='touch'] .slider input { height: 44px; }
 .slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(var(--ink) 0 0) 0 / var(--fill) 100% no-repeat var(--outer); }
 .slider input::-moz-range-track { height: 4px; border-radius: 4px; background: var(--outer); }
 .slider input::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--ink); }
@@ -27,12 +28,18 @@
 .keys-table dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; color: var(--meta); font: 400 12px/16px var(--mono); }
 .keys-table .key { min-width: 30px; height: 28px; }
 
+@media (max-width: 1000px) {
+  .option { flex-wrap: wrap; gap: 8px 16px; }
+  .choice span { min-width: 0; padding-inline: 11px; }
+  .option .slider { flex: 1 1 200px; max-width: 284px; }
+  .slider input { flex: 1; min-width: 0; }
+}
 @media (max-width: 640px) {
   .option { flex-wrap: wrap; gap: 8px 16px; padding: 14px 0; }
   .option .choice { flex: 1 1 100%; }
   .choice label { flex: 1; }
   .choice span { min-width: 0; padding: 10px 6px; font-size: 13px; }
-  .option .slider { flex: 1 1 100%; }
+  .option .slider { flex: 1 1 100%; max-width: none; }
   .slider input { flex: 1; width: auto; }
   .keys-choice .choice { display: flex; }
 }

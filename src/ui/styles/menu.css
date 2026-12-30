@@ -46,6 +46,7 @@
 .bento-bio { margin-top: 12px; color: var(--meta); font-size: 14px; line-height: 22px; }
 .bento-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; }
 .bento-links .button { height: 40px; padding: 0 14px; }
+.ui[data-device='touch'] .bento-links .button { height: 44px; }
 
 .bento-projects { position: relative; grid-area: projects; border-radius: 12px; background: var(--projects); color: #1f1f22; }
 .bento-projects .title { position: relative; z-index: 1; font-size: 46px; }

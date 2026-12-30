@@ -55,8 +55,9 @@
   .project-description { margin-top: 8px; font-size: 13.5px; line-height: 1.45; }
   .project-links { padding-top: 10px; }
   .project-links .button { height: 40px; }
+  .ui[data-device='touch'] .project-links .button { height: 44px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 640px) and (min-height: 481px) {
   .projects { grid-template-columns: 1fr 1fr; gap: 16px 10px; padding: 12px; }
   .projects-title { grid-column: 1 / -1; min-height: 168px; padding: 18px; }
   .projects-title .title { font-size: 60px; }

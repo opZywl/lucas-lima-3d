@@ -22,7 +22,15 @@
 .sample.is-shadow img { filter: brightness(0) invert(0.32); }
 .sample.is-empty { background: none; border: 1px dashed var(--outer); }
 
-@media (max-width: 640px) {
+@media (max-height: 480px) {
+  .panel[data-layout='wardrobe'] { width: min(var(--wide), 48vw); margin-left: auto; margin-right: calc(66px + var(--safe-right)); }
+  .wardrobe { padding: 18px 16px 20px; }
+  .wardrobe .title { font-size: 36px; }
+}
+@media (max-width: 640px) and (max-height: 480px) {
+  .wardrobe ul { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) and (min-height: 481px) {
   .panel[data-layout='wardrobe'] { --room: min(62dvh, 560px); margin: auto auto calc(8px + var(--safe-bottom)); }
   .wardrobe { padding: 20px 16px 20px; }
   .wardrobe .title { font-size: 40px; }
