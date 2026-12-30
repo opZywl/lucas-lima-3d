@@ -119,4 +119,13 @@ test('nothing new starts while the car is carried, beside the skull peak or in t
   assert.equal(happenings.phase, 'soon', 'a short lift is no reason to end')
   look(80)
   assert.ok(['fade', 'idle'].includes(happenings.phase), happenings.phase)
+
+  ride = null
+  stage.put(20, 306, Math.PI)
+  assert.ok(await stage.start('meteors'))
+  stage.put(20, 430, 0, { afloat: true })
+  look(240)
+  assert.ok(['soon', 'run'].includes(happenings.phase), 'crossing some water is fine')
+  look(200)
+  assert.ok(['fade', 'idle'].includes(happenings.phase), 'whoever sails away has left the stars behind')
 })

@@ -36,6 +36,7 @@ const HERE = 16
 const LAST = 3
 const PEAK = 150
 const CARRIED = 2
+const ADRIFT = 6
 
 export class Happenings {
   readonly group = new Group()
@@ -52,7 +53,7 @@ export class Happenings {
   #total = 1
   #beat = 99
   #quiet = 0
-  #aloft = 0
+  #gone = 0
   #marked = false
 
   static async create(world: World) {
@@ -290,8 +291,9 @@ export class Happenings {
     kit.sense()
     this.#quiet = Math.max(0, this.#quiet - dt)
     const play = this.#play
-    this.#aloft = world.vehicle.ride ? this.#aloft + dt : 0
-    if (this.#racing || this.#aloft > CARRIED) this.stop()
+    const { ride } = world.vehicle
+    this.#gone = ride ? this.#gone + dt / CARRIED : kit.car.afloat && !play?.entry.sea ? this.#gone + dt / ADRIFT : 0
+    if (this.#racing || this.#gone > 1) this.stop()
     if (this.#phase === 'soon' && play) this.#soon(play, dt)
     else if (this.#phase === 'run' && play) this.#run(play, dt)
     else if (this.#phase === 'fade' && play) {
