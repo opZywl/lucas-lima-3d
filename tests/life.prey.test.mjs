@@ -183,6 +183,30 @@ test('prey: the one he dives at runs back and forth, then freezes and looks up w
   assert.ok(goat.gazePitch > 0.3, 'nao olhou para cima')
 })
 
+test('prey: in the claw the goat is easier to see and calls out, and afterwards it is itself again', () => {
+  const { prey, run } = field()
+  run(3)
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  const calls = []
+  prey.cry = (who, name) => who === goat && calls.push(name)
+  prey.take(goat)
+  let last = [goat.scale, goat.sheen]
+  const smooth = () => {
+    const now = [goat.scale, goat.sheen]
+    assert.ok(now.every((value, i) => Math.abs(value - last[i]) < 0.05), `${last} then ${now}`)
+    last = now
+  }
+  run(5, (t) => {
+    prey.carry(goat, 190, 80 + Math.sin(t), -310, 0)
+    smooth()
+  })
+  assert.ok(goat.scale > goat.full * 1.2 && goat.sheen === 1, `${(goat.scale / goat.full).toFixed(2)} ${goat.sheen.toFixed(2)}`)
+  assert.ok(calls.filter((name) => name === 'bleat').length > 3, calls.join())
+  prey.drop(goat)
+  run(8, smooth)
+  assert.ok(goat.scale === goat.full && goat.sheen === 0, `${goat.scale / goat.full} ${goat.sheen}`)
+})
+
 test('prey: what he carries is where the claw is in the same frame, not one frame behind', () => {
   const { prey, run } = field()
   run(3)

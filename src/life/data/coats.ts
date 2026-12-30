@@ -74,6 +74,14 @@ export const ruddy = (id: SpeciesId, pick: number) => {
   return red > blue * 2
 }
 
+const EMBER = 0.3
+
+export function warmed(tones: Float32Array, amount: number, out: Float32Array, at: number) {
+  out.set(tones, at)
+  const own = 1 + (amount * EMBER) / Math.max(EMBER, tones[0])
+  for (let i = 3; i < tones.length; i += 4) out[at + i] = own
+}
+
 export function dyed(id: SpeciesId, pick: number, tint: Triple, snow: boolean, random: Dice): Float32Array {
   const coats = COATS[id]
   const coat = { ...BASE, ...((snow && SNOWY[id]) || coats[pick % coats.length]) }

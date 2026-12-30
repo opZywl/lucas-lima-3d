@@ -41,6 +41,8 @@ const STEEP = 1.85
 const LEAN = [0, 0.35, -0.35, 0.8, -0.8, 1.3, -1.3]
 const FEWEST = 5
 const LONELY = 0.12
+const PLUMP = 1.25
+const PLEA = 1.8
 const CHILD = 0.55
 const GROW = 260
 const RUSH = 1.35
@@ -159,6 +161,7 @@ export class Prey implements Keeper {
     goat.still = 'kick'
     goat.loose = true
     goat.idleHands = 0
+    goat.timer = 0.9
     goat.leap.time = -1
     goat.vx = goat.vy = goat.vz = goat.swing = goat.swingSpeed = goat.tip = goat.tipSpeed = 0
     this.cry?.(goat, 'bleat', 1, 1.2)
@@ -221,13 +224,15 @@ export class Prey implements Keeper {
     this.#watch(dt)
     for (const goat of this.goats) {
       goat.slow = Math.max(0, goat.slow - dt)
+      if (goat.held || goat.sheen) goat.sheen = clamp(follow(goat.sheen, goat.held ? 1.02 : -0.02, 2.5, dt), 0, 1)
       if (goat.gone) {
         goat.timer -= dt
         if (goat.timer <= 0 && !this.dread) this.#born(goat)
       } else if (goat.held) {
         goat.idleHands += dt
         if (goat.idleHands > LONELY) this.drop(goat)
-      } else if (goat.scale < goat.full) goat.scale = Math.min(goat.full, goat.scale + ((goat.full * (1 - CHILD)) / GROW) * dt)
+      } else if (goat.scale > goat.full) goat.scale = Math.max(goat.full, goat.scale - dt * 0.5)
+      else if (goat.scale < goat.full) goat.scale = Math.min(goat.full, goat.scale + ((goat.full * (1 - CHILD)) / GROW) * dt)
       else if (goat.young && !goat.kid && !this.seen?.(goat.x, goat.y + 1, goat.z)) this.#grown(goat)
     }
     this.#due -= dt
@@ -975,6 +980,14 @@ export class Prey implements Keeper {
   #dangle(goat: Goat, dt: number) {
     const { leap } = goat
     goat.still = 'kick'
+    goat.timer -= dt
+    if (goat.shrink === 1) {
+      goat.scale = follow(goat.scale, goat.full * PLUMP, 2.5, dt)
+      if (goat.timer < 0) {
+        goat.timer = 0.8 + this.#random() * 0.9
+        this.cry?.(goat, 'bleat', PLEA, 1.1 + this.#random() * 0.35)
+      }
+    }
     if (goat.idleHands > dt * 1.5) {
       leap.tx += goat.vx * dt
       leap.ty += goat.vy * dt

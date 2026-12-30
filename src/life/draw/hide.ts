@@ -16,7 +16,7 @@ export function createHide(board: Board, { meta, threads, seams }: Zoo<string>) 
   const byte = (word: any, n: number): any => float(word.shiftRight(uint(n * 8)).bitAnd(uint(255)))
   const half = (word: any, n: number): any => float(word.shiftRight(uint(n * 16)).bitAnd(uint(65535)))
   const tone: any = varyingProperty('vec4', 'v_tone')
-  const bath: any = varyingProperty('vec2', 'v_bath')
+  const bath: any = varyingProperty('vec3', 'v_bath')
 
   const transform = (shadow: boolean) =>
     Fn(() => {
@@ -44,8 +44,9 @@ export function createHide(board: Board, { meta, threads, seams }: Zoo<string>) 
         const n = vec3(flat.x.sub(flat.x.sign().mul(fold)), up, flat.y.sub(flat.y.sign().mul(fold))).toVar()
         normalLocal.assign(spun(spin, vec3(rows[0].xyz.dot(n), rows[1].xyz.dot(n), rows[2].xyz.dot(n)).toVar()).normalize())
         if (shadow) return
-        tone.assign(vec4(read(int(byte(a.w, 0)).add(TONES_AT)).xyz, byte(a.z, 3).div(255)))
-        bath.assign(vec2(looks.y.sub(out.y), looks.z))
+        const dye = read(int(byte(a.w, 0)).add(TONES_AT)).toVar()
+        tone.assign(vec4(dye.xyz, byte(a.z, 3).div(255)))
+        bath.assign(vec3(looks.y.sub(out.y), looks.z, dye.w.sub(1)))
       }
       if (shadow) If(looks.w.greaterThan(0.5), draw)
       else draw()
@@ -63,6 +64,7 @@ export function createHide(board: Board, { meta, threads, seams }: Zoo<string>) 
     })
     return vec4(base, 1)
   })() as any
+  material.emissiveNode = tone.xyz.mul(bath.z)
   material.aoNode = tone.w
   return material
 }

@@ -33,6 +33,7 @@ export class Show {
   nextBlink = 0
   drowsy = 0
   shut = 0
+  sheen = 0
   readonly tones: Float32Array
 
   constructor(bones: number, seed: number, tones: Float32Array = new Float32Array(0)) {

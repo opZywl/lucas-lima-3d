@@ -44,6 +44,7 @@ export class Goat extends Animal {
   swingSpeed = 0
   tip = 0
   tipSpeed = 0
+  sheen = 0
   idleHands = 0
   den = -1
   nestX = 0

@@ -8,10 +8,10 @@ import { Sight } from '../core/sight.ts'
 import type { Frame, Tier, Vec3Like } from '../types.ts'
 import { loadPlacements } from '../vegetation/placements.ts'
 import { SPECIES as PLANTS } from '../vegetation/species.ts'
-import { dyed } from './data/coats.ts'
+import { dyed, warmed } from './data/coats.ts'
 import { POPULATION } from './data/population.ts'
 import { settle } from './data/settle.ts'
-import { Board, LOOKS_AT, PLACE_AT, SPIN_AT } from './draw/board.ts'
+import { Board, LOOKS_AT, PLACE_AT, SPIN_AT, TONES_AT } from './draw/board.ts'
 import { Flock } from './draw/flock.ts'
 import { openZoo, type Beast, type Zoo } from './draw/zoo.ts'
 import { Animal } from './mind/animal.ts'
@@ -219,7 +219,10 @@ export class Life {
       show = new Show(bones, a.random(), dyed(a.id, coat, a.tint, a.homeZ < FROST, a.random))
       this.#shows.set(a, show)
     }
-    if (show.row < 0) show.row = this.#board.take(show.tones)
+    if (show.row < 0) {
+      show.row = this.#board.take(show.tones)
+      show.sheen = 0
+    }
     return show
   }
 
@@ -236,6 +239,7 @@ export class Life {
       acting.puppet.solve(data, start)
     }
     show.seen = this.#tick
+    if (a instanceof Goat && a.sheen !== show.sheen) warmed(show.tones, (show.sheen = a.sheen), data, start + TONES_AT * 4)
     this.#place(a, start)
     data[start + PLACE_AT * 4 + 3] = a.scale * a.shrink * fade
     const at = start + LOOKS_AT * 4
