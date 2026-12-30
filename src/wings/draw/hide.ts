@@ -12,6 +12,7 @@ const WHOLE = 2.6
 const ARM = OWN_ZONES + 10
 const PAW = OWN_ZONES + 12
 const LIP = PAW + 8
+const SAG = LIP + 1
 const spun = (q: any, v: any) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2))
 
 export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, veil: any) {
@@ -48,7 +49,7 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
           If(zone.greaterThanEqual(int(PAW)), () => {
             const grip = sign(GRIP / 4).toVar()
             const paw = zone.sub(int(PAW)).div(int(2)).toVar()
-            shut.assign(paw.greaterThanEqual(int(4)).select(pair.z, paw.greaterThanEqual(int(2)).select(paw.equal(int(3)).select(grip.w, grip.z), paw.equal(int(1)).select(grip.y, grip.x))))
+            shut.assign(paw.greaterThanEqual(int(4)).select(zone.greaterThanEqual(int(SAG)).select(pair.w, pair.z), paw.greaterThanEqual(int(2)).select(paw.equal(int(3)).select(grip.w, grip.z), paw.equal(int(1)).select(grip.y, grip.x))))
             curl.assign(paw.lessThan(int(4)).select((min as any)(closing.length().mul(SCALE * BEND).sqrt(), WRAP).mul(shut), 0))
           })
         })
@@ -79,7 +80,7 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
         If(zone.greaterThanEqual(int(ARM)), () => {
           kind.assign(zone.equal(int(ARM)).select(float(2), float(9)))
           If(zone.greaterThanEqual(int(PAW)), () => {
-            kind.assign(zone.lessThan(int(LIP)).and(zone.mod(int(2)).equal(int(1))).select(float(10), float(1)))
+            kind.assign(zone.greaterThan(int(SAG)).select(float(8), zone.lessThan(int(LIP)).and(zone.mod(int(2)).equal(int(1))).select(float(10), float(1))))
           })
         })
         bare.assign(vec4(still, kind))

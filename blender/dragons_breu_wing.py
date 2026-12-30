@@ -74,15 +74,16 @@ def fan(wrist, tips, pole=(0.25, -0.2, 1.0), up=(1, 0.14, 0.1), bulge=(0.35, 1.0
     wrist = np.array(wrist, float)
     knee, whole = bent(wrist - SHOULDER, float(np.linalg.norm(ELBOW - SHOULDER)), float(np.linalg.norm(WRIST - ELBOW)), pole)
     out = [(unit(knee), (0.93, 0.1, -0.35)), (unit(whole - knee), (1, 0.14, 0.04))]
-    for row, tip in zip(FINGERS, tips):
+    for i, (row, tip) in enumerate(zip(FINGERS, tips)):
         first, second = np.array(row[2]) - WRIST, np.array(row[4]) - np.array(row[2])
-        knee, whole = bent(np.array(tip, float) - wrist, float(np.linalg.norm(first)), float(np.linalg.norm(second)), bulge)
+        knee, whole = bent(np.array(tip, float) - wrist, float(np.linalg.norm(first)), float(np.linalg.norm(second)), np.broadcast_to(bulge, (4, 3))[i])
         out += [(unit(knee), up), (unit(whole - knee), up)]
     return tuple(out)
 
 
 POSES['fold'] = fan((3.7, 5.4, -1.9), ((1.7, 1.65, 9.9), (2.45, 0.05, 9.1), (2.9, -1.15, 7.65), (3.05, -1.6, 5.9)))
 POSES['nest'] = fan((3.5, 3.5, -2.6), ((2.1, 1.5, 9.7), (3.0, 0.35, 9.3), (3.6, -0.8, 8.0), (4.0, -1.7, 6.4)))
+POSES['drape'] = fan((2.7, 1.4, -3.0), ((0.9, 0.1, 9.4), (2.3, -0.7, 9.2), (3.6, -1.15, 8.0), (4.4, -1.35, 6.2)), bulge=((0.1, 1, 0.1), (0.5, 0.8, 0.1), (0.9, 0.5, 0.1), (1, 0.25, 0.1)))
 POSES['cloak'] = bundle(((0.87, 0.37, 0.18), (0.1, 0.7, -0.6)), ((0.17, -0.905, -0.39), (1, 0.12, 0.02)), (0.34, 0.33, 0.88), (0.2, 0.24, 0.95), (0.92, 0.05, -0.38), 0.46, 0.05)
 
 
@@ -316,14 +317,14 @@ def bones(b, s, n):
         for lift, back_, r in ((0.3, 0.26, 0.17), (-0.18, -0.3, 0.2)):
             line = flow([ELBOW + ALONG * a + DORSAL * lift * k - AHEAD * back_ * k for a, k in ((0.1, 0.7), (1.4, 1.05), (2.9, 0.75), (4.3, 0.4))], 8)
             b.cord([at(s, *p) / S for p in line], np.array([0.1, 0.9, 1.15, 1.1, 0.9, 0.6, 0.42, 0.2]) * r / S, 'fur', f'wing2{n}', n=6)
-    b.bead(at(s, *(WRIST + (0.02, 0.03, -0.04))) / S, 0.5 / S, 'fur', f'wing2{n}', 10, 7, (1.2, 0.86, 1.05))
+    b.bead(at(s, *(WRIST + (-0.03, 0.03, -0.02))) / S, 0.44 / S, 'fur', f'wing2{n}', 8, 5, (1.2, 0.82, 1.0))
     spur = [ELBOW + v for v in ((-0.05, 0.1, 0.1), (-0.1, 0.24, 0.62), (-0.12, 0.5, 1.1), (-0.1, 0.92, 1.5))]
     b.cord([at(s, *p) / S for p in flow(spur, 5 if not far else 3)], np.interp(np.linspace(0, 1, 5 if not far else 3), [0, 0.5, 1], [0.3, 0.19, 0.015]) / S, 'horn', f'wing2{n}', n=6)
-    for line, r in (([hand(-0.12, 0.2, 0.06), hand(0.0, 0.75, 0.12), hand(0.34, 1.24, 0.06), hand(0.9, 1.5, -0.02), hand(1.55, 1.44, -0.08)], 0.31), ([hand(0.16, 0.2, -0.2), hand(0.42, 0.58, -0.32), hand(0.86, 0.8, -0.36), hand(1.32, 0.78, -0.34)], 0.21)):
+    for line, r in (([hand(-0.62, 0.16, 0.02), hand(-0.12, 0.62, 0.1), hand(0.32, 1.18, 0.07), hand(0.92, 1.5, -0.02), hand(1.6, 1.42, -0.08)], 0.44), ([hand(-0.05, 0.02, -0.22), hand(0.42, 0.5, -0.34), hand(0.88, 0.76, -0.37), hand(1.36, 0.74, -0.34)], 0.32)):
         if far and r < 0.3:
             continue
-        count = 7 if not far else 4
-        b.cord([at(s, *p) / S for p in flow(line, count)], np.interp(np.linspace(0, 1, count), [0, 0.3, 0.7, 1], [1.0, 0.8, 0.46, 0.04]) * r / S, 'horn', f'wing2{n}', n=7, far=4)
+        count = 8 if not far else 4
+        b.cord([at(s, *p) / S for p in flow(line, count)], np.interp(np.linspace(0, 1, count), [0, 0.16, 0.4, 0.72, 1], [0.86, 1.0, 0.72, 0.38, 0.03]) * r / S, 'horn', f'wing2{n}', n=7, far=4)
     for i, (first, second) in enumerate(TIES):
         t = np.linspace(0, 1, 13 if not far else 4)
         path = finger(i, t) + np.array((0, 0.03, 0))

@@ -1,5 +1,5 @@
 import type { Puppet } from '../../../life/skin/puppet.ts'
-import { attitude, clamp, damp, rotate, wrapAngle } from '../../math.ts'
+import { attitude, clamp, damp, lerp, rotate, wrapAngle } from '../../math.ts'
 import { Gaze } from '../gaze.ts'
 import { twine, undone } from '../limb.ts'
 
@@ -9,6 +9,9 @@ const RATES = [2.2, 3, 4.2, 6]
 const MOST = 1.9
 const RISE = 0.95
 const FALL = -1.25
+const NAP_TURNS = [0.45, 1.05, 1.7, 2.3]
+const NAP_TIPS = [-0.62, -0.78, -0.37, 0.1]
+const NAP = [2.75, -0.06, 0.12]
 
 const body = new Float32Array(4)
 const head = new Float32Array(4)
@@ -49,7 +52,7 @@ export class Neck extends Gaze {
     }
   }
 
-  bear(puppet: Puppet, yaw: number, pitch: number, roll: number, tilt: number, time: number, drift: number) {
+  bear(puppet: Puppet, yaw: number, pitch: number, roll: number, tilt: number, time: number, drift: number, nap = 0, wake = 0) {
     attitude(yaw, pitch, roll, body)
     undone(body, 0, own)
     attitude(this.yaw, clamp(this.pitch, FALL, RISE), tilt, head)
@@ -59,7 +62,7 @@ export class Neck extends Gaze {
     const lift = Math.asin(clamp(way[1], -1, 1))
     const held = clamp(aside, -MOST, MOST)
     const kept = clamp(lift, FALL, RISE)
-    if (held !== aside || kept !== lift) attitude(held, kept, tilt, rel)
+    if (held !== aside || kept !== lift || nap > 0) attitude(lerp(held, NAP[0] + clamp(wrapAngle(aside - NAP[0]), -0.7, 0.7) * wake, nap), lerp(kept, NAP[1] + 0.16 * wake, nap), lerp(tilt, NAP[2], nap), rel)
     const { q } = puppet
     undone(q, this.#chest * 4, own)
     twine(own, 0, rel, 0, head, 0)
@@ -68,7 +71,7 @@ export class Neck extends Gaze {
     let sum = 0
     for (let i = 0; i < this.#joints.length; i++) {
       sum += this.bend[i]
-      attitude(this.#sway[i] + Math.sin(time * 0.43 - i * 0.8) * drift * (0.4 + i * 0.3), sum + this.#lift[i] + Math.sin(time * 0.31 - i * 0.7) * drift * 0.5, 0, now)
+      attitude(lerp(this.#sway[i] + Math.sin(time * 0.43 - i * 0.8) * drift * (0.4 + i * 0.3), NAP_TURNS[i], nap), lerp(sum + this.#lift[i] + Math.sin(time * 0.31 - i * 0.7) * drift * 0.5, NAP_TIPS[i] + 0.05 * wake, nap), 0, now)
       undone(before, 0, own)
       twine(own, 0, now, 0, q, this.#joints[i] * 4)
       before.set(now)

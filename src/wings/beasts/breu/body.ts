@@ -26,7 +26,8 @@ export const SIZE = 8.2
 export const TALL = 4.45
 export const LOW = 2.9
 export const SITS = 3.7
-export const LIES = 2.5
+export const LIES = 1.95
+export const NAPS = 1.42
 export const BOWS = 2.75
 export const BACK = 2.4
 export const FRAME = { long: 24.6, span: 39.2, wide: 7.2, shoulder: 5.9, head: 8, raised: 18.5, low: 1.6, cloak: 17.6, nose: 11.2, tail: 13.4, reach: 13.5 } as const
@@ -40,7 +41,7 @@ const WING = [
   ['wing1R', 'wing2R', 'wing3R', 'wing4R', 'fin2R', 'ray2R', 'fin3R', 'ray3R', 'fin4R', 'ray4R'],
   ['wing1L', 'wing2L', 'wing3L', 'wing4L', 'fin2L', 'ray2L', 'fin3L', 'ray3L', 'fin4L', 'ray4L']
 ] as const
-const SHAPES = ['fold', 'cloak', 'raise', 'flare', 'dive', 'nest'] as const
+const SHAPES = ['fold', 'cloak', 'raise', 'flare', 'dive', 'nest', 'drape'] as const
 const LAGS = [0, 0.55, 1.15, 1.7, 1.2, 1.8, 1.25, 1.85, 1.3, 1.9]
 const SWING = [0.5, 0.2, 0.14, 0.24, 0.13, 0.22, 0.11, 0.2, 0.08, 0.17]
 const REST = [0.1, 0.02, -0.03, -0.05, -0.03, -0.05, -0.03, -0.05, -0.03, -0.05]
@@ -56,6 +57,8 @@ const REST_NECK = [-0.52, -0.28, 0.12, 0.3]
 const TRAIL = [0.02, 0.02, 0.01, 0, -0.02, 0]
 const HANG = [0.3, 0.22, 0.03, -0.15, -0.2, -0.16]
 const PLOP = [0.02, 0.14, 0.04, -0.08, -0.06, -0.04]
+const NAP_TAIL = [-0.5, -0.56, -0.56, -0.5, -0.62, -0.9]
+const NAP_DROP = [0.12, 0.2, 0.06, -0.12, 0.06, 0.3]
 const FLY_FORE = [-0.72, 1.35, -0.9]
 const FLY_HIND = [-0.95, -0.35, -0.6]
 const LAND_FORE = [0.35, 0.2, 0.1]
@@ -69,9 +72,15 @@ const JOINTS = {
   hind: [[1, 0.1, 2.5], [1.95, -1.55, 1.2], [1.9, -2.35, 3.3]],
   wing: [[1.15, 1.35, -1.75], [4.65, 1.95, -0.45], [9.3, 2.2, -3]]
 }
+const SPINE = [[0, 0.2, 3.5], [0, 0.14, 5.3], [0, 0.08, 7.1], [0, 0.03, 8.8], [0, 0, 10.3], [0, 0, 11.6], [0, 0.7, 13.5]]
+const LINKS = SPINE.slice(1).map((v, i) => v.map((c, k) => c - SPINE[i][k]))
+const LONG = LINKS.map((v) => Math.hypot(...v))
+const GIRTH = [0.9, 0.6, 0.38, 0.26, 0.24, 0.3]
+const WALL = 1.7
 const STEPS = [[1.95, -3.1], [-1.95, -3.1], [1.9, 2], [-1.9, 2]]
 const SIT_STEPS = [[1.6, -2.9], [-1.6, -2.9], [2.5, 1.1], [-2.5, 1.1]]
 const LIE_STEPS = [[2.3, -4.6], [-2.3, -4.6], [2.7, 1.7], [-2.7, 1.7]]
+const NAP_STEPS = [[2.2, -4], [-1.4, -2.7], [2.7, 1.7], [-2.5, 1.4]]
 const BOW_STEPS = [[2.3, -4.2], [-2.3, -4.2], [2, 2.2], [-2, 2.2]]
 const CLOAK_STEPS = [[2.1, -2.9], [-2.1, -2.9], [2.25, 2.2], [-2.25, 2.2]]
 const FIST = [5.47, -3.1]
@@ -79,6 +88,13 @@ const WRIST = 0.92
 const ANKLE = [0.6, 1.55]
 const HEEL = [0.75, 1.3]
 const EDGE = [0.32, 0.22]
+const SPLAY = [[1, 0.4, 0.8], [1, 0.5, -0.4]]
+const SLUMP = [0, 0.7]
+const CLENCH = [0.12, 0.5]
+const SLIT = 0.16
+const EXHALE = 0.3455
+const COVER = [-0.5, -0.3]
+const WOKEN = 2.4
 const DROP = 0.8
 const HEAD = [2.35, -8.3]
 const SNOUT = 2.7
@@ -136,6 +152,8 @@ const chain = new Float32Array(4)
 const full = new Float32Array(4)
 const own = new Float32Array(4)
 const share = new Float32Array(SHAPES.length)
+const hung = new Float32Array(4)
+const laid = new Float32Array(4)
 
 export class BreuBody {
   readonly extra = new Extra('breu', 0)
@@ -165,6 +183,7 @@ export class BreuBody {
   dark = 0
   landed = -1
   weight = 0
+  sigh = false
   #banked = 0
   #bones: BreuBones
   #limbs: Limb[]
@@ -173,6 +192,10 @@ export class BreuBody {
   #poses: Float32Array[] | null = null
   #phase = 0
   #breath = 0
+  #nap = 0
+  #nod = 0
+  #cape = 0
+  #up = -1
   #time = 0
   #tail = new Lag(TAIL.length)
   #lids = new Lids(this.random, 7)
@@ -183,6 +206,8 @@ export class BreuBody {
   #stride = 0
   #wagged = 0
   #ripple = 1.4
+  #below = new Float32Array(LINKS.length)
+  #fresh = true
   #jitter = 0
   #idle = 4
   #sink = 0
@@ -207,7 +232,8 @@ export class BreuBody {
       const t = one.map((v, i) => v + two[i])
       const k = (one[0] * t[0] + one[1] * t[1] + one[2] * t[2]) / (t[0] ** 2 + t[1] ** 2 + t[2] ** 2)
       const pole = one.map((v, i) => v - t[i] * k)
-      this.#poles.push(pole)
+      const size = Math.hypot(...pole)
+      this.#poles.push(pole.map((v) => v / size))
       return new Limb(bones[upper], bones[lower], one, two, [t[1] * pole[2] - t[2] * pole[1], t[2] * pole[0] - t[0] * pole[2], t[0] * pole[1] - t[1] * pole[0]])
     })
     this.#props = WING.map((names, i) => {
@@ -233,7 +259,7 @@ export class BreuBody {
     const { at } = this.springs
     const base = lerp(TALL, LOW, clamp(at[AT.crouch], -0.12, 1.2))
     const sat = lerp(base, SITS, clamp(at[AT.sit], 0, 1.1))
-    const lain = lerp(sat, LIES, clamp(at[AT.lie], 0, 1.05))
+    const lain = lerp(sat, lerp(LIES, NAPS, this.#nap), clamp(at[AT.lie], 0, 1.05))
     return lerp(lerp(lain, BOWS, clamp(at[AT.bow], 0, 1.1)), BACK, clamp(at[AT.over], 0, 1)) - this.#sunk
   }
 
@@ -266,7 +292,8 @@ export class BreuBody {
     for (const name of ['tuck', 'flare', 'sit', 'lie', 'curl', 'bow', 'over', 'wrap', 'spread', 'cloak'] as const) springs.set(AT[name], 0)
     this.pitch = flyer.pitch
     this.roll = flyer.roll
-    this.#sink = this.#sunk = 0
+    this.#sink = this.#sunk = this.#nap = this.#nod = this.#cape = 0
+    this.#up = -1
     this.#tail.clear()
     this.gaze.settle(flyer.yaw, 0)
   }
@@ -303,7 +330,7 @@ export class BreuBody {
     const lie = clamp(at[AT.lie], 0, 1)
     const bow = clamp(at[AT.bow], 0, 1)
     const cloak = clamp(at[AT.cloak], 0, 1)
-    for (let k = 0; k < 2; k++) out[k] = lerp(lerp(lerp(lerp(STEPS[i][k], CLOAK_STEPS[i][k], cloak), SIT_STEPS[i][k], sit), LIE_STEPS[i][k], lie), BOW_STEPS[i][k], bow)
+    for (let k = 0; k < 2; k++) out[k] = lerp(lerp(lerp(lerp(STEPS[i][k], CLOAK_STEPS[i][k], cloak), SIT_STEPS[i][k], sit), lerp(LIE_STEPS[i][k], NAP_STEPS[i][k], this.#nap), lie), BOW_STEPS[i][k], bow)
   }
 
   #put(one: Foot, x: number, z: number, floor: Floor) {
@@ -332,6 +359,7 @@ export class BreuBody {
     })
     this.#x = spot[0]
     this.#z = spot[2]
+    this.#fresh = true
   }
 
   carry(x: number, y: number, z: number) {
@@ -341,6 +369,7 @@ export class BreuBody {
     spot[2] += z
     this.#x += x
     this.#z += z
+    for (let i = 0; i < this.#below.length; i++) this.#below[i] += y
     for (const group of [this.feet, this.fists]) for (const one of group) {
       one.x += x
       one.y += y
@@ -536,10 +565,17 @@ export class BreuBody {
     const { flyer, springs, wish, gaze } = this
     this.#time += dt
     this.standing = clamp(this.standing + clamp(wish.stand - this.standing, -dt * 2.2, dt * 2), 0, 1)
-    const opened = clamp(Math.max(wish.spread, wish.cloak), 0, 1)
+    this.#rouse(dt)
+    const up = this.#up
+    const loose = up < 0 ? 1 : ease(0.95, 1.4, up)
+    const opened = clamp(Math.max(wish.spread, wish.cloak), 0, 1) * loose
     for (let i = 0; i < NAMES.length; i++) {
       const name = NAMES[i]
-      const goal = name === 'fold' ? wish.stand * (1 - opened) : name === 'power' ? wish.power * (1 - this.standing) : wish[name]
+      let goal = name === 'fold' ? wish.stand * (1 - opened) : name === 'power' ? wish.power * (1 - this.standing) : wish[name]
+      if (up >= 0) {
+        if (name === 'lie') goal = Math.max(goal, 1 - ease(0.4, 0.75, up))
+        else if (name === 'spread' || name === 'cloak') goal *= loose
+      }
       springs.pull(i, goal, QUICK[i], CALM[i], dt)
     }
     const { at } = springs
@@ -554,7 +590,7 @@ export class BreuBody {
     if (this.run > 0) this.run = Math.max(0, this.run - dt * 2)
     this.#sink += (-this.#sunk * 46 - this.#sink * 8.4) * dt
     this.#sunk = clamp(this.#sunk + this.#sink * dt, -0.2, 0.4)
-    this.pitch = flyer.pitch + (at[AT.flare] * 0.6 + at[AT.lean] + Math.cos(this.#phase - 0.5) * 0.045 * power) * free + this.standing * (at[AT.sit] * 0.5 - at[AT.bow] * 0.12 + at[AT.rear] * 0.3 + at[AT.lean] * 0.5) + bob
+    this.pitch = flyer.pitch + (at[AT.flare] * 0.6 + at[AT.lean] + Math.cos(this.#phase - 0.5) * 0.045 * power) * free + this.standing * (at[AT.sit] * 0.5 - at[AT.bow] * 0.12 + at[AT.rear] * 0.3 + at[AT.lean] * 0.5) + bob + (up < 0 ? 0 : 0.2 * ease(0.45, 1, up) * (1 - ease(1.3, 2.1, up)))
     this.#banked += (this.bank - this.#banked) * damp(2.2, dt)
     this.roll = flyer.roll + this.spin + this.#banked + Math.sin(this.#time * 0.47) * 0.014 * this.standing + this.#lift * 0.03 + at[AT.over] * Math.PI
     if (this.#shake >= 0) {
@@ -564,17 +600,31 @@ export class BreuBody {
     this.#wagged += dt * lerp(0.9, 3, clamp(at[AT.wag], 0, 1))
     if (this.#ripple < 1.4) this.#ripple += dt * 1.1
     if (this.#jitter > 0) this.#jitter = Math.max(0, this.#jitter - dt * 2.4)
-    this.#breath = (this.#breath + dt / lerp(lerp(5.4, 7.4, clamp(at[AT.lids], 0, 1)), 2.6, clamp(Math.max(at[AT.hunt] * 0.7, this.run), 0, 1))) % 1
+    const held = this.#breath
+    this.#breath = (held + dt / lerp(5.6, 2.6, clamp(Math.max(at[AT.hunt] * 0.7, this.run), 0, 1))) % 1
+    this.sigh = held < EXHALE && this.#breath >= EXHALE
     this.#carriage()
     gaze.follow(flyer.yaw, this.pitch, dt)
     this.#mien(dt)
+  }
+
+  #rouse(dt: number) {
+    const { at } = this.springs
+    const low = this.wish.lie > 0.5
+    if (this.#up >= 0) this.#up = low || this.#up > WOKEN ? -1 : this.#up + dt
+    else if (this.#nap > 0.35 && !low) this.#up = 0
+    const up = this.#up
+    const asleep = clamp((at[AT.lie] * at[AT.curl]) / 0.8, 0, 1) * this.standing
+    this.#nod += ((up < 0.16 ? (up < 0 ? asleep : this.#nod) : 0) - this.#nod) * damp(up < 0 ? 1.5 : 4.4, dt)
+    this.#nap += ((up < 0 ? asleep : 1 - ease(0.4, 1.1, up)) - this.#nap) * damp(up < 0 ? 1.5 : 7, dt)
+    this.#cape += ((up < 0 ? asleep : 1 - ease(0.85, 1.35, up)) - this.#cape) * damp(up < 0 ? 1.5 : 7, dt)
   }
 
   #carriage() {
     const { at } = this.springs
     const { bend } = this.gaze
     const { standing } = this
-    const hunch = Math.max(clamp(at[AT.cloak], 0, 1), clamp((at[AT.crouch] - 0.35) / 0.65, 0, 1) * (1 - clamp(at[AT.rear], 0, 1)))
+    const hunch = Math.max(clamp(at[AT.cloak], 0, 1) * ease(0.15, 0.7, at[AT.crouch]), clamp((at[AT.crouch] - 0.35) / 0.65, 0, 1) * (1 - clamp(at[AT.rear], 0, 1)))
     const stalk = clamp(at[AT.bow], 0, 1)
     const lie = clamp(at[AT.lie], 0, 1)
     const tower = clamp(at[AT.rear], 0, 1) * (1 - hunch)
@@ -593,7 +643,7 @@ export class BreuBody {
     const { at } = springs
     const hunt = clamp(at[AT.hunt], 0, 1)
     const blink = this.#lids.tick(dt, hunt > 0.5 ? 5 : at[AT.lids] > 0.3 ? 1.4 : 3.4)
-    face.shut = clamp(Math.max(blink, at[AT.lids]), 0, 1)
+    face.shut = clamp(Math.max(blink, at[AT.lids]), 0, 1) * (1 - SLIT * this.#nod)
     face.squint = at[AT.squint]
     face.slant = at[AT.slant] + hunt * 0.4
     face.brow = at[AT.brow] - hunt * 0.3
@@ -623,6 +673,7 @@ export class BreuBody {
     signs[CLOSE] = GATHER * Math.min(1, fold + clamp(at[AT.cloak], 0, 1) * 0.92 + clamp(at[AT.tuck], 0, 1) * 0.3)
     signs[CLOSE + 1] = GATHER * fold
     signs[CLOSE + 2] = clamp(at[AT.snarl], 0, 1.15)
+    signs[CLOSE + 3] = clamp(at[AT.lie], 0, 1) * lerp(0.6, 1, this.#nap)
     this.#clasp(signs, dt)
     gaze.pitch = clamp(gaze.pitch, -1.25, 1)
   }
@@ -634,7 +685,7 @@ export class BreuBody {
     for (let i = 0; i < 4; i++) {
       const one = feet[i]
       const down = one.t >= 1 && one.lift < 0.05
-      const goal = down && still > 0.3 && run < 0.1 ? one.hook : lerp(lerp(0.42, 0.06, open), down ? 0 : 0.34 * one.lift, still)
+      const goal = down && still > 0.3 && run < 0.1 ? Math.max(one.hook, CLENCH[i > 1 ? 1 : 0] * clamp(this.springs.at[AT.lie], 0, 1)) : lerp(lerp(0.42, 0.06, open), down ? 0 : 0.34 * one.lift, still)
       grip[i] += (goal - grip[i]) * soft
       one.lean += ((run > 0.1 ? flyer.pitch * 0.8 : one.tilt) - one.lean) * soft
       signs[GRIP + i] = grip[i]
@@ -695,7 +746,7 @@ export class BreuBody {
       this.#dangle(puppet, side, side ? -1 : 1, phase, power)
     }
     if (still > 0.001) this.#stand(puppet, still)
-    this.gaze.bear(puppet, flyer.yaw, this.pitch, this.roll, at[AT.tilt] * 0.6 + this.#shiver(0), time, lerp(0.03, 0.055, still) * (1 - lie * 0.6))
+    this.gaze.bear(puppet, flyer.yaw, this.pitch, this.roll, at[AT.tilt] * 0.6 + this.#shiver(0), time, lerp(0.03, 0.055, still) * (1 - lie * 0.6), this.#nod, 1 - clamp(at[AT.lids], 0, 1))
     this.face.pose(puppet)
     this.#trail(puppet, phase, power, still, sit, lie, curl, air)
   }
@@ -717,10 +768,56 @@ export class BreuBody {
       const wave = Math.sin(phase - 1 - i * 0.55) * 0.05 * power * air
       const drift = Math.sin(time * (0.46 + hunt * 0.5) - i * 0.7) * (0.03 + still * 0.05 + hunt * 0.03) * (1 - lie * 0.6)
       const lash = Math.sin(this.#wagged - i * 0.62) * wag * (0.05 + i * 0.035)
-      const hang = lerp(TRAIL[i], lerp(HANG[i] * drop - this.pitch * (i < 2 ? 0.5 : 0), PLOP[i], lie), still) - sit * still * (i ? 0 : 0.42) - this.run * 0.05
-      const round = curl * -0.42 + (sit + lie * 0.4) * still * [0.06, 0.14, 0.2, 0.24, 0.24, 0.2][i]
+      const hang = lerp(TRAIL[i], lerp(HANG[i] * drop - this.pitch * (i < 2 ? 0.5 : 0), lerp(PLOP[i], NAP_DROP[i], this.#nap), lie), still) - sit * still * (i ? 0 : 0.42) - this.run * 0.05
+      const round = lerp(curl * -0.42 + (sit + lie * 0.4) * still * [0.06, 0.14, 0.2, 0.24, 0.24, 0.2][i], NAP_TAIL[i], this.#nap)
       twist(puppet, b[TAIL[i]], this.#tail.dip[i] * 0.5 + wave + hang, this.#tail.sway[i] * 0.5 + drift + lash + round, this.#shiver(5 + i))
     }
+    if (still > 0.3) this.#drag(puppet, ease(0.3, 0.8, still))
+  }
+
+  #drag(puppet: Puppet, strong: number) {
+    const b = this.#bones
+    const { q } = puppet
+    const { spot, yaw } = this.flyer
+    const below = this.#below
+    attitude(yaw + this.twirl, this.pitch, this.roll, quat)
+    twine(quat, 0, q, b.hips * 4, parent, 0)
+    rotate(quat, 0, RUMP[0], RUMP[1], RUMP[2], joint, 0)
+    rotate(parent, 0, SPINE[0][0] / SIZE - RUMP[0], SPINE[0][1] / SIZE - RUMP[1], SPINE[0][2] / SIZE - RUMP[2], seat, 0)
+    let x = spot[0] + (joint[0] + seat[0]) * SIZE
+    let y = spot[1] + this.heave + (joint[1] + seat[1]) * SIZE
+    let z = spot[2] + (joint[2] + seat[2]) * SIZE
+    chain.set(parent)
+    let last = (this.feet[2].y + this.feet[3].y) / 2
+    for (let i = 0; i < LINKS.length; i++) {
+      const o = b[TAIL[i]] * 4
+      const [lx, ly, lz] = LINKS[i]
+      twine(chain, 0, q, o, hung, 0)
+      rotate(hung, 0, lx, ly, lz, seat, 0)
+      const under = this.#floor(x + seat[0], z + seat[2])
+      const goal = under > last + WALL ? last : under
+      last = below[i] += (goal - below[i]) * (this.#fresh ? 1 : goal > below[i] ? 0.7 : 0.25)
+      const has = clamp(seat[1] / LONG[i], -1, 1)
+      const want = clamp((below[i] + GIRTH[i] - y) / LONG[i], -1, 0.8)
+      if (want > has) {
+        const half = ((Math.asin(want) - Math.asin(has)) * strong) / 2
+        const s = Math.sin(half) / (Math.hypot(seat[0], seat[2]) || 1)
+        flat[0] = -seat[2] * s
+        flat[1] = 0
+        flat[2] = seat[0] * s
+        flat[3] = Math.cos(half)
+        twine(flat, 0, hung, 0, laid, 0)
+        rotate(laid, 0, lx, ly, lz, seat, 0)
+      } else laid.set(hung)
+      undone(parent, 0, back)
+      twine(back, 0, laid, 0, q, o)
+      parent.set(laid)
+      chain.set(hung)
+      x += seat[0]
+      y += seat[1]
+      z += seat[2]
+    }
+    this.#fresh = false
   }
 
   #wing(puppet: Puppet, side: number, phase: number, out: number) {
@@ -737,8 +834,10 @@ export class BreuBody {
     const flying = rest * (1 - clamp(flare, 0, 1) * 0.55)
     const rise = Math.max(0, Math.cos(phase))
     const nest = clamp(Math.max(at[AT.sit] * 0.85, at[AT.lie], at[AT.wrap]), 0, 1)
-    share[0] = fold * (1 - nest)
-    share[5] = fold * nest
+    const cape = this.#cape
+    share[0] = fold * (1 - nest) * (1 - cape)
+    share[5] = fold * nest * (1 - cape)
+    share[6] = fold * cape
     share[1] = cloak
     share[2] = spread * 0.86
     share[3] = Math.max(spread * 0.14, flare * rest)
@@ -747,7 +846,7 @@ export class BreuBody {
     const poses = this.#poses!
     let open = 1
     for (let k = 0; k < share.length; k++) open -= share[k]
-    const breath = Math.sin(this.#breath * TAU - 0.9) * 0.022
+    const breath = Math.sin(this.#breath * TAU - 0.9) * lerp(0.022, 0.014, cape)
     const gust = 0.3 + clamp(this.flyer.speed / 30, 0, 1.2)
     for (let i = 0; i < names.length; i++) {
       const bone = b[names[i]]
@@ -774,7 +873,7 @@ export class BreuBody {
       const late = phase - LAGS[i]
       const flutter = Math.sin(time * 5.2 + i * 1.7 + out) * 0.007 * (i > 1 ? 1 : 0.2) * gust
       const lift = flying * (REST[i] + SWING[i] * power * Math.sin(late)) + flutter * (1 - fold) + (i ? 0 : breath * (0.4 + 0.6 * this.standing) + this.#shiver(3) * 0.6)
-      twist(puppet, bone, i ? 0 : flying * power * 0.16 * Math.cos(late), 0, out * lift)
+      twist(puppet, bone, i ? 0 : flying * power * 0.16 * Math.cos(late), i ? 0 : cape * at[AT.curl] * COVER[side], out * lift)
     }
     if (cloak > 0.02 && this.standing > 0.02) this.#lean(puppet, side, out, clamp(cloak, 0, 1) * this.standing)
   }
@@ -815,6 +914,7 @@ export class BreuBody {
     const { spot, yaw } = this.flyer
     const { q } = puppet
     const lifted = clamp(this.springs.at[AT.paw], 0, 1)
+    const slack = clamp(this.springs.at[AT.lie], 0, 1)
     attitude(yaw + this.twirl, this.pitch, this.roll, quat)
     undone(quat, 0, back)
     const rise = this.heave
@@ -830,14 +930,15 @@ export class BreuBody {
       const strong = blended * (i === 0 ? 1 - lifted : 1)
       if (strong < 0.001) continue
       const toes = one.lift * (hind ? 0.5 : 0.55)
-      attitude(yaw + this.twirl, one.lean - toes, 0, flat)
+      attitude(yaw + this.twirl - out * 0.3 * slack, one.lean - toes + SLUMP[hind] * slack, 0, flat)
       rotate(flat, 0, 0, ANKLE[hind], HEEL[hind], seat, 0)
       rotate(back, 0, (one.x + seat[0] - spot[0]) / SIZE, (one.y + seat[1] - spot[1] - rise) / SIZE, (one.z + seat[2] - spot[2]) / SIZE, target, 0)
       for (let k = 0; k < 4; k++) parent[k] = q[hold + k]
       rotate(parent, 0, (socket[0] * out) / SIZE - pivot[0], socket[1] / SIZE - pivot[1], socket[2] / SIZE - pivot[2], joint, 0)
       for (let k = 0; k < 3; k++) target[k] -= joint[k] + pivot[k]
       const pole = this.#poles[i]
-      this.#limbs[i].reach(puppet, target[0], target[1], target[2], pole[0], pole[1], pole[2], strong, parent)
+      const wide = SPLAY[hind]
+      this.#limbs[i].reach(puppet, target[0], target[1], target[2], lerp(pole[0], wide[0] * out, slack), lerp(pole[1], wide[1], slack), lerp(pole[2], wide[2], slack), strong, parent)
       twine(parent, 0, q, b[names[0]] * 4, chain, 0)
       twine(chain, 0, q, b[names[1]] * 4, full, 0)
       undone(full, 0, chain)

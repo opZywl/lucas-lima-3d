@@ -47,6 +47,7 @@ HIND = [(1.0, 0.1, 2.5), (1.55, -0.75, 1.9), (1.95, -1.55, 1.2), (1.93, -1.95, 2
 FEET = ((1.95, -3.42, -2.55, 0.0), (1.9, -3.46, 2.65, 1.0))
 OWN = 12
 HOOK, BENDS, WRAP = 0.5, 0.55, 1.45
+REST, SOFT = -0.75, 0.73
 
 
 def on(p):
@@ -218,6 +219,24 @@ def snarled(piece):
     lifted = band > 0.02
     piece.shut[lifted] = move[lifted] / S
     piece.zones[lifted[piece.faces].any(1)] = OWN + 8
+
+
+def sagged(b):
+    worth = np.zeros(len(b.index))
+    for name, share in (('chest', 1), ('body', 1), ('hips', 1), ('neck1', 0.8), ('neck2', 0.3)):
+        worth[b.index[name]] = share
+    for piece in b.pieces:
+        p = piece.points * S
+        own = piece.weights * worth[piece.joints[:, 0]] + (1 - piece.weights) * worth[piece.joints[:, 1]]
+        deep = np.maximum(REST - p[:, 1], 0)
+        lift = (deep - SOFT * (1 - np.exp(-deep / SOFT))) * own
+        wide = p[:, 0] * 0.15 * np.clip((0.7 - p[:, 1]) / 1.4, 0, 1) * np.clip((3.2 - p[:, 2]) / 1.5, 0, 1) * own
+        moved = np.maximum(np.abs(lift), np.abs(wide)) > 0.012
+        soft = np.isin(piece.zones, (ZONE['fur'], ZONE['bell'])) & moved[piece.faces].any(1)
+        if not soft.any():
+            continue
+        piece.shut[moved] = np.column_stack([wide, lift, np.zeros(len(p))])[moved] / S
+        piece.zones[soft] = np.where(piece.zones[soft] == ZONE['bell'], OWN + 10, OWN + 9)
 
 
 def hits(f, inner, ways, far=3.4, count=140):
@@ -484,7 +503,7 @@ def breu(b):
     head = (mirrored(steps((0, fine), (1.0, fine))), steps((y - 1.15, fine), (y + 0.5, fine), (y + 1.1, fine * 1.6)), steps((z - 3.0, fine), (z - 1.3, fine), (z + 0.55, fine * 1.7)))
     body = (mirrored(steps((0, wide), (2.4, wide), (5.0, wide * 1.6))), steps((-4.1, wide * 0.8), (-2.6, wide), (3.5, wide)), steps((z - 0.02, wide), (3.9, wide), (8.7, wide * 1.4)))
     skins = []
-    for grid, goal, heed, rounds, e, low, span in ((head, 4650 if not far else 560, care, 1, 0.05, 4, 9), (body, 4960 if not far else 1300, limb, 3, 0.12, 1.6, 4)):
+    for grid, goal, heed, rounds, e, low, span in ((head, 4650 if not far else 560, care, 1, 0.05, 4, 9), (body, 4920 if not far else 1300, limb, 3, 0.12, 1.6, 4)):
         points, faces, normals = sculpted(flesh, grid, goal, heed)
         first, second, weight = chained(points, *melted(points, faces, bones, near, rounds))
         zones = np.full(len(faces), ZONE['fur'])
@@ -517,6 +536,7 @@ def breu(b):
     if not far:
         plates(b, held)
     bands(b, held)
+    sagged(b)
     mark = len(b.pieces)
     for s, n in SIDES:
         eyes(b, s, n)

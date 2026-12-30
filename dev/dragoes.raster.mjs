@@ -346,7 +346,7 @@ export function paintFlock(canvas, { stage, runs }) {
         const w2 = threads[v + 2]
         const w3 = threads[v + 3]
         const sort = (w3 & 255) - 15
-        const closing = sort <= 0 ? shutting : data[signs_ + (sort > 20 ? CLOSE + 2 : sort > 12 ? GRIP + ((sort - 13) >> 1) : sort > 10 ? CLOSE + 1 : CLOSE)] / shut
+        const closing = sort <= 0 ? shutting : data[signs_ + (sort > 21 ? CLOSE + 3 : sort > 20 ? CLOSE + 2 : sort > 12 ? GRIP + ((sort - 13) >> 1) : sort > 10 ? CLOSE + 1 : CLOSE)] / shut
         const sx = ((w0 & 65535) - 32768) / scale + (((w3 >>> 8) & 255) - 128) * closing
         const sy = ((w0 >>> 16) - 32768) / scale + (((w3 >>> 16) & 255) - 128) * closing
         const sz = ((w1 & 65535) - 32768) / scale + ((w3 >>> 24) - 128) * closing
@@ -385,7 +385,7 @@ export function paintFlock(canvas, { stage, runs }) {
         zone = w3 & 255
       }
       const sort = zone - 15
-      const kind = sort > 12 ? (sort < 21 && sort % 2 === 0 ? 10 : 1) : sort === 11 ? 2 : sort === 12 ? 9 : sort
+      const kind = sort > 22 ? 8 : sort > 12 ? (sort < 21 && sort % 2 === 0 ? 10 : 1) : sort === 11 ? 2 : sort === 12 ? 9 : sort
       if (kind > 0 && !LIT_KINDS.has(kind)) {
         const signs = start + (COLUMNS + SIGNS_AT) * 4
         canvas.triangle(p, n, null, ao, 0, 0, { kind, bare, signs: data.subarray(signs, signs + 52), eye: zoo.meta.species.breu.tips.eye })
