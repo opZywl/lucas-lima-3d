@@ -14,7 +14,7 @@ const known = new WeakMap<Portfolio, Partial<Record<Lang, Portfolio>>>()
 
 function write(portfolio: Portfolio, lang: Lang): Portfolio {
   const say = (text: string) => (lang === 'pt' ? phrases[text] : english[text]) ?? corrections[text] ?? text
-  const long = (table: typeof projects, id: string, text: string) => (lang === 'pt' ? (table[id]?.[1] ?? say(text)) : text)
+  const long = (table: typeof projects, id: string, text: string) => (lang === 'pt' ? (table[id]?.[1] ?? say(text)) : say(text))
   const line = (table: typeof projects, id: string, text: string) => (lang === 'pt' || fresh(table, id, text) ? lines[id]?.[lang] : undefined)
   return {
     ...portfolio,
@@ -27,7 +27,7 @@ function write(portfolio: Portfolio, lang: Lang): Portfolio {
     projects: portfolio.projects.map((project) => ({ ...project, description: long(projects, project.id, project.description), line: line(projects, project.id, project.description) })),
     socials: portfolio.socials.map((social) => ({ ...social, label: say(social.label) })),
     jobs: portfolio.jobs.map((job) => ({ ...job, role: say(job.role), company: say(job.company), start: localDate(job.start, lang), end: localDate(job.end, lang) })),
-    stack: portfolio.stack.map((group) => ({ ...group, title: say(group.title) })),
+    stack: portfolio.stack.map((group) => ({ ...group, title: say(group.title), items: group.items.map(say) })),
     certificates: portfolio.certificates.map((certificate) => ({ ...certificate, title: say(certificate.title) })),
     downloads: portfolio.downloads.map((download) => ({ ...download, description: long(downloads, download.id, download.description), line: line(downloads, download.id, download.description) }))
   }

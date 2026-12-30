@@ -5,7 +5,7 @@ export const phrases: Record<string, string> = {
   'São Paulo, Brazil': 'São Paulo, Brasil',
   'Head down on the portfolio, breaking things on purpose.': 'Mergulhado no portfólio, quebrando coisas de propósito.',
   'This portfolio, rebuilt page by page.': 'Este portfólio, refeito página por página.',
-  'Having fun with Minecraft in my free time, building systems inside the game.': 'Me divertindo no Minecraft no tempo livre, criando sistemas no jogo.',
+  'Having fun with Minecraft in my free time, building systems inside the game.': 'Me divertindo com Minecraft no tempo livre, criando sistemas dentro do jogo.',
   'A pile of side projects that never really end.': 'Uma pilha de projetos paralelos que nunca acabam de verdade.',
   'Information Systems · graduated in December 2026': 'Sistemas de Informação · formado em dezembro de 2026',
   'Rust, WebGL and 3D graphics': 'Rust, WebGL e gráficos 3D',
@@ -21,9 +21,11 @@ export const phrases: Record<string, string> = {
 
   Frontend: 'Frontend',
   Backend: 'Backend',
-  'Db & Services': 'Bancos e serviços',
+  'Db & Services': 'Dados e serviços',
   Graphics: 'Gráficos',
   'Currently Learning': 'Aprendendo agora',
+  'AWS Services': 'AWS',
+  'UI Design': 'Design de interface',
 
   'Hackathon - 3rd Place': 'Hackathon: 3º lugar'
 }
@@ -33,7 +35,9 @@ export const corrections: Record<string, string> = {
 }
 
 export const english: Record<string, string> = {
-  Currículo: 'Resume'
+  Currículo: 'Resume',
+  "The site you're on: a bento home with live Spotify and NASA cards, a Windows 11 desktop, a terminal, an archive of downloads and a 3D world to explore.":
+    'My site: a bento home with live Spotify and NASA cards, a Windows 11 desktop, a terminal, an archive of downloads and a 3D world to explore.'
 }
 
 export const projects: Record<string, [of: string, text: string]> = {
@@ -43,7 +47,7 @@ export const projects: Record<string, [of: string, text: string]> = {
   ],
   '2': [
     '1qvfs8d',
-    'Site oficial do FDP Client que funciona como o próprio cliente: a ClickGUI da página liga 37 dos módulos, uma roda repinta tudo em 67 temas e o HUD Designer deixa arrastar cada elemento para o lugar. Experimente 15 capas na sua própria skin, troque os céus ao vivo da Julia e clique numa demonstração do ZAVZ. Em cinco idiomas, com downloads, conferência de arquivos e histórico de versões. Feito com Next.js 15, React 19, TypeScript e WebGL, em exportação estática.'
+    'Site oficial do FDP Client que funciona como o próprio cliente: a ClickGUI da página liga 37 dos módulos, uma roda repinta tudo em 67 temas e o HUD Designer deixa arrastar cada elemento para o lugar. Experimente 15 capas na sua própria skin, troque os céus ao vivo da Julia e explore uma demonstração do ZAVZ. Em cinco idiomas, com downloads, conferência de arquivos e histórico de versões. Feito com Next.js 15, React 19, TypeScript e WebGL, em exportação estática.'
   ],
   '3': [
     '1k09snx',
@@ -101,7 +105,7 @@ export const projects: Record<string, [of: string, text: string]> = {
   ],
   '20': [
     '28rirv',
-    'Página para pedir alguém em namoro: o botão NÃO foge do cursor e o SIM abre um presente com um bilhete de amor. Escrita em HTML, CSS e JavaScript puros, com texto em cinco idiomas e nada para instalar: faça um fork, troque o nome, ligue o GitHub Pages e mande o link.'
+    'Página para pedir alguém em namoro: o botão do NÃO foge do cursor e o do SIM abre um presente com um bilhete de amor. Escrita em HTML, CSS e JavaScript puros, com texto em cinco idiomas e nada para instalar: faça um fork, troque o nome, ligue o GitHub Pages e mande o link.'
   ],
   '21': [
     '15mj10z',
@@ -109,7 +113,7 @@ export const projects: Record<string, [of: string, text: string]> = {
   ],
   '22': [
     'ml394q',
-    'Solte qualquer vídeo em cima de um arquivo e ele volta em areia, colunas derretendo, fios cinza e letrinhas, cortado no ritmo de bipes curtos. Escrito em Python com NumPy, OpenCV e FFmpeg, acha pele ou contornos sozinho e deixa uma música comandar a força do efeito.'
+    'Solte qualquer vídeo em cima de um arquivo e ele volta como areia, colunas derretendo, fios cinza e letrinhas, cortado no ritmo de bipes curtos. Escrito em Python com NumPy, OpenCV e FFmpeg, acha pele ou contornos sozinho e deixa uma música comandar a força do efeito.'
   ],
   '23': [
     'ugi60s',
@@ -143,9 +147,9 @@ export const lines: Record<string, Text> = {
   '17': { en: 'Minecraft 1.8.9 mod that turns your phone into a flashlight.', pt: 'Mod de Minecraft 1.8.9 que transforma o celular em lanterna.' },
   '18': { en: 'Mod that changes how Minecraft 1.8.9 looks, not how it plays.', pt: 'Mod que muda a cara do Minecraft 1.8.9, não a jogabilidade.' },
   '19': { en: 'Sit in any free seat and see the screen from it before you choose.', pt: 'Sente em qualquer poltrona livre e veja a tela dali antes de escolher.' },
-  '20': { en: 'A page for asking someone out: the NO button runs away.', pt: 'Página para pedir alguém em namoro: o botão NÃO foge.' },
+  '20': { en: 'A page for asking someone out: the NO button runs away.', pt: 'Página para pedir alguém em namoro: o botão do NÃO foge.' },
   '21': { en: 'A ghost in a Santa hat strings fairy lights around tiny planets.', pt: 'Um fantasma de gorro de Papai Noel enrola pisca-piscas em planetinhas.' },
-  '22': { en: 'Drop a video and it comes back as sand, melting columns and tiny letters.', pt: 'Solte um vídeo e ele volta em areia, colunas derretendo e letrinhas.' },
+  '22': { en: 'Drop a video and it comes back as sand, melting columns and tiny letters.', pt: 'Solte um vídeo e ele volta como areia, colunas derretendo e letrinhas.' },
   '23': { en: 'Your hands become the mixer.', pt: 'Suas mãos viram a mesa de som.' },
   fdpclient: { en: 'Free, open-source mod framework for Minecraft, on Forge.', pt: 'Framework de mods para Minecraft, grátis e aberto, no Forge.' },
   liquidbounce: { en: 'Free, open-source mod framework for Minecraft, on Fabric.', pt: 'Framework de mods para Minecraft, grátis e aberto, no Fabric.' },
