@@ -51,7 +51,7 @@ His home is out in the snow. You can go up by balloon and drive in through the m
 - Jump, boost and crash. The car gets dents, catches fire and explodes, then comes back whole.
 - Look for the hidden bombs, and run.
 - Wait for the surprises: a storm, shooting stars, a sleigh, lost sheep that need a lift home.
-- Go after 106 achievements and earn hats and paint jobs for the car.
+- Go after 109 achievements and earn hats and paint jobs for the car.
 
 ## Controls
 | Key | What it does |

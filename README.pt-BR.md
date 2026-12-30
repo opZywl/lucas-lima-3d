@@ -51,7 +51,7 @@ A casa dele fica no meio da neve. Dá para subir de balão e entrar de carro pel
 - Pular, acelerar e bater. O carro amassa, pega fogo e explode, depois volta inteiro.
 - Procurar as bombas escondidas, e correr.
 - Esperar as surpresas: uma tempestade, uma chuva de estrelas, um trenó, ovelhas perdidas que querem carona até o cercado.
-- Ir atrás das 106 conquistas e ganhar chapéus e pinturas para o carro.
+- Ir atrás das 109 conquistas e ganhar chapéus e pinturas para o carro.
 
 ## Controles
 | Tecla | O que faz |

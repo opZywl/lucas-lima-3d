@@ -147,6 +147,9 @@ export const goals: Goal[] = [
   goal('dragons', 'giant', 'abrolhos:rise', 1, ['DO NOT DISTURB.', 'Wake the giant of the sanctuary.'], ['NÃO PERTURBE.', 'Acorde o gigante do santuário.'], { icon: 'horn' }),
   goal('dragons', 'lair', 'lair', 1, ['SAY AAH.', 'Park inside the mouth of the skull.'], ['DIGA AAA.', 'Pare dentro da boca da caveira.'], { icon: 'pin' }),
   goal('dragons', 'slide', 'slide', 1, ['EMERGENCY EXIT.', 'Ride the whole ice slide down from the skull.'], ['SAÍDA DE EMERGÊNCIA.', 'Desça o escorregador de gelo da caveira até o fim.'], { icon: 'snow' }),
+  goal('dragons', 'nest', 'breu:nest', 1, ['LIGHT SLEEPER.', 'Find Breu asleep in the nest.'], ['SONO LEVE.', 'Ache o Breu dormindo no ninho.'], { icon: 'skull' }),
+  goal('dragons', 'wake', 'breu:wake', 1, ['NOT A MORNING DRAGON.', 'Wake Breu in the nest.'], ['ACORDOU DE MAU HUMOR.', 'Acorde o Breu no ninho.'], { icon: 'horn' }),
+  goal('dragons', 'prey', 'breu:prey', 1, ['TAKEAWAY.', 'See Breu fly off with a goat.'], ['PRA VIAGEM.', 'Veja o Breu sair voando com uma cabra.'], { icon: 'paw' }),
   goal('dragons', 'bout', 'marulho:bite', 1, ['RINGSIDE.', 'Watch two giants fight at sea.'], ['PRIMEIRA FILA.', 'Veja dois gigantes brigando no mar.'], { icon: 'flag' }),
 
   goal('secrets', 'blink', 'ilheu:eye', 1, ['THE ISLAND BLINKED.', 'An island looked at you.'], ['A ILHA PISCOU.', 'Uma ilha olhou para você.'], { hidden: true, icon: 'question' }),
