@@ -6,6 +6,9 @@
   "description": "Lucas Lima's portfolio as an open 3D world you drive through in the browser.",
   "homepage": "https://opzywl.github.io/lucas-lima-3d/",
   "author": "Lucas Lima (Zywl) <https://lucas-lima.xyz>",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

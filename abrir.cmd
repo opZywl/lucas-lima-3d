@@ -19,12 +19,15 @@ echo.
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo   %VERMELHO%[x]%FIM% Node.js não encontrado. Instale a versão 22 ou mais nova: https://nodejs.org
+  echo   %VERMELHO%[x]%FIM% Node.js não encontrado. Instale a versão 22.12 ou mais nova: https://nodejs.org
   goto falhou
 )
-for /f "tokens=1 delims=." %%v in ('node -p "process.versions.node"') do set "NODE=%%v"
-if !NODE! LSS 22 (
-  echo   %VERMELHO%[x]%FIM% Node.js !NODE! é antigo demais. Instale a versão 22 ou mais nova: https://nodejs.org
+for /f "tokens=1,2 delims=." %%v in ('node -p "process.versions.node"') do (
+  set "NODE=%%v.%%w"
+  set /a "VERSAO=%%v*100+%%w"
+)
+if !VERSAO! LSS 2212 (
+  echo   %VERMELHO%[x]%FIM% Node.js !NODE! é antigo demais. Instale a versão 22.12 ou mais nova: https://nodejs.org
   goto falhou
 )
 echo   %VERDE%[ok]%FIM% Node.js !NODE!
