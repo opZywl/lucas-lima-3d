@@ -7,17 +7,19 @@ import type { Piece, Stage } from './gear'
 import { LABELS } from './labels'
 import { Lens } from './lens'
 import { DECK, DOCK, FREEBOARD, STEP_IN, dockPoints, padSolids } from './rules/build'
-import { EXITS, type ExitSpec } from './rules/exits'
+import { Climb } from './rules/climb'
+import { EXITS, LIFT, type Line, type Stand } from './rules/exits'
 import { Flight, GRAB, HOOK, travelled } from './rules/flight'
 import { Raft } from './rules/raft'
 import { fling } from './rules/release'
-import { Route } from './rules/route'
+import { Route, type Way } from './rules/route'
 
 const { clamp } = MathUtils
 export const INKS = ['#ff5648', '#18b9b0', '#ffb521', '#3b8dff', '#f0498a', '#46bd62', '#925fe8']
+export const BLOOD = '#c8143a'
 const BALLOONS = 3
 const DOCKS = 2
-const PADS = 2
+const PADS = 3
 const WHIPS = 6
 const WAIT = 6.8
 const SLACK = 1.7
@@ -36,13 +38,20 @@ type Mode = 'wait' | 'come' | 'fly' | 'leave'
 type Choice = 'drop' | 'back' | null
 
 export interface Exit {
-  spec: ExitSpec
-  route: Route
+  spec: Line
+  route: Way
+  low: Stand | null
   color: Color
   side: Side
   away: number
   dock: number
   pad: number
+}
+
+interface Seat {
+  exit: Exit
+  stand: Stand | null
+  end: 'dock' | 'pad'
 }
 
 interface Slot {
@@ -54,7 +63,7 @@ interface Slot {
 }
 
 class Berth {
-  exit: Exit | null = null
+  seat: Seat | null = null
   readonly base: Piece
   readonly ramp: Piece | null
   #whips: Piece[]
@@ -69,31 +78,32 @@ class Berth {
     this.#whips = Array.from({ length: WHIPS }, () => stage.take('whip'))
   }
 
-  show(exit: Exit | null) {
-    if (this.exit === exit) return
-    this.exit = exit
+  show(seat: Seat | null) {
+    if (this.seat === seat) return
+    this.seat = seat
     this.#lean.fill(0)
-    if (!exit) {
+    if (!seat) {
       this.base.hide()
       this.ramp?.hide()
       for (const whip of this.#whips) whip.hide()
       return
     }
-    this.base.tint(exit.color)
-    this.ramp?.tint(exit.color)
-    for (const whip of this.#whips) whip.tint(exit.color)
+    const { color } = seat.exit
+    this.base.tint(color)
+    this.ramp?.tint(color)
+    for (const whip of this.#whips) whip.tint(color)
   }
 
   update(dt: number, at: Vector3, turn: Quaternion, car: Vector3) {
-    const { exit } = this
-    if (!exit) return
+    const { seat } = this
+    if (!seat) return
     this.#time += dt
     BASE.compose(at, turn, ONE)
     this.base.put(BASE)
-    if (this.ramp) {
-      const { spec } = exit
-      const run = 4.4 + spec.ramp - STEP_IN
-      const drop = spec.pad[1] - spec.foot
+    if (this.ramp && seat.stand) {
+      const { stand } = seat
+      const run = 4.4 + stand.ramp - STEP_IN
+      const drop = stand.pad[1] - stand.foot
       PART.makeTranslation(0, -0.01, -STEP_IN + 0.02)
       PART.multiply(STEP.makeRotationX(-Math.atan2(drop, run)))
       PART.scale(SIZE.set(1, 1, Math.hypot(run, drop) + 0.12))
@@ -142,6 +152,8 @@ export class Winch {
   #slots: Slot[]
   #docks: Berth[]
   #pads: Berth[]
+  #shores: Seat[]
+  #lands: Seat[]
   #raft: Raft
   #moored: Exit | null = null
   #solids: number[]
@@ -167,20 +179,25 @@ export class Winch {
   #sway = new Quaternion()
   #pull: Pull = { hold: false, length: SLACK, open: 1, burn: 0.3, yaw: 0, shake: 0, night: 0 }
   #box = new Box3()
-  #prompts: Record<string, { id: string; label: typeof LABELS.up; hint: typeof LABELS.up }>
+  #prompts: Record<'up' | 'down' | 'climb' | 'sink' | 'drop' | 'back', { id: string; label: typeof LABELS.up; hint: typeof LABELS.up }>
 
   constructor(world: World, stage: Stage) {
     this.#world = world
     this.lens = new Lens(world)
-    this.exits = EXITS.map((spec, i) => ({ spec, route: new Route(spec), color: new Color(INKS[i % INKS.length]), side: 'land', away: Infinity, dock: Infinity, pad: Infinity }))
+    const exit = (spec: Line, route: Way, ink: string, low: Stand | null): Exit => ({ spec, route, low, color: new Color(ink), side: 'land', away: Infinity, dock: Infinity, pad: Infinity })
+    this.exits = [...EXITS.map((spec, i) => exit(spec, new Route(spec), INKS[i % INKS.length], null)), exit(LIFT, new Climb(LIFT), BLOOD, LIFT.base)]
+    this.#shores = this.exits.filter(({ low }) => !low).map((exit) => ({ exit, stand: null, end: 'dock' }))
+    this.#lands = this.exits.flatMap((exit, i): Seat[] => [{ exit, stand: EXITS[i] ?? LIFT, end: 'pad' }, ...(exit.low ? [{ exit, stand: exit.low, end: 'dock' } as const] : [])])
     this.#slots = Array.from({ length: BALLOONS }, () => ({ exit: null, balloon: new Balloon(stage), mode: 'wait', time: 0, from: -1 }))
     this.#docks = Array.from({ length: DOCKS }, () => new Berth(stage, false))
     this.#pads = Array.from({ length: PADS }, () => new Berth(stage, true))
-    this.#solids = world.physics.addStatics(EXITS.flatMap(padSolids))
+    this.#solids = world.physics.addStatics(this.#lands.flatMap(({ stand }) => padSolids(stand!)))
     this.#raft = new Raft(world.physics, [{ shape: 'hull', points: dockPoints() }], { spread: 4.2, heave: 1, tilt: 0.95, quick: 6 })
     this.#prompts = {
       up: { id: 'balloon-up', label: LABELS.up, hint: LABELS.upHint },
       down: { id: 'balloon-down', label: LABELS.down, hint: LABELS.downHint },
+      climb: { id: 'balloon-climb', label: LABELS.up, hint: LABELS.climbHint },
+      sink: { id: 'balloon-sink', label: LABELS.down, hint: LABELS.sinkHint },
       drop: { id: 'balloon-drop', label: LABELS.drop, hint: LABELS.dropHint },
       back: { id: 'balloon-back', label: LABELS.back, hint: LABELS.backHint }
     }
@@ -220,7 +237,7 @@ export class Winch {
     if (!slot || slot.mode !== 'wait' || this.flight || vehicle.wrecked) return false
     const calm = rig.still
     const flight = new Flight(exit.route, up, vehicle.body.translation(), vehicle.body.rotation(), calm)
-    if (!up) flight.berth = this.#berth(exit)
+    if (!up && !exit.low) flight.berth = this.#berth(exit)
     if (!vehicle.carry(flight)) return false
     this.flight = flight
     this.#riding = slot
@@ -262,11 +279,8 @@ export class Winch {
     }
     const { flight } = this
     const riding = this.#riding?.exit ?? null
-    const byDock = this.#nearest('dock')
-    const byPad = this.#nearest('pad')
-    this.#assign(this.#docks, byDock, 'dock', 460, riding)
-    this.#assign(this.#pads, byPad, 'pad', 340, riding)
-    const close = byDock[0]
+    const [close] = this.#assign(this.#docks, this.#shores, 460, riding)
+    this.#assign(this.#pads, this.#lands, 340, riding)
     if (!flight) {
       if (close.dock < 95) this.#berth(close)
       else if (this.#moored && this.#moored.dock > 130) {
@@ -274,7 +288,7 @@ export class Winch {
         this.#raft.rest()
       }
     }
-    const wanted = this.#nearest('away').slice(0, BALLOONS)
+    const wanted = [...this.exits].sort((a, b) => a.away - b.away).slice(0, BALLOONS)
     for (const slot of this.#slots) if (slot.exit && !wanted.includes(slot.exit) && slot !== this.#riding && slot.exit.away > wanted[BALLOONS - 1].away + 40) slot.exit = null
     for (const exit of wanted) {
       if (exit.away > SIGHT || this.#slots.some((slot) => slot.exit === exit)) continue
@@ -308,22 +322,20 @@ export class Winch {
     }
   }
 
-  #nearest(key: 'dock' | 'pad' | 'away') {
-    return [...this.exits].sort((a, b) => a[key] - b[key])
-  }
-
-  #assign(berths: Berth[], sorted: Exit[], key: 'dock' | 'pad', reach: number, riding: Exit | null) {
-    const wanted = sorted.filter((exit) => exit[key] < reach || exit === riding).slice(0, berths.length)
-    if (riding && !wanted.includes(riding)) wanted[berths.length - 1] = riding
-    for (const berth of berths) if (berth.exit && !wanted.includes(berth.exit)) berth.show(null)
-    for (const exit of wanted) if (!berths.some((berth) => berth.exit === exit)) berths.find((berth) => !berth.exit)?.show(exit)
+  #assign(berths: Berth[], seats: Seat[], reach: number, riding: Exit | null) {
+    const far = ({ exit, end }: Seat) => (exit === riding ? -1 : exit[end])
+    seats.sort((a, b) => far(a) - far(b))
+    const wanted = seats.slice(0, berths.length).filter((seat) => far(seat) < reach)
+    for (const berth of berths) if (berth.seat && !wanted.includes(berth.seat)) berth.show(null)
+    for (const seat of wanted) if (!berths.some((berth) => berth.seat === seat)) berths.find((berth) => !berth.seat)?.show(seat)
+    return seats.map(({ exit }) => exit)
   }
 
   #float(dt: number, car: Vector3) {
     const { water } = this.#world.physics
     for (const berth of this.#docks) {
-      const { exit } = berth
-      if (!exit) continue
+      if (!berth.seat) continue
+      const { exit } = berth.seat
       const [x, z] = exit.spec.dock
       if (this.#moored === exit) {
         const { seen } = this.#raft
@@ -332,16 +344,17 @@ export class Winch {
       } else berth.update(dt, this.#at.set(x, water.height(x, z), z), this.#still.setFromAxisAngle(UP, exit.spec.sea), car)
     }
     for (const berth of this.#pads) {
-      const { exit } = berth
-      if (!exit) continue
-      const [x, y, z] = exit.spec.pad
-      berth.update(dt, this.#at.set(x, y, z), this.#still.setFromAxisAngle(UP, exit.spec.yaw), car)
+      const stand = berth.seat?.stand
+      if (!stand) continue
+      const [x, y, z] = stand.pad
+      berth.update(dt, this.#at.set(x, y, z), this.#still.setFromAxisAngle(UP, stand.yaw), car)
     }
   }
 
   #place(slot: Slot) {
-    const { spec, side } = slot.exit!
-    if (side === 'land') return this.#at.set(spec.pad[0], spec.pad[1], spec.pad[2])
+    const { spec, side, low } = slot.exit!
+    const pad = side === 'land' ? spec.pad : low?.pad
+    if (pad) return this.#at.set(pad[0], pad[1], pad[2])
     const y = this.#moored === slot.exit ? this.#raft.seen.y : this.#world.physics.water.height(spec.dock[0], spec.dock[1])
     return this.#at.set(spec.dock[0], y + FREEBOARD, spec.dock[1])
   }
@@ -469,6 +482,10 @@ export class Winch {
       this.#sound('close', car.position, { volume: 0.5, rate: 1.3 })
       if (flight.turned) return
       this.flights++
+      if (exit.low && flight.up) {
+        world.rig.kick(0.3)
+        return
+      }
       world.game?.cheer(this.#at.copy(car.position).addScaledVector(UP, 1.6), 'goal')
       world.progress?.confetti(this.#at.copy(car.position).addScaledVector(UP, 1.2), 0.4)
       return
@@ -516,7 +533,7 @@ export class Winch {
       return
     }
     const slot = this.#riding!
-    if (choice === 'back' && flight.back(flight.up ? this.#berth(slot.exit!) : null)) {
+    if (choice === 'back' && flight.back(flight.up && !slot.exit!.low ? this.#berth(slot.exit!) : null)) {
       slot.balloon.squeeze(3)
       this.#sound('open', car.position, { volume: 0.5, rate: 1.2 })
       return
@@ -534,12 +551,13 @@ export class Winch {
       for (const slot of this.#slots) {
         const { exit } = slot
         if (!exit || slot.mode !== 'wait') continue
-        const { spec, side } = exit
-        if (side === 'sea' ? Math.hypot(spec.dock[0] - x, spec.dock[1] - z) < 8.4 && Math.abs(y) < 3.2 : Math.hypot(spec.pad[0] - x, spec.pad[2] - z) < 5.2 && Math.abs(y - spec.pad[1]) < 1.6) found = slot
+        const { spec, side, low } = exit
+        const pad = side === 'land' ? spec.pad : low?.pad
+        if (pad ? Math.hypot(pad[0] - x, pad[2] - z) < 5.2 && Math.abs(y - pad[1]) < 1.6 : Math.hypot(spec.dock[0] - x, spec.dock[1] - z) < 8.4 && Math.abs(y) < 3.2) found = slot
       }
     if (found === this.#offered) return
     this.#offered = found
-    this.#show(found ? this.#prompts[found.exit!.side === 'sea' ? 'up' : 'down'] : null)
+    this.#show(found ? this.#prompts[found.exit!.low ? (found.exit!.side === 'sea' ? 'climb' : 'sink') : found.exit!.side === 'sea' ? 'up' : 'down'] : null)
   }
 
   #show(prompt: { id: string; label: typeof LABELS.up; hint: typeof LABELS.up } | null) {

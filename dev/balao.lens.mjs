@@ -7,12 +7,12 @@ import { EXITS } from '../src/shores/rules/exits.ts'
 import { Flight, HOOK } from '../src/shores/rules/flight.ts'
 import { Route } from '../src/shores/rules/route.ts'
 
-export const watchLens = async (sides) => {
-  const { physics, vehicle, ground } = await createIsland()
+export const watchLens = async (sides, stage = null) => {
+  const { physics, vehicle, ground } = stage ?? (await createIsland())
   vehicle.body.setEnabled(false)
-  physics.addStatics(EXITS.flatMap(padSolids))
+  if (!stage) physics.addStatics(EXITS.flatMap(padSolids))
   const zones = clearings(EXITS)
-  const trees = readTrees().filter(({ x, z }) => !zones.some(([cx, cz, r]) => Math.hypot(cx - x, cz - z) < r))
+  const trees = stage?.trees ?? readTrees().filter(({ x, z }) => !zones.some(([cx, cz, r]) => Math.hypot(cx - x, cz - z) < r))
   const DOWN = { x: 0, y: -1, z: 0 }
   const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 2000)
   const car = { position: new Vector3(), quaternion: { x: 0, y: 0, z: 0, w: 1 } }

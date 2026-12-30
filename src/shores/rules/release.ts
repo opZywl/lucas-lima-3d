@@ -2,7 +2,7 @@ import { GRAVITY } from '../../physics/car.ts'
 import { PACE } from '../../physics/pace.ts'
 import type { Physics } from '../../physics/world.ts'
 import { HOOK, type Drop, type Flight } from './flight.ts'
-import type { Point, Route } from './route.ts'
+import type { Point, Way } from './route.ts'
 
 const PULL = GRAVITY * PACE * PACE
 const FAR = 15
@@ -40,7 +40,7 @@ const blocked = (physics: Physics, x: number, y: number, z: number, toX: number,
   return physics.raycast(FROM, RAY, long, 'solid') !== null
 }
 
-const toss = (physics: Physics, ground: Land, { spec, ux, uz }: Route, { x, y, z }: Point, turn: number, out: Drop) => {
+const toss = (physics: Physics, ground: Land, { spec, ux, uz }: Way, { x, y, z }: Point, turn: number, out: Drop) => {
   const far = FAR + Math.max(0, y) * DRAG
   const c = Math.cos(turn)
   const s = Math.sin(turn)
@@ -87,7 +87,7 @@ const toss = (physics: Physics, ground: Land, { spec, ux, uz }: Route, { x, y, z
 }
 
 export const fling = (physics: Physics, ground: Land, flight: Flight, from: Point, out: Drop) => {
-  if (flight.ends !== 'sea' || flight.time < HOOK + SOON || flight.left < LATE) return false
+  if (flight.ends !== 'sea' || flight.route.spec.land !== undefined || flight.time < HOOK + SOON || flight.left < LATE) return false
   for (const turn of TURNS) if (toss(physics, ground, flight.route, from, turn, out)) return true
   return false
 }

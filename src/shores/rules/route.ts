@@ -1,11 +1,28 @@
-import type { ExitSpec } from './exits.ts'
+import type { ExitSpec, Line } from './exits.ts'
+import { airtime, travelled } from './pace.ts'
 
 export type Point = { x: number; y: number; z: number }
+export type Course = { x: number; z: number; bend: number }
+export type Shot = { angle: number; side: number; far: number; lift: number; high: number; fov: number }
+
+export interface Way {
+  readonly spec: Line
+  readonly length: number
+  readonly time: number
+  readonly ux: number
+  readonly uz: number
+  at(distance: number, out: Point): Point
+  along(distance: number): number
+  pace(share: number, up: boolean): number
+  course(distance: number, out: Course): Course
+  face(distance: number, up: boolean): number
+  shot?(distance: number, out: Shot): Shot
+}
 
 const CUTS = 180
 const FINE = 1400
 
-const basis = (knots: Float64Array, count: number, t: number, out: Float64Array) => {
+export const basis = (knots: Float64Array, count: number, t: number, out: Float64Array) => {
   let span = 3
   while (span < count - 1 && t >= knots[span + 1]) span++
   out[0] = 1
@@ -23,9 +40,18 @@ const basis = (knots: Float64Array, count: number, t: number, out: Float64Array)
   return span
 }
 
-export class Route {
+export const curved = (list: Float32Array, i: number, t: number) => {
+  const b = list[i]
+  const c = list[i + 1]
+  const a = i > 0 ? list[i - 1] : b
+  const d = i < list.length - 2 ? list[i + 2] : c
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+
+export class Route implements Way {
   readonly spec: ExitSpec
   readonly length: number
+  readonly time: number
   readonly far: number
   readonly ux: number
   readonly uz: number
@@ -55,6 +81,7 @@ export class Route {
       if (i) run[i] = run[i - 1] + Math.hypot(s[i] - s[i - 1], y[i] - y[i - 1])
     }
     this.length = run[FINE]
+    this.time = airtime(this.length)
     let at = 0
     for (let i = 0; i <= CUTS; i++) {
       const want = (this.length * i) / CUTS
@@ -69,9 +96,9 @@ export class Route {
     const place = Math.min(Math.max(distance / this.length, 0), 1) * CUTS
     const i = Math.min(CUTS - 1, Math.floor(place))
     const t = place - i
-    const s = this.#bend(this.#along, i, t)
+    const s = curved(this.#along, i, t)
     out.x = this.spec.dock[0] + this.ux * s
-    out.y = this.#bend(this.#high, i, t)
+    out.y = curved(this.#high, i, t)
     out.z = this.spec.dock[1] + this.uz * s
     return out
   }
@@ -79,14 +106,21 @@ export class Route {
   along(distance: number) {
     const place = Math.min(Math.max(distance / this.length, 0), 1) * CUTS
     const i = Math.min(CUTS - 1, Math.floor(place))
-    return this.#bend(this.#along, i, place - i)
+    return curved(this.#along, i, place - i)
   }
 
-  #bend(list: Float32Array, i: number, t: number) {
-    const b = list[i]
-    const c = list[i + 1]
-    const a = i > 0 ? list[i - 1] : b
-    const d = i < CUTS - 1 ? list[i + 2] : c
-    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+  pace(share: number) {
+    return travelled(share)
+  }
+
+  course(_: number, out: Course) {
+    out.x = this.ux
+    out.z = this.uz
+    out.bend = 0
+    return out
+  }
+
+  face(_: number, up: boolean) {
+    return up ? Math.atan2(-this.ux, -this.uz) : Math.atan2(this.ux, this.uz)
   }
 }

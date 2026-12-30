@@ -1,4 +1,6 @@
-import type { Point, Route } from './route.ts'
+import type { Course, Point, Way } from './route.ts'
+
+export { travelled } from './pace.ts'
 
 export type Turn = { x: number; y: number; z: number; w: number }
 export type Drop = { x: number; y: number; z: number }
@@ -8,8 +10,6 @@ export const HOOK = 1.15
 export const GRAB = 0.62
 export const REST = 0.3
 export const DROOP = 0.24
-const RISE = 0.24
-const FALL = 0.44
 const WAVE = 3
 const LOOSE = 0.13
 const ROPE = 6.4
@@ -24,21 +24,10 @@ const smooth = (value: number) => {
   const t = clamp(value)
   return t * t * (3 - 2 * t)
 }
-const swell = (u: number) => u * u * u - (u * u * u * u) / 2
 const near = (angle: number) => angle - TAU * Math.round(angle / TAU)
 
-export const airtime = (length: number) => Math.min(9.4, Math.max(7, 4.5 + length / 74))
-
-export const travelled = (share: number) => {
-  const t = clamp(share)
-  const whole = 1 - (RISE + FALL) / 2
-  if (t < RISE) return (RISE * swell(t / RISE)) / whole
-  if (t < 1 - FALL) return (RISE / 2 + t - RISE) / whole
-  return 1 - (FALL * swell((1 - t) / FALL)) / whole
-}
-
 export class Flight {
-  readonly route: Route
+  readonly route: Way
   readonly up: boolean
   readonly airtime: number
   readonly leave: Drop = { x: 0, y: 0, z: 0 }
@@ -53,8 +42,10 @@ export class Flight {
   berth: { readonly y: number } | null = null
   #start: Point = { x: 0, y: 0, z: 0 }
   #from: Turn = { x: 0, y: 0, z: 0, w: 1 }
+  #course: Course = { x: 0, z: 0, bend: 0 }
   #yaw = 0
   #travel = 0
+  #goal = 0
   #end = 0
   #offX = 0
   #offY = 0
@@ -74,10 +65,10 @@ export class Flight {
   #facing = 0
   #home = 0
 
-  constructor(route: Route, up: boolean, position: Point, rotation: Turn, calm = false) {
+  constructor(route: Way, up: boolean, position: Point, rotation: Turn, calm = false) {
     this.route = route
     this.up = up
-    this.airtime = airtime(route.length)
+    this.airtime = route.time
     const { spec } = route
     const start = this.#start
     start.x = position.x
@@ -91,14 +82,14 @@ export class Flight {
     const backX = 2 * (rotation.x * rotation.z + rotation.y * rotation.w)
     const backZ = 1 - 2 * (rotation.x * rotation.x + rotation.y * rotation.y)
     this.#yaw = Math.atan2(backX, backZ)
-    const way = up ? 1 : -1
-    this.#travel = this.#yaw + near(Math.atan2(-route.ux * way, -route.uz * way) - this.#yaw)
-    this.#end = this.#travel + near((up ? spec.yaw : spec.sea) - this.#travel)
-    const first = route.at(up ? 0 : route.length, this.#here)
+    this.way = up ? 0 : route.length
+    this.#goal = up ? spec.yaw : spec.sea
+    this.#travel = this.#yaw
+    this.#aim()
+    const first = route.at(this.way, this.#here)
     this.#offX = start.x - first.x
     this.#offY = start.y - first.y
     this.#offZ = start.z - first.z
-    this.way = up ? 0 : route.length
     this.#lastS = route.along(this.way)
     this.#speedZ = calm ? 0 : 1.15
     this.#speedX = calm ? 0 : 0.4
@@ -158,8 +149,8 @@ export class Flight {
     const t = this.time - HOOK
     const step = 1 / 240
     this.#part = this.share
-    this.#gone = travelled(t / airtime) * route.length
-    this.#pace = ((travelled((t + step) / airtime) - travelled(t / airtime)) * route.length) / step
+    this.#gone = route.pace(t / airtime, up) * route.length
+    this.#pace = ((route.pace((t + step) / airtime, up) - route.pace(t / airtime, up)) * route.length) / step
     this.#since = t
     this.#turn = this.#facing
     this.#home = this.#turn + near((up ? route.spec.sea : route.spec.yaw) - this.#turn)
@@ -185,7 +176,9 @@ export class Flight {
     const gone = this.#along(t)
     const way = (this.way = up ? gone : route.length - gone)
     route.at(way, position)
-    this.#sway(real, route.along(way), left)
+    const { x: ux, z: uz, bend } = route.course(way, this.#course)
+    this.#sway(real, route.along(way), left, bend)
+    this.#aim()
     const near = 1 - smooth(t / 1.5)
     const close = smooth((2.4 - left) / 2.2)
     this.pull = 1
@@ -194,7 +187,6 @@ export class Flight {
     const tiltZ = MOST * Math.tanh(this.swingZ / MOST)
     const along = Math.sin(tiltX) * ROPE * 0.6
     const aside = Math.sin(tiltZ) * ROPE * 0.6
-    const { ux, uz } = route
     position.x += this.#offX * near + ux * along - uz * aside
     position.z += this.#offZ * near + uz * along + ux * aside
     position.y += this.#offY * near + pop + ((this.berth?.y ?? 0) + DROOP) * close + DROOP * (1 - close) * (1 - near) + (2 - Math.cos(tiltX) - Math.cos(tiltZ)) * ROPE * 0.6
@@ -212,9 +204,14 @@ export class Flight {
     return false
   }
 
+  #aim() {
+    this.#travel += near(this.route.face(this.way, this.up) - this.#travel)
+    this.#end = this.#travel + near(this.#goal - this.#travel)
+  }
+
   #along(t: number) {
-    const { route, airtime } = this
-    if (!this.turned) return travelled(t / airtime) * route.length
+    const { route, airtime, up } = this
+    if (!this.turned) return route.pace(t / airtime, up) * route.length
     const u = clamp((t - this.#since) / this.#back)
     const rest = (1 - u) ** 3
     return Math.min(route.length, rest * (this.#gone * (1 + 3 * u) + this.#pace * this.#back * u))
@@ -245,15 +242,16 @@ export class Flight {
     rotation.w /= size
   }
 
-  #sway(real: number, s: number, left: number) {
+  #sway(real: number, s: number, left: number, bend: number) {
     const v = (s - this.#lastS) / Math.max(real, 1e-5)
     const push = Math.max(-26, Math.min(26, (v - this.#lastV) / Math.max(real, 1e-5)))
+    const side = Math.max(-26, Math.min(26, v * v * bend))
     this.#lastS = s
     this.#lastV = v
     const calm = smooth(1 - left / SETTLE)
     const damp = 2 * WAVE * (LOOSE + calm * 0.9)
     this.#speedX += (-WAVE * WAVE * this.swingX - damp * this.#speedX - push * 0.075 * (1 - calm)) * real
-    this.#speedZ += (-WAVE * WAVE * this.swingZ - damp * this.#speedZ) * real
+    this.#speedZ += (-WAVE * WAVE * this.swingZ - damp * this.#speedZ - side * 0.075 * (1 - calm)) * real
     this.swingX += this.#speedX * real
     this.swingZ += this.#speedZ * real
   }

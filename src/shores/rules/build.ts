@@ -1,6 +1,6 @@
 import { unit } from '../../physics/math.ts'
 import type { StaticSpec } from '../../physics/shapes.ts'
-import type { ExitSpec } from './exits.ts'
+import type { ExitSpec, Stand } from './exits.ts'
 import type { RaftFeel, RaftPart } from './raft.ts'
 
 export const DECK = 4.7
@@ -27,7 +27,7 @@ export const dockPoints = () => {
   return new Float32Array(out)
 }
 
-export const padSolids = (spec: ExitSpec): StaticSpec[] => {
+export const padSolids = (spec: Stand): StaticSpec[] => {
   const [x, y, z] = spec.pad
   const low = Math.min(...spec.ground)
   const height = Math.max(0.6, y - low + 0.7)

@@ -10,7 +10,7 @@ const take = (name, fallback) => {
 }
 const curve = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const code = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
-const hex = (text, gain = 1) => [1, 3, 5].map((i) => curve(parseInt(text.slice(i, i + 2), 16) / 255) * gain)
+export const hex = (text, gain = 1) => [1, 3, 5].map((i) => curve(parseInt(text.slice(i, i + 2), 16) / 255) * gain)
 const unit = (v) => {
   const n = Math.hypot(...v) || 1
   return v.map((x) => x / n)
@@ -31,9 +31,9 @@ const SCAR = [0.3, 1.1, 2.6]
 const OWN = 2.1
 const CENTRE = [270, 0, -332]
 const TURN = [0.6157, 0.788, -0.788, 0.6157]
-const place = (x, y, z) => [CENTRE[0] + x * TURN[0] + z * TURN[2], y, CENTRE[2] + x * TURN[1] + z * TURN[3]]
+export const place = (x, y, z) => [CENTRE[0] + x * TURN[0] + z * TURN[2], y, CENTRE[2] + x * TURN[1] + z * TURN[3]]
 
-function open(file) {
+export function open(file) {
   const raw = fs.readFileSync(file)
   const data = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
   const [n, m] = new Uint32Array(data, 0, 2)
@@ -64,10 +64,11 @@ function open(file) {
     for (let i = 0; i < n; i++) {
       const snow = smooth(0.4, 0.6, extra[i * 4])
       bone[i] = extra[i * 4 + 3] * (1 - snow)
+      const lamp = tone[i * 3] > tone[i * 3 + 2] * 1.21 ? WARM : [0.1, 0.5, 0.75]
       for (let k = 0; k < 3; k++) {
         dyed[i * 3 + k] += ([0.9, 0.945, 1][k] - dyed[i * 3 + k]) * snow
         glow[i * 3 + k] = extra[i * 4 + 1] ** 1.6 * [0.42, 2.45, 2.6][k]
-        self[i * 3 + k] = tone[i * 3 + k] * bone[i] * [0.115, 0.09, 0.15][k] * (0.35 + 0.65 * shade[i]) + extra[i * 4 + 2] * tone[i * 3 + k] * [0.1, 0.5, 0.75][k]
+        self[i * 3 + k] = tone[i * 3 + k] * bone[i] * [0.115, 0.09, 0.15][k] * (0.35 + 0.65 * shade[i]) + extra[i * 4 + 2] * dyed[i * 3 + k] * lamp[k]
       }
     }
   for (let i = 0; i < n; i++) {
@@ -86,9 +87,9 @@ function open(file) {
 
 const SIZE = 1024
 const heights = new Float32Array(fs.readFileSync(path.join(root, 'notes/covil/alturas.f32')).buffer.slice(0))
-const tall = (x, z) => heights[Math.min(SIZE - 1, Math.max(0, Math.round(z + 512))) * SIZE + Math.min(SIZE - 1, Math.max(0, Math.round(x + 512)))]
+export const tall = (x, z) => heights[Math.min(SIZE - 1, Math.max(0, Math.round(z + 512))) * SIZE + Math.min(SIZE - 1, Math.max(0, Math.round(x + 512)))]
 
-function land(step = 4, lo = [-260, -500], hi = [420, 90]) {
+export function land(step = 4, lo = [-260, -500], hi = [420, 90]) {
   const nx = Math.floor((hi[0] - lo[0]) / step) + 1
   const nz = Math.floor((hi[1] - lo[1]) / step) + 1
   const p = new Float32Array(nx * nz * 3)
@@ -184,7 +185,7 @@ function sleeper() {
   return { p: Float32Array.from(p), n: Float32Array.from(n), tone: new Float32Array(m * 3).fill(0.012), shade: new Float32Array(m).fill(0.6), glow: new Float32Array(m * 3), index: Uint32Array.from(index) }
 }
 
-class Shadow {
+export class Shadow {
   constructor(pieces, centre = [270, 110, -332], reach = 130, size = 1024) {
     this.size = size
     this.reach = reach

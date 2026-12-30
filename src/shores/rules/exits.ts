@@ -1,14 +1,32 @@
-export type ExitSpec = {
-  id: string
-  dock: readonly [number, number]
-  sea: number
-  pad: readonly [number, number, number]
-  yaw: number
-  ramp: number
-  foot: number
-  ground: readonly number[]
-  road: readonly [number, number]
-  knots: readonly (readonly [number, number])[]
+export interface Line {
+  readonly id: string
+  readonly dock: readonly [number, number]
+  readonly sea: number
+  readonly pad: readonly [number, number, number]
+  readonly yaw: number
+  readonly land?: number
+}
+
+export interface Stand {
+  readonly pad: readonly [number, number, number]
+  readonly yaw: number
+  readonly ramp: number
+  readonly foot: number
+  readonly ground: readonly number[]
+}
+
+export interface ExitSpec extends Line, Stand {
+  readonly road: readonly [number, number]
+  readonly knots: readonly (readonly [number, number])[]
+}
+
+export interface LiftSpec extends Line, Stand {
+  readonly land: number
+  readonly base: Stand
+  readonly time: number
+  readonly gaze: readonly [number, number]
+  readonly knots: readonly (readonly [number, number, number])[]
+  readonly shots: readonly (readonly [at: number, turn: number, side: number, far: number, lift: number, high: number, fov: number])[]
 }
 
 export const EXITS: readonly ExitSpec[] = [
@@ -97,3 +115,31 @@ export const EXITS: readonly ExitSpec[] = [
     knots: [[0.0, 0.72], [0.0, 4.22], [0.0, 11.72], [13.15, 24.54], [25.95, 38.19], [39.45, 54.51], [56.8, 54.43], [75.1, 51.32], [93.4, 49.65], [111.7, 49.57], [129.19, 47.11], [129.19, 35.43], [129.19, 30.73], [129.19, 28.93]],
   },
 ]
+
+export const LIFT: LiftSpec = {
+  id: 'lair',
+  land: 36.46,
+  dock: [86, -333.5],
+  sea: 2.673,
+  base: { pad: [86, 36.46, -333.5], yaw: 2.673, ramp: 1.6, foot: 36, ground: [36] },
+  pad: [241.46, 84.3, -284.06],
+  yaw: 0.0197,
+  ramp: 1.4,
+  foot: 84,
+  ground: [84],
+  time: 16.4,
+  gaze: [268.4, -330.8],
+  knots: [[86.16, 36.46, -333.42], [86.16, 40, -333.42], [86.16, 46, -333.42], [90.83, 53, -329.71], [101.76, 60, -322.38], [118.61, 67, -314.61], [138.31, 75.5, -309.70], [158.62, 85, -309.70], [177.86, 94.5, -312.68], [195.79, 102.5, -316.53], [211.13, 108.8, -319.64], [224.11, 112, -320.89], [231.31, 113, -315.73], [235.50, 113, -306.32], [242.84, 112.5, -299.36], [246.19, 109.5, -291.82], [244.23, 103, -284.58], [242.07, 95.5, -283.28], [241.46, 89, -284.07], [241.46, 86, -284.07], [241.46, 84.3, -284.07]],
+  shots: [
+    [0, 0.05, 3, 13, 0.08, 3.4, 50],
+    [0.07, 0.1, 8.6, 18, -0.04, 5.2, 54],
+    [0.4, 0.09, 8.8, 18.5, -0.06, 5.4, 52],
+    [0.56, 0.07, 7.4, 17, -0.06, 4.4, 48],
+    [0.66, 0.15, 5.5, 12, -0.09, 2.2, 40],
+    [0.72, 0.25, 4, 12, -0.08, 2.2, 39],
+    [0.79, 0, 0, 20, 0, 4.5, 56],
+    [0.87, -0.2, -4, 15, 0, 3, 46],
+    [0.945, 0, -2, 13, 0.25, 3, 50],
+    [1, 0, 0, 11, 0.3, 2.4, 48],
+  ],
+}

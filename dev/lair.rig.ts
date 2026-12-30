@@ -20,10 +20,11 @@ export async function openRig({ regions = [] as string[], home = false } = {}) {
   }
   const toasts: any[] = []
   const said: string[] = []
+  const won: string[] = []
   events.on('toast', (toast: any) => toasts.push(toast))
   const ctx = { assets, camera, car: state, events, ground, quality: { tier: 'high' }, scene: { add() {}, remove() {} } }
   const engine = { ctx, warm: async () => {}, enter: async () => {}, sky: { spells: [] as any[] } }
-  const world: any = { engine, physics, vehicle, audio: { play: (name: string) => said.push(name), learn() {} }, ui: { settings: { reduced: false } }, wings: { beasts: { breu, realm: { field: null } } } }
+  const world: any = { engine, physics, vehicle, audio: { play: (name: string) => said.push(name), learn() {} }, ui: { settings: { reduced: false }, achievements: { ledger: { reach: (stat: string) => won.push(stat) } } }, wings: { beasts: { breu, realm: { field: null } } } }
   const lair = await Lair.create(world)
   await lair.open()
   const frame: any = { dt: DT, time: 0 }
@@ -51,7 +52,7 @@ export async function openRig({ regions = [] as string[], home = false } = {}) {
     put(0, FLOOR + 0.6, 44)
     return lair.solid === 'ready'
   }
-  return { ...island, world, camera, lair, breu, toasts, said, step, put, input, ready, frame }
+  return { ...island, world, camera, lair, breu, toasts, said, won, step, put, input, ready, frame }
 }
 
 export type Rig = Awaited<ReturnType<typeof openRig>>

@@ -11,10 +11,10 @@ import { LABELS } from './labels'
 import { Leaps } from './leaps'
 import { Park } from './park'
 import { BEACH, type Door } from './rules/doors'
-import { EXITS } from './rules/exits'
+import { EXITS, LIFT } from './rules/exits'
 import { Moorings } from './rules/moorings'
 import { PINS, SlalomPark } from './slalom'
-import { INKS, Winch } from './winch'
+import { BLOOD, INKS, Winch } from './winch'
 
 const NEAR = 75
 const RAMP = '#ffd23f'
@@ -28,9 +28,9 @@ const CAST: readonly (readonly [PartName, number])[] = [
   ['hub', 3],
   ['arm', 12],
   ['dock', 2],
-  ['pad', 2],
-  ['ramp', 2],
-  ['whip', 24],
+  ['pad', 3],
+  ['ramp', 3],
+  ['whip', 30],
   ['sign', SIGN_VIEWS],
   ['arrow', SIGN_VIEWS + 1],
   ['marker', MARK_VIEWS],
@@ -92,7 +92,7 @@ export class Shores {
       ...landings.filter(({ big }) => big).map(({ id, at }): Door => ({ id: `ramp ${id ?? at.join()}`, kind: 'ramp', x: at[0], z: at[2], color: RAMP })),
       BEACH
     ]
-    this.#flags = this.doors.map(({ id, x, z, color, kind }) => ({ id, x, z, color, label: LABELS[kind] }))
+    this.#flags = [...this.doors.map(({ id, x, z, color, kind }) => ({ id, x, z, color, label: LABELS[kind] })), { id: LIFT.id, x: LIFT.dock[0], z: LIFT.dock[1], color: BLOOD, label: LABELS.lair }]
     this.#float = new Afloat(world)
     this.#moorings = new Moorings(world.physics)
     stage.all()

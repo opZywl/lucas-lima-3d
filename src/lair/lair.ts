@@ -8,7 +8,9 @@ import { Rock } from '../wings/beasts/rock.ts'
 import type { World } from '../world/world.ts'
 import { airSkin, createAir, type Air } from './air.ts'
 import { raise, stamp, type Bulk } from './bulk.ts'
+import { Feats } from './feats.ts'
 import { CENTRE, MIDDLE, TURN, inward } from './plan.ts'
+import { legible, lettering } from './sign.ts'
 import { createDials, denSkin, rockSkin, type Dials } from './skin.ts'
 
 const HERE = { x: 0, y: 0, z: 0 }
@@ -32,10 +34,12 @@ export class Lair {
   #body: THREE.Mesh
   #ranges: Cut['ranges'] | null = null
   #den: THREE.Mesh | null = null
+  #sign: THREE.Mesh | null = null
   #glow: THREE.Mesh
   #air: Air
   #close = false
   #rock: Rock
+  #feats: Feats
   #walls: Record<string, StaticSpec[]> | null = null
   #woken = 0
   #stamped = false
@@ -54,6 +58,7 @@ export class Lair {
     this.dials = createDials()
     this.#skin = rockSkin(this.dials)
     this.#rock = new Rock(world.physics)
+    this.#feats = new Feats(world)
     this.#body = this.#mesh(far, 'skull peak')
     const { group } = this
     group.name = 'lair'
@@ -94,8 +99,8 @@ export class Lair {
     assets.forget('lair/near.bin')
     const { near, den } = crate.meshes
     const [old] = [this.#body.geometry]
-    near.geometry.boundingBox = old.boundingBox
-    near.geometry.boundingSphere = old.boundingSphere
+    near.geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-111, -86, -105), new THREE.Vector3(105, 84, 147))
+    near.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(-22, -51, 35), 146)
     this.#body.geometry = near.geometry
     this.#ranges = near.ranges
     old.dispose()
@@ -109,6 +114,12 @@ export class Lair {
     this.#draw(false)
     this.#walls = crate.solids
     this.state = 'ready'
+    const { content, engine } = this.#world
+    if (!content) return
+    this.#sign = await lettering(content.texts)
+    await engine.warm(this.#sign)
+    this.#sign.visible = false
+    this.group.add(this.#sign)
   }
 
   #draw(open: boolean) {
@@ -143,6 +154,7 @@ export class Lair {
     this.dials.lamps.value = AWAKE + (1.2 - AWAKE) * woken
     const open = eye < CLOSE && v > -30 && (v > 16 || Math.abs(u) < 26)
     this.#glow.visible = this.#woken > 0.002 || open
+    if (this.#sign) this.#sign.visible = legible(camera.position.x, camera.position.z)
     if (this.#den && this.#den.visible !== open) this.#draw(open)
     const close = open && !!this.#den && eye < INSIDE
     if (this.#close !== close) {
@@ -150,6 +162,7 @@ export class Lair {
       this.#air.geometry.setDrawRange(0, close ? this.#air.all : this.#air.eyes)
     }
     if (this.#walls && this.solid === 'none' && far < DEEP) void this.#harden()
+    if (far < INSIDE) this.#feats.step(dt, car.position)
     const field = this.#world.wings?.beasts?.realm.field
     if (field && !this.#stamped) {
       this.#stamped = true
@@ -162,6 +175,7 @@ export class Lair {
     this.group.removeFromParent()
     this.#body.geometry.dispose()
     this.#den?.geometry.dispose()
+    this.#sign?.geometry.dispose()
     ;(this.#den?.material as THREE.Material | undefined)?.dispose()
     this.#skin.dispose()
     this.#glow.geometry.dispose()

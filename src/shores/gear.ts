@@ -193,8 +193,8 @@ export class Stage {
   triangles = 0
   #pieces: Piece[] = []
   #free = new Map<PartName, Piece[]>()
-  #whole: Uint16Array
-  #live: Uint16Array<ArrayBuffer>
+  #whole: Uint16Array | Uint32Array
+  #live: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>
   #index: BufferAttribute
   #texture: DataTexture
   #drawn: Uint8Array
@@ -213,14 +213,14 @@ export class Stage {
       corners += mould.index.length * count
       rows += count
     }
-    if (vertices > 65535) throw new Error('too much gear')
+    const Wide = vertices > 65535 ? Uint32Array : Uint16Array
     this.data = new Float32Array(rows * COLUMNS * 4)
     const place = new Float32Array(vertices * 3)
     const normal = new Float32Array(vertices * 3)
     const color = new Uint16Array(vertices * 4)
     const bone = new Float32Array(vertices * 2)
-    this.#whole = new Uint16Array(corners)
-    this.#live = new Uint16Array(corners)
+    this.#whole = new Wide(corners)
+    this.#live = new Wide(corners)
     this.#drawn = new Uint8Array(rows)
     let v = 0
     let c = 0

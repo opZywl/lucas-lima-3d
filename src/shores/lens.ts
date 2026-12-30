@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from 'three/webgpu'
 import type { World } from '../world/world'
 import type { View } from '../camera/rig'
 import { HOOK, type Flight } from './rules/flight.ts'
+import type { Shot } from './rules/route.ts'
 
 const { clamp, damp, smootherstep } = MathUtils
 const turnOf = (angle: number) => angle - Math.PI * 2 * Math.round(angle / (Math.PI * 2))
@@ -25,6 +26,7 @@ const CALM = [1, -1] as const
 const ABOVE = 34
 const DOWN = { x: 0, y: -1, z: 0 }
 const RAY = { x: 0, y: 0, z: 0 }
+const SHOT: Shot = { angle: 0, side: 0, far: 0, lift: 0, high: 0, fov: 0 }
 
 export class Lens {
   on = false
@@ -77,8 +79,10 @@ export class Lens {
     this.#spot.copy(car.position)
     this.#crest = this.#until = 0
     this.#first = Math.atan2(camera.position.x - car.position.x, camera.position.z - car.position.z)
-    const travel = this.#travel(flight)
-    this.#side = (rig.still ? CALM : this.#sides[flight.route.spec.id])?.[flight.up ? 0 : 1] ?? (turnOf(this.#first - travel) >= 0 ? 1 : -1)
+    const { route } = flight
+    const shot = route.shot?.(flight.way, SHOT)
+    const travel = shot?.angle ?? route.face(flight.way, flight.up)
+    this.#side = shot ? 0 : ((rig.still ? CALM : this.#sides[route.spec.id])?.[flight.up ? 0 : 1] ?? (turnOf(this.#first - travel) >= 0 ? 1 : -1))
     this.#arc = turnOf(travel + this.#side * 0.55 - this.#first)
     this.#tail = 0
     this.#angle = this.#first
@@ -112,13 +116,14 @@ export class Lens {
     const t = flight.time - HOOK
     const share = flight.share
     const { left } = flight
-    const wide = smootherstep(t, -0.75, 1.9) * (1 - smootherstep(share, 0.7, 1))
+    const shot = flight.route.shot?.(flight.way, SHOT)
+    const wide = smootherstep(t, -0.75, 1.9) * (1 - (shot ? smootherstep(-left, -3.6, -0.3) : smootherstep(share, 0.7, 1)))
     const spot = this.#spot
-    const pull = still ? 14 : 9
+    const pull = shot ? 20 : still ? 14 : 9
     spot.x = damp(spot.x, car.position.x, pull, dt)
     spot.z = damp(spot.z, car.position.z, pull, dt)
     spot.y = damp(spot.y, car.position.y, pull * 0.8, dt)
-    const travel = this.#travel(flight)
+    const travel = shot?.angle ?? flight.route.face(flight.way, flight.up)
     const middle = travel + this.#side * (still ? 0.55 : 0.55 + 0.75 * smootherstep(share, 0.1, 0.75))
     const last = flight.last + this.#side * 0.18
     this.#arc += turnOf(middle - this.#first - this.#arc)
@@ -128,11 +133,12 @@ export class Lens {
     const angle = away + this.#tail * home
     this.#angle = angle
     const close = t < 0 ? 9.4 : 10.5
-    const distance = close + (27 - close) * wide
+    const distance = close + ((shot?.far ?? 27) - close) * wide
     const climb = smootherstep(t, 0.1, 1.5) * (1 - smootherstep(share, 0.3, 0.62))
-    const lift = 0.3 - 0.36 * climb + 0.34 * smootherstep(share, 0.5, 0.82) * (1 - smootherstep(-left, -1.1, 0.1)) + (flight.up ? 0 : OVER) * smootherstep(t, -0.7, 0.35) * (1 - smootherstep(t, 1.5, 3.4))
-    const high = 2.1 + 5 * wide
-    const look = this.#wish.set(spot.x, spot.y + high, spot.z)
+    const lift = shot ? 0.3 + (shot.lift - 0.3) * wide : 0.3 - 0.36 * climb + 0.34 * smootherstep(share, 0.5, 0.82) * (1 - smootherstep(-left, -1.1, 0.1)) + (flight.up ? 0 : OVER) * smootherstep(t, -0.7, 0.35) * (1 - smootherstep(t, 1.5, 3.4))
+    const high = 2.1 + ((shot?.high ?? 7.1) - 2.1) * wide
+    const aside = (shot?.side ?? 0) * wide * (still ? 0.7 : flight.up ? 1 : 0.88)
+    const look = this.#wish.set(spot.x + Math.cos(angle) * aside, spot.y + high, spot.z - Math.sin(angle) * aside)
     const flat = Math.cos(lift) * distance
     const eye = this.#eye.set(look.x + Math.sin(angle) * flat, look.y + Math.sin(lift) * distance, look.z + Math.cos(angle) * flat)
     const move = this.#move
@@ -161,7 +167,7 @@ export class Lens {
     const reach = clamp(free < 1 ? free - 0.05 : 1, 0.24, 1)
     this.#reach = reach < this.#reach ? damp(this.#reach, reach, 16, dt) : damp(this.#reach, reach, 2.4, dt)
     eye.lerpVectors(look, eye, this.#reach)
-    this.#fov = damp(this.#fov, 46 + 9 * wide * (still ? 0 : 1), 3, dt)
+    this.#fov = damp(this.#fov, 46 + ((shot?.fov ?? 55) - 46) * wide * (still ? 0 : 1), 3, dt)
     const blend = still ? 1 : smootherstep(this.#age, 0, 1)
     camera.position.lerpVectors(this.#fromEye, eye, blend)
     this.#look.lerpVectors(this.#fromLook, look, blend)
@@ -192,11 +198,5 @@ export class Lens {
       need = Math.max(need, look.y + (top + MARGIN - look.y) / f - eye.y)
     }
     return need
-  }
-
-  #travel(flight: Flight) {
-    const { ux, uz } = flight.route
-    const way = flight.up ? -1 : 1
-    return Math.atan2(ux * way, uz * way)
   }
 }

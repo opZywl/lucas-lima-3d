@@ -5,6 +5,7 @@ import sys
 
 import numpy as np
 
+import lair_dock
 import lair_sculpt as s
 from lair_build import OUT, buried, cheeks, largest, slim, teeth, within
 from santuario_clay import Piece
@@ -144,6 +145,7 @@ def main(h):
     with open(os.path.join(OUT, 'den.json')) as f:
         den = json.load(f)
     groups['den'] = [spec(p, surface=kind, slender=1) for kind, name in ((STONE, 'stone'), (WOOD, 'wood'), (METAL, 'metal')) for p in den[name]] + [spec(*den['dish'], surface=WOOD, slender=1)]
+    groups['dock'] = [spec(p, surface=WOOD, slender=1) for p in lair_dock.bodies()]
     air = voxels()
     with open(os.path.join(OUT, 'solid.json'), 'w') as f:
         json.dump({'solids': groups, 'heights': {'x': ORIGIN[0], 'z': ORIGIN[1], 'step': STEP, 'count': NODES, 'list': heights(h).ravel().tolist()}, 'air': {'x': ORIGIN[0], 'z': ORIGIN[1], 'cell': CELL, 'runs': air}}, f)

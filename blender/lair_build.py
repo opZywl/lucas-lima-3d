@@ -7,6 +7,7 @@ import time
 
 import numpy as np
 
+import lair_dock
 import lair_sculpt as s
 from santuario_clay import ROOT, Dark, Piece, blend, grid, linear, merged, unit
 
@@ -223,7 +224,7 @@ UPPER = [
 ]
 LOWER = {
     -1: [(0.50, 4.6, 2.7, 0), (0.72, 8.8, 4.2, 0), (0.98, 5.2, 3.1, 0), (1.25, 7.0, 3.6, 0), (1.52, 4.4, 2.8, 0)],
-    1: [(0.52, 7.6, 3.9, 0), (0.78, 4.4, 2.8, 0), (1.02, 9.4, 4.4, 0.42), (1.28, 5.4, 3.1, 0), (1.54, 7.0, 3.4, 0)]
+    1: [(0.52, 7.6, 3.9, 0), None, (1.02, 9.4, 4.4, 0.42), (1.28, 5.4, 3.1, 0), (1.54, 7.0, 3.4, 0)]
 }
 
 
@@ -234,7 +235,10 @@ def teeth():
         x = math.copysign(min(abs(x), 17.2), x)
         out.append(fang((x, 97.2 + s.LIFT, z), (0.02 * x, -1, 0.10), long + 1.4, wide, wide * 0.92, 40 + i, (-0.045 * x, 0, -1.6), snap, -a * 0.8))
     for side, list_ in LOWER.items():
-        for i, (a, long, wide, snap) in enumerate(list_):
+        for i, own in enumerate(list_):
+            if own is None:
+                continue
+            a, long, wide, snap = own
             x, z = side * 20.4 * math.sin(a) ** 0.8, 24 + 34.0 * math.cos(a) ** 0.85
             out.append(fang((x, 82.6, z), (0.012 * x, 1, 0.16), long + 1.4, wide, wide * 0.9, 80 + i + 10 * (side > 0), (-0.05 * x, 0, -1.2), snap, -side * a * 0.8))
     return merged(out)
@@ -326,16 +330,18 @@ def main(h):
     lit(dark, bite)
     zone, seam = zones(piece)
     parts = []
-    for own, goal, error in ((0, 6800, 90), (1, 9200, 90)):
+    for own, goal, error in ((0, 6350, 90), (1, 8800, 90)):
         mine = piece.take(zone == own)
         used = np.unique(piece.tris[zone == own])
         parts.append(slim(mine, goal, error, lock=seam[used]))
     ice = icicles(parts[1])
     dark.shade(ice, 6, 8, 0.6, 0.5)
     lit(dark, ice)
-    outer = merged([parts[0], parts[1], bite, ice, gate()])
+    low, high = lair_dock.dock(merged([parts[0], parts[1], bite]))
+    dark.shade(high, 6, 10, 0.55, 0.6)
+    outer = merged([parts[0], parts[1], bite, ice, low, high, gate()])
     store('near', outer)
-    print('perto', len(outer.tris), round(time.time() - t, 1), flush=True)
+    print('perto', len(outer.tris), 'placa', len(low.tris), 'estacao', len(high.tris), round(time.time() - t, 1), flush=True)
     far = []
     for own, goal in ((0, 1150), (1, 1750)):
         mine = piece.take(zone == own)
