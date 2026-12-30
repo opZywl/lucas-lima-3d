@@ -6,10 +6,10 @@ import type { Frame } from '../types.ts'
 import { roofOver } from '../weather/shelter.ts'
 import { Rock } from '../wings/beasts/rock.ts'
 import type { World } from '../world/world.ts'
-import { airSkin, createAir } from './air.ts'
+import { airSkin, createAir, type Air } from './air.ts'
 import { raise, stamp, type Bulk } from './bulk.ts'
 import { CENTRE, MIDDLE, TURN, inward } from './plan.ts'
-import { createDials, rockSkin, type Dials } from './skin.ts'
+import { createDials, denSkin, rockSkin, type Dials } from './skin.ts'
 
 const HERE = { x: 0, y: 0, z: 0 }
 const EMBER = 0.07
@@ -17,6 +17,8 @@ const FADE = 0.5
 const BREATH = 1.15
 const DEEP = 260
 const CLOSE = 240
+const INSIDE = 96
+const AWAKE = 0.75
 const SURFACES: Record<string, StaticSpec['surface']> = { floor: 'snow', flank: 'ice' }
 
 export class Lair {
@@ -29,8 +31,10 @@ export class Lair {
   #skin: THREE.Material
   #body: THREE.Mesh
   #ranges: Cut['ranges'] | null = null
-  #cave: THREE.Mesh | null = null
+  #den: THREE.Mesh | null = null
   #glow: THREE.Mesh
+  #air: Air
+  #close = false
   #rock: Rock
   #walls: Record<string, StaticSpec[]> | null = null
   #woken = 0
@@ -58,9 +62,10 @@ export class Lair {
     group.rotation.y = TURN
     group.updateMatrix()
     group.add(this.#body)
-    const air = createAir()
-    this.#glow = new THREE.Mesh(air.geometry, airSkin(this.dials))
-    this.#glow.name = 'skull peak eyes'
+    this.#air = createAir()
+    this.#glow = new THREE.Mesh(this.#air.geometry, airSkin(this.dials))
+    this.#glow.geometry.setDrawRange(0, this.#air.eyes)
+    this.#glow.name = 'skull peak air'
     this.#glow.matrixAutoUpdate = false
     this.#glow.renderOrder = 6
     group.add(this.#glow)
@@ -71,10 +76,10 @@ export class Lair {
     return this.#world.wings?.beasts?.breu?.home ?? false
   }
 
-  #mesh({ geometry }: Cut, name: string) {
+  #mesh({ geometry }: Cut, name: string, skin = this.#skin) {
     geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-105, -86, -105), new THREE.Vector3(105, 84, 85))
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 150)
-    const mesh = new THREE.Mesh(geometry, this.#skin)
+    const mesh = new THREE.Mesh(geometry, skin)
     mesh.name = name
     mesh.matrixAutoUpdate = false
     mesh.castShadow = mesh.receiveShadow = true
@@ -87,25 +92,28 @@ export class Lair {
     const { assets } = this.#world.engine.ctx
     const crate = await openCrate(await assets.binary('lair/near.bin'), CENTRE)
     assets.forget('lair/near.bin')
-    const { near, cave } = crate.meshes
+    const { near, den } = crate.meshes
     const [old] = [this.#body.geometry]
     near.geometry.boundingBox = old.boundingBox
     near.geometry.boundingSphere = old.boundingSphere
     this.#body.geometry = near.geometry
     this.#ranges = near.ranges
     old.dispose()
-    this.#cave = this.#mesh(cave, 'skull peak cave')
-    await this.#world.engine.warm(this.#cave)
-    this.#cave.visible = false
-    this.group.add(this.#cave)
+    this.#den = this.#mesh(den, 'skull peak den', denSkin(this.dials))
+    this.#den.castShadow = false
+    this.#den.geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-26, -38, -29), new THREE.Vector3(26, -8, 28))
+    this.#den.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -24, -1), 42)
+    await this.#world.engine.warm(this.#den)
+    this.#den.visible = false
+    this.group.add(this.#den)
     this.#draw(false)
     this.#walls = crate.solids
     this.state = 'ready'
   }
 
-  #draw(inside: boolean) {
-    this.#cave!.visible = inside
-    this.#body.geometry.setDrawRange(...this.#ranges![inside ? 'open' : 'all'])
+  #draw(open: boolean) {
+    this.#den!.visible = open
+    this.#body.geometry.setDrawRange(...this.#ranges![open ? 'open' : 'all'])
   }
 
   async #harden() {
@@ -132,9 +140,15 @@ export class Lair {
     this.#woken += Math.max(-FADE * dt, Math.min(FADE * dt, want - this.#woken))
     const woken = this.#woken * this.#woken * (3 - 2 * this.#woken)
     this.dials.eyes.value = EMBER + (1 - EMBER) * woken * (0.84 + 0.16 * Math.sin(time * BREATH))
-    this.dials.lamps.value = 0.75 + 0.45 * woken
-    this.#glow.visible = this.#woken > 0.002 || eye < CLOSE
-    if (this.#cave && this.#cave.visible !== eye < CLOSE) this.#draw(eye < CLOSE)
+    this.dials.lamps.value = AWAKE + (1.2 - AWAKE) * woken
+    const open = eye < CLOSE && v > -30 && (v > 16 || Math.abs(u) < 26)
+    this.#glow.visible = this.#woken > 0.002 || open
+    if (this.#den && this.#den.visible !== open) this.#draw(open)
+    const close = open && !!this.#den && eye < INSIDE
+    if (this.#close !== close) {
+      this.#close = close
+      this.#air.geometry.setDrawRange(0, close ? this.#air.all : this.#air.eyes)
+    }
     if (this.#walls && this.solid === 'none' && far < DEEP) void this.#harden()
     const field = this.#world.wings?.beasts?.realm.field
     if (field && !this.#stamped) {
@@ -147,7 +161,8 @@ export class Lair {
     this.#rock.drop()
     this.group.removeFromParent()
     this.#body.geometry.dispose()
-    this.#cave?.geometry.dispose()
+    this.#den?.geometry.dispose()
+    ;(this.#den?.material as THREE.Material | undefined)?.dispose()
     this.#skin.dispose()
     this.#glow.geometry.dispose()
     ;(this.#glow.material as THREE.Material).dispose()

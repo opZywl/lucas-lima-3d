@@ -4,7 +4,8 @@ import test from 'node:test'
 import '../dev/santuario.hook.mjs'
 
 const { openRig, FLOOR, outward } = await import('../dev/lair.rig.ts')
-const { inward, footprint } = await import('../src/lair/plan.ts')
+const { CENTRE, MIDDLE, SPAN, inward, footprint } = await import('../src/lair/plan.ts')
+const { openCrate } = await import('../src/sanctuary/crate.ts')
 const { peakHeight } = await import('../src/lair/bulk.ts')
 const { clearPeak } = await import('../src/lair/woods.ts')
 const { Field } = await import('../src/wings/beasts/field.ts')
@@ -12,6 +13,7 @@ const { Field } = await import('../src/wings/beasts/field.ts')
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url))
 const lair = JSON.parse(read('shared/lair.json'))
 
+const BED = [0, -5]
 let opened = null
 const room = async () => {
   opened ??= openRig().then(async (rig) => (assert.equal(await rig.ready(), true), rig))
@@ -30,6 +32,7 @@ test('the ledge and the cave are one flat floor from the lip to the back wall', 
   const { physics } = await room()
   const down = { x: 0, y: -1, z: 0 }
   for (let v = -20; v <= 56; v += 2) for (const u of [-8, 0, 8]) {
+    if (Math.hypot(u - BED[0], v - BED[1]) < 12.5) continue
     const [x, z] = outward(u, v)
     const hit = physics.cast({ x, y: FLOOR + 2, z }, down, 4, 'solid')
     assert.ok(hit && Math.abs(hit.point.y - FLOOR) < 0.03, `${u},${v}: ${hit?.point.y}`)
@@ -53,6 +56,57 @@ test('the car drives through the teeth, turns round in the cave and comes out ag
   rig.put(0, FLOOR + 0.6, 0, Math.PI)
   go(rig, 6, { throttle: 0.6 }, () => {})
   assert.ok(local(rig)[1] > 60 || local(rig)[2] < 70, 'it did not come out')
+})
+
+const steer = (rig, [u, v]) => {
+  const { position, forward } = rig.state
+  const [cu, cv] = inward(position.x, position.z)
+  const [fu, fv] = inward(CENTRE.x + forward.x, CENTRE.z + forward.z)
+  const [du, dv] = [u - cu, v - cv]
+  return { far: Math.hypot(du, dv), turn: Math.atan2(fu * dv - fv * du, fu * du + fv * dv) }
+}
+
+test('there is room to drive round the bed both ways', async () => {
+  const rig = await room()
+  for (const way of [1, -1]) {
+    rig.put(way * 4, FLOOR + 0.6, 24)
+    go(rig, 0.5)
+    const lap = Array.from({ length: 11 }, (_, i) => {
+      const a = way * (0.75 + (i / 10) * 4.78)
+      return [BED[0] + Math.sin(a) * 12.9, BED[1] + Math.cos(a) * 12.9]
+    })
+    let at = 0
+    let clock = 0
+    for (; clock < 70 && at < lap.length; clock += 1 / 60) {
+      const { far, turn } = steer(rig, lap[at])
+      if (far < 3) at++
+      const fast = rig.state.speed > 6
+      rig.input({ throttle: fast ? 0 : 0.45, steer: Math.max(-1, Math.min(1, turn * 1.8)) })
+      rig.step()
+    }
+    assert.equal(at, lap.length, `lap ${way} stops at corner ${at}: ${local(rig).map((n) => n.toFixed(1))}`)
+  }
+})
+
+test('the bed can be entered from the front and left again', async () => {
+  const rig = await room()
+  rig.put(0, FLOOR + 0.6, 18)
+  go(rig, 5, () => ({ throttle: steer(rig, BED).far > 5 && rig.state.speed < 8 ? 0.6 : 0, brake: steer(rig, BED).far < 5 ? 0.6 : 0 }))
+  const [u, v, y] = local(rig)
+  assert.ok(Math.hypot(u, v + 5) < 8 && y > FLOOR + 0.2 && y < FLOOR + 2.4, `in bed at ${[u, v, y].map((n) => n.toFixed(1))}`)
+  rig.put(0, FLOOR + 1.6, -5, Math.PI)
+  go(rig, 6, { throttle: 0.7 })
+  assert.ok(local(rig)[1] > 14, `still in bed at ${local(rig).map((n) => n.toFixed(1))}`)
+})
+
+test('the giant has his way in and his bed to himself', async () => {
+  const raw = read('public/assets/lair/near.bin')
+  const { solids } = await openCrate(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), CENTRE)
+  for (const [i, { points, shape }] of solids.den.entries()) for (let k = 0; k < points.length; k += 3) {
+    const [u, v] = inward(points[k], points[k + 2])
+    if (shape === 'hull') assert.ok(Math.hypot((u - BED[0]) / 8.5, (v - BED[1]) / 7) > 1, `body ${i} lies in the bed at ${u.toFixed(1)}, ${v.toFixed(1)}`)
+    if (points[k + 1] < FLOOR + 9 && v > 0 && shape === 'hull') assert.ok(Math.abs(u) > 3.5, `body ${i} stands in his way at ${u.toFixed(1)}, ${v.toFixed(1)}`)
+  }
 })
 
 test('whoever goes over the edge lands in the snow and drives on', async () => {
@@ -117,7 +171,6 @@ test('no tree stands in the mountain, on the meadow or between the village and t
 test('flyers find rock where the mountain is and air on the way in', async () => {
   const { Lair } = await import('../src/lair/lair.ts')
   const { stamp } = await import('../src/lair/bulk.ts')
-  const { openCrate } = await import('../src/sanctuary/crate.ts')
   assert.ok(Lair)
   const ground = { height: () => 0, water: () => -100 }
   const field = await Field.open({ binary: async (path) => { const raw = read(`public/assets/${path}`); return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) } }, ground)
@@ -129,6 +182,39 @@ test('flyers find rock where the mountain is and air on the way in', async () =>
     assert.ok(field.hits(x, y, z, 1, 1), `${u},${y},${v} should be rock`)
   }
   for (const [x, y, z] of lair.corridor) assert.ok(!field.hits(x, y + 4.5, z, 2.5, 3), `${x},${y},${z} should be free`)
+})
+
+test('the meshes stay light', async () => {
+  const many = async (name) => {
+    const raw = read(`public/assets/lair/${name}.bin`)
+    const { meshes } = await openCrate(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), CENTRE)
+    return Object.values(meshes).reduce((sum, { geometry }) => sum + geometry.index.count / 3, 0)
+  }
+  assert.ok((await many('far')) <= 3500)
+  assert.ok((await many('near')) <= 32_000)
+})
+
+test('no triangle runs loose through the mountain or across the nest', async () => {
+  for (const [name, reach] of [['far', 41], ['near', 31]]) {
+    const raw = read(`public/assets/lair/${name}.bin`)
+    const { meshes } = await openCrate(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), CENTRE)
+    for (const [part, { geometry, ranges }] of Object.entries(meshes)) {
+      const at = geometry.getAttribute('position')
+      const list = geometry.getIndex().array
+      const spot = (i) => [at.getX(i) * SPAN, at.getY(i) * SPAN + MIDDLE, at.getZ(i) * SPAN]
+      for (let i = 0; i < list.length; i += 3) {
+        const corners = [0, 1, 2].map((k) => spot(list[i + k]))
+        const long = Math.max(...corners.map((c, k) => Math.hypot(...c.map((value, axis) => value - corners[(k + 1) % 3][axis]))))
+        const flat = corners.every((c) => c[1] < FLOOR + 0.3)
+        const most = part === 'den' ? (flat ? 18 : 10) : reach
+        assert.ok(long < most, `${name} ${part} ${i / 3}: ${long.toFixed(1)} m at ${corners.map((c) => c.map((value) => value.toFixed(1)))}`)
+      }
+      for (let i = ranges.open?.[1] ?? list.length; i < list.length; i++) {
+        const [u, y, v] = spot(list[i])
+        assert.ok(Math.abs(u) < 27 && y > FLOOR - 5 && y < 112 && v > 8 && v < 32, `the gate leaves the mouth at ${u.toFixed(1)},${y.toFixed(1)},${v.toFixed(1)}`)
+      }
+    }
+  }
 })
 
 test('the files stay small', () => {

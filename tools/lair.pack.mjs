@@ -44,7 +44,9 @@ function press(mesh, gate = null) {
   const own = gate === null ? index.length : index.length - gate * 3
   const list = Uint32Array.from(index)
   const main = list.slice(0, own)
-  const [order, used] = MeshoptEncoder.reorderMesh(main, true, true)
+  const [known, used] = MeshoptEncoder.reorderMesh(main, true, true)
+  const order = new Uint32Array(points).fill(0xffffffff)
+  order.set(known)
   let unique = used
   for (let i = own; i < list.length; i++) if (order[list[i]] === 0xffffffff) order[list[i]] = unique++
   for (let i = own; i < list.length; i++) list[i] = order[list[i]]
@@ -91,7 +93,7 @@ const { solids: hard, blobs: walls } = harden(solids)
 const report = {}
 for (const [file, names, more, tail] of [
   ['far', ['far'], { meta: { heights: { ...heights, list: steps }, air } }, []],
-  ['near', ['near', 'cave'], { solids: hard }, walls]
+  ['near', ['near', 'den'], { solids: hard }, walls]
 ]) {
   const meshes = Object.fromEntries(names.map((name) => [name, press(open(name), name === 'near' ? 36 : null)]))
   const size = write(file, { span: SPAN, meshes: Object.fromEntries(names.map((name) => [name, meshes[name].head])), ...more }, [...names.flatMap((name) => meshes[name].blobs), ...tail])

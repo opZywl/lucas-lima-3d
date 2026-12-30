@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 import lair_sculpt as s
-from lair_build import OUT, buried, largest, slim, teeth, within
+from lair_build import OUT, buried, cheeks, largest, slim, teeth, within
 from santuario_clay import Piece
 
 CENTRE = (270.0, 120.0, -332.0)
@@ -137,10 +137,13 @@ def main(h):
     hall, rind = walls(h)
     groups = {
         'floor': [spec(p) for p in slabs()],
-        'hall': [spec(p, t) for p, t in sectors(hall, 3, 0.4)],
+        'hall': [spec(p, t) for p, t in sectors(hall, 3, 0.4)] + [spec(p, t) for p, t in sectors(cheeks(), 2)],
         'flank': [spec(p, t) for p, t in sectors(rind[0], 7, 0.45)] + [spec(p, t) for p, t in sectors(rind[1], 2, 0.8)],
         'teeth': [spec(p, slender=1) for p in bites()]
     }
+    with open(os.path.join(OUT, 'den.json')) as f:
+        den = json.load(f)
+    groups['den'] = [spec(p, surface=kind, slender=1) for kind, name in ((STONE, 'stone'), (WOOD, 'wood'), (METAL, 'metal')) for p in den[name]] + [spec(*den['dish'], surface=WOOD, slender=1)]
     air = voxels()
     with open(os.path.join(OUT, 'solid.json'), 'w') as f:
         json.dump({'solids': groups, 'heights': {'x': ORIGIN[0], 'z': ORIGIN[1], 'step': STEP, 'count': NODES, 'list': heights(h).ravel().tolist()}, 'air': {'x': ORIGIN[0], 'z': ORIGIN[1], 'cell': CELL, 'runs': air}}, f)

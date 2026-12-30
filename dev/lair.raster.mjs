@@ -24,6 +24,7 @@ const MOODS = {
   lucas: { sun: hex('#ffe6cf', 2.5), low: hex('#4a2fc4', 0.62), high: hex('#8f7bff', 0.62), crease: hex('#6a35d8'), rim: hex('#ff9ed8', 0.4), vivid: 1.22, lift: 0.8, veil: 0.4, haze: 0.0008, tall: 60, top: hex('#2c1a78'), line: hex('#a45aa8'), air: hex('#c8708f') },
   natal: { sun: hex('#a9cbff', 2.3), low: hex('#2743c0', 0.6), high: hex('#6f9bff', 0.62), crease: hex('#3f4fd0'), rim: hex('#a6ffe6', 0.35), vivid: 1.2, lift: 0.82, veil: 0.25, haze: 0.0006, tall: 70, top: hex('#0b1550'), line: hex('#2a5cae'), air: hex('#4a8fc8') }
 }
+const VOID = args.includes('--void')
 const COLD = [0.55, 1.2, 1.75]
 const WARM = [2.3, 1.15, 0.42]
 const SCAR = [0.3, 1.1, 2.6]
@@ -151,6 +152,38 @@ function woods(count = 5200) {
   return { p: Float32Array.from(p), n: Float32Array.from(n), tone: Float32Array.from(tone), shade: new Float32Array(m).fill(0.9), glow: new Float32Array(m * 3), index: Uint32Array.from(index) }
 }
 
+function sleeper() {
+  const p = []
+  const n = []
+  const index = []
+  const rows = 40
+  const path = (t) => {
+    const a = -0.4 + t * 5.6
+    const r = 5.2 - 0.9 * t
+    return [Math.sin(a) * r * 1.22, 86.3 + (t > 0.9 ? (t - 0.9) * 8 : 0), -5 + Math.cos(a) * r]
+  }
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows
+    const at = path(t)
+    const next = path(t + 0.01)
+    const way = unit([next[0] - at[0], 0, next[2] - at[2]])
+    const size = 0.25 + 1.9 * Math.sin(Math.min(1, t * 1.25) * Math.PI) ** 0.8 + (t > 0.82 ? 0.9 : 0)
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2
+      const out = [Math.cos(a) * way[2], Math.sin(a), -Math.cos(a) * way[0]]
+      p.push(...place(at[0] + out[0] * size, at[1] - 0.9 + out[1] * size, at[2] + out[2] * size))
+      const [x, , z] = place(out[0], 0, out[2])
+      n.push(x - CENTRE[0], out[1], z - CENTRE[2])
+      if (i < rows) {
+        const [q, w] = [i * 10 + k, i * 10 + ((k + 1) % 10)]
+        index.push(q, q + 10, w, w, q + 10, w + 10, q, w, q + 10, w, w + 10, q + 10)
+      }
+    }
+  }
+  const m = p.length / 3
+  return { p: Float32Array.from(p), n: Float32Array.from(n), tone: new Float32Array(m * 3).fill(0.012), shade: new Float32Array(m).fill(0.6), glow: new Float32Array(m * 3), index: Uint32Array.from(index) }
+}
+
 class Shadow {
   constructor(pieces, centre = [270, 110, -332], reach = 130, size = 1024) {
     this.size = size
@@ -231,7 +264,7 @@ export function draw({ pieces, shadow, eye, at, fov = 49, size = [960, 540], moo
       const b = (H / 2 - y - 0.5) / k
       const dy = (f[1] + u[1] * b + r[1] * a) / Math.hypot(1, a, b)
       const t = Math.min(1, Math.max(0, dy * 1.5)) ** 0.7
-      for (let c = 0; c < 3; c++) image[(y * W + x) * 3 + c] = m.line[c] * (1 - t) + m.top[c] * t
+      for (let c = 0; c < 3; c++) image[(y * W + x) * 3 + c] = VOID ? [1, 0, 1][c] : m.line[c] * (1 - t) + m.top[c] * t
     }
   let count = 0
   for (const piece of pieces) {
@@ -344,6 +377,9 @@ export const VIEWS = {
   beira: { eye: place(4, 88.5, 58), at: place(0, 104, 10), fov: 62 },
   dentro: { eye: place(0, 90, 20), at: place(0, 90, -20), fov: 62 },
   saida: { eye: place(3, 91, -20), at: place(0, 91, 30), fov: 62 },
+  longe: { eye: place(1.5, 88.6, 44), at: place(0, 90, -8), fov: 49 },
+  banho: { eye: place(9.6, 88.4, -17.4), at: place(2.6, 87.4, -24.6), fov: 66 },
+  volta: { eye: place(-4, 87.6, -20.4), at: place(0.4, 86.6, -5), fov: 66 },
   boca: { eye: place(0.8, 88.2, 33), at: place(0, 88.6, -8), fov: 55 },
   carro: { eye: place(1.5, 87.4, 20), at: place(0, 87.6, -8), fov: 55 },
   cama: { eye: place(4, 91, 11), at: place(-0.5, 86.5, -8), fov: 58 },
@@ -362,6 +398,7 @@ if (process.argv[1] === import.meta.filename) {
   const size = take('size', '960x540').split('x').map(Number)
   const cols = Number(take('cols', 2))
   const trees = args.includes('--nude') ? [] : [woods()]
+  if (args.includes('--sleeper')) trees.push(sleeper())
   const shots = names.map((name) => draw({ ...VIEWS[name], pieces: [...own, ground, ...trees], shadow, size, glow: Number(take('glow', 0)) }))
   const [W, H] = size
   const layers = await Promise.all(shots.map(async ({ bytes }, i) => ({ input: await sharp(bytes, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer(), left: (i % cols) * (W + 4), top: Math.floor(i / cols) * (H + 4) })))

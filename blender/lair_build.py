@@ -12,6 +12,7 @@ from santuario_clay import ROOT, Dark, Piece, blend, grid, linear, merged, unit
 
 OUT = os.path.join(ROOT, 'blender', 'out', 'lair')
 FIELDS = ('snow', 'eye', 'lamp', 'bone')
+BED = (0.0, -5.0)
 
 
 def store(name, piece, fields=FIELDS):
@@ -96,6 +97,41 @@ def within(x, y, z):
     return (np.minimum(s.cave(x, y, z), s.mouth(x, y, z)) < 1.8) & (z < 27.5) & (y > 82.5) & (y < 108)
 
 
+def ground(points):
+    x, z = points[:, 0], points[:, 2]
+    r, a = np.hypot(x - BED[0], z - BED[1]), np.arctan2(x - BED[0], z - BED[1])
+    grain = np.clip(s.rough(x, np.full_like(x, 84), z, 5.5, 61, 1.0) * 1.2, -1, 1)
+    ice = blend(linear('#1c2f86'), linear('#3f6cd8'), np.clip(0.42 + 0.42 * grain, 0, 1))
+    snow = s.smooth(9.0, 21.0, z + 4.5 * np.sin(x * 0.34 + 0.6) - 0.036 * np.abs(x) ** 1.6 + 2.6 * grain)
+    tone = blend(ice, np.array((0.86, 0.925, 1.0)), np.maximum(snow, s.smooth(19.0, 22.5, z)))
+    star = 12.6 + 2.6 * np.cos(a * 7 + 0.8) + 1.7 * np.cos(a * 13 + 2.0) + 3.6 * np.clip(np.cos(a), 0, 1) ** 3
+    return blend(tone, linear('#0b0a22'), s.smooth(star, star - 4.2, r) * 0.92)
+
+
+def cavern(y, z, inset):
+    lo, hi = np.zeros(np.shape(y)), np.full(np.shape(y), 26.0)
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        deep = s.cave(mid, y, z) < -inset
+        lo, hi = np.where(deep, mid, lo), np.where(deep, hi, mid)
+    return lo
+
+
+def cheeks():
+    out = []
+    v, y = np.linspace(-8.2, 4.8, 9), np.array([83.0, 85.6, 88.2, 90.8, 93.4, 96.0, 98.4, 100.6])
+    tall, along = np.meshgrid(y, v, indexing='ij')
+    near = cavern(tall, along, -0.25)
+    bone = np.interp(tall, [83, 86, 90, 95, 99, 101], [22.6, 22.8, 24.0, 25.2, 19, 15])
+    for side in (-1, 1):
+        rough = s.rough(near * side, tall, along, 5.0, 91, 0.55, 1.2)
+        wide = near + 0.7 * s.smooth(-8.2, -10.5, along) + s.smooth(-5.0, -1.0, along) * (0.7 + rough) * s.smooth(100, 95, tall)
+        wide = wide + (bone - wide) * s.smooth(0.6, 4.8, along)
+        piece = Piece(*grid(np.stack([side * wide, tall, along], -1)))
+        out.append(piece if piece.normals[:, 0].mean() * side < 0 else piece.flip())
+    return merged(out)
+
+
 def eye_of(x, y, z):
     u, v = s.spun(np.abs(x), y - s.LIFT, (14.6, 114.2), 0.22)
     return s.super_(u / 9.8, v / 8.6, 2.5)
@@ -130,8 +166,10 @@ def paint(piece):
     tone = blend(tone, linear('#100e30'), hole)
     need = np.interp(y, [50, 110, 160, 190], [0.60, 0.64, 0.58, 0.46])
     snow = s.smooth(need - 0.10, need + 0.10, level + 0.04 * grain) * (1 - s.smooth(0.2, 0.6, hole)) * ~inside
+    step = inside & (np.abs(y - s.FLOOR) < 0.35) & (n[:, 1] > 0.8)
+    tone[step] = ground(p[step])
     piece.tone = tone
-    piece.set('snow', cleared(piece, snow, 11.0))
+    piece.set('snow', np.where(step, s.smooth(19.0, 23.0, z), cleared(piece, snow, 11.0)))
     piece.set('bone', np.maximum(pale, horn * reach) * (1 - hole) * ~inside)
     piece.set('core', np.where((z > 2) & (y > 100), s.smooth(0.95, 0.1, eye) * s.smooth(24.0, 12.0, z), 0.0))
     return piece
@@ -288,7 +326,7 @@ def main(h):
     lit(dark, bite)
     zone, seam = zones(piece)
     parts = []
-    for own, goal, error in ((0, 6800, 90), (1, 9200, 90), (2, 4200, 90)):
+    for own, goal, error in ((0, 6800, 90), (1, 9200, 90)):
         mine = piece.take(zone == own)
         used = np.unique(piece.tris[zone == own])
         parts.append(slim(mine, goal, error, lock=seam[used]))
@@ -297,8 +335,7 @@ def main(h):
     lit(dark, ice)
     outer = merged([parts[0], parts[1], bite, ice, gate()])
     store('near', outer)
-    store('cave', parts[2])
-    print('perto', len(outer.tris), 'caverna', len(parts[2].tris), round(time.time() - t, 1), flush=True)
+    print('perto', len(outer.tris), round(time.time() - t, 1), flush=True)
     far = []
     for own, goal in ((0, 1150), (1, 1750)):
         mine = piece.take(zone == own)
