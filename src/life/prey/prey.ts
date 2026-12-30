@@ -356,6 +356,14 @@ export class Prey implements Keeper {
     goat.still = goat.deed = 'idle'
     goat.clock = goat.between(0.6, 3)
     goat.whim = goat.between(6, 18)
+    this.#rest(goat)
+  }
+
+  #rest(goat: Goat) {
+    if (!goat.cliff || goat.high) return
+    goat.homeX = goat.x
+    goat.homeZ = goat.z
+    goat.whim = goat.between(1, 6)
   }
 
   #look(goat: Goat, x: number, y: number, z: number, dt: number, rate = 8) {
@@ -389,21 +397,26 @@ export class Prey implements Keeper {
   }
 
   #shelter(goat: Goat) {
-    let best = 0
-    let score = Infinity
-    DENS.forEach(([x, z], i) => {
-      let own = Math.hypot(x - goat.x, z - goat.z) - Math.min(24, Math.hypot(x - this.#threatX, z - this.#threatZ)) * 0.4
-      for (const other of this.goats) if (other !== goat && other.den === i) own += 7
-      if (own >= score) return
-      score = own
-      best = i
-    })
-    goat.den = best
-    const [x, z] = DENS[best]
-    const free = ([dx, dz]: Spot) => this.goats.every((other) => other === goat || other.den !== best || Math.hypot(other.nestX - x - dx, other.nestZ - z - dz) > 1.2)
-    const [dx, dz] = NESTS.find((nest) => free(nest) && this.#clear(x + nest[0], z + nest[1], goat)) ?? NESTS[0]
-    goat.nestX = x + dx
-    goat.nestZ = z + dz
+    const near = DENS.map(([x, z], i) => {
+      const crowd = this.goats.reduce((sum, other) => sum + (other !== goat && other.den === i ? 7 : 0), 0)
+      return { i, own: Math.hypot(x - goat.x, z - goat.z) - Math.min(24, Math.hypot(x - this.#threatX, z - this.#threatZ)) * 0.4 + crowd }
+    }).sort((a, b) => a.own - b.own)
+    for (const { i } of near) {
+      const [x, z] = DENS[i]
+      const nest = NESTS.find(([dx, dz]) => this.#cosy(x + dx, z + dz, goat))
+      if (!nest) continue
+      goat.den = i
+      goat.nestX = x + nest[0]
+      goat.nestZ = z + nest[1]
+      return
+    }
+    goat.den = near[0].i
+    ;[goat.nestX, goat.nestZ] = DENS[goat.den]
+  }
+
+  #cosy(x: number, z: number, goat: Goat) {
+    if (this.goats.some((other) => other !== goat && other.den >= 0 && Math.hypot(other.nestX - x, other.nestZ - z) < 1.2)) return false
+    return this.#footing.slope(x, z) < FLAT && this.#clear(x, z, goat)
   }
 
   #clear(x: number, z: number, goat: Goat) {
@@ -709,7 +722,8 @@ export class Prey implements Keeper {
     if (goat.mode !== 'calm' || goat.act || goat.going) return
     if (goat.goal >= 0) return this.#climb(goat)
     if (!goat.high && this.#squeeze(goat, speeds)) return
-    if (Math.hypot(goat.x - goat.homeX, goat.z - goat.homeZ) > goat.radius + 9) return this.#return(goat)
+    const off = Math.hypot(goat.x - goat.homeX, goat.z - goat.homeZ)
+    if (off > goat.radius + 9 || (off > 1 && !goat.high && this.#footing.slope(goat.x, goat.z) > FLAT)) return this.#return(goat)
     goat.whim -= dt
     if (goat.whim > 0) return
     goat.whim = goat.cliff ? goat.between(4, 11) : goat.between(9, 26)
@@ -761,7 +775,7 @@ export class Prey implements Keeper {
     const { goal } = goat
     if (goat.hops++ > 9) {
       goat.goal = -1
-      return
+      return this.#rest(goat)
     }
     if (far < STEP && y - goat.y < CLIMB) {
       const up = Math.abs(y - goat.y)

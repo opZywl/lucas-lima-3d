@@ -315,6 +315,29 @@ test('prey: in hiding every goat has a place of its own, and nobody slides while
   assert.ok(slide < 5, `${slide}`)
 })
 
+test('prey: a goat that stands still stands on level ground, never glued to the steep wall', () => {
+  const { prey, run } = field()
+  const still = { all: 0, steep: 0 }
+  let worst = 0
+  run(20)
+  for (let round = 0; round < 3; round++) {
+    prey.scare(prey.x, prey.z, 9)
+    for (let second = 0; second < 70; second++) {
+      run(1)
+      for (const goat of prey.goats) {
+        if (goat.flying || goat.speed > 0.15) continue
+        const lean = Math.acos(Math.cos(goat.pitch) * Math.cos(goat.roll))
+        still.all++
+        if (lean > 0.7) still.steep++
+        if (goat.state === 'hide') worst = Math.max(worst, lean)
+      }
+    }
+  }
+  assert.ok(still.all > 1500, `${still.all}`)
+  assert.ok(still.steep < still.all * 0.01, `${still.steep} of ${still.all}`)
+  assert.ok(worst < 0.65, `${worst}`)
+})
+
 test('prey: a goat caught in the air by the fright runs and hides with the others', () => {
   const { prey, run } = field()
   let jumper = null
