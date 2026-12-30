@@ -175,6 +175,46 @@ def oddments(b, net, c):
                 b.loose('hay' if k % 2 else 'barrel', (p[0], net.terrain.height(p[0], p[2]) + 0.01, p[2]), k * 1.3, group='cart')
 
 
+def strung(b, c, road, s, lamps, drop):
+    tops = []
+    for side in (-1, 1):
+        p = road.ground(s, side * 13.6)
+        h = road.y(s) + 7.9 - p[1]
+        w = 0.27
+        with c.at(p, basis=road.basis(s)):
+            for i in range(3):
+                a = i * TAU / 3 + side
+                c.block((0.5, 0.6, 0.38), MOSS, 0.07, 0.04, (math.cos(a) * 0.24, 0.02, math.sin(a) * 0.24), rotation(-a), scale=2, bottom=False)
+            rings = [(0, w * 1.12)]
+            for t in (0.3, 0.62, 0.9):
+                y = 0.5 + h * t
+                rings += [(y, w), (y + 0.03, w * 0.76), (y + 0.17, w * 0.76), (y + 0.2, w * 0.96)]
+            carve(c, (0, -0.5, 0), rings + [(h + 0.9, w * 0.84), (h + 1.0, w * 1.06), (h + 1.2, w * 0.24)], TIMBER, 0.2)
+            carve(c, (0, h * 0.62 + 0.24, 0), [(0, w * 1.02), (0.13, w * 1.02)], RED, 0.2, caps=(True, True))
+        b.collider('cylinder', p + np.array([0, h / 2, 0]), radius=0.2, height=float(h), surface='wood')
+        tops.append(p + np.array([0, h, 0]))
+    path = np.array(sag(tops[0], tops[1], drop, 16))
+    c.tube(path, 0.045, ROPE, 5, skew=0.7)
+    for i in range(lamps):
+        t = (i + 1) / (lamps + 1) * 16
+        k = int(t)
+        b.hang.append(('lantern_road', path[k] + (path[k + 1] - path[k]) * (t - k), road.yaw(s) + (i % 2 - 0.5) * 0.3, 1.0 if i % 2 else 1.25))
+
+
+LEDGES = [(127, -1, 11.6, 1.25), (143, 1, 12.6, 1.05), (160, -1, 12.2, 1.75), (174, 1, 12.8, 1.35), (186, -1, 13.4, 1.5), (190, 1, 12.2, 1.6), (207, -1, 12.2, 1.3), (214, 1, 13.0, 1.55)]
+
+
+def cutting(b, net, c):
+    road = net['east']
+    for i, (s, side, u, r) in enumerate(LEDGES):
+        for k, (along, away, size, tall) in enumerate(((0, 0, 1, 0.92), (r * 1.25, 0.9, 0.7, 0.8), (-r * 1.2, 0.5, 0.55, 0.62), (r * 0.5, -r * 0.95, 0.36, 0.6))):
+            p = road.ground(s + along, side * (u + away))
+            if net.free(p[0], p[2], 0.2):
+                c.boulder(r * size, MOSS if k % 2 else ROCK, 2 if size > 0.5 else 1, (1.15, tall, 0.95), 0.24, p + np.array([0, r * size * 0.14, 0]), seed=11.0 + i * 5.3 + k * 1.7, flat=0.55, scale=2)
+    strung(b, c, road, 151, 5, 1.5)
+    strung(b, c, road, 199, 5, 1.5)
+
+
 def build(b, net, pavement, c):
     lanterns(b, net)
     milestones(b, net, c)
@@ -182,3 +222,4 @@ def build(b, net, pavement, c):
     guards(b, net, c)
     stakes(b, net)
     verge(b, net, pavement)
+    cutting(b, net, c)
