@@ -4,12 +4,14 @@ import type { World } from '../../world/world.ts'
 import { HALO, POOL, type Glow } from '../draw/glow.ts'
 import type { Player, Troupe } from '../draw/troupe.ts'
 import { ASHES, HIDE, SCOPE, SLEDGE, WALL, type Spot } from './plan.ts'
+import { REACH, TRACES, type Trace } from './traces.ts'
 
 const FAR = 340
 const FINE = 46
 const DEEP = 2.1
 const LAMP = [1, 0.62, 0.22] as const
 const LIT = 260
+const COATS: Record<Trace['kind'], string> = { print: 'peak2', snapped: 'peak3', claws: 'peak0', ribs: 'peak0', bones: 'peak1', lost: 'peak0' }
 
 export class Scenery {
   readonly stones: Player[]
@@ -37,9 +39,17 @@ export class Scenery {
     this.scope = this.lay('scope', 'peak0', SCOPE.spot, HIDE.yaw, 0, 0)
     this.scope.turn(this.scope.bone('tube'), SCOPE.pitch)
     this.sledge = this.lay('sledge', 'peak1', SLEDGE.spot, SLEDGE.yaw, 0.5, 1.1)
+    for (const { kind, at, yaw, size } of TRACES) {
+      const { wide, long } = REACH[kind]
+      this.lay(kind, COATS[kind], at, yaw, wide * size, long * size).scale = size
+    }
     const [x, y, z] = this.sledge.model.marks.lamp
     this.#lamp = this.sledge.point(x, y, z, { x: 0, y: 0, z: 0 })
     this.#solids = world.physics.addStatics([
+      ...TRACES.filter(({ kind }) => REACH[kind].post).map(({ kind, at: [x, z], yaw, size }): StaticSpec => {
+        const { post, tall } = REACH[kind]
+        return { shape: 'box', at: [x, ground.height(x, z) + (tall * size) / 2 - 0.3, z], half: [post * size * 0.72, (tall * size) / 2 + 0.3, post * size * 0.72], yaw, surface: kind === 'claws' ? 'stone' : 'wood' }
+      }),
       ...WALL.map(({ x, z, r }): StaticSpec => ({ shape: 'box', at: [x, ground.height(x, z) + 0.35, z], half: [r * 0.8, 0.6, r * 0.8], yaw: HIDE.yaw, surface: 'snow' })),
       ...STONES.map((stone): StaticSpec => {
         const { radius, tall } = SHAPES[stone.shape]

@@ -1,3 +1,10 @@
+export interface Turned {
+  x: number
+  y: number
+  z: number
+  w: number
+}
+
 export class Topple {
   lean = 0
   speed = 0
@@ -54,7 +61,7 @@ export class Topple {
     return out
   }
 
-  turn(yaw: number, out: { x: number; y: number; z: number; w: number }) {
+  turn(yaw: number, out: Turned) {
     const s = Math.sin(this.lean / 2)
     const w = Math.cos(this.lean / 2)
     const x = this.ax * s
@@ -65,6 +72,21 @@ export class Topple {
     out.y = w * sy
     out.z = z * cy + x * sy
     out.w = w * cy
+    return out
+  }
+
+  tip({ x: qx, y: qy, z: qz, w: qw }: Turned, out: Turned) {
+    const s = Math.sin(this.lean / 2)
+    const w = Math.cos(this.lean / 2)
+    const x = this.ax * s
+    const z = this.az * s
+    const tx = w * qx + x * qw - z * qy
+    const ty = w * qy + z * qx - x * qz
+    const tz = w * qz + z * qw + x * qy
+    out.w = w * qw - x * qx - z * qz
+    out.x = tx
+    out.y = ty
+    out.z = tz
     return out
   }
 }

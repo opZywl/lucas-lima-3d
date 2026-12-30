@@ -1,4 +1,5 @@
 import lair from '../../../shared/lair.json' with { type: 'json' }
+import { REACH, TRACES } from './traces.ts'
 
 export type Spot = readonly [x: number, z: number]
 
@@ -53,5 +54,9 @@ export const GLADES: [number, number, number][] = [
   [205, -311, 8],
   [205, -331, 6],
   [168, -326, 7],
-  [104, -327, 8]
+  [104, -327, 8],
+  [119.4, -321.6, 4.6],
+  [116, -309.4, 4.2],
+  [152.8, -308.6, 3],
+  ...TRACES.map(({ kind, at, size }): [number, number, number] => [at[0], at[1], REACH[kind].clear * size])
 ]

@@ -264,9 +264,9 @@ def fence(kit, seed, lamp):
         kit.bead((s * half + lean, tall + 0.02, 0.02), (0.16, 0.09, 0.16), 'snow', 'root', 7, 4)
     for k, y in enumerate((0.5, 0.98)):
         a, b = 0.3 * (hashed(seed, k, 5) - 0.5), 0.3 * (hashed(seed, k, 6) - 0.5)
-        kit.bar((-half - 0.25, y + a, -0.13), (half + 0.25, y + b, -0.13), 0.16 if k else 0.18, 0.055, 'plank', 'root', 0.2, ref=(0, 1, 0))
+        kit.bar((-half - 0.25, y + a, -0.13), (half + 0.25, y + b, -0.13), 0.2 if k else 0.23, 0.06, 'plank', 'root', 0.2, ref=(0, 0, 1))
         if not kit.level:
-            kit.bar((-half * 0.8, y + a * 0.8 + 0.1, -0.13), (half * 0.55, y + b * 0.6 + 0.1, -0.13), 0.12, 0.05, 'snow', 'root', 0.3)
+            kit.bar((-half * 0.8, y + a * 0.8 + 0.12, -0.13), (half * 0.55, y + b * 0.6 + 0.12, -0.13), 0.12, 0.06, 'snow', 'root', 0.3)
     if lamp:
         kit.push((half - 0.1, 1.72, -0.12))
         kit.tube([(0, 0, 0.12), (0, 0.22, -0.1), (0, 0.16, -0.32)], [0.045, 0.04, 0.03], 'wood', 'root', 4)
@@ -302,8 +302,8 @@ def warn(kit):
         kit.bead((s * (0.98 + 0.06 * s), 2.46 + 0.12 * s, 0.08), (0.17, 0.09, 0.17), 'snow', 'root', 7, 4)
         mound(kit, (s * 1.02, 0, 0.05), (0.5, 0.44), 44 + s, 0.28)
     for k, (y, tilt, wide) in enumerate(((2.02, 0.02, 1.42), (1.6, -0.025, 1.5), (1.19, 0.015, 1.38))):
-        kit.bar((-wide, y - tilt * 2, -0.06), (wide, y + tilt * 2, -0.06), 0.4, 0.08, 'plank' if k % 2 else 'wood', 'root', 0.12, ref=(0, 1, 0))
-    kit.bar((-1.45, 2.27, -0.05), (1.45, 2.31, -0.05), 0.09, 0.2, 'snow', 'root', 0.4, ref=(0, 1, 0))
+        kit.bar((-wide, y - tilt * 2, -0.06), (wide, y + tilt * 2, -0.06), 0.4, 0.08, 'plank' if k % 2 else 'wood', 'root', 0.12, ref=(0, 0, 1))
+    kit.bar((-1.45, 2.27, -0.05), (1.45, 2.31, -0.05), 0.09, 0.2, 'snow', 'root', 0.4, ref=(0, 0, 1))
     if not kit.level:
         for i in range(3):
             x = 1.02 + 0.15 * i
@@ -311,7 +311,7 @@ def warn(kit):
     kit.mark('text', (-0.2, 1.62, -0.125))
 
 
-ROPE = 5.05
+ROPE = 5.65
 GATE = [('root', None, 0, 0, 0), ('swing', 'root', 0, ROPE, 0), ('north', 'swing', 3.1, ROPE - 0.35, 0), ('south', 'swing', -3.1, ROPE - 0.35, 0)]
 
 
@@ -323,8 +323,8 @@ def gate(kit):
     kit.into('body')
     half = 4.7
     for s in (1, -1):
-        tall, lean = 5.75 + 0.22 * s, 0.24 * s
-        kit.tube([(s * half, -0.9, 0), (s * half + lean * 0.2, 1.9, 0.09 * s), (s * half + lean * 0.8, 4.0, 0.02), (s * half + lean, tall, -0.08 * s)], [0.24, 0.21, 0.18, 0.15], 'wood', 'root', 7, far=4)
+        tall, lean = 6.35 + 0.22 * s, 0.24 * s
+        kit.tube([(s * half, -0.9, 0), (s * half + lean * 0.2, 1.9, 0.09 * s), (s * half + lean * 0.8, 4.4, 0.02), (s * half + lean, tall, -0.08 * s)], [0.24, 0.21, 0.18, 0.15], 'wood', 'root', 7, far=4)
         kit.bead((s * half + lean, tall + 0.03, -0.08 * s), (0.25, 0.16, 0.25), 'snow', 'root', 7, 4)
         kit.tube([(s * (half + 1.05), -0.3, 0.12), (s * (half + 0.5), 0.9, 0.1), (s * (half + 0.04), 2.05, 0.06)], [0.11, 0.1, 0.085], 'plank', 'root', 6, far=4)
         mound(kit, (s * half, 0, 0), (0.8, 0.72), 101 + s, 0.42)
@@ -332,7 +332,7 @@ def gate(kit):
             mound(kit, (s * (half + 1.0), 0, 0.12), (0.45, 0.42), 105 + s, 0.24)
             for y in (2.02, ROPE + 0.12 * s):
                 for k in range(2):
-                    kit.ring((s * half + lean * y / 5.6, y + 0.09 * k, 0.03 * s), 0.205, 0.045, 'rope', 'root', 7, 3, pitch=0.14 * (k - 0.5))
+                    kit.ring((s * half + lean * y / 6.2, y + 0.09 * k, 0.03 * s), 0.205, 0.045, 'rope', 'root', 7, 3, pitch=0.14 * (k - 0.5))
         x = s * (half - 0.72)
         kit.tube([(s * half + lean * 0.6, 3.05, 0.02), (s * (half - 0.35), 3.5, -0.03), (x, 3.52, -0.05)], [0.085, 0.07, 0.05], 'wood', 'root', 5, far=4)
         kit.lantern((x, 3.44, -0.05), 0.82, 'root', 1.0, 3.2)
@@ -348,17 +348,17 @@ def gate(kit):
                 kit.add([(s * x - 0.2, y, 0), (s * x + 0.2, y, 0), (s * x + 0.03, y - 0.52, 0.03)], [(0, 1, 2), (0, 2, 1)], 'cloth' if i == 1 else 'plank', bone, 40)
     tilt = 0.045
     for s in (1, -1):
-        y = 4.2 + s * 2.0 * tilt
+        y = 4.76 + s * 2.0 * tilt
         kit.tube([(s * 2.0, sagging(s * 2.0), 0), (s * 1.96, y, 0)], 0.035, 'rope', 'swing', 4, far=3, caps=(False, False))
-        kit.bar((s * 1.85, y + 0.06, 0.085), (s * 1.8, y - 1.2, 0.085), 0.18, 0.07, 'wood', 'swing', 0.1, ref=(0, 0, 1))
-    for k, (y, wide, own) in enumerate(((3.93, 2.55, 0.0), (3.37, 2.42, -0.022))):
-        kit.bar((-wide, y - wide * (tilt + own), 0), (wide, y + wide * (tilt + own), 0), 0.53, 0.1, 'plank' if k == 0 else 'wood', 'swing', 0.12, ref=(0, 1, 0))
-    kit.bar((-2.45, 4.24 - 2.45 * tilt, 0), (2.4, 4.24 + 2.4 * tilt, 0), 0.12, 0.24, 'snow', 'swing', 0.4, ref=(0, 1, 0))
+        kit.bar((s * 1.85, y + 0.06, 0.085), (s * 1.8, y - 1.36, 0.085), 0.2, 0.07, 'wood', 'swing', 0.1, ref=(0, 0, 1))
+    for k, (y, wide, own) in enumerate(((4.46, 2.9, 0.0), (3.8, 2.76, -0.014))):
+        kit.bar((-wide, y - wide * (tilt + own), 0), (wide, y + wide * (tilt + own), 0), 0.62, 0.1, 'plank' if k == 0 else 'wood', 'swing', 0.12, ref=(0, 0, 1))
+    kit.bar((-2.8, 4.81 - 2.8 * tilt, 0), (2.75, 4.81 + 2.75 * tilt, 0), 0.13, 0.25, 'snow', 'swing', 0.4, ref=(0, 0, 1))
     if not kit.level:
         for i in range(3):
-            x = 2.0 + 0.15 * i
-            kit.tube([(x + 0.08, 4.14, -0.057), (x, 3.68, -0.068), (x - 0.16, 3.2 + 0.06 * i, -0.057)], [0.006, 0.048, 0.006], 'ink', 'swing', 5, flat=0.5, ref=(0, 0, 1))
-    kit.mark('text', (-0.22, 3.66, -0.08))
+            x = 2.3 + 0.17 * i
+            kit.tube([(x + 0.08, 4.72, -0.057), (x, 4.2, -0.068), (x - 0.18, 3.6 + 0.07 * i, -0.057)], [0.006, 0.048, 0.006], 'ink', 'swing', 5, flat=0.5, ref=(0, 0, 1))
+    kit.mark('text', (-0.22, 4.14, -0.08))
     return {'reach': 0.7, 'detail': 90}
 
 
@@ -438,16 +438,43 @@ def snapped(kit):
     mound(kit, (0, 0, 0), (1.0, 0.95), 83, 0.4)
 
 
+def skin(piece, x, y):
+    a, b, c = (piece.points[piece.faces[:, k]] for k in range(3))
+    size = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+    size = np.where(np.abs(size) < 1e-9, 1e9, size)
+    u = ((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (y - a[:, 1])) / size
+    v = ((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (x - a[:, 0]) * (b[:, 1] - a[:, 1])) / size
+    z = a[:, 2] + u * (b[:, 2] - a[:, 2]) + v * (c[:, 2] - a[:, 2])
+    return z[(u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)].min(initial=0.0)
+
+
+def scratch(kit, stone, x, top, long, lean, bend, seed):
+    n = 11 if not kit.level else 5
+    rows = []
+    for i, t in enumerate(np.linspace(0, 1, n)):
+        wide = 0.145 * math.sin(math.pi * (0.02 + 0.96 * t ** 0.8)) ** 0.7 * (0.82 + 0.4 * hashed(seed, i))
+        mid = x + lean * t + bend * math.sin(math.pi * t) + 0.07 * (hashed(seed, i, 4) - 0.5) * math.sin(math.pi * t)
+        y = top - long * t
+        rows.append([(q, y, skin(stone, q, y) - out) for q, out in ((mid - wide, 0.014), (mid + wide * 0.4, 0.014), (mid + wide, 0.014), (mid + wide + 0.045 * math.sin(math.pi * t) ** 0.5, 0.02))])
+    spots = np.array(rows).reshape(-1, 3)
+    faces, zones = [], []
+    for i in range(n - 1):
+        for k, zone in enumerate(('ink', 'dark', 'ice')):
+            a, b = i * 4 + k, i * 4 + k + 1
+            faces += [(a, a + 4, b), (b, a + 4, b + 4)]
+            zones += [zone, zone]
+    q = spots[list(faces[len(faces) // 2])]
+    if np.cross(q[1] - q[0], q[2] - q[0])[2] > 0:
+        faces = [face[::-1] for face in faces]
+    kit.add(spots, faces, zones, 'root', 60)
+
+
 def claws(kit):
     kit.into('body')
     rock(kit, (0, 0, 0), 2.0, 3.1, 95, 8, 0.78, 1.4, stretch=1.25, snow=0.26)
-    face = -1.92
-    for i in range(4):
-        x = -0.95 + 0.52 * i
-        top, low = 2.62 - 0.1 * abs(i - 1.5), 0.75 + 0.16 * abs(i - 1.2)
-        for k, (zone, wide, out) in enumerate((('ice', 0.13, 0.0), ('ink', 0.075, -0.035))):
-            line = [(x + 0.1, top, face * 0.8 + out), (x + 0.02, (top + low) / 2 + 0.3, face * 0.94 + out), (x - 0.12, (top + low) / 2 - 0.3, face * 1.0 + out), (x - 0.26, low, face * 1.03 + out)]
-            kit.tube(line, [0.01, wide, wide, 0.01], zone, 'root', 5, flat=0.6, ref=(0, 0, 1), far=3, caps=(False, False))
+    stone = kit.parts['body'][0]
+    for i, (long, lean, bend) in enumerate(((1.12, -0.32, 0.05), (1.55, -0.26, -0.08), (1.4, -0.2, 0.09), (0.86, -0.1, -0.05))):
+        scratch(kit, stone, -0.72 + 0.5 * i, 2.42 - (0.18, 0, 0.1, 0.34)[i], long, lean, bend, 31 + i)
 
 
 RIM = [(0.0, 1.3), (0.44, 1.08), (0.6, 0.5), (0.56, 0.05), (0.98, -0.38), (1.12, -0.95), (0.72, -1.12), (0.44, -0.86), (0.36, -1.45), (0.0, -1.72), (-0.36, -1.45), (-0.44, -0.86), (-0.72, -1.12), (-1.12, -0.95), (-0.98, -0.38), (-0.56, 0.05), (-0.6, 0.5), (-0.44, 1.08)]
@@ -457,15 +484,15 @@ def print_(kit):
     kit.into('body')
     many = 36 if not kit.level else 18
     line = flow([(x, 0.0, z) for x, z in RIM], many, closed=True)
-    kit.add(np.vstack([line * vec(0.98, 0, 0.98) + vec(0, 0.02, 0), [(0, 0.02, 0)]]), [(j, many, (j + 1) % many) for j in range(many)], 'rock', 'root', 80)
+    kit.add(np.vstack([line * vec(0.98, 0, 0.98) + vec(0, 0.045, 0), [(0, 0.045, 0)]]), [(j, many, (j + 1) % many) for j in range(many)], 'rock', 'root', 80)
     for x, z, r, long in ((0, 0.62, 0.34, 0.62), (-0.68, -0.62, 0.2, 0.4), (0, -0.92, 0.22, 0.52), (0.68, -0.62, 0.2, 0.4)):
         way = unit(vec(x * 0.75, 0, z)) if z < 0 else vec(0, 0, -1)
         side = vec(-way[2], 0, way[0])
-        spots = [vec(x, 0.045, z) + side * math.cos(a) * r + way * math.sin(a) * long * (1.35 if math.sin(a) > 0 and z < 0 else 1) for a in np.linspace(0, TAU, 9 if not kit.level else 5, endpoint=False)]
-        kit.add(spots + [vec(x, 0.045, z)], [(j, len(spots), (j + 1) % len(spots)) for j in range(len(spots))], 'dark', 'root', 80)
+        spots = [vec(x, 0.066, z) + side * math.cos(a) * r + way * math.sin(a) * long * (1.35 if math.sin(a) > 0 and z < 0 else 1) for a in np.linspace(0, TAU, 9 if not kit.level else 5, endpoint=False)]
+        kit.add(spots + [vec(x, 0.066, z)], [(j, len(spots), (j + 1) % len(spots)) for j in range(len(spots))], 'dark', 'root', 80)
     if not kit.level:
-        whole = np.vstack([line, line[:1]])
-        kit.tube(whole + vec(0, 0.03, 0), 0.085 + 0.05 * np.array([hashed(i % many, 3) for i in range(many + 1)]), 'snow', 'root', 5, ref=(0, 1, 0), caps=(False, False), crease=80)
+        whole = np.vstack([line, line[:2]])
+        kit.tube(whole + vec(0, 0.035, 0), 0.085 + 0.05 * np.array([hashed(i % many, 3) for i in range(many + 2)]), 'snow', 'root', 5, ref=(0, 1, 0), caps=(False, False), crease=80)
     for piece in kit.parts['body'][:5]:
         q = piece.points[piece.faces[0]]
         if np.cross(q[1] - q[0], q[2] - q[0])[1] < 0:

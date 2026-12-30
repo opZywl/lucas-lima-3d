@@ -3,7 +3,8 @@ import test from 'node:test'
 import '../dev/cacadores.hook.mjs'
 
 const { openHunt } = await import('../dev/cacadores.rig.ts')
-const { HIDE, PEAK, WALL, inHide } = await import('../src/hunt/peak/plan.ts')
+const { GATE, HIDE, PEAK, RAILS, TRAIL, WALL, atGate, inHide } = await import('../src/hunt/peak/plan.ts')
+const { REACH, TRACES } = await import('../src/hunt/peak/traces.ts')
 const { SHAPES, STONES } = await import('../src/life/prey/stones.ts')
 const { SEATS } = await import('../src/hunt/peak/patrol.ts')
 
@@ -139,4 +140,63 @@ test('peak: a horn beside them earns a psst, eyes that glow earn pointing and wh
   run(9, () => void patrol.men.forEach((one) => acts.add(one.hand.act)))
   assert.ok(acts.has('spot') && acts.has('whisper'), [...acts].join())
   assert.equal(patrol.stage, 'watch')
+})
+
+test('peak: his traces lie clear of the trail and the rocks, and thicken towards the mountain', () => {
+  const near = (x, z) => span(x - PEAK.x, z - PEAK.z)
+  for (const { kind, at: [x, z], size } of TRACES) {
+    const reach = REACH[kind].post * size
+    assert.ok(x + reach < 209, `${kind} ${x} leste demais`)
+    assert.ok(TRAIL.every(([a, b]) => span(a - x, b - z) > reach + 3), `${kind} ${x},${z} na trilha`)
+    assert.ok(STONES.every((stone) => span(stone.x - x, stone.z - z) > reach * 0.72 + SHAPES[stone.shape].radius * stone.size), `${kind} ${x},${z} numa pedra`)
+  }
+  const kinds = new Set(TRACES.map(({ kind }) => kind))
+  assert.equal(kinds.size, 6)
+  const close = TRACES.filter(({ at }) => near(...at) < 105).length
+  assert.ok(close > 1.5 * (TRACES.length - close), `${close} de ${TRACES.length}`)
+})
+
+test('peak: the gate swings and rings under a car, a fence that is hit falls and stands again when nobody looks', async () => {
+  const { hunt, sounds, world, camera, run } = await open()
+  const { gate, dread } = hunt.peak
+  const eye = { x: 104, y: 40, z: -314 }
+  const y = world.engine.ctx.ground.height(GATE.x, GATE.z)
+  let time = 0
+  const pass = (from, to, speed, watch = eye) => {
+    const long = span(to[0] - from[0], to[1] - from[1])
+    const vx = ((to[0] - from[0]) / long) * speed
+    const vz = ((to[1] - from[1]) / long) * speed
+    for (let t = 0; t < long / speed; t += 1 / 60) gate.step(1 / 60, (time += 1 / 60), { x: from[0] + vx * t, y, z: from[1] + vz * t, vx, vy: 0, vz, speed }, watch)
+  }
+  const idle = (seconds, watch = eye) => {
+    for (let i = 0; i < seconds * 30; i++) gate.step(1 / 30, (time += 1 / 30), { x: 60, y, z: -330, vx: 0, vy: 0, vz: 0, speed: 0 }, watch)
+  }
+  const listen = () => {
+    run(1)
+    camera.position.set(eye.x, eye.y, eye.z)
+    sounds.length = 0
+  }
+  listen()
+  pass(atGate(0, -9), atGate(0, 9), 16)
+  assert.ok(sounds.includes('chime'))
+  assert.ok(gate.pieces.every(({ fall }) => fall.state === 'up'), 'caiu sem ninguem bater')
+  let most = 0
+  for (let i = 0; i < 90; i++) {
+    idle(1 / 30)
+    most = Math.max(most, Math.abs(gate.lean))
+  }
+  assert.ok(most > 0.06 && most < 0.6, `balancou ${most.toFixed(2)}`)
+  const [fence] = gate.pieces
+  const [x, z] = RAILS[0].at
+  pass([x - 8, z + 6], [x + 5, z - 4], 14)
+  idle(1.5)
+  assert.notEqual(fence.fall.state, 'up')
+  idle(30)
+  assert.notEqual(fence.fall.state, 'up', 'levantou na vista')
+  idle(24, { x: 500, y: 60, z: -320 })
+  assert.equal(fence.fall.state, 'up')
+  listen()
+  dread.calm = 0
+  idle(0.5)
+  assert.ok(sounds.includes('chime'))
 })

@@ -1,4 +1,5 @@
 import { Group } from 'three/webgpu'
+import { rest } from '../core/rest.ts'
 import { tempo } from '../core/tempo.ts'
 import type { Frame } from '../types.ts'
 import type { World } from '../world/world.ts'
@@ -132,6 +133,7 @@ export class Hunt {
   static async create(world: World, seed = Math.floor(Math.random() * 2 ** 31)) {
     const troupe = await Troupe.open(world.engine.ctx, new Group())
     const hunt = new Hunt(world, troupe, seed)
+    await hunt.peak.write(hunt.group, rest)
     return hunt
   }
 

@@ -20,6 +20,9 @@ export class Dread {
   home = false
   flying = false
   calm = 1e3
+  heard = 1e3
+  roarX = 0
+  roarZ = 0
   x = 0
   y = -1e4
   z = 0
@@ -32,12 +35,17 @@ export class Dread {
     this.#beast = beast
     this.#at = at
     this.#off = events.on('dragon', ({ act, position }) => {
-      if (act === 'roar' && Math.hypot(position.x - this.#at.x, position.z - this.#at.z) < EARSHOT) this.calm = 0
+      if (act !== 'roar') return
+      this.heard = 0
+      this.roarX = position.x
+      this.roarZ = position.z
+      if (Math.hypot(position.x - this.#at.x, position.z - this.#at.z) < EARSHOT) this.calm = 0
     })
   }
 
   step(dt: number) {
     this.calm += dt
+    this.heard += dt
     const beast = this.#beast()
     this.home = beast ? (beast.home ?? (beast.about && beast.name === 'home')) : false
     if (!beast?.about || dt <= 0) {

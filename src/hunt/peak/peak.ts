@@ -1,3 +1,5 @@
+import type { Group } from 'three/webgpu'
+import type { Rest } from '../../core/rest.ts'
 import type { Cry } from '../../life/prey/prey.ts'
 import type { Goat } from '../../life/prey/goat.ts'
 import type { World } from '../../world/world.ts'
@@ -7,6 +9,7 @@ import type { Troupe } from '../draw/troupe.ts'
 import type { Mover, Random } from '../maths.ts'
 import type { Fx } from '../show/fx.ts'
 import { Dread, type Beast } from './dread.ts'
+import { Gate } from './gate.ts'
 import { Patrol } from './patrol.ts'
 import { PEAK } from './plan.ts'
 import { Scenery } from './scenery.ts'
@@ -29,6 +32,7 @@ export class Peak {
   readonly scenery: Scenery
   readonly dread: Dread
   readonly patrol: Patrol
+  readonly gate: Gate
   readonly #kit: Kit
   #herd = false
 
@@ -38,7 +42,12 @@ export class Peak {
     this.scenery = new Scenery(world, troupe)
     this.dread = new Dread(world.engine.ctx.events, PEAK, () => (world.wings as { beasts?: { breu?: Beast } } | null)?.beasts?.breu)
     this.patrol = new Patrol(world, crew, fx, this.dread, random)
+    this.gate = new Gate(kit, this.scenery, this.dread)
     world.audio.learn?.({ ...VOICE, file: `../sky/${VOICE.file}` })
+  }
+
+  write(group: Group, rest: Rest) {
+    return this.gate.write(group, rest)
   }
 
   honk(car: { readonly x: number; readonly y: number; readonly z: number }) {
@@ -48,6 +57,7 @@ export class Peak {
   step(dt: number, time: number, car: Mover & { readonly y: number; readonly speed: number }, eye: { readonly x: number; readonly y: number; readonly z: number }) {
     this.dread.step(dt)
     this.patrol.step(dt, time, car, eye)
+    this.gate.step(dt, time, car, eye)
     this.scenery.shine(this.#kit.glow, this.patrol.away)
     this.#listen()
   }
@@ -70,6 +80,7 @@ export class Peak {
 
   dispose() {
     this.dread.dispose()
+    this.gate.dispose()
     this.scenery.dispose()
   }
 }
