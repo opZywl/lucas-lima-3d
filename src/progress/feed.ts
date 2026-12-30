@@ -85,9 +85,9 @@ export function feed(events: Events, board: Board, now: () => number = () => per
       const stat = `${kin}:${act}`
       if (WANTED.has(stat)) ledger.add(stat)
     }),
-    events.on('rescue', ({ id, total }) => {
+    events.on('rescue', ({ id, total, position }) => {
       board.setTotal('freedAll', total)
-      ledger.mark('freed', id)
+      if (near(position)) ledger.mark('freed', id)
     }),
     events.on('sunk', ({ by }) => by !== 'fire' && ledger.add('sunk')),
     events.on('netted', () => ledger.add('netted')),

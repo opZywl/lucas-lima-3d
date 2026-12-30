@@ -169,6 +169,16 @@ test('a dragon far away does not count as met', () => {
   assert.equal(ledger.value('kin'), 1)
 })
 
+test('a dragon that somebody else frees far away is not the work of the player', () => {
+  const { ledger, board } = make()
+  const bus = new Bus()
+  feed(bus, board, () => 0, ({ x }) => x < 100)
+  bus.emit('rescue', { id: 'north', kin: 'cub', found: 1, total: 3, position: { x: 300, y: 0, z: 0 } })
+  assert.equal(ledger.value('freed'), 0)
+  bus.emit('rescue', { id: 'north', kin: 'cub', found: 1, total: 3, position: { x: 30, y: 0, z: 0 } })
+  assert.equal(ledger.value('freed'), 1)
+})
+
 test('places are unique, inside the world and well spread', () => {
   assert.ok(places.length >= 38 && places.length <= 48, String(places.length))
   assert.equal(new Set(places.map((place) => place.id)).size, places.length)
