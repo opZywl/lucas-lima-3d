@@ -44,7 +44,8 @@ export function menu(shell: Shell): View {
     ...portfolio.socials.slice(0, 5).map((social) => h('a', { class: 'social-tile', href: social.href, ...external, 'aria-label': `${social.label}, ${t(L.newTab)}` }, drawing(icon(socialIcon(social), { size: 22 })), h('span', { class: 'tip', 'aria-hidden': 'true' }, h('b', { text: social.label }))))
   )
 
-  const action = (name: IconName, label: string, run: () => void, show = true) => show && h('button', { type: 'button', class: 'bento-action', onclick: run }, drawing(icon(name, { size: 18 })), h('span', { text: label }))
+  const action = (name: IconName, label: string, run: () => void, section?: Section) => h('button', { type: 'button', class: 'bento-action', 'aria-label': section && t(sections[section]), onclick: run }, drawing(icon(name, { size: 18 })), h('span', { text: label }))
+  const door = (kind: 'map' | 'achievements' | 'controls' | 'settings', name: IconName, label = t(sections[kind])) => action(name, label, () => shell.open({ kind }), kind)
 
   const node = h(
     'div',
@@ -52,12 +53,12 @@ export function menu(shell: Shell): View {
     h(
       'div',
       { class: 'bento-actions' },
-      action('map', t(L.map), () => shell.open({ kind: 'map' }), !!shell.chart),
-      action('photo', t(L.photo), () => shell.photo(), shell.started),
-      action('respawn', t(L.respawn), () => shell.respawn(), shell.started),
-      action('trophy', t(sections.achievements), () => shell.open({ kind: 'achievements' })),
-      action('gamepad', t(sections.controls), () => shell.open({ kind: 'controls' })),
-      action('settings', t(sections.settings), () => shell.open({ kind: 'settings' }))
+      !!shell.chart && door('map', 'map', t(L.map)),
+      shell.started && action('photo', t(L.photo), () => shell.photo()),
+      shell.started && action('respawn', t(L.respawn), () => shell.respawn()),
+      door('achievements', 'trophy'),
+      door('controls', 'gamepad'),
+      door('settings', 'settings')
     ),
     intro,
     h('button', { type: 'button', class: 'bento-card bento-projects', 'aria-label': t(sections.projects), onclick: () => shell.open({ kind: 'projects' }) }, rings(), heading('projects', locale, 'span'), h('span', { class: 'mono', text: t(count.projects(portfolio.projects.length)) })),
@@ -74,5 +75,5 @@ export function menu(shell: Shell): View {
     card('now', { kind: 'now' }, 'bento-now', h('span', { class: 'bento-facts' }, fact(t(L.building), portfolio.building[0]), fact(t(L.learning), portfolio.learning.at(-1)), fact(t(L.reading), portfolio.reading))),
     card('about', { kind: 'about' }, 'bento-about', h('span', { class: 'mono', text: portfolio.handle }))
   )
-  return { node, layout: 'menu', note: new URL(SITE_URL).host, grid: true, dispose: brand.dispose }
+  return { node, layout: 'menu', note: new URL(SITE_URL).host, grid: true, focus: node.querySelector<HTMLElement>('.bento-action') ?? undefined, dispose: brand.dispose }
 }
