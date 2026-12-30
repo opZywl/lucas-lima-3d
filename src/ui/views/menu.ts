@@ -1,4 +1,5 @@
 import '../styles/menu.css'
+import { logo } from '../art/logo'
 import { drawing, external, h, type Child } from '../dom'
 import { icon, socialIcon, type IconName } from '../icons'
 import { L, count, sections, type Section } from '../labels'
@@ -17,13 +18,15 @@ export function menu(shell: Shell): View {
 
   const latest = portfolio.jobs.slice(-5).reverse()
   const tools = [...new Set(portfolio.stack.flatMap((group) => group.items))]
-  const fact = (label: string, value?: string) => value && h('span', null, h('span', { class: 'mono', text: label }), h('span', { lang: 'en', text: value }))
+  const fact = (label: string, value?: string) => value && h('span', null, h('span', { class: 'mono', text: label }), h('span', { text: value }))
 
+  const brand = logo()
   const intro = h(
     'div',
     { class: 'bento-intro frame' },
     heading('menu', locale),
-    h('p', { class: 'bento-bio', lang: 'en', text: portfolio.bio }),
+    brand.node,
+    h('p', { class: 'bento-bio', text: portfolio.bio }),
     h(
       'div',
       { class: 'bento-links' },
@@ -45,20 +48,6 @@ export function menu(shell: Shell): View {
   const node = h(
     'div',
     { class: 'bento', 'data-scroll': true },
-    intro,
-    h('button', { type: 'button', class: 'bento-card bento-projects', 'aria-label': t(sections.projects), onclick: () => shell.open({ kind: 'projects' }) }, rings(), heading('projects', locale, 'span'), h('span', { class: 'mono', text: t(count.projects(portfolio.projects.length)) })),
-    links,
-    card(
-      'jobs',
-      { kind: 'jobs' },
-      'bento-jobs',
-      h('span', { class: 'bento-timeline' }, ...latest.map((job) => h('span', { class: 'bento-job', lang: 'en' }, h('b', { text: [job.role, job.company].filter(Boolean).join(' - ') }), h('span', { class: 'bento-date', text: [job.start, job.end].filter(Boolean).join(' - ') }))))
-    ),
-    card('stack', { kind: 'stack' }, 'bento-stack', h('span', { class: 'pills' }, ...tools.slice(0, 8).map((tool) => h('span', { class: 'pill', text: tool }))), h('span', { class: 'mono', text: t(count.tools(tools.length)) })),
-    card('certificates', { kind: 'certificates' }, 'bento-certificates', h('span', { class: 'mono', text: t(count.certificates(portfolio.certificates.length)) })),
-    card('downloads', { kind: 'downloads' }, 'bento-downloads', h('span', { class: 'mono', text: t(count.downloads(portfolio.downloads.length)) })),
-    card('now', { kind: 'now' }, 'bento-now', h('span', { class: 'bento-facts' }, fact(t(L.building), portfolio.building[0]), fact(t(L.learning), portfolio.learning.at(-1)), fact(t(L.reading), portfolio.reading))),
-    card('about', { kind: 'about' }, 'bento-about', h('span', { class: 'mono', text: portfolio.handle })),
     h(
       'div',
       { class: 'bento-actions' },
@@ -68,7 +57,21 @@ export function menu(shell: Shell): View {
       action('trophy', t(sections.achievements), () => shell.open({ kind: 'achievements' })),
       action('gamepad', t(sections.controls), () => shell.open({ kind: 'controls' })),
       action('settings', t(sections.settings), () => shell.open({ kind: 'settings' }))
-    )
+    ),
+    intro,
+    h('button', { type: 'button', class: 'bento-card bento-projects', 'aria-label': t(sections.projects), onclick: () => shell.open({ kind: 'projects' }) }, rings(), heading('projects', locale, 'span'), h('span', { class: 'mono', text: t(count.projects(portfolio.projects.length)) })),
+    links,
+    card(
+      'jobs',
+      { kind: 'jobs' },
+      'bento-jobs',
+      h('span', { class: 'bento-timeline' }, ...latest.map((job) => h('span', { class: 'bento-job' }, h('b', { text: [job.role, job.company].filter(Boolean).join(' - ') }), h('span', { class: 'bento-date', text: [job.start, job.end].filter(Boolean).join(' – ') }))))
+    ),
+    card('stack', { kind: 'stack' }, 'bento-stack', h('span', { class: 'pills' }, ...tools.slice(0, 8).map((tool) => h('span', { class: 'pill', text: tool }))), h('span', { class: 'mono', text: t(count.tools(tools.length)) })),
+    card('certificates', { kind: 'certificates' }, 'bento-certificates', h('span', { class: 'mono', text: t(count.certificates(portfolio.certificates.length)) })),
+    card('downloads', { kind: 'downloads' }, 'bento-downloads', h('span', { class: 'mono', text: t(count.downloads(portfolio.downloads.length)) })),
+    card('now', { kind: 'now' }, 'bento-now', h('span', { class: 'bento-facts' }, fact(t(L.building), portfolio.building[0]), fact(t(L.learning), portfolio.learning.at(-1)), fact(t(L.reading), portfolio.reading))),
+    card('about', { kind: 'about' }, 'bento-about', h('span', { class: 'mono', text: portfolio.handle }))
   )
-  return { node, layout: 'menu', grid: true }
+  return { node, layout: 'menu', note: new URL(SITE_URL).host, grid: true, dispose: brand.dispose }
 }
