@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { EXITS } from '../src/shores/rules/exits.ts'
+import { EXITS, LIFT } from '../src/shores/rules/exits.ts'
 
 const root = new URL('../', import.meta.url)
 const RECORD = 8
@@ -14,21 +14,56 @@ const TRUNK = 0.15
 const BEYOND = 140
 const BALLOON = { tall: 24, wide: 10, near: 38, sky: 3 }
 const SIDES = { penhasco: [0.38, 0.92], noroeste: [0.87, -0.5] }
+const SPOTS = { lair: { x: 52, z: -327.5, yaw: -1.624 } }
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 
 export const SIGHTS = {
-  sanctuary: { look: [-606, -40], tall: 78, wide: 110, near: 120, far: 150, side: [0.62, 0.78] },
-  lair: { look: [250, -317], base: 84, tall: 48, wide: 44, near: 150, far: 190, fixed: { x: 118, z: -240, yaw: -0.763 } },
-  'place windmill': { look: [-76, -65], tall: 25, wide: 9, near: 36, side: [0.86, 0.51] },
-  'place clock': { look: [40, -92], tall: 20, wide: 8, near: 33, side: [-0.2, 0.98] },
-  'place belltower': { look: [22, -367], tall: 26, wide: 9, near: 36, side: [-0.4, 0.92] },
-  'place rink': { look: [-86, -371], tall: 4, wide: 22, near: 27 },
-  'place lookout': { look: [432, 2], tall: 14, wide: 12, near: 26 },
-  'place sawmill': { look: [-231, -16], tall: 9, wide: 12, near: 22, side: [0.87, 0.5] },
-  'place cave': { look: [-366, -21], tall: 6, wide: 10, near: 19 },
-  'place waterfall': { look: [-274, -187], tall: 13, wide: 12, near: 44, side: [-0.4, 0.92] },
-  ...Object.fromEntries(EXITS.map(({ id, dock }) => [`door ${id}`, { look: [...dock], ...BALLOON, side: SIDES[id] }]))
+  sanctuary: { look: [-606, -40], tall: 78, wide: 110, near: 120, far: 150, side: [0.62, 0.78], own: true },
+  lair: { look: [250, -317], base: 84, tall: 48, wide: 44, near: 150, far: 190, fixed: { x: 119, z: -240, yaw: -0.759 }, own: true },
+  'place letters': { look: [-0.5, 36.6], wide: 27, tall: 4, side: [0, 1] },
+  'place monument': { look: [0, 0], wide: 18, side: [0, 1] },
+  'place gallery': { look: [33.5, 0], wide: 20, tall: 12, side: [-1, 0] },
+  'place links': { look: [-33.5, 0], wide: 20, tall: 12, side: [1, 0] },
+  'place cafe': { look: [-46.8, 51], wide: 16, side: [1, -0.4] },
+  'place noticeboard': { look: [42.9, 47], wide: 11, side: [-0.67, -0.74] },
+  'place fountain': { look: [46, -45], wide: 11, far: 14, side: [-0.5, 0.86] },
+  'place hotspring': { look: [-46, -44], wide: 11, far: 13, side: [1, -0.1] },
+  'place windmill': { look: [-78, -66], wide: 15, side: [0.86, 0.51] },
+  'place clock': { look: [40, -93], wide: 13, side: [-0.2, 0.98] },
+  'place tree': { look: [0, -330], wide: 19, side: [0, 1] },
+  'place market': { look: [-27, -340], wide: 20, tall: 9, side: [1, 0.2] },
+  'place station': { look: [69.5, -352], wide: 27, side: [-1, 0.3] },
+  'place rink': { look: [-78, -370], wide: 46, tall: 7, flat: true, fixed: { x: -96, z: -384, yaw: -2.112 } },
+  'place bowling': { look: [31, -296], wide: 24, tall: 7, flat: true, far: 14, fixed: { x: 13, z: -299.5, yaw: -1.403 } },
+  'place belltower': { look: [22, -367], wide: 13, side: [-0.4, 0.92] },
+  'place hall': { look: [-24, -374], wide: 28, side: [0.5, 0.86] },
+  'place igloo': { look: [-23.6, -286], wide: 9, tall: 6, side: [0.35, 0.94] },
+  'place coveredbridge': { look: [-233, -276], base: 38, wide: 28, side: [-1, 0.3] },
+  'place northtunnel': { look: [4.6, -186.5], wide: 20, side: [0.26, 0.97] },
+  'place startline': { look: [-60, 274], wide: 17, side: [1, 0] },
+  'place pier': { look: [71, 398], base: 5, wide: 24, tall: 14, side: [0, -1] },
+  'place arena': { look: [143, 325], wide: 26, tall: 6, flat: true, side: [-1, 0] },
+  'place pitch': { look: [-14.8, 326], wide: 10, side: [-1, 0] },
+  'place stage': { look: [-70, 303], wide: 12, side: [0, 1] },
+  'place rockarch': { look: [-128, 269], wide: 38, side: [1, 0] },
+  'place shipwreck': { look: [-98.5, 338], wide: 20 },
+  'place lighthouse': { look: [240, 342], wide: 12 },
+  'place lookout': { look: [424, 4], base: 31, wide: 34 },
+  'place southtunnel': { look: [-5, 169.5], wide: 20, side: [-0.3, -0.95] },
+  'place stonebridge': { look: [-207, 226], base: 1, wide: 32 },
+  'place longhouse': { look: [-355, 3], wide: 36, side: [0.8, 0.6] },
+  'place mill': { look: [-350.5, -47], wide: 17, side: [0.63, 0.77] },
+  'place sawmill': { look: [-231, -15.5], base: 20, wide: 17, far: 36, side: [0.87, 0.5] },
+  'place capybaras': { look: [-270.5, -21.5], wide: 13, tall: 5, flat: true },
+  'place cave': { look: [-363.8, -20.5], wide: 9, tall: 7, side: [0.8, 0.6] },
+  'place treehouses': { look: [-282, -52], wide: 22 },
+  'place camp': { look: [-295, 70], wide: 26, tall: 9 },
+  'place waterfall': { look: [-273.7, -189.5], base: 19, tall: 16, wide: 18, side: [0, 1] },
+  'place halfway': { look: [-385, -71], wide: 15 },
+  'place summit': { look: [-455, -108], wide: 24, side: [0, 1] },
+  'place westbridge': { look: [-224, 0], base: 23, wide: 26, side: [1, 0] },
+  ...Object.fromEntries([...EXITS, LIFT].map(({ id, dock, land }) => [`door ${id}`, { look: [...dock], base: land, ...BALLOON, side: SIDES[id], fixed: SPOTS[id], own: true }]))
 }
 
 const plantsOf = (packs, species) =>
@@ -64,8 +99,10 @@ const wildOf = (trunks, species) => {
   return out
 }
 
+export const greenOf = (ground, packs, species, trunks) => [...plantsOf(packs, species), ...wildOf(trunks, species)].map((one) => ({ ...one, base: ground.height(one.x, one.z) }))
+
 export const createSight = ({ physics, ground }, packs, species, trunks) => {
-  const green = [...plantsOf(packs, species), ...wildOf(trunks, species)].map((one) => ({ ...one, base: ground.height(one.x, one.z) }))
+  const green = greenOf(ground, packs, species, trunks)
   const trees = green.filter(({ kind }) => kind === 'tree')
   const bushes = green.filter(({ kind }) => kind === 'bush')
   const open = (from, to) => physics.clearance(from, to) * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)

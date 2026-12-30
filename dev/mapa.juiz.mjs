@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { createIsland, REGIONS } from './fisica.island.ts'
-import { EXITS } from '../src/shores/rules/exits.ts'
+import { EXITS, LIFT as CABLE } from '../src/shores/rules/exits.ts'
 import { BEACH } from '../src/shores/rules/doors.ts'
 import { withRing } from '../src/shores/rules/current.ts'
 import { GROUND, OFFSETS, Ways, cellOf, isSea } from '../src/ui/map/ways.ts'
 import { SIGHTS } from './mapa.mira.mjs'
+import { toys } from './mapa.quadro.mjs'
 
 const root = new URL('../', import.meta.url)
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
@@ -17,6 +18,8 @@ const NEARBY = 30
 const TAIL = 2.4
 const VEIL = 3
 const DRIFT = 0.4
+const WHEEL = [0.9, 1.45]
+const STEEP = 0.25
 const LAND = new Set([GROUND.asphalt, GROUND.dirt, GROUND.open, GROUND.sand, GROUND.meadow, GROUND.light])
 
 export const CRESTS = [
@@ -31,7 +34,6 @@ export const CRESTS = [
 const SIDES = { treehouses: [1, 0], waterfall: [0.1, 1], 'panel praia 5': [0.3, -0.95], igloo: [0.95, -0.3], whale: [0.8, 0.6], tree: [0, 1], letters: [0, 1], lighthouse: [-0.3, -0.95], arena: [-0.7, -0.7], stage: [0, 1], summit: [0.8, 0.6], shipwreck: [0.3, -0.95], pier: [0, -1] }
 
 const NEAR = { whale: 44, treehouses: 26, waterfall: 20 }
-const FIXED = { stonebridge: { x: -189.6, z: 238.8, yaw: 0.937 } }
 const TURNED = { 'panel praia 5': Math.PI }
 const away = (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)]
 
@@ -42,9 +44,9 @@ export const { species } = read('shared/vegetation.json')
 
 export const targets = [
   ...CRESTS,
-  ...places.filter(({ id }) => !CRESTS.some((crest) => crest.id === id)).map(({ id, x, z, r, seen }) => ({ id: `place ${id}`, at: [x, z], fixed: FIXED[id], near: NEAR[id] ?? (seen ? 60 : Math.max(9, r + 4)), sea: !!seen, side: SIDES[id] ?? (seen && away(-x, -z)) })),
+  ...places.filter(({ id }) => !CRESTS.some((crest) => crest.id === id)).map(({ id, x, z, r, seen }) => ({ id: `place ${id}`, at: [x, z], near: NEAR[id] ?? (seen ? 60 : Math.max(9, r + 4)), sea: !!seen, side: SIDES[id] ?? (seen && away(-x, -z)) })),
   ...REGIONS.flatMap((region) => packs[region].points.filter(({ name }) => name === 'panel').map(({ at, yaw }, i) => ({ id: `panel ${region} ${i}`, at: [at[0], at[2]], near: 6, stand: yaw + (TURNED[`panel ${region} ${i}`] ?? 0), side: region === 'natal' ? away(at[0], at[2] + 330) : SIDES[`panel ${region} ${i}`] }))),
-  ...EXITS.map(({ id, dock }) => ({ id: `door ${id}`, at: [...dock], sea: true, near: 24 })),
+  ...[...EXITS, CABLE].map(({ id, dock, land }) => ({ id: `door ${id}`, at: [...dock], sea: land === undefined, near: 24 })),
   ...lanes.filter(({ big }) => big).map(({ id, mouth, up }) => {
     const [a, b] = [up[0], up[3]]
     const run = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -74,14 +76,15 @@ const flood = (ways, start, want) => {
 export const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z))
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
 
-export const createJudge = async (wild = []) => {
+export const createJudge = async (wild = [], crowd = []) => {
   const { physics, vehicle, state, ground } = await createIsland({ loose: true })
   const ways = new Ways(readFileSync(new URL('public/assets/terrain/map_ways.bin', root)))
   const land = flood(ways, cellOf(0, 62), (kind) => !isSea(kind))
   const sea = flood(ways, cellOf(0, 430), isSea)
   const trunks = Object.values(packs).flatMap(({ plants = {} }) => Object.entries(plants).flatMap(([name, rows]) => (species[name]?.kind === 'tree' ? rows.map((row) => [row[0], row[2]]) : [])))
   for (let i = 0; i < wild.length; i += 2) trunks.push([wild[i], wild[i + 1]])
-  const loose = Object.values(packs).flatMap((pack) => (pack.loose ?? []).map(({ at }) => [at[0], at[2]]))
+  const loose = [...Object.values(packs).flatMap((pack) => (pack.loose ?? []).map(({ at }) => [at[0], at[2]])), ...toys.map(({ x, z }) => [x, z])]
+  const folk = crowd.map(({ x, z }) => [x, z])
   const rails = Object.values(packs).flatMap(({ movers }) => movers.filter(({ kind, points, solid }) => kind === 'path' && points && !solid).flatMap(({ points }) => points.map((point) => [point[0], point[2]])))
   const turn = (yaw) => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
   const ahead = (yaw) => [-Math.sin(yaw), -Math.cos(yaw)]
@@ -130,6 +133,15 @@ export const createJudge = async (wild = []) => {
     physics.cast({ x, y: 90, z }, { x: 0, y: -1, z: 0 }, 1, 'solid')
   }
 
+  const tilt = ({ x, z, yaw, y, afloat }) => {
+    if (afloat || y !== undefined) return 0
+    const [fx, fz] = ahead(yaw)
+    const at = (side, along) => ground.height(x + fx * along - fz * side, z + fz * along + fx * side)
+    const [a, b, c, d] = [at(-WHEEL[0], WHEEL[1]), at(WHEEL[0], WHEEL[1]), at(-WHEEL[0], -WHEEL[1]), at(WHEEL[0], -WHEEL[1])]
+    const lean = Math.hypot((a + b - c - d) / 4 / WHEEL[1], (a + c - b - d) / 4 / WHEEL[0])
+    return lean + Math.max(0, Math.abs(at(0, 0) - (a + b + c + d) / 4) - 0.1) + Math.abs(a + d - b - c) / 4
+  }
+
   const still = (spot, target) => {
     const { x, z, yaw, afloat } = spot
     look(x, z)
@@ -149,11 +161,12 @@ export const createJudge = async (wild = []) => {
     if (!land[cell]) wrong.push('sem caminho')
     if (!LAND.has(ways.kind(cell))) wrong.push(`chao ${ways.kind(cell)}`)
     if (floor < 0.6 || ground.water(x, z) > floor - 0.1) wrong.push('molhado')
-    if (ground.normal(x, z).y < 0.93 && spot.y === undefined) wrong.push('ladeira')
+    if (tilt(spot) > STEEP) wrong.push('ladeira')
     if (!free(spot, floor + 1.25, 0, { x: 1.35, y: 0.75, z: 2.5 })) wrong.push('dentro de algo')
     if (beside(trunks, spot, 2) < 2.2) wrong.push('arvore')
     if (beside(loose, spot, 2) < 2) wrong.push('coisa solta')
     if (beside(rails, spot, 2) < 3.6) wrong.push('trilho')
+    if (target.stand === undefined && beside(folk, spot, 2) < 2) wrong.push('gente')
     return wrong
   }
 
@@ -194,6 +207,15 @@ export const createJudge = async (wild = []) => {
     return least - (free(spot, floor + 2.1, -(TAIL + VIEW) / 2, { x: 0.6, y: 1, z: (VIEW - TAIL) / 2 }) ? 0 : VEIL)
   }
 
+  const comfort = (spot, target) => {
+    const { x, z, yaw, afloat } = spot
+    const floor = spot.y ?? Math.max(0, ground.height(x, z))
+    const away = Math.hypot(target.look[0] - x, target.look[1] - z)
+    const aside = target.side ? 1 - ((x - target.look[0]) * target.side[0] + (z - target.look[1]) * target.side[1]) / Math.max(1, away * Math.hypot(...target.side)) : 0
+    const roomy = afloat || free(spot, floor + 1.25, 0, { x: 2.1, y: 0.7, z: 3.4 })
+    return aside * 6 + tilt(spot) ** 2 * 45 + (afloat ? 0 : [0, 0, 0.3, 0.3, 0.7, 1, 2][Math.min(6, ways.kind(cellOf(x, z)))]) + (roomy ? 0 : 2) + (VIEW - behind(spot)) * 1.3
+  }
+
   const beauty = (spot, target) => {
     const { x, z, yaw, afloat } = spot
     const floor = spot.y ?? Math.max(0, ground.height(x, z))
@@ -202,8 +224,8 @@ export const createJudge = async (wild = []) => {
     const sight = open({ x, y: floor + 2, z }, { x: target.at[0], y: Math.max(0, ground.height(...target.at)) + 3, z: target.at[1] })
     const roomy = afloat || free(spot, floor + 1.25, 0, { x: 2.1, y: 0.7, z: 3.4 })
     const aside = target.side ? 1 - ((x - target.at[0]) * target.side[0] + (z - target.at[1]) * target.side[1]) / Math.max(1, away) : 0
-    return aside * 4 + (afloat ? 0 : (1 - ground.normal(x, z).y) * 70) + Math.abs(away - target.near) * 0.22 + (afloat ? 0 : [0, 0, 0.6, 0.8, 1.4, 2, 4][Math.min(6, kind)]) + (roomy ? 0 : 3) + (VIEW - behind(spot)) * 1.3 + Math.max(0, Math.min(away - 5, 14) - sight) * 0.55
+    return aside * 4 + tilt(spot) ** 2 * 45 + Math.abs(away - target.near) * 0.22 + (afloat ? 0 : [0, 0, 0.6, 0.8, 1.4, 2, 4][Math.min(6, kind)]) + (roomy ? 0 : 3) + (VIEW - behind(spot)) * 1.3 + Math.max(0, Math.min(away - 5, 14) - sight) * 0.55
   }
 
-  return { physics, ground, ways, land, sea, deck, still, behind, alive, beauty, judge: (spot, target) => { const wrong = still(spot, target); return wrong.length ? wrong : alive(spot) } }
+  return { physics, ground, ways, land, sea, deck, still, behind, alive, beauty, comfort, tilt, judge: (spot, target) => { const wrong = still(spot, target); return wrong.length ? wrong : alive(spot) } }
 }
