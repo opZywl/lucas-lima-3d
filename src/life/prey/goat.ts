@@ -18,6 +18,7 @@ export interface Leap {
 export class Goat extends Animal {
   readonly full: number
   readonly cliff: boolean
+  readonly kid: boolean
   readonly roam: number
   baseX: number
   baseZ: number
@@ -42,15 +43,19 @@ export class Goat extends Animal {
   tipSpeed = 0
   idleHands = 0
   den = -1
+  nestX = 0
+  nestZ = 0
+  lag = 0
   readonly leap: Leap = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, high: 0, time: 0, length: 0 }
 
   constructor(seed: Seed, index: number, cliff: boolean) {
     super(seed, index, NaN)
     this.cliff = cliff
+    this.kid = this.young
     this.roam = this.radius
     this.baseX = this.homeX
     this.baseZ = this.homeZ
-    this.full = this.trait.size * (0.93 + this.random() * 0.15)
+    this.full = this.kid ? this.scale : this.trait.size * (0.93 + this.random() * 0.15)
     this.whim = 3 + this.random() * 14
   }
 
@@ -68,6 +73,10 @@ export class Goat extends Animal {
 
   get high() {
     return !Number.isNaN(this.deck)
+  }
+
+  get stuck() {
+    return this.lag > 0.4 || (!this.going && Math.hypot(this.tx - this.x, this.tz - this.z) > 1)
   }
 
   mount(x: number, y: number, z: number) {
@@ -96,8 +105,10 @@ export class Goat extends Animal {
     leap.high = high
     leap.time = 0
     leap.length = length
+    this.tx = tx
+    this.tz = tz
     this.going = false
-    this.speed = 0
+    this.speed = this.lag = 0
     this.loose = true
     this.act = 'bound'
     this.clock = 9

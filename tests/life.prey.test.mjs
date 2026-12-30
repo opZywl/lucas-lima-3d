@@ -201,6 +201,71 @@ test('prey: a new one is only born where nobody is looking', () => {
   assert.ok(born && born[0] >= 199, `nasceu em ${born}`)
 })
 
+test('prey: the kid stays a kid, a newborn grows up and gets its horns when nobody is looking', () => {
+  const { prey, run } = field()
+  const kid = prey.goats.find((other) => other.young)
+  const small = kid.scale
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  prey.take(goat)
+  prey.done(goat)
+  run(135)
+  assert.ok(goat.young && !goat.crown && !goat.gone)
+  assert.ok(goat.mother && !goat.mother.young && goat.mother !== goat)
+  goat.scale = goat.full
+  prey.seen = () => true
+  run(3)
+  assert.ok(goat.young, 'os chifres nao aparecem na frente de quem olha')
+  prey.seen = () => false
+  run(1)
+  assert.ok(!goat.young && goat.crown && !goat.mother)
+  assert.ok(kid.young && kid.scale === small)
+})
+
+test('prey: on the wall they turn along the ledge and then stand, never marching on the spot', () => {
+  const { prey, run } = field()
+  const wall = prey.goats.filter((goat) => goat.cliff).map((goat) => ({ goat, marching: 0 }))
+  let worst = 0
+  run(120, () => {
+    for (const one of wall) {
+      one.marching = !one.goat.flying && one.goat.speed < 0.06 && Math.abs(one.goat.spin) > 0.32 ? one.marching + 1 / 60 : 0
+      worst = Math.max(worst, one.marching)
+    }
+  })
+  assert.ok(worst < 6, `${worst} s`)
+})
+
+test('prey: in hiding every goat has a place of its own, and nobody slides while turning', () => {
+  const { prey, run } = field()
+  run(5)
+  prey.scare(230, -330, 16)
+  run(13)
+  const hidden = prey.goats.filter((goat) => goat.state === 'hide')
+  assert.ok(hidden.length >= prey.goats.length - 2, `${hidden.length}`)
+  for (const a of hidden) for (const b of hidden) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 0.7, `duas em ${a.x} ${a.z}`)
+  const before = new Map(prey.goats.map((goat) => [goat, goat.yaw]))
+  let slide = 0
+  run(2, () => {
+    for (const goat of hidden) {
+      const turned = Math.abs(Math.atan2(Math.sin(goat.yaw - before.get(goat)), Math.cos(goat.yaw - before.get(goat)))) * 60
+      if (turned > 0.4 && Math.abs(goat.spin) * 0.8 < 0.2) slide++
+      before.set(goat, goat.yaw)
+    }
+  })
+  assert.ok(slide < 5, `${slide}`)
+})
+
+test('prey: a goat caught in the air by the fright runs and hides with the others', () => {
+  const { prey, run } = field()
+  let jumper = null
+  run(60, () => {
+    if (jumper) return
+    jumper = prey.goats.find((goat) => goat.flying && !goat.cliff) ?? null
+    if (jumper) prey.scare(230, -330, 90)
+  })
+  assert.ok(jumper)
+  assert.notEqual(jumper.state, 'free')
+})
+
 test('prey: a goat that is let go, or forgotten in the air, falls and runs home', () => {
   const { prey, run } = field()
   const goat = prey.nearest(prey.x, prey.z, 60)

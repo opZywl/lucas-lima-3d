@@ -52,6 +52,9 @@ const CIRCLE = 2.3
 const SHOULDER = 1.45
 const FLAT = 0.55
 const BAND = 4
+const ELBOW = 0.95
+const CRADLE = 3
+const NESTS: readonly Spot[] = [[0, 0], [1.7, 0.5], [-1.6, 0.7], [0.3, 1.9], [-0.2, -1.8], [1.9, -1.4], [-1.8, -1.2]]
 
 export class Prey implements Keeper {
   readonly goats: Goat[]
@@ -80,6 +83,8 @@ export class Prey implements Keeper {
   #turn = 0
   #speaker: Goat | null = null
   #ring: { x: number; z: number } = { x: 0, z: 0 }
+  #slots: Spot[] = []
+  #cradle: Spot[] = []
   readonly #posts = new Map<Goat, Spot>()
 
   constructor(ground: Ground, fence: Fence, count = HOMES.length) {
@@ -102,7 +107,7 @@ export class Prey implements Keeper {
       this.#settle(goat)
       return goat
     })
-    for (const goat of this.goats) if (goat.young) goat.mother = this.goats[0]
+    for (const goat of this.goats) if (goat.young) goat.mother = this.#parent(goat)
     this.herd = new Herd(this.goats, 'prey')
     this.herd.keeper = this
     this.#gather()
@@ -176,6 +181,7 @@ export class Prey implements Keeper {
     goat.shrink = 0
     goat.slow = 0
     goat.timer = 60 + this.#random() * 60
+    for (const kid of this.goats) if (kid.mother === goat) kid.mother = this.#parent(kid)
     this.#rally()
   }
 
@@ -218,6 +224,7 @@ export class Prey implements Keeper {
         goat.idleHands += dt
         if (goat.idleHands > LONELY) this.drop(goat)
       } else if (goat.scale < goat.full) goat.scale = Math.min(goat.full, goat.scale + ((goat.full * (1 - CHILD)) / GROW) * dt)
+      else if (goat.young && !goat.kid && !this.seen?.(goat.x, goat.y + 1, goat.z)) this.#grown(goat)
     }
     this.#due -= dt
     if (this.#due < 0) this.#gather()
@@ -238,7 +245,9 @@ export class Prey implements Keeper {
     else if (state === 'emerge') this.#emerge(animal, dt)
     else this.#graze(animal, dt, senses, speeds)
     if (animal.flying) return
+    const { x, z } = animal
     move(animal, dt, this.#footing, this.herd)
+    animal.lag = animal.speed > 0.2 && Math.hypot(animal.x - x, animal.z - z) < animal.speed * dt * 0.35 ? animal.lag + dt : 0
     shove(animal, senses.danger, dt)
     stand(animal, dt, this.#footing, time)
     if (!animal.high) return
@@ -305,13 +314,14 @@ export class Prey implements Keeper {
   }
 
   #startle() {
-    for (const goat of this.goats) {
-      if (goat.held || goat.gone || goat.state === 'fall' || goat.flying) continue
-      this.#calm(goat)
-      goat.state = 'freeze'
-      goat.timer = 0.75 + this.#random() * 0.6 + (goat.slow ? 0.7 : 0)
-      goat.den = -1
-    }
+    for (const goat of this.goats) if (!goat.held && !goat.gone && goat.state !== 'fall' && !goat.flying) this.#spook(goat)
+  }
+
+  #spook(goat: Goat) {
+    this.#calm(goat)
+    goat.state = 'freeze'
+    goat.timer = 0.75 + this.#random() * 0.6 + (goat.slow ? 0.7 : 0)
+    goat.den = -1
   }
 
   #calm(goat: Goat) {
@@ -321,6 +331,9 @@ export class Prey implements Keeper {
     goat.act = null
     goat.next = null
     goat.going = false
+    goat.tx = goat.x
+    goat.tz = goat.z
+    goat.lag = 0
     goat.air = goat.airSpeed = 0
     goat.startle = -1
     goat.rival = null
@@ -343,10 +356,14 @@ export class Prey implements Keeper {
     goat.gazePitch = follow(goat.gazePitch, clamp(Math.atan2(y - goat.y - 1.4, Math.hypot(dx, dz)), -0.35, 0.8), rate, dt)
   }
 
-  #face(goat: Goat, x: number, z: number, dt: number, rate = 5) {
-    const off = wrap(Math.atan2(-(x - goat.x), -(z - goat.z)) - goat.yaw)
-    goat.yaw = wrap(goat.yaw + clamp(off * 6, -rate, rate) * dt)
-    return Math.abs(off)
+  #pivot(goat: Goat, off: number, rate: number, slack: number) {
+    const far = Math.abs(off)
+    goat.spin = far < (Math.abs(goat.spin) > 0.2 ? 0.05 : slack) ? 0 : Math.sign(off) * clamp(far * 5, 0.6, rate)
+    return far
+  }
+
+  #face(goat: Goat, x: number, z: number, rate: number, slack = 0.3) {
+    return this.#pivot(goat, wrap(Math.atan2(-(x - goat.x), -(z - goat.z)) - goat.yaw), rate, slack)
   }
 
   #stare(goat: Goat, dt: number) {
@@ -358,7 +375,7 @@ export class Prey implements Keeper {
     goat.still = 'idle'
     goat.timer = 0
     goat.state = goat.slow ? 'dither' : 'bolt'
-    goat.den = this.#shelter(goat)
+    this.#shelter(goat)
     if (this.#random() < 0.6) this.cry?.(goat, 'bleat', 0.8, 1.05 + this.#random() * 0.25)
   }
 
@@ -372,13 +389,37 @@ export class Prey implements Keeper {
       score = own
       best = i
     })
-    return best
+    goat.den = best
+    const [x, z] = DENS[best]
+    const free = ([dx, dz]: Spot) => this.goats.every((other) => other === goat || other.den !== best || Math.hypot(other.nestX - x - dx, other.nestZ - z - dz) > 1.2)
+    const [dx, dz] = NESTS.find((nest) => free(nest) && this.#clear(x + nest[0], z + nest[1], goat)) ?? NESTS[0]
+    goat.nestX = x + dx
+    goat.nestZ = z + dz
   }
 
   #clear(x: number, z: number, goat: Goat) {
     const ground = this.#ground
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.radius || ground.surface(x, z) === 'asphalt') return false
     return this.#footing.depth(x, z) < 0.1 && !this.#footing.fence.hit(x, ground.height(x, z), z, goat.trait.half)
+  }
+
+  #beside(goat: Goat, x: number, z: number) {
+    for (const other of this.goats) if (other !== goat && !other.gone && !other.held && Math.hypot(other.x - x, other.z - z) < ELBOW && Math.abs(other.y - goat.y) < 1.5) return other
+    return null
+  }
+
+  #squeeze(goat: Goat, speeds: Speeds) {
+    const other = this.#beside(goat, goat.x, goat.z)
+    if (!other || other.flying) return false
+    const base = Math.atan2(goat.x - other.x + 0.01, goat.z - other.z)
+    for (const turn of LEAN) {
+      const x = goat.x + Math.sin(base + turn) * 1.4
+      const z = goat.z + Math.cos(base + turn) * 1.4
+      if (this.#beside(goat, x, z) || !this.#footing.open(x, z, goat.trait.half)) continue
+      goat.go(x, z, speeds[0], 0.2)
+      return true
+    }
+    return false
   }
 
   #bounce(goat: Goat, tx: number, tz: number, step: number) {
@@ -395,7 +436,7 @@ export class Prey implements Keeper {
       const x = goat.x + Math.sin(base + turn) * far
       const z = goat.z + Math.cos(base + turn) * far
       if (!this.#clear(x, z, goat)) continue
-      const own = Math.hypot(tx - x, tz - z) + this.#footing.slope(x, z) * (left > step ? 1.6 : 0.4) + Math.abs(this.#ground.height(x, z) - goat.y) * 0.25
+      const own = Math.hypot(tx - x, tz - z) + this.#footing.slope(x, z) * (left > step ? 1.6 : 0.4) + Math.abs(this.#ground.height(x, z) - goat.y) * 0.25 + (this.#beside(goat, x, z) ? 4 : 0)
       if (own >= best) continue
       best = own
       bx = x
@@ -460,9 +501,9 @@ export class Prey implements Keeper {
   #bolt(goat: Goat, dt: number, speeds: Speeds) {
     goat.mode = 'flee'
     goat.still = 'idle'
-    const [x, z] = DENS[goat.den]
+    const { nestX: x, nestZ: z } = goat
     const left = Math.hypot(x - goat.x, z - goat.z)
-    if (left < 1.4) {
+    if (left < 0.7) {
       this.#calm(goat)
       goat.state = 'hide'
       goat.timer = goat.between(5, 11)
@@ -474,7 +515,8 @@ export class Prey implements Keeper {
       this.#bounce(goat, x, z, goat.between(4, 6))
       return
     }
-    if (left > 5.5 && this.#footing.path(goat.x, goat.z, x, z, goat.trait.half)) {
+    if (goat.stuck) this.#bounce(goat, x, z, goat.between(3, 5))
+    else if (left > 5.5 && this.#footing.path(goat.x, goat.z, x, z, goat.trait.half)) {
       goat.go(x, z, speeds[2] * RUSH, 0.8)
       goat.timer = 0.35
       if (goat.air === 0 && this.#random() < 0.5) goat.airSpeed = 3 + this.#random()
@@ -515,12 +557,12 @@ export class Prey implements Keeper {
   #hide(goat: Goat, dt: number) {
     goat.mode = 'wary'
     goat.still = 'freeze'
-    this.#face(goat, this.x, this.z, dt, 3)
+    this.#face(goat, this.x, this.z, 3)
     this.#look(goat, this.#threatX, this.#threatY + 4, this.#threatZ, dt, 4)
     if (this.dread) return
     goat.timer -= dt
     if (goat.timer > 0) return
-    if (!this.#loss || !this.#posts.has(goat)) return this.#free(goat)
+    if (!this.#loss || !this.#enlist(goat)) return this.#free(goat)
     goat.state = 'ring'
     goat.hops = 16
     goat.timer = 0
@@ -530,8 +572,9 @@ export class Prey implements Keeper {
     const flock = this.goats.filter((goat) => !goat.gone && !goat.held && !goat.cliff)
     this.#posts.clear()
     if (flock.length < BAND) return
-    const adults = flock.filter((goat) => !goat.young)
-    const wide = Math.max(CIRCLE, (adults.length * SHOULDER) / TAU)
+    const kids = Math.min(CRADLE, flock.filter((goat) => goat.young).length)
+    const guards = flock.length - kids
+    const wide = Math.max(CIRCLE, (guards * SHOULDER) / TAU)
     let best = -Infinity
     for (const { at: [x, z], cliff } of HOMES) {
       if (cliff) continue
@@ -547,15 +590,42 @@ export class Prey implements Keeper {
       this.#ring = { x, z }
     }
     const { x, z } = this.#ring
-    const bearing = (goat: Goat) => Math.atan2(goat.x - x, goat.z - z)
-    adults.sort((a, b) => bearing(a) - bearing(b))
-    const first = bearing(adults[0])
-    adults.forEach((goat, i) => {
-      const turn = first + (i / adults.length) * TAU
-      this.#posts.set(goat, [x + Math.sin(turn) * wide, z + Math.cos(turn) * wide])
+    const first = this.#random() * TAU
+    const circle = (count: number, radius: number) => Array.from({ length: count }, (_, i): Spot => {
+      const turn = first + (i / count) * TAU
+      return [x + Math.sin(turn) * radius, z + Math.cos(turn) * radius]
     })
-    flock.filter((goat) => goat.young).forEach((goat, i) => this.#posts.set(goat, [x + (i % 2 ? 0.5 : -0.3), z + (i % 2 ? 0.4 : -0.3)]))
+    this.#slots = circle(guards, wide)
+    this.#cradle = circle(kids, kids > 1 ? 0.35 + kids * 0.12 : 0)
     this.#loss = 46 + this.#random() * 16
+  }
+
+  #enlist(goat: Goat) {
+    if (goat.cliff) return false
+    if (this.#posts.has(goat)) return true
+    const slots = goat.young && this.#cradle.length ? this.#cradle : this.#slots
+    let best = -1
+    let near = Infinity
+    slots.forEach(([sx, sz], i) => {
+      const far = Math.hypot(sx - goat.x, sz - goat.z)
+      if (far >= near) return
+      near = far
+      best = i
+    })
+    if (best < 0) return false
+    this.#posts.set(goat, slots.splice(best, 1)[0])
+    return true
+  }
+
+  #around(goat: Goat, x: number, z: number): Spot {
+    const { x: cx, z: cz } = this.#ring
+    const here = Math.atan2(goat.x - cx, goat.z - cz)
+    const off = wrap(Math.atan2(x - cx, z - cz) - here)
+    const deep = Math.hypot(x - cx, z - cz)
+    if (deep < 1 || Math.abs(off) < 0.7) return [x, z]
+    const turn = here + Math.sign(off) * 0.6
+    const wide = deep + 1.7
+    return [cx + Math.sin(turn) * wide, cz + Math.cos(turn) * wide]
   }
 
   #guard(goat: Goat, dt: number, senses: Senses, speeds: Speeds) {
@@ -570,17 +640,19 @@ export class Prey implements Keeper {
     goat.timer -= dt
     if (left > 0.5 && goat.hops > 0) {
       if (goat.timer > 0) return
-      if (goat.high || !this.#footing.path(goat.x, goat.z, x, z, goat.trait.half)) {
+      const [tx, tz] = this.#around(goat, x, z)
+      if (goat.high || goat.stuck || !this.#footing.path(goat.x, goat.z, tx, tz, goat.trait.half)) {
         goat.hops--
-        return this.#bounce(goat, x, z, goat.between(2.2, 3.4))
+        return this.#bounce(goat, tx, tz, goat.between(2.2, 3.4))
       }
-      goat.go(x, z, left > 5 ? speeds[1] * RUSH : speeds[0], 0.3)
+      goat.go(tx, tz, left > 5 ? speeds[1] * RUSH : speeds[0], 0.3)
       goat.timer = 0.6
       return
     }
     goat.going = false
     const { x: cx, z: cz } = this.#ring
-    this.#face(goat, goat.young ? this.#threatX : x + (x - cx) * 6, goat.young ? this.#threatZ : z + (z - cz) * 6, dt, 2.6)
+    const inside = Math.hypot(goat.x - cx, goat.z - cz) < 1
+    this.#face(goat, inside ? this.#threatX : goat.x + (goat.x - cx) * 6, inside ? this.#threatZ : goat.z + (goat.z - cz) * 6, 2.6)
     if (Math.abs(wrap(Math.atan2(goat.x - this.#threatX, goat.z - this.#threatZ) - goat.yaw)) < 1.5) this.#look(goat, this.#threatX, this.#threatY + 4, this.#threatZ, dt, 3)
     else this.#look(goat, goat.x - Math.sin(goat.yaw + goat.glanceYaw) * 20, goat.y + 9, goat.z - Math.cos(goat.yaw + goat.glanceYaw) * 20, dt, 2)
     if (goat.act) {
@@ -597,16 +669,18 @@ export class Prey implements Keeper {
   }
 
   #graze(goat: Goat, dt: number, senses: Senses, speeds: Speeds) {
+    if (this.dread) return this.#spook(goat)
+    if (goat.lag > 0.6) goat.going = false
     const wary = goat.mode === 'flee'
     if (goat.mother && !goat.mother.gone && !goat.high) {
-      goat.baseX = goat.homeX = goat.mother.x + 1.6
-      goat.baseZ = goat.homeZ = goat.mother.z + 1.1
-      if (goat.scale > goat.full * 0.9) goat.mother = null
+      const turn = goat.homeYaw
+      goat.baseX = goat.homeX = goat.mother.x + Math.sin(turn) * 1.9
+      goat.baseZ = goat.homeZ = goat.mother.z + Math.cos(turn) * 1.9
     }
     consider(goat, dt, this.herd, senses, speeds)
     if (goat.act !== 'bleat') goat.voiced = false
     else if (!goat.voiced) this.#call(goat)
-    if (goat.high) this.#align(goat, dt)
+    if (goat.high) this.#align(goat)
     if (goat.mode === 'flee' && !wary && !goat.high) {
       const far = Math.hypot(goat.tx - goat.x, goat.tz - goat.z)
       if (far < 7) this.#bounce(goat, goat.tx, goat.tz, 7)
@@ -615,6 +689,7 @@ export class Prey implements Keeper {
     }
     if (goat.mode !== 'calm' || goat.act || goat.going) return
     if (goat.goal >= 0) return this.#climb(goat)
+    if (!goat.high && this.#squeeze(goat, speeds)) return
     if (Math.hypot(goat.x - goat.homeX, goat.z - goat.homeZ) > goat.radius + 9) return this.#return(goat)
     goat.whim -= dt
     if (goat.whim > 0) return
@@ -695,13 +770,14 @@ export class Prey implements Keeper {
     return best
   }
 
-  #align(goat: Goat, dt: number) {
+  #align(goat: Goat) {
     if (goat.act || goat.going) return
     const perch = this.#perches[goat.perch]
     if (!perch?.wall || Number.isNaN(perch.top)) return
     const off = wrap(perch.yaw + Math.PI / 2 - goat.yaw)
     const turn = Math.abs(off) > Math.PI / 2 ? wrap(off + Math.PI) : off
-    goat.yaw = wrap(goat.yaw + clamp(turn * 3, -2.2, 2.2) * dt)
+    if (goat.tied) goat.homeYaw = wrap(goat.yaw + turn)
+    else this.#pivot(goat, turn, 1.6, 0.2)
   }
 
   #prance(goat: Goat) {
@@ -759,12 +835,12 @@ export class Prey implements Keeper {
     if (goat.hops === 0) {
       if (goat.timer < 0) return this.#free(goat)
       if (goat.going) return
-      const off = this.#face(goat, rival.x, rival.z, dt)
+      const off = this.#face(goat, rival.x, rival.z, 5, 0.1)
       if (goat.side < 0 || off > 0.12 || rival.going || goat.timer > 4.6) return
       this.#play(goat, rival, 'stamp', 1.4)
       return
     }
-    this.#face(goat, rival.x, rival.z, dt)
+    this.#face(goat, rival.x, rival.z, 5, 0.1)
     if (goat.hops === 2 && goat.timer < 0.95 && goat.whim < 0) {
       goat.whim = 9
       goat.airSpeed = 1.5
@@ -833,11 +909,38 @@ export class Prey implements Keeper {
     goat.state = 'emerge'
     goat.hops = 24
     goat.timer = 1.2
-    const [hx, hz] = HOMES[this.goats.indexOf(goat)].at
-    goat.baseX = goat.homeX = hx
-    goat.baseZ = goat.homeZ = hz
+    const [hx, hz] = this.#house(goat)
+    goat.mother = this.#parent(goat)
     goat.yaw = Math.atan2(-(hx - x), -(hz - z))
     this.cry?.(goat, 'bleat', 0.9, 1.5)
+  }
+
+  #house(goat: Goat): Spot {
+    const { at } = HOMES[this.goats.indexOf(goat)]
+    goat.baseX = goat.homeX = at[0]
+    goat.baseZ = goat.homeZ = at[1]
+    return at
+  }
+
+  #parent(kid: Goat) {
+    const [x, z] = HOMES[this.goats.indexOf(kid)].at
+    let best: Goat | null = null
+    let near = Infinity
+    for (const goat of this.goats) {
+      if (goat === kid || goat.young || goat.cliff || goat.gone || goat.held) continue
+      const far = Math.hypot(goat.baseX - x, goat.baseZ - z)
+      if (far >= near) continue
+      near = far
+      best = goat
+    }
+    return best
+  }
+
+  #grown(goat: Goat) {
+    goat.young = false
+    goat.crown = true
+    goat.mother = null
+    if (!goat.high) this.#house(goat)
   }
 
   #hang(goat: Goat) {
