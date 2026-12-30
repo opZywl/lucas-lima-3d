@@ -377,7 +377,7 @@ export class Camp {
       if (this.open < this.pens.length || this.#raised > 0) return
       this.truce = TRUCE
       this.folk.truce = true
-      this.#gear.world.engine.ctx.events.emit('toast', { text: { en: 'The camp surrenders!', pt: 'O acampamento se rendeu!' }, detail: { en: 'Every cage is open.', pt: 'Todas as gaiolas estão abertas.' } })
+      this.#gear.world.engine.ctx.events.emit('toast', { text: { en: 'The camp surrenders!', pt: 'O acampamento se rendeu!' }, detail: { en: 'Every cage is open.', pt: 'Todas as jaulas estão abertas.' } })
       const { flag } = this
       this.#gear.world.progress?.confetti(this.#gear.world.engine.ctx.car.position.clone(), 1.2)
       flag.hidden = false

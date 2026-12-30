@@ -11,7 +11,7 @@ const PALE = tone('#fff3c4')
 const FOAM = [tone('#ffffff'), tone('#bfe9f4'), ...GOLD]
 const WORDS: Record<Verdict, Words> = {
   won: [{ en: 'THE DRAGON IS FREE.', pt: 'O DRAGÃO ESTÁ LIVRE.' }],
-  lost: [{ en: 'IT GOT AWAY BY A HAIR.', pt: 'ESCAPOU POR UM TRIZ.' }, { en: 'the fleet lost its nerve at the fog', pt: 'a frota perdeu a coragem na névoa' }]
+  lost: [{ en: 'IT GOT AWAY BY A HAIR.', pt: 'ESCAPOU POR UM TRIZ.' }, { en: 'the fleet lost its nerve at the fog', pt: 'a frota perdeu a coragem na neblina' }]
 }
 
 export default class HuntPlay extends Play {

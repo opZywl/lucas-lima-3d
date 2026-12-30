@@ -7,7 +7,7 @@ export const LABELS = {
   upHint: text('it lifts you to the road', 'ele te leva até a estrada'),
   down: text('Grab the balloon', 'Pegar o balão'),
   downHint: text('it lowers you to the sea', 'ele te leva até o mar'),
-  climbHint: text('going up, at your own risk', 'subida, por sua conta'),
+  climbHint: text('going up, at your own risk', 'subida, por sua conta e risco'),
   sinkHint: text('it takes you back to the village', 'ele te leva de volta à vila'),
   back: text('Go back', 'Voltar'),
   backHint: text('the balloon turns around', 'o balão dá meia-volta'),
@@ -19,9 +19,9 @@ export const LABELS = {
   slalomStart: text('Go between the buoys', 'Passe entre as boias'),
   slalomBest: text('New best time', 'Novo recorde'),
   slalomDone: text('Slalom done', 'Slalom completo'),
-  slalomMissed: text('You missed a gate', 'Você perdeu um portão'),
+  slalomMissed: text('You missed a gate', 'Você perdeu um portal'),
   balloon: text('Balloon to the road', 'Balão até a estrada'),
   lair: text('Balloon to the skull', 'Balão até a caveira'),
   ramp: text('Ramp out of the water', 'Rampa para sair da água'),
-  beach: text('Beach, drive out of the water', 'Praia, dá para sair andando')
+  beach: text('Beach, drive out of the water', 'Praia, dá para sair da água por aqui')
 } satisfies Record<string, Text>

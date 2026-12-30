@@ -21,7 +21,7 @@ type Host = Omit<World, 'hunt'> & { hunt?: { fleet: Fleet } | null }
 
 const WAKES: Text = { pt: 'Abrolhos abriu um olho', en: 'Abrolhos opened one eye' }
 const CALL: Text = { pt: 'Buzine na testa de Abrolhos', en: 'Honk on the forehead of Abrolhos' }
-const LOFT: Text = { pt: 'Ele levanta você até o alto da neblina', en: 'He lifts you above the fog' }
+const LOFT: Text = { pt: 'Ele levanta você acima da neblina', en: 'He lifts you above the fog' }
 const FED: Text = { pt: 'O filhote mergulhou atrás do peixe', en: 'The little one dived for the fish' }
 const NOSE = [52.5, 15.3, 10.6]
 const FLYERS = 6
