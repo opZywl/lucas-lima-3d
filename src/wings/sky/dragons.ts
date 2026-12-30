@@ -78,6 +78,7 @@ export class Dragons {
     const { position } = this.#ctx.car
     if (Math.hypot(spot[0] - position.x, spot[1] - position.y, spot[2] - position.z) > EARSHOT || this.mother.call > 0.2) return
     this.mother.call = 1
+    this.#ctx.events.emit('dragon', { kin: 'mother', act: 'answer', position: { x: spot[0], y: spot[1], z: spot[2] } })
     for (const child of this.children) {
       child.body.call = 0.9
       if (child.spin <= 0) child.next = 0.4 + this.#random() * 0.7

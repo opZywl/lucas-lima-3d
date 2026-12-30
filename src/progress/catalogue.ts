@@ -129,7 +129,7 @@ export const goals: Goal[] = [
   goal('peaks', 'peaksAll', 'places:serra', 8, ['BOOTS WORN OUT.', 'Find every place in the highlands.'], ['SOLA GASTA.', 'Ache todos os lugares da serra.'], { icon: 'pin' }),
 
   goal('dragons', 'dragon', 'kin', 1, ['THAT WAS NO CLOUD.', 'Meet a dragon.'], ['NÃO ERA NUVEM.', 'Encontre um dragão.']),
-  goal('dragons', 'dragons', 'kin', 6, ['FAMILY PHOTO.', 'Meet every kind of dragon.'], ['FOTO DE FAMÍLIA.', 'Encontre todos os tipos de dragão.'], { icon: 'photo', tell: [3] }),
+  goal('dragons', 'dragons', 'kin', 8, ['FAMILY PHOTO.', 'Meet every dragon and every giant.'], ['FOTO DE FAMÍLIA.', 'Encontre todos os dragões e gigantes.'], { icon: 'photo', tell: [3] }),
   goal('dragons', 'escort', 'breu:escort', 1, ['SOMEONE IS FOLLOWING.', 'Sail with the night dragon beside you.'], ['TEM ALGUÉM ATRÁS.', 'Navegue com o dragão da noite ao seu lado.'], { icon: 'locate' }),
   goal('dragons', 'vanish', 'breu:gone', 1, ['IT WAS RIGHT THERE.', 'See the night dragon vanish in a lightning strike.'], ['TAVA ALI AGORA.', 'Veja o dragão da noite sumir num raio.'], { icon: 'star' }),
   goal('dragons', 'bolt', 'breu:bolt', 1, ['NOT THE WEATHER.', 'See the night dragon throw lightning.'], ['NÃO É CHUVA.', 'Veja o dragão da noite soltar um raio.'], { icon: 'boost' }),
