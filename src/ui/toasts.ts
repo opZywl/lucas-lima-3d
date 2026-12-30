@@ -99,7 +99,7 @@ export class Toasts {
   }
 
   show(entry: Entry) {
-    const same = entry.key && this.#shown.find((item) => item.entry.key === entry.key)
+    const same = entry.key && this.#shown.find((item) => item.entry.key === entry.key && item.left !== Infinity)
     if (same && same.entry.kind === entry.kind) return this.#renew(same, entry)
     if ((entry.kind ?? 'plain') !== 'plain') this.#shelf.push(entry, seconds())
     else {
