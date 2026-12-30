@@ -34,6 +34,8 @@ const place = new THREE.Vector3()
 const quat = new THREE.Quaternion()
 const full = new THREE.Vector3(SPAN, SPAN, SPAN)
 const UP = new THREE.Vector3(0, 1, 0)
+const ASIDE = 0.3
+const SWAP = { low: [330, 400], medium: [430, 520], high: [470, 560], ultra: [470, 560] }
 
 const LAYOUT: Record<'hall' | 'water', [string, number, any][]> = {
   hall: [
@@ -300,7 +302,11 @@ export class Sanctuary {
 
   #level(force = false) {
     this.#mesh.castShadow = this.#eyeFar < REACH.shade
-    const near = this.#eyeFar < (this.#near ? 300 : 275)
+    const { camera, quality } = this.#world.engine.ctx
+    const { elements } = camera.matrixWorld
+    const [close, away] = SWAP[quality.tier]
+    const ahead = (camera.position.x - CENTRE.x) * elements[8] + (camera.position.z - CENTRE.z) * elements[10]
+    const near = this.#eyeFar < (ahead > this.#eyeFar * ASIDE ? (this.#near ? away : close) : ((close + away) / 2) * (this.#near ? 1.03 : 0.97))
     if (near === this.#near && !force) return
     this.#near = near
     const [start, count] = this.#cut.ranges[near ? 'near' : 'far']
