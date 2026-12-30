@@ -27,7 +27,7 @@ export interface Shell {
   respawn(): void
   photo(): void
   setLang(lang: Lang): void
-  visit(link: HTMLAnchorElement): void
+  visit(link: HTMLAnchorElement): boolean
 }
 
 export interface View {

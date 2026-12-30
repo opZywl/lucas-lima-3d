@@ -263,10 +263,13 @@ export class Ui implements Shell {
   }
 
   visit(link: HTMLAnchorElement) {
-    if (link.protocol === 'mailto:') return link.click()
+    if (link.protocol === 'mailto:') {
+      link.click()
+      return true
+    }
     const tab = window.open(link.href, '_blank')
     if (tab) tab.opener = null
-    else this.toast(L.blocked)
+    return !!tab
   }
 
   dispose() {

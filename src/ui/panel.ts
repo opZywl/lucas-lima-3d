@@ -144,8 +144,9 @@ export class Panel {
 
   confirm() {
     const active = document.activeElement
-    if (active instanceof HTMLAnchorElement && active.target === '_blank') this.#shell.visit(active)
-    else if (active instanceof HTMLElement && this.element.contains(active)) active.click()
+    if (active instanceof HTMLAnchorElement && active.target === '_blank') {
+      if (!this.#shell.visit(active)) this.#note.textContent = this.#shell.locale.t(L.blocked)
+    } else if (active instanceof HTMLElement && this.element.contains(active)) active.click()
   }
 
   scroll(amount: number) {
