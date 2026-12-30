@@ -21,11 +21,12 @@ const KIN: Record<string, Kin> = {
   child: dragon({ en: 'LITTLE DRAGON.', pt: 'FILHOTE.' }, { en: 'never far from the mother', pt: 'nunca longe da mãe' }, '#7cf5c4', 35, 6, 'cub'),
   cub: dragon({ en: 'LITTLE DRAGON.', pt: 'FILHOTE.' }, { en: 'small, fast and curious', pt: 'pequeno, rápido e curioso' }, '#7cf5c4', 35, 5, 'cub'),
   brasa: dragon(same('BRASA.'), { en: 'the dragon that breathes fire', pt: 'o dragão que cospe fogo' }, '#ff5a36', 44, 4),
-  breu: dragon(same('BREU.'), { en: 'black, here now and gone in a moment', pt: 'preto, está aqui e de repente some' }, '#c3a1ff', 58, 0, 'shade'),
+  breu: dragon(same('BREU.'), { en: 'black, here now and gone in a moment', pt: 'preto, está aqui e de repente some' }, '#c3a1ff', 80, 0, 'shade'),
   patrol: ship({ en: 'HUNTER SHIP.', pt: 'NAVIO DO GANCHO.' }, { en: 'on patrol, looking for dragons', pt: 'em patrulha, atrás de dragão' }, 27, 1),
   chaser: ship({ en: 'FAST SKIFF.', pt: 'LANCHA DO GANCHO.' }, { en: 'the fastest of the fleet', pt: 'a mais rápida da frota' }, 22, 2),
   happening: { icon: 'star', look: 'star', name: { en: 'SOMETHING IS HAPPENING.', pt: 'TEM ALGO ACONTECENDO.' }, line: { en: 'go and see', pt: 'vai lá ver' }, tone: '#ffe04a', size: 30, rank: -1 }
 }
+const DEN: Text = { en: 'black and huge, sleeps inside Skull Peak', pt: 'preto e enorme, dorme no Pico da Caveira' }
 const seen = (one: object & { about?: boolean; done?: boolean }) => one.about !== false && !one.done
 const JUMP = 30
 const EASE = 0.18
@@ -46,7 +47,7 @@ export class Souls {
   }
 
   update() {
-    const { wings, hunt, ui } = this.#world
+    const { wings, hunt, lair, ui } = this.#world
     if (!ui.chart) return
     ui.chart.souls = this.list
     ui.chart.duel = !!wings?.beasts?.clash.on
@@ -58,7 +59,12 @@ export class Souls {
     }
     const beasts = wings?.beasts
     if (beasts) {
-      for (const one of beasts.flock.prey) if (seen(one as object)) this.#put(this.#take(one.kin in KIN ? one.kin : 'cub'), one.x, one.y, one.z)
+      for (const one of beasts.flock.prey) {
+        if (!seen(one as object)) continue
+        const soul = this.#take(one.kin in KIN ? one.kin : 'cub')
+        this.#put(soul, one.x, one.y, one.z)
+        if (lair && soul.kin === 'breu') soul.line = DEN
+      }
     }
     if (hunt) for (const { ship } of hunt.vessels.list) if (ship.mode !== 'away') this.#put(this.#take(ship.kind), ship.x, 0, ship.z, ship.yaw)
     for (const soul of this.list) if (soul.kin !== 'happening') soul.on = soul.order < this.#used[soul.kin]

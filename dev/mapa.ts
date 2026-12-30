@@ -4,6 +4,7 @@ import { boot } from '../src/boot'
 import { Batch } from '../src/biomes/batch'
 import { release } from '../src/core/held'
 import { uNight, uWet } from '../src/core/uniforms'
+import { MIDDLE, TURN } from '../src/lair/plan'
 import { MOODS, tone, type Mood } from '../src/sky/moods'
 import { Projection, TOP, VIEW, type Sheet } from '../src/ui/map/projection'
 import { Balloon } from '../src/shores/balloon'
@@ -38,6 +39,7 @@ const COARSE = 4
 const SHADE = 0.42
 const SWELL = 0.3
 const BAY = [40, 440]
+const PORTRAIT = { turn: 0, lean: -0.56, sink: 16 }
 const NOON = { lucas: 0, natal: 0, praia: 1, serra: 0 }
 
 Object.defineProperty(Batch, 'thrift', { get: () => THRIFT, set: () => {} })
@@ -314,6 +316,7 @@ class Studio {
   readonly world: World
   heights: Float32Array | null = null
   readonly sheets: Record<Plate['sheet'], Projection> = { top: new Projection(TOP), view: new Projection(VIEW) }
+  portrait = PORTRAIT
   readonly #at = new THREE.Vector3()
   #flat = this.sheets.top
   #wide = 100
@@ -392,7 +395,7 @@ class Studio {
   }
 
   #quiet() {
-    const { wings, sanctuary, hunt, blast, shores, engine } = this.world
+    const { wings, sanctuary, hunt, blast, shores, engine, lair } = this.world
     const { position } = engine.ctx.car
     for (const part of shores ? [shores.park, shores.leaps, shores.slalom] : []) {
       const play = part.update.bind(part)
@@ -412,6 +415,12 @@ class Studio {
       Object.getPrototypeOf(stage).end.call(stage)
     }
     if (sanctuary) for (const child of [...sanctuary.group.children]) if (child.name !== 'abrolhos') sanctuary.group.remove(child)
+    if (lair) {
+      lair.update = () => {}
+      lair.dials.lamps.value = 1
+      lair.dials.eyes.value = 1.7
+      for (const child of lair.group.children) child.visible = child.name === 'skull peak'
+    }
     for (const { mesh } of blast?.show.swarms ?? []) mesh.visible = false
     if (blast) blast.wreck.group.visible = false
     if (!hunt) return
@@ -556,6 +565,7 @@ class Studio {
   #place(plate: Plate) {
     const { renderer } = this.world.engine.ctx
     this.#flat = this.sheets[plate.sheet]
+    this.#face(plate.sheet)
     this.#wide = plate.wide
     this.#high = plate.high
     const { west, east, north, south } = this.#flat.sheet
@@ -567,6 +577,17 @@ class Studio {
     this.#at.set(x, y, (down + y * this.#flat.cos) / this.#flat.sin)
     const size = renderer.getSize(new THREE.Vector2())
     if (size.x !== plate.columns || size.y !== plate.rows) renderer.setSize(plate.columns, plate.rows, false)
+  }
+
+  #face(sheet: Plate['sheet']) {
+    const group = this.world.lair?.group
+    if (!group) return
+    const { turn, lean, sink } = this.portrait
+    const drawn = sheet === 'view'
+    group.rotation.set(drawn ? lean : 0, drawn ? turn : TURN, 0)
+    group.position.y = MIDDLE - (drawn ? sink : 0)
+    group.updateMatrix()
+    group.updateMatrixWorld(true)
   }
 
   #moor() {

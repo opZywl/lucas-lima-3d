@@ -20,6 +20,7 @@ const DASH = [6.4, 5]
 const CALL = 1.3
 const NONE: number[] = []
 const CLASH = CRESTS.find(({ id }) => id === 'clash')!
+const GREAT = CRESTS.filter(({ id }) => id === 'sanctuary' || id === 'lair')
 
 interface Pin {
   x: number
@@ -54,7 +55,8 @@ export class Minimap {
   #sprites = new Pins()
   #pins: Pin[] = []
   #souls = new Map<Soul, HTMLCanvasElement>()
-  #seats: Seat[] = [...BIOMES.map(() => seat(1)), seat(3), seat(6)]
+  #seats: Seat[] = [...BIOMES.map(() => seat(1)), ...GREAT.map(() => seat(3)), seat(6)]
+  #aim = this.#seats[this.#seats.length - 1]
   #edition = -1
   #size = 0
   #unit = 1
@@ -138,15 +140,16 @@ export class Minimap {
       const look = lookOf(kind, mark.icon, mark.tone)
       this.#pins.push({ x: mark.x, z: mark.z, image: this.#sprites.get(single ? { ...look, size: 9, blank: true } : look), rank: single ? 9 : mark.rank })
     }
-    for (const crest of CRESTS.slice(1)) if (goal?.id !== crest.id) this.#pins.push({ x: crest.x, z: crest.z, image: this.#sprites.get(lookOf('crest', crest.icon, crest.tone)), rank: 0 })
+    for (const crest of CRESTS) if (!GREAT.includes(crest) && goal?.id !== crest.id) this.#pins.push({ x: crest.x, z: crest.z, image: this.#sprites.get(lookOf('crest', crest.icon, crest.tone)), rank: 0 })
     this.#pins.sort((a, b) => b.rank - a.rank)
     BIOMES.forEach((id, i) => {
       const { x, z } = chart.world.biomes[id]
       Object.assign(this.#seats[i], { x, z, on: true, image: this.#sprites.get({ icon: biomeIcons[id], size: 24, fill: INK, ink: PAPER, ring: INK }) })
     })
-    const [temple] = CRESTS
-    Object.assign(this.#seats[4], { x: temple.x, z: temple.z, on: true, image: this.#sprites.get({ icon: temple.icon, size: 29, fill: INK, ink: temple.tone, ring: temple.tone }) })
-    const aim = this.#seats[5]
+    GREAT.forEach(({ id, x, z, icon, tone }, i) => {
+      Object.assign(this.#seats[BIOMES.length + i], { x, z, on: goal?.id !== id, image: this.#sprites.get({ icon, size: 29, fill: INK, ink: tone, ring: tone }) })
+    })
+    const aim = this.#aim
     aim.on = goal !== null
     aim.told = -1
     if (goal) {
@@ -154,7 +157,6 @@ export class Minimap {
       const mark = chart.marks.find(({ id }) => id === goal.id)
       const icon = crest?.icon ?? goal.soul?.icon ?? (mark && kindOf(mark, places) !== 'unknown' ? mark.icon : 'question')
       Object.assign(aim, { x: goal.x, z: goal.z, tone: goal.tone, image: this.#sprites.get({ icon, size: 27, fill: goal.tone, ink: INK, ring: INK }) })
-      if (crest === temple) this.#seats[4].on = false
     }
   }
 
@@ -273,7 +275,7 @@ export class Minimap {
     const { look, tone, size, order } = soul
     const flies = turning(look)
     let image = this.#souls.get(soul)
-    if (!image) this.#souls.set(soul, (image = this.#sprites.drawn(look, tone, Math.round(size * (flies ? 0.66 : 0.86)))))
+    if (!image) this.#souls.set(soul, (image = this.#sprites.drawn(look, tone, Math.round(size * (look === 'shade' ? 0.56 : flies ? 0.66 : 0.86)))))
     const side = image.width
     const beat = this.still ? 0 : Math.sin(this.#time * FLAP * (look === 'shade' ? 0.62 : look === 'cub' ? 1.35 : 1) + order * 2)
     if (flies) {
@@ -316,7 +318,7 @@ export class Minimap {
     const half = this.#size / 2
     const seats = this.#seats
     const lost = chart.goal ? null : chart.beacon
-    const aim = seats[5]
+    const aim = this.#aim
     if (chart.goal?.soul) {
       aim.x = chart.goal.x
       aim.z = chart.goal.z

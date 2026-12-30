@@ -17,7 +17,8 @@ const flag = (name, fallback) => {
 const draft = args.includes('--rascunho')
 const only = flag('so', 'top,view').split(',').filter((name) => name in { top: 1, view: 1 })
 const deliverOnly = args.includes('--entregar')
-const photosOnly = args.includes('--fotos')
+const patchOnly = args.includes('--remendo')
+const photosOnly = patchOnly || args.includes('--fotos')
 const out = path.resolve(root, flag('para', 'notes/mapa/cru'))
 const start = Date.now()
 const lap = (name) => console.log(`${((Date.now() - start) / 1000).toFixed(1)}s ${name}`)
@@ -50,6 +51,11 @@ const LANDMARKS = {
     { name: 'barca', x: -545, z: -189, reach: 26, tall: 34, times: 1.4 }
   ]
 }
+const PATCHES = {
+  view: [{ u: 865, v: 90, wide: 270, high: 285 }],
+  top: [{ u: 880, v: 275, wide: 240, high: 245 }]
+}
+const FEATHER = 9
 const OUTLINE = [38, 27, 66]
 const TERRAIN = path.join(root, 'public/assets/terrain')
 const ISLAND = { ...TOP, west: -512, east: 512, north: -512, south: 512 }
@@ -91,6 +97,23 @@ async function enlarged(tab, name, { times, ...cut }, scale, width, height) {
   const input = await sharp(raw, { raw: { width: columns, height: rows, channels: 4 } }).resize(wide, high, { kernel: 'lanczos3' }).png().toBuffer()
   if (args.includes('--recortes')) fs.writeFileSync(path.join(out, `${name}_${cut.name}.png`), input)
   return { input, wide, high, left: Math.round(shot.base[0] * width - shot.foot[0] * density), top: Math.round(shot.base[1] * height - shot.foot[1] * density) }
+}
+
+async function patched(tab, name, area, scale, times) {
+  const density = scale * times
+  const [left, top, wide, high] = [area.u, area.v, area.wide, area.high].map((value) => Math.round(value * scale) * times)
+  const plate = { sheet: name, u: left / density, v: top / density, wide: wide / density, high: high / density, columns: wide * FINE, rows: high * FINE }
+  const data = Buffer.from(await tab.evaluate(([plate, look]) => window.__studio.shoot(plate, look), [plate, lookOf(name)]), 'base64')
+  const photo = await sharp(data).removeAlpha().resize(wide, high, { kernel: 'lanczos3' }).raw().toBuffer()
+  const raw = Buffer.alloc(wide * high * 4)
+  for (let y = 0; y < high; y++) {
+    for (let x = 0; x < wide; x++) {
+      const at = y * wide + x
+      for (let c = 0; c < 3; c++) raw[at * 4 + c] = photo[at * 3 + c]
+      raw[at * 4 + 3] = Math.min(255, (Math.min(x, y, wide - 1 - x, high - 1 - y) / (FEATHER * times)) * 255)
+    }
+  }
+  return { input: await sharp(raw, { raw: { width: wide, height: high, channels: 4 } }).png({ compressionLevel: 1 }).toBuffer(), wide, high, left, top }
 }
 
 const halved = async ({ input, wide, left, top }, times) => (times === 1 ? { input, left, top } : { input: await sharp(input).resize(Math.round(wide / times)).png().toBuffer(), left: Math.round(left / times), top: Math.round(top / times) })
@@ -155,6 +178,33 @@ function seams(plates, spot) {
   return `${spots.length} blocos desiguais nas emendas${spots.length ? ` (${listed(spots, 14)})` : ''}`
 }
 
+const crosses = (block, { left, top, wide, high }) => left < block.left + block.wide && block.left < left + wide && top < block.top + block.high && block.top < top + high
+
+async function mended(tab, name) {
+  const { sheet, pixels, columns, rows, times } = PLANS[name]
+  const flat = new Projection(sheet)
+  const scale = pixels / flat.wide
+  const high = Math.round(flat.high * scale)
+  const patches = []
+  for (const area of PATCHES[name]) patches.push(await patched(tab, name, area, scale, times))
+  for (let row = 0; times > 1 && row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const [left, right] = [column, column + 1].map((n) => Math.round((n * pixels) / columns) * times)
+      const [top, bottom] = [row, row + 1].map((n) => Math.round((n * high) / rows) * times)
+      const block = { left, top, wide: right - left, high: bottom - top }
+      const over = patches.filter((patch) => crosses(block, patch))
+      if (!over.length) continue
+      const file = path.join(out, `perto_${row}_${column}.png`)
+      fs.writeFileSync(file, await laidOn({ ...block, input: file }, over))
+    }
+  }
+  const file = path.join(out, `${name}.png`)
+  const small = []
+  for (const patch of patches) small.push(await halved(patch, times))
+  fs.writeFileSync(file, await sharp(file).composite(small).png({ compressionLevel: 3 }).toBuffer())
+  lap(`${name} remendado`)
+}
+
 async function picture(tab, name) {
   const { sheet, pixels, columns, rows, times } = PLANS[name]
   const flat = new Projection(sheet)
@@ -185,6 +235,7 @@ async function picture(tab, name) {
     }
   }
   const marks = []
+  for (const area of PATCHES[name]) marks.push(await patched(tab, name, area, scale, times))
   for (const mark of LANDMARKS[name]) marks.push(await enlarged(tab, name, mark, scale * times, width * times, height * times))
   for (const mark of marks) parts.push(await halved(mark, times))
   for (const block of blocks) fs.writeFileSync(path.join(out, `perto_${block.row}_${block.column}.png`), await laidOn(block, marks))
@@ -282,7 +333,7 @@ if (deliverOnly) {
   process.exit(0)
 }
 await room()
-const free = await slot('chrome', 2)
+const free = await slot('chrome', 2, 1800000)
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] })
 try {
   const tab = await browser.newPage({ viewport: { width: 640, height: 480 } })
@@ -300,7 +351,7 @@ try {
   const broken = await tab.evaluate('window.__broken')
   if (broken) throw new Error(broken)
   lap('estudio pronto')
-  for (const name of only) await picture(tab, name)
+  for (const name of only) await (patchOnly ? mended : picture)(tab, name)
   if (!draft && !photosOnly) {
     const { grid, trunks } = await tab.evaluate(() => window.__studio.ways())
     fs.writeFileSync(path.join(out, 'grade.bin'), Buffer.from(grid, 'base64'))

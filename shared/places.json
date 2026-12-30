@@ -838,6 +838,25 @@
   }
  },
  {
+  "id": "lair",
+  "biome": "natal",
+  "x": 270,
+  "z": -332,
+  "r": 84,
+  "name": {
+   "en": "SKULL PEAK.",
+   "pt": "PICO DA CAVEIRA."
+  },
+  "line": {
+   "en": "somebody sleeps behind the teeth",
+   "pt": "alguém dorme atrás dos dentes"
+  },
+  "hint": {
+   "en": "east of the village, the mountain that looks back",
+   "pt": "a leste da vila, a montanha que olha de volta"
+  }
+ },
+ {
   "id": "sanctuary",
   "biome": "serra",
   "x": -606,
