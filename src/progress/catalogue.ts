@@ -73,7 +73,7 @@ export const goals: Goal[] = [
   goal('stunts', 'roll', 'side', 1, ['CORKSCREW.', 'Do a barrel roll and land on your wheels.'], ['SACA-ROLHA.', 'Gire de lado no ar e caia em pé.'], { icon: 'respawn' }),
   goal('stunts', 'double', 'turns', 2, ['AGAIN, AGAIN.', 'Do two flips in the same jump.'], ['DE NOVO, DE NOVO.', 'Dê duas cambalhotas no mesmo salto.'], { icon: 'respawn' }),
   goal('stunts', 'turtle', 'turtle', 1, ['TURTLE.', 'End up with the wheels in the air.'], ['TARTARUGA.', 'Fique de rodas para cima.'], { icon: 'car' }),
-  goal('stunts', 'turtles', 'turtlelong', 10, ['LOOKING AT CLOUDS.', 'Hold the brake and stay upside down for 10 seconds.'], ['VENDO AS NUVENS.', 'Segure o freio e fique 10 segundos de rodas para cima.'], { unit: 's', icon: 'car' }),
+  goal('stunts', 'turtles', 'turtlelong', 10, ['LOOKING AT CLOUDS.', 'Hold the handbrake and stay upside down for 10 seconds.'], ['VENDO AS NUVENS.', 'Segure o freio de mão e fique 10 segundos de rodas para cima.'], { unit: 's', icon: 'car' }),
 
   goal('havoc', 'bomb', 'bomb', 1, ['WHO LEFT THIS HERE.', 'Set off a bomb.'], ['QUEM DEIXOU ISSO AQUI.', 'Exploda uma bomba.']),
   goal('havoc', 'bomb25', 'bomb', 25, ['ROAD WORKS.', 'Set off 25 bombs.'], ['OBRA NA PISTA.', 'Exploda 25 bombas.'], { tell: [10] }),
@@ -125,7 +125,7 @@ export const goals: Goal[] = [
   goal('peaks', 'ford', 'ford', 1, ['WET SHORTCUT.', 'Put the wheels in the highland river.'], ['ATALHO MOLHADO.', 'Ponha as rodas no rio da serra.'], { icon: 'wave' }),
   goal('peaks', 'barrel', 'barrel', 1, ['NO BARREL NEEDED.', 'Go over the waterfall as a boat.'], ['NEM PRECISOU DE BARRIL.', 'Desça a cachoeira de barco.'], { icon: 'wave' }),
   goal('peaks', 'descent', 'descent', 1, ['DOWNSTREAM.', 'Ride the river from the snow to the sea.'], ['RIO ABAIXO.', 'Desça o rio da neve até o mar.'], { icon: 'wave' }),
-  goal('peaks', 'mud', 'mud', 100, ['I WILL WASH IT LATER.', 'Drive 100 meters in the mud.'], ['DEPOIS EU LAVO.', 'Ande 100 metros na lama.'], { unit: 'm' }),
+  goal('peaks', 'mud', 'mud', 100, ['I WILL WASH IT LATER.', 'Drive 100 meters on dirt.'], ['DEPOIS EU LAVO.', 'Ande 100 metros na terra.'], { unit: 'm' }),
   goal('peaks', 'peaksAll', 'places:serra', 8, ['BOOTS WORN OUT.', 'Find every place in the highlands.'], ['SOLA GASTA.', 'Ache todos os lugares da serra.'], { icon: 'pin' }),
 
   goal('dragons', 'dragon', 'kin', 1, ['THAT WAS NO CLOUD.', 'Meet a dragon.'], ['NÃO ERA NUVEM.', 'Encontre um dragão.']),
@@ -144,7 +144,7 @@ export const goals: Goal[] = [
   goal('dragons', 'sunk10', 'sunk', 10, ['NO REFUNDS.', 'Sink 10 hunters’ ships.'], ['SEM DEVOLUÇÃO.', 'Afunde 10 navios dos caçadores.'], { icon: 'wave', tell: [5] }),
   goal('dragons', 'netted', 'netted', 1, ['CATCH OF THE DAY.', 'Get caught in a net.'], ['PEIXE DO DIA.', 'Caia numa rede dos caçadores.'], { icon: 'car' }),
   goal('dragons', 'sanctuary', 'at:sanctuary', 1, ['MIND THE TEETH.', 'Sail into the sanctuary.'], ['CUIDADO COM O DENTE.', 'Entre navegando no santuário.'], { icon: 'pin' }),
-  goal('dragons', 'giant', 'abrolhos:rise', 1, ['DO NOT DISTURB.', 'Wake the giant of the sanctuary.'], ['NÃO PERTURBE.', 'Acorde o gigante do santuário.'], { icon: 'horn' }),
+  goal('dragons', 'giant', 'abrolhos:rise', 1, ['DO NOT DISTURB.', 'Honk on the forehead of the sanctuary giant.'], ['NÃO PERTURBE.', 'Buzine na testa do gigante do santuário.'], { icon: 'horn' }),
   goal('dragons', 'lair', 'lair', 1, ['SAY AAH.', 'Park inside the mouth of the skull.'], ['DIGA AAA.', 'Pare dentro da boca da caveira.'], { icon: 'pin' }),
   goal('dragons', 'slide', 'slide', 1, ['EMERGENCY EXIT.', 'Ride the whole ice slide down from the skull.'], ['SAÍDA DE EMERGÊNCIA.', 'Desça o escorregador de gelo da caveira até o fim.'], { icon: 'snow' }),
   goal('dragons', 'nest', 'breu:nest', 1, ['LIGHT SLEEPER.', 'Find Breu asleep in the nest.'], ['SONO LEVE.', 'Ache o Breu dormindo no ninho.'], { icon: 'skull' }),
