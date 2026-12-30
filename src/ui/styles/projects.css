@@ -86,3 +86,6 @@
   .project-step { padding: 12px 18px; gap: 12px; }
   .project-step-text b { font-size: 14px; }
 }
+@media (max-width: 380px) and (min-height: 481px) {
+  .project-step { padding: 12px 14px; gap: 10px; }
+}

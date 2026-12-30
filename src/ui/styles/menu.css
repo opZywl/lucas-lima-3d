@@ -129,6 +129,10 @@
   .bento-links .lang { gap: 0; }
   .ui[data-device] .bento-links .lang-option { min-width: 34px; }
 }
+@media (min-width: 1020px) and (max-width: 1140px) and (min-height: 641px) {
+  .ui[data-device='touch'] .bento-links .button { padding: 0 8px; }
+  .ui[data-device='touch'] .bento-links .lang-option { min-width: 44px; }
+}
 @media (max-width: 1000px), (max-height: 640px) {
   .bento {
     height: auto;
