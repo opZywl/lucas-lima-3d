@@ -298,7 +298,7 @@ export default class Treasure extends Play {
   }
 
   timeUp(): Verdict {
-    if (this.#found < 0 || this.done < this.goal - 1) return 'lost'
+    if (this.#found < 0 || !this.#fled) return 'lost'
     this.done = this.goal
     return 'won'
   }

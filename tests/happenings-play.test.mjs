@@ -73,6 +73,22 @@ test('the treasure: two chests are dug up, the third one runs away and is caught
   assert.equal(happenings.play, null)
 })
 
+test('the treasure: a clock that ends while the second chest opens is no victory', async () => {
+  const stage = await openStage({ biome: 'praia', seed: 6 })
+  const { happenings } = stage
+  stage.put(20, 306, Math.PI)
+  assert.ok(await stage.start('treasure'))
+  happenings.play.seconds = 20.5
+  const me = new Player(stage)
+  me.pace = 10
+  for (let i = 0; i < 9000 && happenings.phase !== 'idle'; i++) {
+    const { play, phase } = happenings
+    me.drive(phase === 'run' ? me.nearest(play.peek()) : null)
+    stage.step()
+  }
+  assert.ok(stage.news.some((line) => line.endsWith('lost treasure')), stage.news.join(' | '))
+})
+
 test('nothing new starts while the car is carried, beside the skull peak or in the middle of a scene, and at sea only what belongs there', async () => {
   const stage = await openStage({ biome: 'praia', seed: 9, extra: withHunt })
   const { happenings, state, vehicle, world } = stage
