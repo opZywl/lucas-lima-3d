@@ -111,6 +111,11 @@ function groups(ink: Ink, panel: Panel, x: number, y: number, w: number, h: numb
   })
 }
 
+function emblem(ink: Ink, x: number, y: number, size: number) {
+  ink.icon('brace', x - size / 2, y - size / 2, size, ink.theme.ink, 1.7)
+  ink.disc(x, y + size * 0.025, size * 0.095, ink.theme.step)
+}
+
 function now(ink: Ink, panel: Panel): Rect | null {
   const { w, h, theme } = ink
   const form = formOf(ink)
@@ -122,8 +127,11 @@ function now(ink: Ink, panel: Panel): Rect | null {
   if (form === 'wide' || form === 'strip') {
     const left = form === 'strip' ? w * 0.26 : w * 0.385
     const { bottom } = ink.title(panel.lines, M, M + 6, left - M, h * 0.5, { most: 230, leading: 0.9 })
-    status(M, bottom + 44, left - M - 10, form === 'strip' ? 36 : 39, 4)
+    const under = status(M, bottom + 44, left - M - 10, form === 'strip' ? 36 : 39, 4) + 24
     if (panel.meta) ink.put(panel.meta, M, h - M, { size: 32, mono: true, weight: 500, color: theme.muted })
+    const free = h - M - (panel.meta ? 56 : 0) - under
+    const side = Math.min(free, (left - M) * 0.76)
+    if (side > 150) emblem(ink, (M + left) / 2, under + free / 2, side)
     ink.rule(left + 26, M, left + 26, h - M, theme.faint, 3)
     groups(ink, panel, left + 64, M, w - left - 64 - M, h - M * 2)
     return null
@@ -325,12 +333,17 @@ function map(ink: Ink, panel: Panel, art: Art): Rect | null {
     ink.put(text, x, y, { size, weight: 700, align: 'center', color: '#ffffff', track })
   }
   const pin = panel.here && spot(...panel.here)
+  const { rows, size: big } = ink.fit(panel.title, w * 0.52, 62, { most: 86 })
+  const banner = ink.width(rows[0], { size: big, track: -0.01 })
+  const below = by + 52 + big
   for (const { text, x: east, top, z } of panel.places) {
     const [x, y] = spot(east, top, z)
     const size = 40
     const reach = ink.width(text, { size, weight: 700, track: 0.02 }) / 2
     const crossed = pin && Math.abs(pin[0] - x) < reach + 34 && Math.abs(pin[1] - y) < 96
-    label(text, Math.max(by + reach + 18, x), y + (crossed ? (pin[1] - y > 40 ? -40 : 116 + pin[1] - y) : 12), size)
+    const px = Math.max(by + reach + 18, x)
+    const py = y + (crossed ? (pin[1] - y > 40 ? -40 : 116 + pin[1] - y) : 12)
+    label(text, px, px - reach < by + 72 + banner ? Math.max(py, below + size) : py, size)
   }
   if (pin) {
     const [x, y] = pin
@@ -352,8 +365,7 @@ function map(ink: Ink, panel: Panel, art: Art): Rect | null {
     const reach = ink.width(panel.text, { size: 33, weight: 700, track: 0.01 }) / 2 + by + 26
     label(panel.text, Math.min(w - reach, Math.max(reach, x)), y > h * 0.9 ? y - 96 : y + 40, 33, 0.01)
   }
-  const { rows, size } = ink.fit(panel.title, w * 0.52, 62, { most: 86 })
-  label(rows[0], by + 36 + ink.width(rows[0], { size, track: -0.01 }) / 2, by + 38 + size * 0.7, size, -0.01)
+  label(rows[0], by + 36 + banner / 2, by + 38 + big * 0.7, big, -0.01)
   const cx = w - by - 92
   const cy = h - by - 96
   const point = (angle: number, long: number, wide: number, color: string) => {
