@@ -422,7 +422,7 @@ export class Self {
     if (standing) body.plant(this.floor)
   }
 
-  #aloft(x: number, y: number, z: number, vx: number, vz: number) {
+  aloft(x: number, y: number, z: number, vx: number, vz: number) {
     const { field } = this
     for (let up = 0; up < 44; up += 2) if (!field.hits(x, y + up, z, 9 * M, 4 * M) && !field.hits(x + vx * 0.7, y + up, z + vz * 0.7, 9 * M, 4 * M)) return y + up
     return y
@@ -432,7 +432,7 @@ export class Self {
     const { body, volt } = this
     const { flyer, wish } = body
     const { spot, velocity } = flyer
-    if (!standing && floor === this.earth) y = this.#aloft(x, y, z, -Math.sin(yaw) * speed, -Math.cos(yaw) * speed)
+    if (!standing && floor === this.earth) y = this.aloft(x, y, z, -Math.sin(yaw) * speed, -Math.cos(yaw) * speed)
     if (body.fade < 1 && spot[1] > NEVER + 1) yield* this.#go()
     this.bolting = true
     body.fade = 1

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 const { life, print } = await import('../dev/dragoes.breu.life.mjs')
+const { hours } = await import('../dev/dragoes.breu.horas.mjs')
 
 const PLACES = (process.env.LUGARES ?? 'lucas,praia,serra,natal').split(',')
 
@@ -21,3 +22,8 @@ for (const name of PLACES)
     assert.equal(found.rover, 0, 'flew into a balloon')
     assert.ok(found.cost < 0.1, `${found.cost.toFixed(3)} ms per frame`)
   })
+
+test('whatever the lot decides, he never stays away for four minutes', async () => {
+  const found = await hours(Number(process.env.HORAS ?? 8), ['serra', 'natal'], 4, 21)
+  for (const { place, seed, wait } of found) assert.ok(wait < 240, `${place} ${seed}: waited ${wait.toFixed(0)} s`)
+})

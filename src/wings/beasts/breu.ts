@@ -3,6 +3,7 @@ import { clamp, damp, ease } from '../math.ts'
 import { rouse, snared } from './breu/acts/net.ts'
 import { raid } from './breu/acts/ships.ts'
 import { race } from './breu/acts/sky.ts'
+import { FLIGHTS, soar } from './breu/acts/soar.ts'
 import { debut } from './breu/acts/strike.ts'
 import { BREU_BONES } from './breu/body.ts'
 import { IDEAS, Plan, type Idea } from './breu/plan.ts'
@@ -24,6 +25,7 @@ const BORED = 7.5
 const LOST = 1.3
 const HOMELY = new Set(['home', 'raid'])
 const NEARBY = new Set(['debut', 'block', 'loom'])
+const RESERVE = new Set<string>(FLIGHTS)
 const MIEN = { grin: 0, slant: 1, squint: 0.35, pupil: 0, lids: 0.1, glow: 1, perk: -0.2, brow: 0 }
 const TRIED = 120
 const PICKY = 24
@@ -31,6 +33,14 @@ const NEAR = 12 + 36 * M
 const RETURN = 9
 const LEAVE = 5
 const WIDE = 38 + 92 * M
+const SPARE = [40, 64] as const
+const DRY = 22
+const DAMP = 16
+const SPENT = 39
+const LATE = 130
+const RUSH = 22
+const ENOUGH = 3
+const LEAST = 0.6
 
 export class Breu implements Prey {
   readonly kin = 'breu'
@@ -48,6 +58,9 @@ export class Breu implements Prey {
   #wary = 0
   #called = 0
   #rested = 0
+  #dry = -1
+  #last = 0
+  #round = 0
   #off: () => void
 
   constructor(realm: Realm) {
@@ -235,12 +248,15 @@ export class Breu implements Prey {
     body.fade = 1
     this.flyer.spot[1] = -1e4
     const met = me.seen > 1.1 || this.name === 'raid'
-    if (met) me.met = true
+    if (met) {
+      me.met = true
+      this.#last = me.age
+    }
     if (this.name === 'debut') {
       me.hush(0.8)
       if (met) me.cheer(me.car.position.x + me.ux * 8, me.car.position.z + me.uz * 8, 0.5)
     }
-    const [from, to] = this.name === 'raid' ? RAIDED : this.name === 'home' ? HOMED : !met ? UNSEEN : me.seen > FULL ? SEEN : BRIEF
+    const [from, to] = this.name === 'raid' ? RAIDED : this.name === 'home' ? HOMED : !met ? UNSEEN : me.seen > FULL ? SEEN : RESERVE.has(this.name) ? SPARE : BRIEF
     this.wait = me.dice(from, to)
     this.name = ''
     me.act = 'away'
@@ -264,19 +280,37 @@ export class Breu implements Prey {
       this.wait = 1.5
       return
     }
+    if (this.#dry < 0) this.#dry = me.age
+    if (this.#soar()) return
     if (!this.#idea || me.age > this.#until || this.#idea.keen(me, plan.now) <= 0) {
       this.#idea = plan.pick(me)
       this.#until = me.age + (this.#idea?.patience ?? 0)
     }
     const idea = this.#idea
     if (!idea) {
-      this.wait = plan.stuck ? 3 : 0.8
+      this.wait = plan.stuck && me.age - this.#dry < DRY ? 3 : 0.8
       return
     }
     this.wait = 0.12
-    if (!this.#begin(idea.name, idea.run(me))) return
-    plan.begun(me, idea.name)
+    if (this.#begin(idea.name, idea.run(me))) this.#chosen(idea.name)
+  }
+
+  #soar() {
+    const { me, plan } = this
+    const dry = me.age - this.#dry + (me.age - this.#last > LATE ? RUSH : 0)
+    if (dry < DRY) return false
+    const round = this.#round++
+    const flight = FLIGHTS[round % FLIGHTS.length]
+    const least = dry > SPENT ? 0 : Math.max(LEAST, ENOUGH * (1 - (dry - DRY) / DAMP))
+    if (flight === plan.last || !this.#begin(flight, soar(me, flight, round >> 1, least))) return false
+    this.#chosen(flight)
+    return true
+  }
+
+  #chosen(name: string) {
+    this.plan.begun(this.me, name)
     this.#idea = null
+    this.#dry = -1
   }
 
   #overlooked() {

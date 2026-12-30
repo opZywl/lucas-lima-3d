@@ -2,6 +2,7 @@ import { clamp } from '../../math.ts'
 import { home } from './acts/home.ts'
 import { block, loom, peak } from './acts/land.ts'
 import { escort, far, pass, race, sweep, tempest } from './acts/sky.ts'
+import { FLIGHTS, soar } from './acts/soar.ts'
 import { LAMP, lantern } from './acts/spark.ts'
 import { debut } from './acts/strike.ts'
 import type { Script, Self } from './self.ts'
@@ -32,6 +33,7 @@ const land = (value: number, most = 30) => (me: Self, { afloat }: Now) => (afloa
 
 export const IDEAS: readonly Idea[] = [
   { name: 'debut', run: (me) => debut(me, true), keen: () => 0 },
+  ...FLIGHTS.map((name) => ({ name, run: (me: Self) => soar(me, name, Math.floor(me.age * 9), 1.2), keen: () => 0 })),
   { name: 'block', run: block, keen: land(5, 28), patience: 6 },
   { name: 'loom', run: loom, keen: land(4.5, 24), patience: 6 },
   { name: 'peak', run: peak, keen: land(4, 26), patience: 5 },
