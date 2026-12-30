@@ -62,6 +62,13 @@
   .project-links .button { height: 40px; }
   .ui[data-device='touch'] .project-links .button { height: 44px; }
 }
+@media (max-width: 700px) and (max-height: 480px) {
+  .project-step { gap: 10px; padding: 7px 14px; }
+  .project-step.is-before { padding-right: 122px; }
+  .project-step.is-after { padding-left: 122px; }
+  .project-step-text b { font-size: 14px; }
+  .project-links .button { gap: 6px; padding: 0 12px; font-size: 13px; }
+}
 @media (max-width: 640px) and (min-height: 481px) {
   .projects { grid-template-columns: 1fr 1fr; gap: 16px 10px; padding: 12px; }
   .projects-title { grid-column: 1 / -1; min-height: 168px; padding: 18px; }
@@ -71,10 +78,10 @@
   .project-card-text .mono { display: none; }
   .project { display: flex; flex-direction: column; }
   .project > .picture { flex: none; align-self: stretch; margin: 0 3px; border-radius: 0; }
-  .project-text { flex: none; padding: 20px 20px 22px; }
+  .project-text { flex: none; padding: 20px 20px 0; }
   .project-title { font-size: 34px; }
   .project-description { font-size: 15px; }
-  .project-links { padding-top: 20px; }
+  .project-links { position: sticky; bottom: 63px; z-index: 1; margin: auto -20px 0; padding: 16px 20px 14px; background: linear-gradient(transparent, var(--canvas) 14px); }
   .project-links .button { flex: 1; height: 48px; }
   .project-step { padding: 12px 18px; gap: 12px; }
   .project-step-text b { font-size: 14px; }
