@@ -64,10 +64,13 @@ export class Loader {
 
   write() {
     const { t } = this.#locale
+    const { activeElement } = document
+    const held = activeElement instanceof HTMLElement && this.#top.contains(activeElement) ? activeElement.lang : ''
     this.#top.replaceChildren(
       h('a', { class: 'loader-brand mono', href: SITE_URL, target: '_blank', rel: 'noopener' }, drawing(icon('brace', { size: 22 })), h('span', { text: 'lucas-lima.xyz' })),
       languageSwitch(this.#locale, (lang) => this.onLang(lang))
     )
+    if (held) this.#top.querySelector<HTMLElement>(`[lang="${held}"]`)?.focus({ preventScroll: true })
     this.#start.replaceChildren(h('span', { text: t(this.#state === 'failed' ? L.retry : L.drive) }), drawing(icon(this.#state === 'failed' ? 'respawn' : 'right', { size: 18, stroke: 2.4 })))
     setText(this.#site, t(L.site))
     this.#bar.setAttribute('aria-label', t(L.loading))
