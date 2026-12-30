@@ -1,8 +1,8 @@
 import { ACTS, type Act } from '../acting/index.ts'
-import { clamp, span } from './dice.ts'
+import { clamp, span, wrap } from './dice.ts'
 import type { Scene } from './homes.ts'
-import { ring, turnTo } from './moving.ts'
-import type { Person, Town } from './person.ts'
+import { facing, ring, turnTo } from './moving.ts'
+import type { Mode, Person, Town } from './person.ts'
 import { mount, ride, rim } from './rides.ts'
 
 const SETTLE = 0.42
@@ -13,6 +13,7 @@ const SLIM = 0.05
 const ROOM = 0.22
 export const ELBOWS = 0.12
 const FRONTS = [0, 1.2, -1.2, Math.PI, 0]
+const HERE = new Set<Mode>(['off', 'spot', 'perch', 'play'])
 const { talk, listen, laugh, sitTalk, sitListen, sit, sitGround } = ACTS
 
 const heed = ({ solids }: Town, p: Person) => {
@@ -153,6 +154,13 @@ export const perch = (town: Town, p: Person, dt: number) => {
   p.mode = 'spot'
 }
 
+const gone = (p: Person) => {
+  const { scene, chatty, seat } = p.home!
+  if (seat >= 0 || !chatty || !scene?.chatty || scene.speaker) return null
+  for (const { person } of scene.homes) if (person && person !== p && !person.home!.lost && !HERE.has(person.mode)) return person
+  return null
+}
+
 export const spot = (town: Town, p: Person, dt: number) => {
   const { home, actor } = p
   const k = Math.min(1, dt * 4)
@@ -165,7 +173,12 @@ export const spot = (town: Town, p: Person, dt: number) => {
     if (home!.lost) settleDown(town, p)
     else habit(town, p)
   }
-  turnTo(p, home!.yaw, dt, 9, 2.2)
+  const friend = gone(p)
+  if (!friend) return void turnTo(p, home!.yaw, dt, 9, 2.2)
+  const { x, y, z } = friend.actor
+  const way = facing(p, x, z)
+  if (p.notice <= 0) p.lookAt(x, y + headOf(friend), z, 0.3)
+  turnTo(p, Math.abs(p.spin) > 0.15 || Math.abs(wrap(way - actor.yaw)) > 0.7 ? way : actor.yaw, dt, 9, 2.2)
 }
 
 const present = (p: Person | null | undefined) => !!p && p.mode === 'spot' && !p.home!.lost

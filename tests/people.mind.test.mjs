@@ -6,6 +6,7 @@ import { ACTS, Performer } from '../src/people/acting/index.ts'
 import { dice } from '../src/people/mind/dice.ts'
 import { follow } from '../src/people/mind/errands.ts'
 import { SCRIPTS } from '../src/people/mind/scripts.ts'
+import { steer } from '../src/people/mind/moving.ts'
 import { begin, resume } from '../src/people/mind/stays.ts'
 import { leap } from '../src/people/mind/stunts.ts'
 import { HALF_LENGTH, HALF_WIDTH } from '../src/people/mind/threat.ts'
@@ -283,6 +284,50 @@ test('quem corre para a roda contorna parede e carro parado em vez de correr no 
   }
   assert.ok(came.size >= called.length - 1, `chegaram ${came.size} de ${called.length}`)
   assert.ok(eye.longest < 2.6, `correu no mesmo lugar por ${eye.longest.toFixed(1)} s`)
+})
+
+test('quem corre de frente para uma parede escorre por ela ate a ponta, sem tremer de um lado para o outro', async () => {
+  const wall = { shape: 'box', at: [0, 1, -3], half: [3, 1, 0.3] }
+  const { mind, people, step } = await createTown({ ground: flatland(), plan: { walks: [], spots: [spot(0, 0)] }, solids: [wall], x: 0, z: 40 })
+  const [person] = people
+  for (let i = 0; i < 60; i++) step(DT)
+  for (const side of [1, -1]) {
+    for (let from = -1.3; from < 1.4; from += 0.26) {
+      begin(mind, person)
+      Object.assign(person.actor, { x: from, y: 0, z: 0, yaw: 0 })
+      Object.assign(person, { side, base: 0, speed: 2.9 })
+      let time = 0
+      for (; time < 6 && person.actor.z > -3.4; time += DT) {
+        mind.time += DT
+        steer(mind, person, from * 2.4, -30, 2.9, DT, 3.4, true)
+      }
+      assert.ok(time < 4, `saindo de ${from.toFixed(2)} pelo lado ${side} ainda estava em ${person.actor.x.toFixed(2)}, ${person.actor.z.toFixed(2)}`)
+    }
+  }
+})
+
+test('quem fica para tras quando a turma sai vira para ela, e volta a olhar para a frente quando ela volta', async () => {
+  const town = await createTown({ ground: flatland(), plan: { walks: [], spots: [spot(0, 0, 'wave'), spot(0.8, 0, 'wave'), spot(1.6, 0)] }, x: 0, z: 60 })
+  for (let i = 0; i < 90; i++) town.step(DT)
+  const [person, ...others] = town.people
+  const off = (x, z) => Math.abs(Math.atan2(Math.sin(person.actor.yaw - Math.atan2(person.actor.x - x, person.actor.z - z)), Math.cos(person.actor.yaw - Math.atan2(person.actor.x - x, person.actor.z - z))))
+  for (let i = 0; i < 60 * 4; i++) {
+    for (const [n, other] of others.entries()) {
+      other.mode = 'react'
+      other.script = SCRIPTS.linger
+      other.line = 0
+      other.left = 9
+      Object.assign(other.actor, { x: 11, z: 5 + n })
+    }
+    town.step(DT)
+  }
+  assert.equal(person.mode, 'spot')
+  assert.ok(off(11, 5) < 0.8, `olhava ${off(11, 5).toFixed(2)} rad para o lado`)
+  assert.ok(Math.hypot(person.peekX - 11, person.peekZ - 5) < 2)
+  for (const other of others) resume(town.mind, other)
+  for (let i = 0; i < 60 * 20; i++) town.step(DT)
+  assert.ok(others.every((other) => other.mode === 'spot'))
+  assert.ok(off(0, -20) < 0.2, 'nao voltou a olhar para a frente')
 })
 
 test('quem perde o lugar para o carro estacionado reclama do lado e volta quando ele sai', async () => {

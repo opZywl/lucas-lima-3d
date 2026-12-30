@@ -72,6 +72,7 @@ export class Person {
   rest = REAL
   side = 1
   detour = REAL
+  slid = REAL
   stuck = REAL
   ghost = REAL
   jammed = false

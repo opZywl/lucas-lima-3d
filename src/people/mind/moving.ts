@@ -4,6 +4,8 @@ import { HALF_LENGTH, HALF_WIDTH } from './threat.ts'
 
 const FEELERS = [0.6, -0.6, 1.25, -1.25, 1.95, -1.95]
 const SLIPS = [0.4, -0.4, 0.85, -0.85, 1.35, -1.35, 1.65, -1.65]
+const ALONG = [0.4, 0.85, 1.35, 1.65, 2, -0.4, -0.85, -1.35, -1.65, -2]
+const KEEP = 0.3
 const AHEAD = 0.8
 const PATIENCE = 2.4
 const GHOST = 2.2
@@ -59,12 +61,14 @@ export const stranded = ({ finder }: Town, { actor, base }: Person) => {
 
 const slip = (town: Town, p: Person, aim: number, far: number) => {
   const { actor } = p
-  for (const turn of SLIPS) {
+  for (const turn of town.time - p.slid < KEEP ? ALONG : SLIPS) {
     const x = actor.x - Math.sin(aim + turn * p.side) * far
     const z = actor.z - Math.cos(aim + turn * p.side) * far
     if (!fits(town, p, x, z)) continue
     actor.x = x
     actor.z = z
+    if (turn < 0) p.side = -p.side
+    p.slid = town.time
     return true
   }
   return false
