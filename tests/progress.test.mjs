@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
+import { PerspectiveCamera } from 'three/webgpu'
 import { ROSTER } from '../src/happenings/roster.ts'
 import { Board } from '../src/progress/board.ts'
 import { goals, groups } from '../src/progress/catalogue.ts'
@@ -10,6 +11,7 @@ import { feed } from '../src/progress/feed.ts'
 import { Ledger } from '../src/progress/ledger.ts'
 import { PlaceBook, heading } from '../src/progress/places.ts'
 import { rewards, Wardrobe } from '../src/progress/rewards.ts'
+import { Witness } from '../src/progress/witness.ts'
 
 const places = JSON.parse(fs.readFileSync(new URL('../shared/places.json', import.meta.url), 'utf8'))
 const layout = JSON.parse(fs.readFileSync(new URL('../shared/layout.json', import.meta.url), 'utf8'))
@@ -182,6 +184,34 @@ test('a dragon far away does not count as met', () => {
   assert.equal(ledger.value('kin'), 1)
 })
 
+test('what a dragon does on the screen counts from afar, a dot in the sky is nobody met', () => {
+  const { ledger, board } = make()
+  const bus = new Bus()
+  const tell = (kin, act, x) => bus.emit('dragon', { kin, act, position: { x, y: 20, z: 0 } })
+  feed(bus, board, () => 0, ({ x }) => x < 100, ({ x }) => x < 300)
+  tell('breu', 'far', 200)
+  tell('brasa', 'gate', 200)
+  tell('breu', 'strike', 400)
+  assert.equal(ledger.value('kin') + ledger.value('breu:strike'), 0)
+  tell('breu', 'strike', 200)
+  tell('marulho', 'bite', 200)
+  tell('fossa', 'slam', 200)
+  assert.deepEqual(['breu:strike', 'marulho:bite', 'kin'].map((stat) => ledger.value(stat)), [1, 1, 3])
+})
+
+test('a witness sees what is on the screen and never through a hill, the sea or the back of the head', () => {
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 4000)
+  camera.position.set(0, 5, 10)
+  camera.lookAt(0, 5, -100)
+  let open = 1
+  const { near, sees } = new Witness({ x: 0, y: 0, z: 0 }, camera, { clearance: () => open })
+  assert.ok(near({ x: 0, y: 30, z: -109 }) && !near({ x: 0, y: 30, z: -111 }))
+  assert.ok(sees({ x: 0, y: 20, z: -300 }), 'far out at sea')
+  for (const [name, x, y, z] of [['behind', 0, 20, 300], ['beside', 400, 20, -100], ['too far', 0, 20, -500], ['under the sea', 0, -46, -200]]) assert.ok(!sees({ x, y, z }), name)
+  open = 0.5
+  assert.ok(!sees({ x: 0, y: 20, z: -300 }), 'behind a hill')
+})
+
 test('a dragon that somebody else frees far away is not the work of the player', () => {
   const { ledger, board } = make()
   const bus = new Bus()
@@ -246,6 +276,16 @@ test('driving adds distance, drifts, air time and crossings', () => {
   const before = ledger.value('km')
   for (let i = 0; i < 100; i++) driving.update(1 / 60, car(), false)
   assert.equal(ledger.value('km'), before)
+})
+
+test('every loose ground a goal asks for exists on the island', () => {
+  const painted = fs.readFileSync(new URL('../src/terrain/ground.ts', import.meta.url), 'utf8').match(/LAYER_SURFACE: Surface\[\] = \[([^\]]+)\]/)[1].match(/\w+/g)
+  const grounds = new Set([...painted, ...Object.values(layout.roads).map(({ surface }) => surface), 'ice'])
+  assert.ok(grounds.size >= 8 && !grounds.has(undefined), [...grounds].join())
+  const { ledger, log } = make()
+  const driving = new Driving(ledger, [], [])
+  for (const ground of grounds) for (let i = 0; i < 60 * 60; i++) driving.update(1 / 60, car({ wheels: Array(4).fill(wheel(ground)) }), true)
+  for (const id of ['snow', 'ice', 'sand', 'mud']) assert.ok(log.includes(id), id)
 })
 
 test('rewards follow the groups, can be worn and go away with a reset', () => {

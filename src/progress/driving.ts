@@ -16,7 +16,7 @@ const PEAK = 78
 const FLY = 18
 const WET = 0.12
 
-const LOOSE: Partial<Record<Surface, string>> = { snow: 'snow', ice: 'ice', sand: 'sand', wetsand: 'sand', mud: 'mud' }
+const LOOSE: Partial<Record<Surface, string>> = { snow: 'snow', ice: 'ice', sand: 'sand', wetsand: 'sand', dirt: 'mud', mud: 'mud' }
 const SCALE: Record<string, number> = { snow: 0.001, sand: 0.001, ice: 1, mud: 1 }
 
 export class Driving {

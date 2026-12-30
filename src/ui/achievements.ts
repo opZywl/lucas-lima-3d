@@ -27,6 +27,7 @@ export class Achievements {
   onParty: () => void = () => {}
   onChange: () => void = () => {}
   near: (position: Vec3Like) => boolean = () => true
+  sees: (position: Vec3Like) => boolean = () => false
   readonly ledger = new Ledger()
   readonly board = new Board(this.ledger)
   readonly places = new PlaceBook(placeData as PlaceData[], this.ledger)
@@ -52,7 +53,7 @@ export class Achievements {
     const hide = () => document.hidden && save()
     addEventListener('pagehide', save)
     document.addEventListener('visibilitychange', hide)
-    this.#offs = [feed(events, board, undefined, (position) => this.near(position)), () => removeEventListener('pagehide', save), () => document.removeEventListener('visibilitychange', hide)]
+    this.#offs = [feed(events, board, undefined, (position) => this.near(position), (position) => this.sees(position)), () => removeEventListener('pagehide', save), () => document.removeEventListener('visibilitychange', hide)]
   }
 
   setPortfolio(portfolio: Portfolio) {

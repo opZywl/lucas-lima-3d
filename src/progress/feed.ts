@@ -10,8 +10,9 @@ const LETTERS = /letter|letra|name|nome/i
 const SNEAKER = /sneaker|tenis|shoe/i
 const OWN_CAR = /car|wreck/i
 const WANTED = new Set(goals.map(({ stat }) => stat))
+const GIANTS = new Set(['marulho', 'fossa'])
 
-export function feed(events: Events, board: Board, now: () => number = () => performance.now() / 1000, near: (position: Vec3Like) => boolean = () => true) {
+export function feed(events: Events, board: Board, now: () => number = () => performance.now() / 1000, near: (position: Vec3Like) => boolean = () => true, sees: (position: Vec3Like) => boolean = () => false) {
   const { ledger } = board
   let biome: BiomeId = 'lucas'
   let chain = 0
@@ -80,10 +81,11 @@ export function feed(events: Events, board: Board, now: () => number = () => per
       ledger.add('wins')
     }),
     events.on('dragon', ({ kin, act, position }) => {
-      if (!near(position)) return
-      ledger.mark('kin', kin)
       const stat = `${kin}:${act}`
-      if (WANTED.has(stat)) ledger.add(stat)
+      const wanted = WANTED.has(stat)
+      if (!near(position) && !((wanted || GIANTS.has(kin)) && sees(position))) return
+      ledger.mark('kin', kin)
+      if (wanted) ledger.add(stat)
     }),
     events.on('rescue', ({ id, total, position }) => {
       board.setTotal('freedAll', total)
