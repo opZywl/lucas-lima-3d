@@ -27,6 +27,7 @@
 .art-link.is-lit .art-tile > .art-rim { stroke: #ffffff40; }
 
 .art-look { transition: transform 220ms var(--ease-out); }
+.ui[data-motion='reduced'] .art-look { transform: none !important; }
 .art-eye { transform-box: fill-box; transform-origin: center; animation: art-blink 5.2s 1.4s var(--ease) infinite; }
 .art-glint { fill: #fff; opacity: 0.85; }
 @keyframes art-blink { 0%, 5%, 100% { transform: none; } 2.5% { transform: scaleY(0.08); } }
@@ -89,8 +90,8 @@
 
 .art-steer { transform-origin: 138px 150px; animation: art-steer 7s ease-in-out infinite; }
 @keyframes art-steer { 0%, 100% { transform: rotate(0); } 22%, 34% { transform: rotate(-24deg); } 62%, 76% { transform: rotate(20deg); } }
-.art-tyre { stroke: var(--surface); stroke-width: 20; }
-.art-wheel .art-rim { stroke: #52525b; stroke-width: 2; }
+.art-tyre { stroke: #2f2f34; stroke-width: 20; }
+.art-wheel .art-rim { stroke: #71717a; stroke-width: 2; }
 .art-spoke { stroke: #71717a; stroke-width: 10; }
 .art-grip { stroke: var(--muted); stroke-width: 6; }
 .art-hub { fill: var(--canvas); stroke: #71717a; stroke-width: 2.5; }
@@ -111,8 +112,16 @@
 @keyframes art-piece { from { transform: scale(0.4); opacity: 0; } }
 
 @container (max-height: 120px) {
-  .split-art > svg { display: none; }
+  .split-art > svg, .split-side > .split-art::before { display: none; }
+}
+@container (max-width: 210px) {
+  .art-time { display: none; }
+}
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 900px) {
+  .split:not(.split-achievements) .split-art { flex: 0 1 230px; height: 214px; margin: 0; }
 }
 @media (max-width: 640px) and (min-height: 481px) {
-  .split-art { display: none; }
+  .split-art { flex: none; height: 150px; margin: 14px 0 0; }
+  :is(.split-socials, .split-about, .split-now, .split-stack) .split-art { flex: 0 1 136px; height: 126px; margin: 0; }
+  :is(.split-achievements, .split-settings) .split-art { display: none; }
 }

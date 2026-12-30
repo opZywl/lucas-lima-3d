@@ -46,6 +46,12 @@
 .split-side .title { --cap: 84px; margin: -0.06em 0 0 -0.05em; line-height: 0.9; }
 .split-body { min-height: min(440px, var(--inside)); max-height: var(--inside); overflow-y: auto; padding: 28px 32px 36px 28px; }
 
+@media (min-width: 1300px) and (min-height: 860px) {
+  .panel[data-layout='split'] { --wide: 1240px; }
+  .split { grid-template-columns: 440px minmax(0, 1fr); }
+  .split-side { padding: 34px 32px 32px 38px; }
+  .split-side .title { --cap: 108px; }
+}
 @media (max-width: 1000px) {
   .panel { width: calc(100vw - 28px - var(--safe-left) - var(--safe-right)); }
   .split { grid-template-columns: 240px minmax(0, 1fr); }
@@ -53,9 +59,15 @@
   .split-side .title { --cap: 60px; }
   .split-body { padding: 22px 24px 28px 22px; }
 }
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 900px) {
+  .split:not(.split-achievements) { display: block; max-height: var(--inside); overflow: hidden auto; }
+  .split:not(.split-achievements) .split-side { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding: 26px 32px 6px; border-right: 0; }
+  .split:not(.split-achievements) .split-side .title { --cap: 84px; flex: none; font-size: min(var(--cap), calc(62cqi / var(--ems, 1))); }
+  .split:not(.split-achievements) .split-body { min-height: 0; max-height: none; overflow: visible; padding: 22px 28px 34px; }
+}
 @media (max-height: 480px) {
   .panel { --room: calc(100dvh - 16px); --bar: 44px; }
-  .split-side { max-height: var(--inside); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 16px 14px 20px; }
+  .split-side { max-height: var(--inside); overflow: clip; padding: 14px 16px 14px 20px; }
   .split-side .title { --cap: 44px; }
   .split-body { min-height: min(300px, var(--inside)); padding: 14px 18px 20px 16px; }
 }
@@ -67,8 +79,9 @@
 @media (max-width: 640px) and (min-height: 481px) {
   .panel { --room: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); width: calc(100vw - 16px); margin: auto auto calc(8px + var(--safe-bottom)); }
   .panel-bar { padding-left: 16px; }
-  .split { display: block; max-height: var(--inside); overflow-y: auto; }
-  .split-side { padding: 22px 20px 0; border-right: 0; }
+  .split { display: block; max-height: var(--inside); overflow: hidden auto; }
+  .split-side { padding: 18px 20px 0; border-right: 0; }
+  :is(.split-socials, .split-about, .split-now, .split-stack) .split-side { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
   .split-side .title { --cap: 60px; }
   .split-body { min-height: 0; max-height: none; overflow: visible; padding: 24px 20px 32px; }
 }

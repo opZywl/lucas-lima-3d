@@ -36,6 +36,10 @@
 }
 @media (max-height: 480px) {
   .goals h3 { top: -14px; }
+  .split-achievements .split-side { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .split-achievements .split-art { display: none; }
+  .tally-buttons { order: 1; }
+  .tally-facts { order: 2; }
 }
 @media (max-width: 860px) {
   .goals ul { grid-template-columns: 1fr; }
