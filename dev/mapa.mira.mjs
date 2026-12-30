@@ -19,7 +19,7 @@ const SPOTS = { lair: { x: 52, z: -327.5, yaw: -1.624 } }
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 
 export const SIGHTS = {
-  sanctuary: { look: [-606, -40], tall: 78, wide: 110, near: 120, far: 150, side: [0.62, 0.78], own: true },
+  sanctuary: { look: [-606, -40], tall: 78, wide: 110, near: 60, far: 150, side: [0.62, 0.78], own: true, fixed: { x: -502, z: -36, yaw: 1.77 } },
   lair: { look: [250, -317], base: 84, tall: 48, wide: 44, near: 150, far: 190, fixed: { x: 84, z: -322.2, yaw: -1.42 }, own: true },
   'place letters': { look: [-0.5, 36.6], wide: 27, tall: 4, side: [0, 1] },
   'place monument': { look: [0, 0], wide: 18, side: [0, 1] },
