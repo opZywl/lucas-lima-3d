@@ -68,7 +68,8 @@ export class Panel {
   #back = h('button', { type: 'button', class: 'panel-key panel-back' })
   #sign = drawing(icon('brace', { size: 20 }), 'icon panel-sign')
   #note = h('p', { class: 'mono panel-note' })
-  #close = h('button', { type: 'button', class: 'panel-key panel-close' }, h('kbd', { text: 'Esc' }), drawing(icon('close', { size: 18, stroke: 2.4 })))
+  #leave = h('kbd', { text: 'Esc' })
+  #close = h('button', { type: 'button', class: 'panel-key panel-close' }, this.#leave, drawing(icon('close', { size: 18, stroke: 2.4 })))
 
   constructor(shell: Shell, reduced: () => boolean) {
     this.#shell = shell
@@ -80,8 +81,10 @@ export class Panel {
       event.preventDefault()
       this.back()
     })
-    this.element.addEventListener('close', () => this.#stack.length && this.#clear())
-    this.element.addEventListener('click', (event) => event.target === this.element && this.close())
+    this.element.addEventListener('close', () => !this.element.open && this.#stack.length && this.#clear())
+    let pressed: EventTarget | null = null
+    this.element.addEventListener('pointerdown', (event) => (pressed = event.target))
+    this.element.addEventListener('click', (event) => event.target === this.element && pressed === this.element && this.close())
     this.element.addEventListener('keydown', (event) => this.#key(event))
   }
 
@@ -121,7 +124,9 @@ export class Panel {
     this.#render(undefined, true)
     const scroller = this.#scroller()
     if (scroller) scroller.scrollTop = top
-    if (at >= 0) focusables(this.element)[at]?.focus({ preventScroll: true })
+    if (at < 0) return
+    const next = focusables(this.element)[at] ?? this.#content.querySelector<HTMLElement>('#panel-title')
+    next?.focus({ preventScroll: true })
   }
 
   move(direction: Direction) {
@@ -167,12 +172,13 @@ export class Panel {
     const parent = this.#stack.at(-2)
     this.#back.hidden = !parent
     this.#sign.hidden = !!parent
+    this.#leave.hidden = !!parent
     this.#note.textContent = view.note ?? ''
     this.#close.setAttribute('aria-label', t(L.close))
     if (parent) {
       const name = t(sections[sectionOf(parent)])
       this.#back.setAttribute('aria-label', `${t(L.back)}: ${name}`)
-      this.#back.replaceChildren(drawing(icon('left', { size: 18, stroke: 2.4 })), h('span', { text: name }))
+      this.#back.replaceChildren(drawing(icon('left', { size: 18, stroke: 2.4 })), h('span', { text: name }), h('kbd', { text: 'Esc' }))
     }
     const fresh = !this.element.open
     if (fresh) {
