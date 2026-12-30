@@ -1,6 +1,7 @@
 import './styles/panel.css'
+import './styles/art.css'
 import { drawing, focusables, h, neighbour, type Direction } from './dom'
-import { icon, type IconName } from './icons'
+import { icon } from './icons'
 import { L, sections, type Section } from './labels'
 import type { Request, Shell, View } from './shell'
 import { achievements } from './views/achievements'
@@ -64,15 +65,17 @@ export class Panel {
   #stack: Request[] = []
   #view: View | null = null
   #content = h('div', { class: 'panel-content' })
-  #back = h('button', { type: 'button', class: 'tile panel-back' })
-  #close = h('button', { type: 'button', class: 'tile panel-close' })
+  #back = h('button', { type: 'button', class: 'panel-key panel-back' })
+  #sign = drawing(icon('brace', { size: 20 }), 'icon panel-sign')
+  #note = h('p', { class: 'mono panel-note' })
+  #close = h('button', { type: 'button', class: 'panel-key panel-close' }, h('kbd', { text: 'Esc' }), drawing(icon('close', { size: 18, stroke: 2.4 })))
 
   constructor(shell: Shell, reduced: () => boolean) {
     this.#shell = shell
     this.#reduced = reduced
     this.#back.addEventListener('click', () => this.back())
     this.#close.addEventListener('click', () => this.close())
-    this.element = h('dialog', { class: 'panel', 'aria-labelledby': 'panel-title' }, h('div', { class: 'panel-frame frame' }, this.#content), h('div', { class: 'panel-bar' }, this.#close, this.#back))
+    this.element = h('dialog', { class: 'panel', 'aria-labelledby': 'panel-title' }, h('div', { class: 'panel-frame frame' }, this.#content, h('div', { class: 'panel-bar' }, this.#back, this.#sign, this.#note, this.#close)))
     this.element.addEventListener('cancel', (event) => {
       event.preventDefault()
       this.back()
@@ -159,11 +162,18 @@ export class Panel {
     const view = build(this.#shell, request)
     this.#view = view
     this.#content.replaceChildren(view.node)
+    this.#content.classList.toggle('is-quiet', quiet)
     this.element.dataset.layout = view.layout
     const parent = this.#stack.at(-2)
     this.#back.hidden = !parent
-    if (parent) this.#dress(this.#back, 'left', `${t(L.back)}: ${t(sections[sectionOf(parent)])}`, t(sections[sectionOf(parent)]))
-    this.#dress(this.#close, 'close', t(L.close))
+    this.#sign.hidden = !!parent
+    this.#note.textContent = view.note ?? ''
+    this.#close.setAttribute('aria-label', t(L.close))
+    if (parent) {
+      const name = t(sections[sectionOf(parent)])
+      this.#back.setAttribute('aria-label', `${t(L.back)}: ${name}`)
+      this.#back.replaceChildren(drawing(icon('left', { size: 18, stroke: 2.4 })), h('span', { text: name }))
+    }
     const fresh = !this.element.open
     if (fresh) {
       this.element.showModal()
@@ -177,11 +187,6 @@ export class Panel {
     const target = returned ?? view.focus ?? this.#content.querySelector<HTMLElement>('#panel-title')
     target?.focus({ preventScroll: !returned })
     this.onChange(request)
-  }
-
-  #dress(button: HTMLElement, name: IconName, label: string, tip = label) {
-    button.setAttribute('aria-label', label)
-    button.replaceChildren(drawing(icon(name, { size: 20 })), h('span', { class: 'tip', 'aria-hidden': 'true' }, h('b', { text: tip })))
   }
 
   #returning(from: Request) {

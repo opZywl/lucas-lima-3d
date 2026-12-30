@@ -72,9 +72,8 @@ export function project(shell: Shell, index: number): View {
     h(
       'div',
       { class: 'project-text' },
-      h('p', { class: 'mono', text: `${two(at + 1)} / ${two(list.length)}` }),
       h('h2', { class: 'project-title', id: 'panel-title', tabindex: '-1', text: current.title }),
-      h('p', { class: 'project-description', lang: 'en', text: current.description }),
+      h('p', { class: 'project-description', text: current.description }),
       h('div', { class: 'project-links' }, live && button(live, t(L.viewProject), true, false), code && button(code, t(L.code), !live, true))
     ),
     list.length > 1 && h('nav', { class: 'project-steps' }, step(t(L.previous), list[(at - 1 + list.length) % list.length], -1), step(t(L.next), list[(at + 1) % list.length], 1))
@@ -84,6 +83,7 @@ export function project(shell: Shell, index: number): View {
   return {
     node,
     layout: 'project',
+    note: `${two(at + 1)} / ${two(list.length)}`,
     mounted: () => shell.achievements.projectSeen(current.id),
     key(code) {
       if (code !== 'ArrowLeft' && code !== 'ArrowRight') return false
