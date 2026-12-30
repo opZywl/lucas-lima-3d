@@ -51,7 +51,50 @@ const wakes = (one, dt, t) => {
   one.walk(dt, floor)
 }
 
+const CLOAK = { stand: 1, crouch: 0.85, spread: 0.72, cloak: 1, glow: 1.5, slant: 1, squint: 0.4, snarl: 0.55, jaw: 0.08, pupil: 0, perk: -0.2, hunt: 0.7 }
+const FALLS = 1.15
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const plunge = (one, dt, t) => {
+  const { flyer, wish } = one
+  const { spot, velocity } = flyer
+  const k = (t + FALLS) / FALLS
+  if (k < 0) {
+    spot[1] = 48
+    one.ahead(dt)
+    return
+  }
+  if (k < 1) {
+    const drop = (1 - k) ** 1.7
+    const to = [0, 3.07 + 44 * drop, 9 * drop]
+    for (let i = 0; i < 3; i++) {
+      velocity[i] = (to[i] - spot[i]) / dt
+      spot[i] = to[i]
+    }
+    flyer.speed = Math.hypot(...velocity)
+    const brake = smooth(0.36, 0.72, k)
+    flyer.pitch += (-0.5 + 0.92 * brake - flyer.pitch) * (1 - Math.exp(-9 * dt))
+    Object.assign(wish, { tuck: 1 - brake, power: 0.5 * brake, flare: 1.1 * brake, stand: 1 - k < 0.2 / FALLS ? 1 : 0, glow: 1.6, snarl: 0.6, slant: 1 })
+    one.look(-9, 1.5, -26, dt, 8)
+    return
+  }
+  if (!one.down) {
+    one.down = true
+    velocity.fill(0)
+    flyer.speed = 0
+    one.plant(floor)
+    one.spring(9)
+  }
+  Object.assign(wish, CLOAK, { crouch: 0, rear: 0.3 })
+  one.look(-9, 1.5, -26, dt, 6)
+  one.walk(dt, floor)
+}
+
 export const SCENES = {
+  furo: { frames: 2, every: 0.1, warm: 1.4, view: [-20, 2, 17], aim: [7, 8.5, 0], still: false, from: -0.25, run: plunge },
+  desaba: { frames: 20, every: 0.1, warm: 1.4, view: [-44, 5, 40], still: false, from: -0.35, run: plunge },
   voa: { frames: 8, every: 0.2, view: [-48, 10, 46], run: (one, dt) => { one.wish.power = 0.95; one.ahead(dt) } },
   voafrente: { frames: 4, every: 0.4, view: [-14, 4, 46], run: (one, dt) => { one.wish.power = 0.95; one.ahead(dt) } },
   plana: { frames: 2, every: 0.6, view: [-140, 24, 46], run: (one, dt) => { one.wish.power = 0.12; one.ahead(dt) } },
@@ -93,7 +136,7 @@ export const SCENES = {
 const images = []
 for (const word of (args[0] ?? 'voa').split(',')) {
   const [name, few] = word.split(':')
-  const { frames, every, view, run, still = false, warm = 2.4, floor: under = floor, things: around, aim } = SCENES[name]
+  const { frames, every, view, run, still = false, warm = 2.4, floor: under = floor, things: around, aim, from = null } = SCENES[name]
   const one = new BreuBody(field, studio.stage.bones('breu', BREU_BONES))
   one.dark = flag('mood', 'dia') === 'noite' ? 1 : 0
   one.flyer.place(0, still ? 4.45 : 0, 0, 0)
@@ -109,12 +152,12 @@ for (const word of (args[0] ?? 'voa').split(',')) {
     studio.stage.sight.sees = () => true
     one.show(studio.stage)
   }
-  for (let t = 0; t < warm; t += 1 / 60) tick(1 / 60, name === 'carrega' ? 0 : -1)
+  for (let t = 0; t < warm; t += 1 / 60) tick(1 / 60, from === null ? (name === 'carrega' ? 0 : -1) : from - warm + t)
   const total = Number(few ?? frames)
   for (let f = 0; f < total; f++) {
-    if (f) for (let k = 0, n = Math.round(every * 60); k < n; k++) tick(1 / 60, (f - 1) * every + k / 60)
+    if (f) for (let k = 0, n = Math.round(every * 60); k < n; k++) tick(1 / 60, (from ?? 0) + (f - 1) * every + k / 60)
     const canvas = new Canvas(width * 2, height * 2, mood)
-    const grounded = still || name === 'pousa'
+    const grounded = still || ['pousa', 'desaba', 'furo'].includes(name)
     canvas.sea = grounded ? 0 : -60
     if (grounded) canvas.floor = hex('#8d8598')
     const [yaw, pitch, away] = view

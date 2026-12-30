@@ -147,17 +147,14 @@ def gathered(turns, first, second, weight, p, goal):
     return out
 
 
-def lay(b, s, n, grid, first, second, weight, keep, goal=None, turns=None, gone=(), zones=('mark', 'soft')):
+def lay(b, s, n, grid, first, second, weight, keep, goal=None, turns=None, zones=('mark', 'soft')):
     rows, cols = grid.shape[:2]
     p = grid.reshape(-1, 3)
     i, j = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing='ij')
     a, c, d, e = i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j
     diagonal = np.linalg.norm(p[a] - p[d], axis=-1) <= np.linalg.norm(p[c] - p[e], axis=-1)
     faces = np.where(diagonal[..., None, None], np.stack([np.stack([a, c, d], -1), np.stack([a, d, e], -1)], 2), np.stack([np.stack([a, c, e], -1), np.stack([c, d, e], -1)], 2))
-    whole = np.ones(faces.shape[:3], bool)
-    for row, col, half in gone:
-        whole[row, col, half] = False
-    faces = faces[whole]
+    faces = faces.reshape(-1, 3)
     tri = p[faces]
     flat = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     faces = faces[np.linalg.norm(flat, axis=1) > 1e-4]
@@ -185,7 +182,6 @@ def lay(b, s, n, grid, first, second, weight, keep, goal=None, turns=None, gone=
     return np.abs(shift).max()
 
 
-HOLES = {(1, 1): ((3, 7, 0), (3, 7, 1), (3, 8, 1)), (0, -1): ((4, 5, 0), (4, 5, 1), (5, 5, 0))}
 TEARS = {(0, 1): ((8, 0.2),), (2, 1): ((5, 0.14),), (1, -1): ((8, 0.21),)}
 
 
@@ -226,7 +222,7 @@ def web(b, s, n, turns):
         wave = np.sin(late * 13 + i * 1.7)
         drop = np.array(((-0.8, -0.2, 0), (-0.66, -0.25, 0), (-0.52, -0.25, 0))[i])
         goal += (drop * (1 + 0.22 * wave)[..., None] + np.array((0.16, 0, 0)) * wave[..., None]) * hang[..., None]
-        most = max(most, lay(b, s, n, grid, first, second, weight, keep, goal, turns, () if far else HOLES.get((i, s), ())))
+        most = max(most, lay(b, s, n, grid, first, second, weight, keep, goal, turns))
     return most
 
 
@@ -276,7 +272,7 @@ def sail(b, s, n, turns):
     low = hand[-1] + (hip - hand[-1]) * across[:, None] + np.array((-0.1, 0.75, -1.9)) * bay[:, None]
     goal = coons(arm(wrist, elbow, flank[0]), low, hand, flank, q[..., None], t[..., None])
     goal += np.array((-0.2, -0.3, 0)) * (np.sin(q * math.pi) * np.sin(t * math.pi))[..., None]
-    return lay(b, s, n, grid, first, second, np.array(weight), keep, goal, turns, (), ARMED)
+    return lay(b, s, n, grid, first, second, np.array(weight), keep, goal, turns, ARMED)
 
 
 def fore(b, s, n, turns):
@@ -300,7 +296,7 @@ def fore(b, s, n, turns):
     keep[-1] = 0.86
     line = lambda u: carried(turns, 'wing1', root + (ELBOW - root) * u / 0.45) if u < 0.45 else carried(turns, 'wing2', ELBOW + (WRIST - ELBOW) * (u - 0.45) / 0.55)
     goal = np.array([[line(u) + np.array((-0.12, 0.05 + 0.24 * v, 0)) for u in across] for v in along])
-    return lay(b, s, n, grid, first, second, np.array(weight), keep, goal, turns, (), ARMED)
+    return lay(b, s, n, grid, first, second, np.array(weight), keep, goal, turns, ARMED)
 
 
 def hand(a, ahead, up=0.0):

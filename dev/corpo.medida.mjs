@@ -46,6 +46,10 @@ export async function modelled() {
     }
     return {
       body,
+      land() {
+        body.plant(floor)
+        body.spring(9)
+      },
       run(seconds, wish, { look = null, each = null, dt = 1 / 60 } = {}) {
         for (let t = 0; t < seconds - 1e-6; t += dt) {
           tick(typeof wish === 'function' ? wish(t) : wish, look, dt)
