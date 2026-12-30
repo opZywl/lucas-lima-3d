@@ -37,6 +37,7 @@ const TERRITORY = 75
 const RAISED = 0.45
 const FROST = -190
 const DRY = -1e5
+const BESIDE = 12
 const GOATS: Record<Tier, number> = { low: 9, medium: 11, high: 13, ultra: 14 }
 
 const picked = (i: number, share: number) => i === 0 || Math.floor((i + 1) * share) > Math.floor(i * share)
@@ -115,6 +116,7 @@ export class Life {
     this.prey = new Prey(this.#ctx.ground, this.#fence, GOATS[quality.tier])
     this.animals.push(...this.prey.goats)
     this.herds.push(this.prey.herd)
+    this.prey.seen = (x, y, z) => this.#watched(x, y, z)
     const brought = packs.flatMap((pack) => pack.points.filter((point) => point.name === 'animal'))
     const random = dice(41)
     const share = SHARE[quality.tier]
@@ -130,6 +132,12 @@ export class Life {
   #fright(at: Vec3Like, reach: number, seconds: number) {
     const { prey } = this
     if (prey && Math.hypot(prey.x - at.x, prey.z - at.z) < reach) prey.scare(at.x, at.z, seconds)
+  }
+
+  #watched(x: number, y: number, z: number) {
+    const { camera, car, quality } = this.#ctx
+    if (Math.hypot(x - car.position.x, z - car.position.z) < BESIDE) return true
+    return Math.hypot(x - camera.position.x, z - camera.position.z) < TRAITS.goat.view * REACH[quality.tier] && this.#sight.sees(x, y, z, 3)
   }
 
   async #trunks() {

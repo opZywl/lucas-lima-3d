@@ -119,10 +119,32 @@ test('prey: he is home and his eyes light up: the herd stares at the skull, hide
   assert.ok(prey.goats.every((goat) => goat.state === 'free' || goat.state === 'duel'), 'com ele quieto em casa elas voltam')
 })
 
+test('prey: he flies in and sleeps right above them: they hide, get used to him and graze again', () => {
+  const { prey, run, hunter } = field()
+  run(5)
+  hunter.about = true
+  const hidden = new Set()
+  run(8, (t) => {
+    hunter.x = 100 + t * 19
+    hunter.y = 150 - t * 7.7
+    hunter.z = -200 - t * 14.7
+    prey.goats.forEach((goat) => goat.state !== 'free' && hidden.add(goat))
+  })
+  assert.equal(hidden.size, prey.goats.length)
+  hunter.home = true
+  run(50)
+  assert.ok(prey.goats.every((goat) => goat.state === 'free' || goat.state === 'duel'), prey.goats.map((goat) => goat.state).join())
+  run(3, () => (hunter.z += 9 / 60))
+  assert.ok(prey.dread > 0, 'levantou e saiu: elas fogem de novo')
+})
+
 test('prey: take, carry, done: one goat less, and a kid later', () => {
   const { prey, run } = field()
   run(3)
   assert.equal(prey.nearest(-400, 300, 40), null)
+  const [first] = prey.goats
+  assert.ok(prey.crowded(first.x + 3, first.z, 6) && !prey.crowded(-400, 300, 40))
+  assert.ok(prey.goats.every(({ slow }) => !slow), 'perguntar se tem cabra por perto nao marca nenhuma')
   const goat = prey.nearest(prey.x, prey.z, 60)
   assert.ok(goat && goat.slow > 10)
   assert.ok(prey.take(goat))
@@ -138,6 +160,45 @@ test('prey: take, carry, done: one goat less, and a kid later', () => {
   run(75)
   assert.ok(!goat.gone && goat.young && goat.scale < goat.full * 0.9)
   assert.ok(prey.ready)
+})
+
+test('prey: after a loss the others close a ring, horns out and the kid inside, and go back to graze', () => {
+  const { prey, run } = field()
+  run(10)
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  prey.take(goat)
+  run(4, (t) => prey.carry(goat, 200 + t * 9, 62 + t * 6, -322, 0))
+  prey.done(goat)
+  const flock = prey.goats.filter((other) => other !== goat && !other.cliff)
+  run(34)
+  const ring = flock.filter((other) => other.state === 'ring')
+  assert.equal(ring.length, flock.length)
+  const adults = ring.filter((other) => !other.young)
+  const x = adults.reduce((sum, other) => sum + other.x, 0) / adults.length
+  const z = adults.reduce((sum, other) => sum + other.z, 0) / adults.length
+  for (const other of adults) {
+    const far = Math.hypot(other.x - x, other.z - z)
+    assert.ok(far > 1.5 && far < 4, `${far} do meio`)
+    assert.ok((-Math.sin(other.yaw) * (other.x - x) - Math.cos(other.yaw) * (other.z - z)) / far > 0.8, 'chifres para fora')
+    assert.ok(ring.every((one) => one === other || Math.hypot(one.x - other.x, one.z - other.z) > 1))
+  }
+  assert.ok(ring.filter((other) => other.young).every((kid) => Math.hypot(kid.x - x, kid.z - z) < 1.5))
+  run(60)
+  assert.ok(flock.every((other) => other.state === 'free' || other.state === 'duel'))
+})
+
+test('prey: a new one is only born where nobody is looking', () => {
+  const { prey, run } = field()
+  prey.seen = () => true
+  const goat = prey.nearest(prey.x, prey.z, 60)
+  prey.take(goat)
+  prey.done(goat)
+  run(150)
+  assert.ok(goat.gone)
+  prey.seen = (x) => x < 200
+  let born = null
+  run(6, () => (born ??= goat.gone ? null : [goat.x, goat.z]))
+  assert.ok(born && born[0] >= 199, `nasceu em ${born}`)
 })
 
 test('prey: a goat that is let go, or forgotten in the air, falls and runs home', () => {

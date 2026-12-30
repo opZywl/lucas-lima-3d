@@ -1,7 +1,7 @@
 import type { Seed } from '../types.ts'
 import { Animal } from '../mind/animal.ts'
 
-export type State = 'free' | 'freeze' | 'bolt' | 'dither' | 'hide' | 'duel' | 'emerge' | 'fall' | 'held' | 'gone'
+export type State = 'free' | 'freeze' | 'bolt' | 'dither' | 'hide' | 'ring' | 'duel' | 'emerge' | 'fall' | 'held' | 'gone'
 
 export interface Leap {
   x: number
