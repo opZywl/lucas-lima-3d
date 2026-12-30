@@ -36,6 +36,7 @@ export interface View {
   mounted?(): void
   dispose?(): void
   key?(code: string): boolean
+  back?(): boolean
 }
 
 export const heading = (section: Section, locale: Locale, tag: 'h2' | 'span' = 'h2') => {

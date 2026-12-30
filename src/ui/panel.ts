@@ -98,6 +98,7 @@ export class Panel {
   }
 
   back() {
+    if (this.#view?.back?.()) return
     if (this.#stack.length < 2) return this.close()
     const left = this.#stack.pop()!
     this.#render(left)

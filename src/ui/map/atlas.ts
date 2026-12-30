@@ -295,6 +295,12 @@ export class Atlas {
     if (focus) this.#card.querySelector<HTMLElement>('.button')?.focus({ preventScroll: true })
   }
 
+  fold() {
+    if (!this.#picked) return false
+    this.pick(null)
+    return true
+  }
+
   #pinOf(id: string): Pin | null {
     const { view, height } = this.#chart
     const pin = this.#pins.find(({ mark }) => mark.id === id)

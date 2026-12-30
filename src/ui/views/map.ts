@@ -71,6 +71,7 @@ export function map(shell: Shell): View {
       carousel.held = kept || standing()
       atlas.close()
     },
-    key: (code) => atlas.key(code)
+    key: (code) => atlas.key(code),
+    back: () => atlas.fold()
   }
 }
