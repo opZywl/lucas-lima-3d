@@ -51,7 +51,7 @@ export function wash(me: Self) {
   joined?.physics?.dynamics?.blast({ x: position.x + ux * 4, y: position.y, z: position.z + uz * 4 }, 5 + 7 * M, 1.6)
   const vehicle = (joined as any)?.vehicle
   const hull = vehicle?.body
-  if (hull && !vehicle.ride) {
+  if (hull && !vehicle.ride && !(joined as any).paused) {
     const v = hull.angvel()
     const rock = 0.7 + 0.7 * M
     hull.setAngvel({ x: v.x + ux * side * rock, y: v.y + side * 0.14, z: v.z + uz * side * rock }, true)

@@ -104,6 +104,28 @@ test('a boat that rows into the fight is pushed about but never caught', () => {
   }
 })
 
+test('with the map open the fight goes on, and the sea leaves the boat alone', () => {
+  const pushed = (paused, [x, z]) => {
+    const clash = new Clash(realm)
+    sail(x, z)
+    realm.joined.paused = paused
+    clash.start()
+    let most = 0
+    for (let time = 0; clash.on && time < 100; time += DT) {
+      realm.update(DT, time)
+      clash.update(DT)
+      most = Math.max(most, Math.hypot(hull.v.x, hull.v.y, hull.v.z), Math.hypot(hull.w.x, hull.w.y, hull.w.z))
+    }
+    clash.stop()
+    realm.joined.paused = false
+    return most
+  }
+  for (const spot of [[ARENA.x, ARENA.z], [ARENA.x + 30, ARENA.z], [ARENA.x + 120, ARENA.z]]) {
+    assert.ok(pushed(false, spot) > 2, `nothing reaches the boat at ${spot}`)
+    assert.equal(pushed(true, spot), 0, `a still boat was pushed at ${spot}`)
+  }
+})
+
 test('no ship of the coast sails through a fight', () => {
   const movers = costa.movers
   const traffic = new Traffic(movers)

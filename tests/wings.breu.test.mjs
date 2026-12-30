@@ -8,6 +8,7 @@ const { Eye } = await import('../dev/dragoes.breu.eye.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { IDEAS } = await import('../src/wings/beasts/breu/plan.ts')
 const { M } = await import('../src/wings/beasts/breu/self.ts')
+const { wash } = await import('../src/wings/beasts/breu/acts/sky.ts')
 const { realm, car, studio, field, events, climate, sounds } = kit
 const SPOTS = [0.08, 0.2, 0.3, 0.46, 0.5, 0.6, 0.7, 0.8, 0.88]
 const FINE = Array.from({ length: 36 }, (_, i) => (i + 0.5) / 36)
@@ -307,6 +308,61 @@ test('his bolt rocks the car and leaves it charged, and that is all', () => {
   joined.physics = physics
   joined.rig = rig
   breu.dispose()
+})
+
+test('with a panel open neither his shove, his wings nor the charge of his bolt moves the car', () => {
+  const { joined } = realm
+  const { vehicle } = joined
+  const moved = (paused, does) => {
+    const breu = new Breu(realm)
+    let speed = 5
+    let spin = 0
+    const body = {
+      linvel: () => ({ x: speed, y: 0, z: 0 }),
+      setLinvel: ({ x, y, z }) => (speed = Math.hypot(x, y, z)),
+      angvel: () => ({ x: 0, y: 0, z: 0 }),
+      setAngvel: ({ x, y, z }) => (spin = Math.hypot(x, y, z))
+    }
+    joined.vehicle = { body, ride: null }
+    joined.paused = paused
+    Object.assign(car, { throttle: 1, reverse: false, airborne: false, afloat: false })
+    car.position.set(150, field.floor(150, 5) + 0.6, 5)
+    car.forward.set(1, 0, 0)
+    does(breu.me)
+    joined.paused = false
+    joined.vehicle = vehicle
+    car.throttle = 0
+    breu.dispose()
+    return Math.abs(speed - 5) + spin
+  }
+  const shove = (me) => me.stamp(150, field.floor(150, 5), 12, 1)
+  const charge = (me) => {
+    me.charged = 3
+    for (let i = 0; i < 60 * 3; i++) me.tick(DT)
+  }
+  for (const does of [shove, wash, charge]) {
+    assert.ok(moved(false, does) > 0.1, 'the car feels nothing at all')
+    assert.equal(moved(true, does), 0)
+  }
+})
+
+test('called to a hunt while he guards the nest, he flies with both eyes open', () => {
+  const { joined } = realm
+  const { sanctuary: before } = joined
+  joined.sanctuary = sanctuary
+  const breu = new Breu(realm)
+  const { wink } = breu.body.face
+  const quarry = { id: 'patrol-wind', x: -430, y: 0, z: 60, yaw: 0, vx: 0, vz: 0, radius: 9, mast: 14, sound: true, hit: () => (quarry.sound = false) }
+  let called = false
+  let shut = 0
+  play(breu, 'home:guard', 'chegada', { from: 0.25, still: true, seconds: 60, watch: () => {
+    if (!called) called = wink[0] === 1 && breu.clock > 4 && breu.assault(quarry)
+    else if (wink[0] || wink[1]) shut++
+  } })
+  joined.sanctuary = before
+  breu.dispose()
+  assert.ok(called, 'he never rested with one eye open')
+  assert.equal(shut, 0, `${shut} frames of the hunt with one eye shut`)
 })
 
 test('thunder needs its time', () => {

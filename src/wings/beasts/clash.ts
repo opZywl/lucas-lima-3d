@@ -840,7 +840,7 @@ export class Clash {
     const { ctx, joined, calm, mist } = this.#realm
     const { car } = ctx
     const hull = (joined as any)?.vehicle?.body
-    const riding = (joined as any)?.vehicle?.ride
+    const riding = (joined as any)?.vehicle?.ride || (joined as any)?.paused
     for (const wave of this.waves) {
       if (wave.done) continue
       wave.age += dt
@@ -874,7 +874,7 @@ export class Clash {
     const { ctx, joined } = this.#realm
     const { car } = ctx
     const hull = (joined as any)?.vehicle?.body
-    if (!car.afloat || !hull || (joined as any).vehicle.ride) return
+    if (!car.afloat || !hull || (joined as any).paused || (joined as any).vehicle.ride) return
     const { fossa, marulho } = this
     const both = fossa.y > -18 && marulho.y > -18
     if (!both && fossa.y < -18 && marulho.y < -18) return

@@ -37,7 +37,7 @@ const ALOFT = 0.3
 const SMOKE = 1.6
 export const ARRIVE = OMEN + LEAD + SETTLE
 export const COURT = 640
-const NEVER = -1e4
+export const NEVER = -1e4
 const SOUND = 300
 const GUST = 3.2
 const DIM = 1.5
@@ -244,6 +244,7 @@ export class Self {
     this.flight = null
     body.extra.force = false
     body.holds.fill(null)
+    body.face.wink.fill(0)
     body.charge = body.spin = body.bank = body.twirl = 0
     body.flyer.trusted = false
     body.flyer.haste = 1
@@ -525,7 +526,7 @@ export class Self {
     if (!calm) joined?.rig.kick(0.5 * force)
     const vehicle = (joined as any)?.vehicle
     const hull = vehicle?.body
-    if (!hull || vehicle.ride || this.car.airborne || this.car.afloat || calm) return
+    if (!hull || (joined as any).paused || vehicle.ride || this.car.airborne || this.car.afloat || calm) return
     const v = hull.linvel()
     hull.setLinvel({ x: v.x, y: v.y + 3.2 * force, z: v.z }, true)
   }
@@ -1215,7 +1216,7 @@ export class Self {
     const vehicle = (this.realm.joined as any)?.vehicle
     const { car } = this
     const hull = vehicle?.body
-    if (!hull || vehicle.charge || vehicle.ride || car.airborne || car.afloat || !(car.throttle > 0.1) || car.reverse || this.pace > 44) return
+    if (!hull || (this.realm.joined as any).paused || vehicle.ride || car.airborne || car.afloat || !(car.throttle > 0.1) || car.reverse || this.pace > 44) return
     const v = hull.linvel()
     const push = 5.5 * dt
     hull.setLinvel({ x: v.x + car.forward.x * push, y: v.y, z: v.z + car.forward.z * push }, true)
