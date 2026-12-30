@@ -14,19 +14,19 @@ OUT = os.path.join(ROOT, 'blender', 'out', 'lair')
 FIELDS = ('snow', 'eye', 'lamp', 'bone')
 
 
-def store(name, piece):
+def store(name, piece, fields=FIELDS):
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, f'{name}.mesh'), 'wb') as f:
         f.write(np.array([len(piece.points), len(piece.tris)], '<u4').tobytes())
-        for value in (piece.points, piece.normals, piece.tone, piece.shade[:, None], np.stack([piece.get(k) for k in FIELDS], 1)):
+        for value in (piece.points, piece.normals, piece.tone, piece.shade[:, None], np.stack([piece.get(k) for k in fields], 1)):
             f.write(np.asarray(value, '<f4').tobytes())
         f.write(np.asarray(piece.tris, '<u4').tobytes())
 
 
-def slim(piece, target, error=1.2, bend=0.5, dye=1.4, lock=None):
+def slim(piece, target, error=1.2, bend=0.5, dye=1.4, lock=None, fields=FIELDS):
     if len(piece.tris) <= target:
         return piece
-    traits = np.concatenate([piece.normals, piece.tone, np.stack([piece.get(k) for k in FIELDS], 1)], 1)
+    traits = np.concatenate([piece.normals, piece.tone, np.stack([piece.get(k) for k in fields], 1)], 1)
     weights = [bend] * 3 + [dye] * 3 + [dye * 0.8, dye, dye * 0.5, dye * 0.3]
     lock = np.zeros(len(piece.points), bool) if lock is None else lock
     with tempfile.TemporaryDirectory() as folder:
@@ -66,6 +66,31 @@ def calm(piece, value, rounds):
     return value
 
 
+def islands(count, tris, rounds=600):
+    label = np.arange(count)
+    for _ in range(rounds):
+        low = label[tris].min(1)
+        before = label.copy()
+        for k in range(3):
+            np.minimum.at(label, tris[:, k], low)
+        label = label[label]
+        if (label == before).all():
+            break
+    return label
+
+
+def cleared(piece, value, least):
+    corners = piece.points[piece.tris]
+    area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2
+    for full in (True, False):
+        own = (value > 0.46) == full
+        held = piece.tris[own[piece.tris].all(1)]
+        label = islands(len(value), held)
+        size = np.bincount(label[held[:, 0]], area[own[piece.tris].all(1)], len(value))
+        value = np.where(own & (size[label] < least * (1 if full else 0.4)), 0.0 if full else 0.75, value)
+    return value
+
+
 def within(x, y, z):
     ax = np.abs(x)
     return (np.minimum(s.cave(x, y, z), s.mouth(x, y, z)) < 1.8) & (z < 27.5) & (y > 82.5) & (y < 108)
@@ -95,7 +120,7 @@ def paint(piece):
     reach = s.smooth(38, 60, ax + 0.5 * np.maximum(y - 168, 0))
     tone = blend(tone, blend(linear('#17173a'), linear('#d5dcff'), reach ** 1.3), horn)
     eye = eye_of(x, y, z)
-    hole = s.smooth(1.14, 0.98, eye) * s.smooth(29.0, 21.5, z) * (z > 2)
+    hole = s.smooth(1.12, 1.0, eye) * s.smooth(31.0, 26.5, z) * (z > 2)
     hole = np.maximum(hole, s.smooth(0.9, -0.2, s.nose(x, y - s.LIFT, z)) * s.smooth(33.0, 28.0, z) * (z > 10))
     hole = np.maximum(hole, s.smooth(1.4, 0.2, s.broken(x, y, z)) * (bone > -9) * 0.72)
     for path, wide in s.CRACKS + s.SPLITS:
@@ -106,7 +131,7 @@ def paint(piece):
     need = np.interp(y, [50, 110, 160, 190], [0.60, 0.64, 0.58, 0.46])
     snow = s.smooth(need - 0.10, need + 0.10, level + 0.04 * grain) * (1 - s.smooth(0.2, 0.6, hole)) * ~inside
     piece.tone = tone
-    piece.set('snow', snow)
+    piece.set('snow', cleared(piece, snow, 11.0))
     piece.set('bone', np.maximum(pale, horn * reach) * (1 - hole) * ~inside)
     piece.set('core', np.where((z > 2) & (y > 100), s.smooth(0.95, 0.1, eye) * s.smooth(24.0, 12.0, z), 0.0))
     return piece
@@ -209,17 +234,39 @@ def icicles(piece):
 
 
 def largest(piece, least=0.2):
-    label = np.arange(len(piece.points))
-    for _ in range(600):
-        low = label[piece.tris].min(1)
-        before = label.copy()
-        for k in range(3):
-            np.minimum.at(label, piece.tris[:, k], low)
-        label = label[label]
-        if (label == before).all():
-            break
+    label = islands(len(piece.points), piece.tris)
     size = np.bincount(label[piece.tris[:, 0]], minlength=len(label))
     return piece.take(size[label[piece.tris[:, 0]]] > least * size.max())
+
+
+def zones(piece):
+    x, y, z = piece.points[piece.tris].mean(1).T
+    hollow = within(x, y, z) & (z < 24)
+    front = (z > -14) & (y > 66) & (np.abs(x) < 44) & (y < 156)
+    zone = np.where(hollow, 2, np.where(front, 1, 0))
+    first = np.full(len(piece.points), 9)
+    last = np.full(len(piece.points), -1)
+    for k in range(3):
+        np.minimum.at(first, piece.tris[:, k], zone)
+        np.maximum.at(last, piece.tris[:, k], zone)
+    return zone, first != last
+
+
+def crust(h):
+    raw = np.load(os.path.join(OUT, f'casca{h}.npz'))
+    piece = Piece(raw['points'], raw['tris'], raw['normals'])
+    return largest(piece.take(~buried(piece)), 0.02)
+
+
+def gate():
+    u, y = np.linspace(-21, 21, 7), np.array([80.0, 84.6, 90, 101])
+    points = np.stack([np.tile(u, 4), np.repeat(y, 7), np.full(28, 14.0)], 1)
+    tris = [t for j in range(3) for i in range(6) for t in ((j * 7 + i, j * 7 + i + 1, j * 7 + i + 8), (j * 7 + i, j * 7 + i + 8, j * 7 + i + 7))]
+    piece = Piece(points, np.array(tris))
+    glow = np.clip(1 - np.abs(points[:, 0]) / 15, 0, 1) * np.interp(points[:, 1], [80, 84.6, 90, 101], [1, 0.9, 0.34, 0])
+    piece.tone = blend(linear('#0d0b26'), linear('#2b4fa8'), glow)
+    piece.set('lamp', glow * 0.5)
+    return piece
 
 
 def main(h):
@@ -231,26 +278,15 @@ def main(h):
         piece = largest(s.surface(g, values))
         os.makedirs(OUT, exist_ok=True)
         np.savez(kept, points=piece.points, tris=piece.tris, normals=piece.normals)
-    raw = np.load(kept)
-    piece = Piece(raw['points'], raw['tris'], raw['normals'])
+    piece = paint(crust(h))
     print('casca', len(piece.tris), round(time.time() - t, 1), flush=True)
-    piece = paint(largest(piece.take(~buried(piece)), 0.02))
     dark = Dark([piece], 1.2)
     dark.shade(piece, 20, 20, 0.2, 1.1)
     lit(dark, piece)
     bite = teeth()
     dark.shade(bite, 10, 14, 0.5, 0.7)
     lit(dark, bite)
-    x, y, z = piece.points[piece.tris].mean(1).T
-    hollow = within(x, y, z) & (z < 24)
-    front = (z > -14) & (y > 66) & (np.abs(x) < 44) & (y < 156)
-    zone = np.where(hollow, 2, np.where(front, 1, 0))
-    first = np.full(len(piece.points), 9)
-    last = np.full(len(piece.points), -1)
-    for k in range(3):
-        np.minimum.at(first, piece.tris[:, k], zone)
-        np.maximum.at(last, piece.tris[:, k], zone)
-    seam = first != last
+    zone, seam = zones(piece)
     parts = []
     for own, goal, error in ((0, 6800, 90), (1, 9200, 90), (2, 4200, 90)):
         mine = piece.take(zone == own)
@@ -259,7 +295,7 @@ def main(h):
     ice = icicles(parts[1])
     dark.shade(ice, 6, 8, 0.6, 0.5)
     lit(dark, ice)
-    outer = merged([parts[0], parts[1], bite, ice])
+    outer = merged([parts[0], parts[1], bite, ice, gate()])
     store('near', outer)
     store('cave', parts[2])
     print('perto', len(outer.tris), 'caverna', len(parts[2].tris), round(time.time() - t, 1), flush=True)
@@ -268,8 +304,7 @@ def main(h):
         mine = piece.take(zone == own)
         used = np.unique(piece.tris[zone == own])
         far.append(slim(mine, goal, 90, bend=0.8, dye=1.8, lock=None))
-    gate = Piece([(-21, 80, 14), (21, 80, 14), (21, 101, 14), (-21, 101, 14)], [(0, 1, 2), (0, 2, 3)], tone='#0f0d2a')
-    far = merged(far + [slim(bite, 440, 90), gate])
+    far = merged(far + [slim(bite, 440, 90), gate()])
     dark.shade(far, 20, 12, 0.3, 0.9)
     store('far', far)
     print('longe', len(far.tris), round(time.time() - t, 1), flush=True)

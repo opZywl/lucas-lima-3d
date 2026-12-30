@@ -24,6 +24,10 @@ const MOODS = {
   lucas: { sun: hex('#ffe6cf', 2.5), low: hex('#4a2fc4', 0.62), high: hex('#8f7bff', 0.62), crease: hex('#6a35d8'), rim: hex('#ff9ed8', 0.4), vivid: 1.22, lift: 0.8, veil: 0.4, haze: 0.0008, tall: 60, top: hex('#2c1a78'), line: hex('#a45aa8'), air: hex('#c8708f') },
   natal: { sun: hex('#a9cbff', 2.3), low: hex('#2743c0', 0.6), high: hex('#6f9bff', 0.62), crease: hex('#3f4fd0'), rim: hex('#a6ffe6', 0.35), vivid: 1.2, lift: 0.82, veil: 0.25, haze: 0.0006, tall: 70, top: hex('#0b1550'), line: hex('#2a5cae'), air: hex('#4a8fc8') }
 }
+const COLD = [0.55, 1.2, 1.75]
+const WARM = [2.3, 1.15, 0.42]
+const SCAR = [0.3, 1.1, 2.6]
+const OWN = 2.1
 const CENTRE = [270, 0, -332]
 const TURN = [0.6157, 0.788, -0.788, 0.6157]
 const place = (x, y, z) => [CENTRE[0] + x * TURN[0] + z * TURN[2], y, CENTRE[2] + x * TURN[1] + z * TURN[3]]
@@ -48,7 +52,14 @@ function open(file) {
   const dyed = Float32Array.from(tone)
   const self = new Float32Array(n * 3)
   const bone = new Float32Array(n)
-  if (four)
+  const den = file.endsWith('den.mesh')
+  if (den)
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k < 3; k++) {
+        const [cold, warm, scar, own] = extra.subarray(i * 4, i * 4 + 4)
+        self[i * 3 + k] = tone[i * 3 + k] * (cold * COLD[k] + warm * WARM[k] + scar * SCAR[k] + own * OWN)
+      }
+  if (four && !den)
     for (let i = 0; i < n; i++) {
       const snow = smooth(0.4, 0.6, extra[i * 4])
       bone[i] = extra[i * 4 + 3] * (1 - snow)
@@ -68,7 +79,8 @@ function open(file) {
     q[i * 3] = nx
     q[i * 3 + 2] = nz
   }
-  return { p, n: q, tone: dyed, shade, glow, self, bone, index: new Uint32Array(data, at, m * 3) }
+  const gate = args.includes('--open') && file.endsWith('near.mesh') ? 36 : 0
+  return { p, n: q, tone: dyed, shade, glow, self, bone, index: new Uint32Array(data, at, (m - gate) * 3) }
 }
 
 const SIZE = 1024
@@ -331,7 +343,14 @@ export const VIEWS = {
   serra: { eye: [-250, 60, -40], at: [262, 120, -322], fov: 24, mood: 'lucas' },
   beira: { eye: place(4, 88.5, 58), at: place(0, 104, 10), fov: 62 },
   dentro: { eye: place(0, 90, 20), at: place(0, 90, -20), fov: 62 },
-  saida: { eye: place(3, 91, -20), at: place(0, 91, 30), fov: 62 }
+  saida: { eye: place(3, 91, -20), at: place(0, 91, 30), fov: 62 },
+  boca: { eye: place(0.8, 88.2, 33), at: place(0, 88.6, -8), fov: 55 },
+  carro: { eye: place(1.5, 87.4, 20), at: place(0, 87.6, -8), fov: 55 },
+  cama: { eye: place(4, 91, 11), at: place(-0.5, 86.5, -8), fov: 58 },
+  cantoE: { eye: place(8, 88.5, 10), at: place(-14, 88.5, -6), fov: 60 },
+  cantoD: { eye: place(-8, 88.5, 10), at: place(14, 88, -4), fov: 60 },
+  alto: { eye: place(0, 101, 16), at: place(0, 84, -5), fov: 60 },
+  fundo: { eye: place(-12, 88.6, -20), at: place(6, 88, 6), fov: 66 }
 }
 
 if (process.argv[1] === import.meta.filename) {

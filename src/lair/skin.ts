@@ -1,9 +1,10 @@
+import { Vector3 } from 'three/webgpu'
 import { Fn, attribute, mix, normalLocal, normalView, normalWorld, normalize, positionViewDirection, pow, property, sin, smoothstep, varying, vec3, vec4 } from 'three/tsl'
 import { painted } from '../core/paint'
 import { shared } from '../core/uniforms'
 import { MIDDLE, SPAN } from './plan.ts'
 
-export const createDials = () => ({ eyes: shared(0), lamps: shared(1) })
+export const createDials = () => ({ eyes: shared(0), lamps: shared(1), eye: shared(new Vector3(0, 0, 500)) })
 export type Dials = ReturnType<typeof createDials>
 
 const SNOW = vec3(0.86, 0.925, 1)
@@ -47,7 +48,7 @@ export function rockSkin(dials: Dials) {
     const edge = (normalView as any).dot(positionViewDirection).clamp(0, 1).oneMinus()
     const lace = smoothstep(0.45, 0.9, edge).mul(smoothstep(0.2, 0.75, up)).mul(dye.a).mul(bone)
     const lift = tone.mul(PALE).mul(bone).mul(dye.a.mul(0.65).add(0.35))
-    return COLD.mul(pow(own.y, 1.6).mul(dials.eyes)).add(lift).add(tone.mul(THROAT).mul(own.z.mul(dials.lamps))).add(AURORA.mul(lace))
+    return COLD.mul(pow(own.y.max(0), 1.6).mul(dials.eyes)).add(lift).add(tone.mul(THROAT).mul(own.z.mul(dials.lamps))).add(AURORA.mul(lace))
   })() as any
   return material
 }

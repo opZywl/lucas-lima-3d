@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { smoothstep, step, texture } from './tsl'
+import { max, smoothstep, step, texture } from './tsl'
 import { shared } from '../core/uniforms'
 
 const SIDE = 144
@@ -13,12 +13,25 @@ map.minFilter = map.magFilter = THREE.NearestFilter
 map.needsUpdate = true
 
 const uFrame = shared(new THREE.Vector3(0, 0, 1))
+const uDen = shared(new THREE.Vector4(0, 0, 1, 0))
+const uDepth = shared(new THREE.Vector4(1, 1, 0, OPEN))
+
+export const roofOver = (x: number, z: number, turn: number, wide: number, open: number, shut: number, top: number) => {
+  uDen.value.set(x, z, Math.cos(turn), Math.sin(turn))
+  uDepth.value.set(wide, open, shut, top)
+}
 
 export const roofed = (point: any) => {
   const spot = point.xz.sub((uFrame as any).xy).div((uFrame as any).z).add(0.5).toVar()
   const inside = step(0, spot.x).mul(step(spot.x, 1)).mul(step(0, spot.y)).mul(step(spot.y, 1))
   const roof = (texture as any)(map, spot).level(0).r
-  return smoothstep(0.1, 0.7, roof.sub(point.y)).mul(inside)
+  const away = point.xz.sub((uDen as any).xy).toVar()
+  const { z: c, w: s } = uDen as any
+  const { x: wide, y: open, z: shut, w: top } = uDepth as any
+  const ahead = away.x.mul(s).add(away.y.mul(c)).toVar()
+  const across = away.x.mul(c).sub(away.y.mul(s)).abs()
+  const den = smoothstep(open, shut, ahead).mul(step(wide.negate().mul(2), ahead)).mul(step(across, wide)).mul(step(point.y, top))
+  return max(smoothstep(0.1, 0.7, roof.sub(point.y)).mul(inside), den)
 }
 
 type Probe = (x: number, y: number, z: number, reach: number) => number | null

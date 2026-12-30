@@ -27,7 +27,7 @@ function open(name) {
   return { points, p, n, tone, shade, extra, index: new Uint32Array(data, at, tris * 3) }
 }
 
-function press(mesh) {
+function press(mesh, gate = null) {
   const { points, p, n, tone, shade, extra, index } = mesh
   const raw = new Uint8Array(points * STRIDE)
   const view = new DataView(raw.buffer)
@@ -41,13 +41,19 @@ function press(mesh) {
     view.setUint8(at + 15, unorm8(shade[i]))
     for (let k = 0; k < 4; k++) view.setUint8(at + 16 + k, unorm8(extra[i * 4 + k]))
   }
+  const own = gate === null ? index.length : index.length - gate * 3
   const list = Uint32Array.from(index)
-  const [order, unique] = MeshoptEncoder.reorderMesh(list, true, true)
+  const main = list.slice(0, own)
+  const [order, used] = MeshoptEncoder.reorderMesh(main, true, true)
+  let unique = used
+  for (let i = own; i < list.length; i++) if (order[list[i]] === 0xffffffff) order[list[i]] = unique++
+  for (let i = own; i < list.length; i++) list[i] = order[list[i]]
+  list.set(main)
   const sorted = new Uint8Array(unique * STRIDE)
   for (let i = 0; i < points; i++) if (order[i] !== 0xffffffff) sorted.set(raw.subarray(i * STRIDE, (i + 1) * STRIDE), order[i] * STRIDE)
   const vertices = MeshoptEncoder.encodeVertexBuffer(sorted, unique, STRIDE)
   const indices = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(list.buffer), list.length, 4)
-  return { head: { kind: 'hall', stride: STRIDE, vertices: unique, indices: list.length, ranges: { all: [0, list.length] }, bytes: [vertices.length, indices.length] }, blobs: [vertices, indices] }
+  return { head: { kind: 'hall', stride: STRIDE, vertices: unique, indices: list.length, ranges: { all: [0, list.length], ...(gate === null ? {} : { open: [0, own] }) }, bytes: [vertices.length, indices.length] }, blobs: [vertices, indices] }
 }
 
 function write(name, head, blobs) {
@@ -87,7 +93,7 @@ for (const [file, names, more, tail] of [
   ['far', ['far'], { meta: { heights: { ...heights, list: steps }, air } }, []],
   ['near', ['near', 'cave'], { solids: hard }, walls]
 ]) {
-  const meshes = Object.fromEntries(names.map((name) => [name, press(open(name))]))
+  const meshes = Object.fromEntries(names.map((name) => [name, press(open(name), name === 'near' ? 36 : null)]))
   const size = write(file, { span: SPAN, meshes: Object.fromEntries(names.map((name) => [name, meshes[name].head])), ...more }, [...names.flatMap((name) => meshes[name].blobs), ...tail])
   report[file] = [Math.round(size / 1024) + ' kB', ...names.map((name) => `${name} ${meshes[name].head.indices / 3}`)]
 }

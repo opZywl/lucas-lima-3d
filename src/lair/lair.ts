@@ -3,10 +3,12 @@ import { rest } from '../core/rest.ts'
 import type { StaticSpec } from '../physics/shapes.ts'
 import { openCrate, type Cut } from '../sanctuary/crate.ts'
 import type { Frame } from '../types.ts'
+import { roofOver } from '../weather/shelter.ts'
 import { Rock } from '../wings/beasts/rock.ts'
 import type { World } from '../world/world.ts'
+import { airSkin, createAir } from './air.ts'
 import { raise, stamp, type Bulk } from './bulk.ts'
-import { CENTRE, MIDDLE, TURN } from './plan.ts'
+import { CENTRE, MIDDLE, TURN, inward } from './plan.ts'
 import { createDials, rockSkin, type Dials } from './skin.ts'
 
 const HERE = { x: 0, y: 0, z: 0 }
@@ -26,7 +28,9 @@ export class Lair {
   #bulk: Bulk
   #skin: THREE.Material
   #body: THREE.Mesh
+  #ranges: Cut['ranges'] | null = null
   #cave: THREE.Mesh | null = null
+  #glow: THREE.Mesh
   #rock: Rock
   #walls: Record<string, StaticSpec[]> | null = null
   #woken = 0
@@ -54,11 +58,17 @@ export class Lair {
     group.rotation.y = TURN
     group.updateMatrix()
     group.add(this.#body)
+    const air = createAir()
+    this.#glow = new THREE.Mesh(air.geometry, airSkin(this.dials))
+    this.#glow.name = 'skull peak eyes'
+    this.#glow.matrixAutoUpdate = false
+    this.#glow.renderOrder = 6
+    group.add(this.#glow)
+    roofOver(CENTRE.x, CENTRE.z, TURN, 24, 33, 20, 107)
   }
 
   get home() {
-    const breu = this.#world.wings?.beasts?.breu as { home?: boolean } | undefined
-    return breu?.home === true
+    return this.#world.wings?.beasts?.breu?.home ?? false
   }
 
   #mesh({ geometry }: Cut, name: string) {
@@ -82,13 +92,20 @@ export class Lair {
     near.geometry.boundingBox = old.boundingBox
     near.geometry.boundingSphere = old.boundingSphere
     this.#body.geometry = near.geometry
+    this.#ranges = near.ranges
     old.dispose()
     this.#cave = this.#mesh(cave, 'skull peak cave')
     await this.#world.engine.warm(this.#cave)
     this.#cave.visible = false
     this.group.add(this.#cave)
+    this.#draw(false)
     this.#walls = crate.solids
     this.state = 'ready'
+  }
+
+  #draw(inside: boolean) {
+    this.#cave!.visible = inside
+    this.#body.geometry.setDrawRange(...this.#ranges![inside ? 'open' : 'all'])
   }
 
   async #harden() {
@@ -107,14 +124,17 @@ export class Lair {
 
   update({ dt, time }: Frame) {
     const { camera, car } = this.#world.engine.ctx
-    const eye = Math.hypot(camera.position.x - CENTRE.x, camera.position.z - CENTRE.z)
+    const [u, v] = inward(camera.position.x, camera.position.z)
+    const eye = Math.hypot(u, v)
+    this.dials.eye.value.set(u, camera.position.y - MIDDLE, v)
     const far = Math.hypot(car.position.x - CENTRE.x, car.position.z - CENTRE.z)
     const want = this.home ? 1 : 0
     this.#woken += Math.max(-FADE * dt, Math.min(FADE * dt, want - this.#woken))
     const woken = this.#woken * this.#woken * (3 - 2 * this.#woken)
     this.dials.eyes.value = EMBER + (1 - EMBER) * woken * (0.84 + 0.16 * Math.sin(time * BREATH))
     this.dials.lamps.value = 0.75 + 0.45 * woken
-    if (this.#cave) this.#cave.visible = eye < CLOSE
+    this.#glow.visible = this.#woken > 0.002 || eye < CLOSE
+    if (this.#cave && this.#cave.visible !== eye < CLOSE) this.#draw(eye < CLOSE)
     if (this.#walls && this.solid === 'none' && far < DEEP) void this.#harden()
     const field = this.#world.wings?.beasts?.realm.field
     if (field && !this.#stamped) {
@@ -129,5 +149,8 @@ export class Lair {
     this.#body.geometry.dispose()
     this.#cave?.geometry.dispose()
     this.#skin.dispose()
+    this.#glow.geometry.dispose()
+    ;(this.#glow.material as THREE.Material).dispose()
+    roofOver(0, 0, 0, 1, 1, 0, -1000)
   }
 }
