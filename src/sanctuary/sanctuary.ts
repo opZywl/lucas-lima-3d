@@ -300,7 +300,7 @@ export class Sanctuary {
 
   #level(force = false) {
     this.#mesh.castShadow = this.#eyeFar < REACH.shade
-    const near = this.#eyeFar < (this.#near ? 215 : 195)
+    const near = this.#eyeFar < (this.#near ? 300 : 275)
     if (near === this.#near && !force) return
     this.#near = near
     const [start, count] = this.#cut.ranges[near ? 'near' : 'far']
