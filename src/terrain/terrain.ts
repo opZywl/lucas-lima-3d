@@ -53,7 +53,7 @@ export class Terrain {
 
   constructor(ctx: Ctx, maps: WorldMaps, noise: THREE.Texture, strokes: THREE.Texture) {
     this.#maps = maps
-    const cells = ctx.quality.tier === 'low' ? 128 : 256
+    const cells = ctx.quality.tier === 'low' || ctx.quality.mobile ? 128 : 256
     const levels = cells === 256 ? 4 : 5
     this.#snap = 2 ** levels
     this.#make = (coat, shade) => this.#makeMaterial(strokes, noise, coat, shade)

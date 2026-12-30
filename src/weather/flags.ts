@@ -54,8 +54,8 @@ export class Flags {
   #count = 0
 
   constructor(air: Air, emblem: THREE.Texture) {
-    const { tier } = air.ctx.quality
-    const geometry = tier === 'low' ? weave(8, 5) : weave(16, 10)
+    const { tier, mobile } = air.ctx.quality
+    const geometry = tier === 'low' || mobile ? weave(8, 5) : weave(16, 10)
     geometry.setAttribute('place', this.#places)
     geometry.setAttribute('form', this.#forms)
     geometry.setAttribute('tone', this.#tones)
