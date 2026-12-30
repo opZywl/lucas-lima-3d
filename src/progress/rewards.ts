@@ -25,7 +25,7 @@ export const rewards: Reward[] = [
   { id: 'mint', kind: 'paint', name: both('TOOTHPASTE.', 'PASTA DE DENTE.'), group: 'winter', need: 2, colors: ['#8ff0cf', '#ffffff'], pattern: 'stripes' },
   { id: 'grape', kind: 'paint', name: both('GRAPE JUICE.', 'SUCO DE UVA.'), group: 'folio', need: 3, colors: ['#9a5cff', '#ffe9fb'], pattern: 'two' },
   { id: 'highlighter', kind: 'paint', name: both('HIGHLIGHTER.', 'MARCA-TEXTO.'), group: 'havoc', need: 4, colors: ['#dcff2e', '#2b2740'], pattern: 'stripes' },
-  { id: 'ladybird', kind: 'paint', name: both('LADYBIRD.', 'JOANINHA.'), group: 'peaks', need: 3, colors: ['#ff5340', '#2b2740'], pattern: 'spots' },
+  { id: 'ladybird', kind: 'paint', name: both('LADYBUG.', 'JOANINHA.'), group: 'peaks', need: 3, colors: ['#ff5340', '#2b2740'], pattern: 'spots' },
   { id: 'cab', kind: 'paint', name: both('TAXI.', 'TÁXI.'), group: 'explore', need: 4, colors: ['#ffc83a', '#2b2740'], pattern: 'checks' },
   { id: 'moonless', kind: 'paint', name: both('MOONLESS.', 'SEM LUA.'), group: 'dragons', need: 4, colors: ['#1c1530', '#8f7bff'], pattern: 'plain' },
   { id: 'cow', kind: 'paint', name: both('COW.', 'VACA.'), group: 'secrets', need: 2, colors: ['#fffaf2', '#3a3350'], pattern: 'cow' },

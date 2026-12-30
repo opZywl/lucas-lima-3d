@@ -55,7 +55,7 @@ const says = {
   first: (own: number): Text => ({ en: `${clock(own, 'en')}, your first lap`, pt: `${clock(own, 'pt')}, sua primeira volta` }),
   record: (own: number): Text => ({ en: `${clock(own, 'en')}, your best lap`, pt: `${clock(own, 'pt')}, sua melhor volta` }),
   time: (own: number, best: number): Text => ({ en: `${clock(own, 'en')}, the best is ${clock(best, 'en')}`, pt: `${clock(own, 'pt')}, a melhor é ${clock(best, 'pt')}` }),
-  off: { en: 'LAP OFF.', pt: 'VOLTA CANCELADA.' },
+  off: { en: 'LAP CANCELED.', pt: 'VOLTA CANCELADA.' },
   again: { en: 'cross the arch to try again', pt: 'cruze o arco para tentar de novo' }
 }
 

@@ -35,7 +35,7 @@ export const ROSTER: readonly Entry[] = [
     goal: 8,
     weight: 1.1,
     reach: 0,
-    name: { en: 'STAR RAIN.', pt: 'CHUVA DE ESTRELAS.' },
+    name: { en: 'SHOOTING STARS.', pt: 'CHUVA DE ESTRELAS.' },
     task: { en: 'Pick up 8 stars where they land', pt: 'Pegue 8 estrelas onde elas caírem' }
   },
   {
