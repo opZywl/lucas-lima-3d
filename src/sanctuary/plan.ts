@@ -1,7 +1,7 @@
 export const CENTRE = { x: -606, y: 0, z: -40 } as const
 export const BREATH = 14
 export const SPAN = 164
-export const REACH = { crown: 62, hall: 34, silent: 260, dark: 140, load: 520, solid: 300, life: 170 } as const
+export const REACH = { crown: 62, hall: 34, silent: 260, dark: 140, load: 520, solid: 300, life: 170, shade: 480 } as const
 export const TAU = Math.PI * 2
 export const DEG = Math.PI / 180
 export const GATE = 170 * DEG
