@@ -45,6 +45,8 @@ JAW = [
 FORE = [(1.15, -0.35, -2.1), (1.62, -1.1, -1.8), (1.95, -1.75, -1.35), (1.98, -2.5, -1.85), (1.95, -3.3, -2.4)]
 HIND = [(1.0, 0.1, 2.5), (1.55, -0.75, 1.9), (1.95, -1.55, 1.2), (1.93, -1.95, 2.3), (1.9, -2.35, 3.3), (1.9, -3.1, 2.95), (1.9, -3.6, 2.6)]
 FEET = ((1.95, -3.42, -2.55, 0.0), (1.9, -3.46, 2.65, 1.0))
+OWN = 12
+HOOK, BENDS, WRAP = 0.5, 0.55, 1.45
 
 
 def on(p):
@@ -181,6 +183,41 @@ def chin(p):
     low = melt(low, rope(p, [(0.42, -1.28, -0.3), (0.5, -1.3, -0.62), (0.4, -1.1, -1.2), (0.32, -1.0, -1.9), (0.2, -1.0, -2.46), (0.03, -0.98, -2.6)], [0.09, 0.12, 0.085, 0.075, 0.075, 0.07]), 0.08)
     low = carve(low, blob(p, (0.6, -0.98, -1.5), (0.13, 0.09, 0.5)), 0.08)
     return np.maximum(low, p[:, 1] - mouth(p[:, 2]) - 0.02)
+
+
+def hooked(p, z):
+    rise, run = p[:, 1] - SOLE, z - p[:, 2] - HOOK
+    turn = np.clip(run / BENDS, 0, 1) * WRAP
+    big, rest = BENDS / WRAP, np.maximum(run - BENDS, 0)
+    ahead = HOOK + big * np.sin(turn) + rest * math.cos(WRAP) + rise * np.sin(turn)
+    up = SOLE - big * (1 - np.cos(turn)) - rest * math.sin(WRAP) + rise * np.cos(turn)
+    out = np.column_stack([p[:, 0], up, z - ahead])
+    return np.where((run > 0)[:, None], out, p)
+
+
+def grip(piece, own=None):
+    p = piece.points * S
+    shut = np.zeros_like(p)
+    for paw, (side, (x, y, z, rear)) in enumerate((s, foot) for foot in FEET for s, n in SIDES):
+        if own is not None and own != paw:
+            continue
+        mine = (p[:, 0] * side > 0.7) & (p[:, 1] < SOLE + 1.05) & (z - p[:, 2] < 2.6) & (z - p[:, 2] > HOOK)
+        shut[mine] = hooked(p[mine], z) - p[mine]
+        piece.zones[mine[piece.faces].any(1)] = OWN + 2 * paw + (piece.zones[0] == ZONE['horn'])
+    piece.shut = shut / S
+
+
+def snarled(piece):
+    p = piece.points * S - HEAD
+    z = p[:, 2]
+    line = mouth(z)
+    along = np.clip((z + 2.95) / 0.35, 0, 1) * np.clip((-0.95 - z) / 0.7, 0, 1)
+    band = np.clip(1 - np.abs(p[:, 1] - line - 0.02) / 0.3, 0, 1) * along * (p[:, 1] > line - 0.12)
+    band = band * band * (3 - 2 * band)
+    move = np.column_stack([np.sign(p[:, 0]) * 0.03 * np.minimum(1, np.abs(p[:, 0]) / 0.1), np.full(len(p), 0.12), np.full(len(p), 0.03)]) * band[:, None]
+    lifted = band > 0.02
+    piece.shut[lifted] = move[lifted] / S
+    piece.zones[lifted[piece.faces].any(1)] = OWN + 8
 
 
 def hits(f, inner, ways, far=3.4, count=140):
@@ -455,6 +492,8 @@ def breu(b):
         piece.ridge = np.clip((sharpness(flesh, points, e) - low) / span, 0, 1)
         skins.append(piece)
     joints, weights, cloud = (np.concatenate([getattr(p, key) for p in skins]) for key in ('joints', 'weights', 'points'))
+    grip(skins[1])
+    snarled(skins[0])
 
     def held(spot):
         spot = np.asarray(spot, float)
@@ -506,7 +545,7 @@ def breu(b):
                 root = np.array((x + out * 0.76, SOLE + 0.19, z - 1.24 + abs(out) * 0.3))
                 way = np.array((out * 0.32, 0, -1.0))
                 path = [root - way * 0.14, root + way * 0.26 + (0, 0.19, 0), root + way * 0.66 + (0, 0.16, 0), root + way * 0.98 + (0, -0.19, 0)]
-                spike(b, [at(s, *p) for p in path], [0.225, 0.205, 0.13, 0.01], f'hind3{n}' if rear else f'fore3{n}', n=7)
+                grip(spike(b, [at(s, *p) for p in path], [0.225, 0.205, 0.13, 0.01], f'hind3{n}' if rear else f'fore3{n}', n=7), 2 * int(rear) + (s < 0))
         spike(b, [at(s, *p) for p in ((2.0, -1.68, -1.35), (2.12, -1.5, -0.8), (2.14, -1.18, -0.24))], [0.32, 0.22, 0.012], f'fore2{n}')
         spike(b, [at(s, *p) for p in ((1.9, -2.35, 3.35), (1.92, -2.18, 3.86), (1.92, -1.84, 4.28))], [0.22, 0.155, 0.012], f'hind3{n}', count=4)
         wings(b, s, n)

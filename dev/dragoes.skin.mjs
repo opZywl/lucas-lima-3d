@@ -89,7 +89,9 @@ export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
   const hz = mood.sun[2] + v[2]
   const cover = mood.shade ?? 1
   const shine = Math.max(0, (nx * hx + ny * hy + nz * hz) / Math.hypot(hx, hy, hz)) * (0.6 + 0.4 * cover)
-  const toward = 0.22 + 0.78 * smooth(-0.3, 0.55, sunny) * (0.35 + 0.65 * cover)
+  const sky = smooth(-0.5, 0.8, ny)
+  const toward = Math.max(0.22 + 0.78 * smooth(-0.3, 0.55, sunny) * (0.35 + 0.65 * cover), sky * 0.9)
+  const far = S[RIM]
   const lit = smooth(-0.12, 0.95, sunny) * cover
   const rim = S[LOOK + 2]
   if (kind === 5 || kind === 4 || kind === 6) {
@@ -117,17 +119,18 @@ export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
     const scale = kind === 1 || slate ? pebble(x, y, z, mix(13, 25, headed), w) : 1
     const ao = (glass || slate || kind === 1 ? Math.min(1, open * 2) : open) * scale
     const ridge = Math.max(0, open * 2 - 1)
-    const brim = smooth(0.6, 0.96, edge) * toward * (0.35 + 0.65 * ao) * 0.28
-    const crest = (glass ? 0 : ridge) * smooth(-0.15, 0.7, sunny + ny * 0.25) * 0.12
-    const wet = glass ? smooth(0.9, 0.985, shine) * 0.42 + smooth(0.62, 0.95, shine) * 0.03 : smooth(0.8, 0.98, shine) * 0.012
+    const front = 0.5 + 0.5 * Math.max(smooth(0.6, -2.6, z), smooth(1.9, 2.7, Math.abs(x)) * smooth(-0.2, 0.7, y))
+    const brim = smooth(0.56 - far * 0.14, 0.95, edge) * toward * (0.35 + 0.65 * ao) * front * (glass ? 0.52 : 0.4)
+    const crest = (glass ? ridge * 0.45 : ridge) * Math.max(smooth(-0.15, 0.7, sunny + ny * 0.25), sky * 0.75) * front * 0.17
+    const wet = glass ? smooth(0.9, 0.985, shine) * 0.42 + smooth(0.62, 0.95, shine) * 0.03 : smooth(0.8, 0.98, shine) * 0.026
     const base = kind === 3 ? 0.4 : 1
     const old = glass ? ridge * ridge * 0.03 * (0.35 + 0.65 * lit) : 0
     for (let k = 0; k < 3; k++) out[k] = (SOOT[k] * (glass ? 1.3 : slate ? 2.6 : 1) + COAL[k] * lit * ao * (slate ? 1.9 : glass ? 0.8 : 1)) * (0.4 + 0.6 * ao) * base + COLD[k] * (brim + crest) * rim * base + (glass ? CORE[k] : HAZE[k]) * wet * ao + mood.high[k] * smooth(0.1, 1, ny) * 0.006 * ao * base + old
   }
   const spill = kind === 1 || kind === 3 || kind === 10 ? Math.hypot(Math.abs(x) - eye[0] * SCALE - eye[3] * eye[6] * SCALE, y - eye[1] * SCALE, z - eye[2] * SCALE - eye[5] * eye[6] * SCALE) : 9
-  if (spill < 0.9) {
+  if (spill < 1.4) {
     const [, hue] = tint()
-    const near_ = smooth(0.85, 0.06, spill) ** 2 * 0.045 * S[LOOK]
+    const near_ = smooth(0.85 + S[RIM] * 0.55, 0.06, spill) ** 2 * (0.05 + S[RIM] * 0.1) * S[LOOK]
     for (let k = 0; k < 3; k++) out[k] += hue[k] * near_
   }
   const veins = S[NIGHT + 1]

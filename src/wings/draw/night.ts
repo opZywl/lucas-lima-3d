@@ -1,7 +1,7 @@
 import { Color } from 'three/webgpu'
 import { If as when, cameraPosition as eyePosition, float as scalar, max as highest, min as lowest, mix as mixed, normalWorld, positionView, positionWorld, property, smoothstep as soften, vec2 as pair, vec3 as triple } from 'three/tsl'
 import { uSunColor, uSunDirection } from '../../core/uniforms.ts'
-import { EYE, FUSE, LOOK, NIGHT, PIXEL, SCALE, VEINS, WRIST } from './signs.ts'
+import { EYE, FUSE, LOOK, NIGHT, PIXEL, RIM, SCALE, VEINS, WRIST } from './signs.ts'
 
 type Sign = (i: number) => any
 
@@ -101,7 +101,9 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
       const grain = (positionView as any).length().mul(PIXEL).toVar()
       const sunny = n.dot(uSunDirection as any).toVar()
       const shine = n.dot((uSunDirection as any).add(view).normalize()).max(0).toVar()
-      const toward = smoothstep(-0.3, 0.55, sunny).mul(0.78).add(0.22).mul(min(sun.mul(0.35).add(0.65), 1.1)).toVar()
+      const sky = smoothstep(-0.5, 0.8, n.y).toVar()
+      const toward = max(smoothstep(-0.3, 0.55, sunny).mul(0.78).add(0.22).mul(min(sun.mul(0.35).add(0.65), 1.1)), sky.mul(0.9)).toVar()
+      const far = sign(RIM / 4).x.toVar()
       const glow = vec3(0).toVar()
       If(is(5).or(is(4)).or(is(6)), () => {
         base.assign(is(5).select(mix(root, bone, smoothstep(0.25, 0.85, shade)).mul(0.8), is(6).select(gum, vec3(0.0006))))
@@ -132,17 +134,18 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
             ao.mulAssign(pebble(p, mix(13, 25, smoothstep(SKULL, SKULL - 1.2, p.z)), grain))
           })
           ownShade.assign(ao)
-          const brim = smoothstep(0.6, 0.96, edge).mul(toward).mul(ao.mul(0.65).add(0.35)).mul(0.28)
-          const crest = glass.select(0, ridge).mul(smoothstep(-0.15, 0.7, n.y.mul(0.25).add(sunny))).mul(0.12)
-          const wet = glass.select(smoothstep(0.9, 0.985, shine).mul(0.42).add(smoothstep(0.62, 0.95, shine).mul(0.03)), smoothstep(0.8, 0.98, shine).mul(0.016))
+          const front = max(smoothstep(0.6, -2.6, p.z), smoothstep(1.9, 2.7, u).mul(smoothstep(-0.2, 0.7, p.y))).mul(0.5).add(0.5).toVar()
+          const brim = smoothstep(far.mul(-0.14).add(0.56), 0.95, edge).mul(toward).mul(ao.mul(0.65).add(0.35)).mul(front).mul(glass.select(0.52, 0.4))
+          const crest = glass.select(ridge.mul(0.45), ridge).mul(max(smoothstep(-0.15, 0.7, n.y.mul(0.25).add(sunny)), sky.mul(0.75))).mul(front).mul(0.17)
+          const wet = glass.select(smoothstep(0.9, 0.985, shine).mul(0.42).add(smoothstep(0.62, 0.95, shine).mul(0.03)), smoothstep(0.8, 0.98, shine).mul(0.026))
           base.assign(coal.mul(slate.select(1.9, glass.select(0.9, 1))).mul(ao.mul(0.6).add(0.4)).mul(ao).mul(lid))
           If(glass, () => {
             base.addAssign(bone.mul(ridge.mul(ridge).mul(0.03)))
           })
           glow.assign(cold.mul(brim.add(crest)).mul(look.z).mul(lid).add(glass.select(core, haze).mul(wet).mul(ao).mul(min(sun, 1))))
           If(p.z.lessThan(SKULL), () => {
-            const near = smoothstep(0.85, 0.06, vec3(u, p.y, p.z).sub(socket).length()).toVar()
-            glow.addAssign(mix(paint('#6fdcff'), paint('#b25cff'), look.w).mul(near.mul(near).mul(look.x).mul(slate.select(0, 0.045))))
+            const near = smoothstep(far.mul(0.55).add(0.85), 0.06, vec3(u, p.y, p.z).sub(socket).length()).toVar()
+            glow.addAssign(mix(paint('#6fdcff'), paint('#b25cff'), look.w).mul(near.mul(near).mul(look.x).mul(slate.select(0, far.mul(0.1).add(0.05)))))
           })
           If(slate, () => {
             const fuse = sign(FUSE / 4).toVar()
@@ -150,8 +153,7 @@ export function nightSkin(bare: any, shade: any, sign: Sign, eye: readonly numbe
             const seam = smoothstep(0.42, 0.14, shade).toVar()
             const wave = smoothstep(fuse.x.sub(0.03), fuse.x.add(0.05), along).mul(fuse.w).toVar()
             const head = along.sub(fuse.x).div(fuse.y).pow(2).negate().exp().mul(fuse.w)
-            const throat = smoothstep(0.42, 0.02, along).mul(signs.w).mul(look.y).mul(0.4)
-            glow.addAssign(lit.mul(max(max(fuse.z, wave), throat)).mul(seam.mul(0.9).add(0.02)).add(core.mul(head).mul(seam.mul(0.8).add(0.12))))
+            glow.addAssign(lit.mul(max(fuse.z, wave)).mul(seam.mul(0.9).add(0.02)).add(core.mul(head).mul(seam.mul(0.8).add(0.12))))
           })
         })
       If(signs.y.greaterThan(0.001).or(signs.x.greaterThan(0.001)), () => {

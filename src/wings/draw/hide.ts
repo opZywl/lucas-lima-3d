@@ -5,11 +5,13 @@ import type { Zoo } from '../../life/draw/zoo.ts'
 import { CHUNK, WIDE } from '../../people/draw/tailor.ts'
 import { BONES, LOOKS_AT, OWN_ZONES, PLACE_AT, SIGNS_AT, SPIN_AT, TONES, TONES_AT, type Loom } from './board.ts'
 import { nightSkin, ownGlow, ownShade } from './night.ts'
-import { CLOSE } from './signs.ts'
+import { BEND, CLOSE, GRIP, SCALE, WRAP } from './signs.ts'
 
 const THIN = 0.8
 const WHOLE = 2.6
 const ARM = OWN_ZONES + 10
+const PAW = OWN_ZONES + 12
+const LIP = PAW + 8
 const spun = (q: any, v: any) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2))
 
 export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, veil: any) {
@@ -39,9 +41,16 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
         const still: any = vec3(half(a.x, 0), half(a.x, 1), half(a.y, 0)).sub(32768).div(meta.unit)
         const zone = int(byte(a.w, 0)).toVar()
         const shut = looks.x.toVar()
+        const curl = float(0).toVar()
         If(zone.greaterThanEqual(int(OWN_ZONES)), () => {
           const pair = sign(CLOSE / 4).toVar()
           shut.assign(zone.greaterThanEqual(int(ARM)).select(pair.y, pair.x))
+          If(zone.greaterThanEqual(int(PAW)), () => {
+            const grip = sign(GRIP / 4).toVar()
+            const paw = zone.sub(int(PAW)).div(int(2)).toVar()
+            shut.assign(paw.greaterThanEqual(int(4)).select(pair.z, paw.greaterThanEqual(int(2)).select(paw.equal(int(3)).select(grip.w, grip.z), paw.equal(int(1)).select(grip.y, grip.x))))
+            curl.assign(paw.lessThan(int(4)).select((min as any)(closing.length().mul(SCALE * BEND).sqrt(), WRAP).mul(shut), 0))
+          })
         })
         const from = vec4(still.add(closing.mul(shut)), 1).toVar()
         const share = byte(a.z, 2).div(255).toVar()
@@ -57,11 +66,23 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
         const up = flat.x.abs().add(flat.y.abs()).oneMinus().toVar()
         const fold = up.negate().max(0)
         const n = vec3(flat.x.sub(flat.x.sign().mul(fold)), up, flat.y.sub(flat.y.sign().mul(fold))).toVar()
+        If(curl.greaterThan(0.001), () => {
+          const c = curl.cos().toVar()
+          const s = curl.sin().toVar()
+          n.assign(vec3(n.x, n.y.mul(c).add(n.z.mul(s)), n.z.mul(c).sub(n.y.mul(s))))
+        })
         normalLocal.assign(spun(spin, vec3(rows[0].xyz.dot(n), rows[1].xyz.dot(n), rows[2].xyz.dot(n)).toVar()).normalize())
         if (shadow) return
         const dye = read((min as any)(zone.mod(int(OWN_ZONES)), int(TONES - 1)).add(TONES_AT)).toVar()
         tone.assign(vec4(dye.xyz, byte(a.z, 3).div(255)))
-        bare.assign(vec4(still, zone.greaterThanEqual(int(ARM)).select(zone.equal(int(ARM)).select(float(2), float(9)), float(zone).sub(OWN_ZONES - 1))))
+        const kind = float(zone).sub(OWN_ZONES - 1).toVar()
+        If(zone.greaterThanEqual(int(ARM)), () => {
+          kind.assign(zone.equal(int(ARM)).select(float(2), float(9)))
+          If(zone.greaterThanEqual(int(PAW)), () => {
+            kind.assign(zone.lessThan(int(LIP)).and(zone.mod(int(2)).equal(int(1))).select(float(10), float(1)))
+          })
+        })
+        bare.assign(vec4(still, kind))
         bath.assign(vec3(looks.y.sub(out.y), looks.z, dye.w.sub(1)))
       }
       if (shadow) If(looks.w.greaterThan(0.5), draw)

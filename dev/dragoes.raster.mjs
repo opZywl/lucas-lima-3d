@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import { Group, PerspectiveCamera } from 'three/webgpu'
 import { Stage } from '../src/wings/draw/stage.ts'
 import { COLUMNS, SIGNS_AT } from '../src/wings/draw/board.ts'
-import { CLOSE } from '../src/wings/draw/signs.ts'
+import { BEND, CLOSE, GRIP, SCALE, WRAP } from '../src/wings/draw/signs.ts'
 import { ownSkin } from './dragoes.skin.mjs'
 
 const root = process.cwd()
@@ -346,7 +346,7 @@ export function paintFlock(canvas, { stage, runs }) {
         const w2 = threads[v + 2]
         const w3 = threads[v + 3]
         const sort = (w3 & 255) - 15
-        const closing = sort <= 0 ? shutting : (sort === 11 || sort === 12 ? data[signs_ + CLOSE + 1] : data[signs_ + CLOSE]) / shut
+        const closing = sort <= 0 ? shutting : data[signs_ + (sort > 20 ? CLOSE + 2 : sort > 12 ? GRIP + ((sort - 13) >> 1) : sort > 10 ? CLOSE + 1 : CLOSE)] / shut
         const sx = ((w0 & 65535) - 32768) / scale + (((w3 >>> 8) & 255) - 128) * closing
         const sy = ((w0 >>> 16) - 32768) / scale + (((w3 >>> 16) & 255) - 128) * closing
         const sz = ((w1 & 65535) - 32768) / scale + ((w3 >>> 24) - 128) * closing
@@ -357,10 +357,16 @@ export function paintFlock(canvas, { stage, runs }) {
         const [a, b] = [(w1 >>> 16) & 255, w1 >>> 24].map((bone) => start + (bone & 31) * 12 + (bone >> 5) * COLUMNS * 4)
         let fx = (w2 & 255) / 127.5 - 1
         let fz = ((w2 >>> 8) & 255) / 127.5 - 1
-        const fy = 1 - Math.abs(fx) - Math.abs(fz)
+        let fy = 1 - Math.abs(fx) - Math.abs(fz)
         const fold = Math.max(0, -fy)
         fx -= Math.sign(fx) * fold
         fz -= Math.sign(fz) * fold
+        if (sort > 12 && sort < 21) {
+          const long = Math.hypot(((w3 >>> 8) & 255) - 128, ((w3 >>> 16) & 255) - 128, (w3 >>> 24) - 128)
+          const turn = Math.min(Math.sqrt((long / shut) * SCALE * BEND), WRAP) * closing * shut
+          const [c, s] = [Math.cos(turn), Math.sin(turn)]
+          ;[fy, fz] = [fy * c + fz * s, fz * c - fy * s]
+        }
         const o = spot
         for (let r = 0; r < 3; r++) {
           const m0 = data[a + r * 4] * share + data[b + r * 4] * (1 - share)
@@ -379,7 +385,7 @@ export function paintFlock(canvas, { stage, runs }) {
         zone = w3 & 255
       }
       const sort = zone - 15
-      const kind = sort === 11 ? 2 : sort === 12 ? 9 : sort
+      const kind = sort > 12 ? (sort < 21 && sort % 2 === 0 ? 10 : 1) : sort === 11 ? 2 : sort === 12 ? 9 : sort
       if (kind > 0 && !LIT_KINDS.has(kind)) {
         const signs = start + (COLUMNS + SIGNS_AT) * 4
         canvas.triangle(p, n, null, ao, 0, 0, { kind, bare, signs: data.subarray(signs, signs + 52), eye: zoo.meta.species.breu.tips.eye })

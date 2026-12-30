@@ -1,7 +1,7 @@
 import type { Puppet } from '../../../life/skin/puppet.ts'
 import { Extra, type Pose } from '../../draw/extra.ts'
 import { Lids } from '../../draw/lids.ts'
-import { CLOSE, FUSE, LOOK, NIGHT, RIM } from '../../draw/signs.ts'
+import { CLOSE, FUSE, GRIP, LOOK, NIGHT, RIM } from '../../draw/signs.ts'
 import type { Stage } from '../../draw/stage.ts'
 import { twist } from '../../draw/turn.ts'
 import { TAU, attitude, clamp, damp, ease, lerp, rotate, seeded, wrapAngle } from '../../math.ts'
@@ -40,7 +40,7 @@ const WING = [
   ['wing1R', 'wing2R', 'wing3R', 'wing4R', 'fin2R', 'ray2R', 'fin3R', 'ray3R', 'fin4R', 'ray4R'],
   ['wing1L', 'wing2L', 'wing3L', 'wing4L', 'fin2L', 'ray2L', 'fin3L', 'ray3L', 'fin4L', 'ray4L']
 ] as const
-const SHAPES = ['fold', 'cloak', 'raise', 'flare', 'dive'] as const
+const SHAPES = ['fold', 'cloak', 'raise', 'flare', 'dive', 'nest'] as const
 const LAGS = [0, 0.55, 1.15, 1.7, 1.2, 1.8, 1.25, 1.85, 1.3, 1.9]
 const SWING = [0.5, 0.2, 0.14, 0.24, 0.13, 0.22, 0.11, 0.2, 0.08, 0.17]
 const REST = [0.1, 0.02, -0.03, -0.05, -0.03, -0.05, -0.03, -0.05, -0.03, -0.05]
@@ -78,6 +78,8 @@ const FIST = [5.47, -3.1]
 const WRIST = 0.92
 const ANKLE = [0.6, 1.55]
 const HEEL = [0.75, 1.3]
+const EDGE = [0.32, 0.22]
+const DROP = 0.8
 const HEAD = [2.35, -8.3]
 const SNOUT = 2.7
 
@@ -113,11 +115,14 @@ interface Foot {
   bz: number
   t: number
   lift: number
+  tilt: number
+  lean: number
+  hook: number
 }
 
 type Floor = (x: number, z: number) => number
 
-const foot = (): Foot => ({ x: 0, y: 0, z: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, t: 1, lift: 0 })
+const foot = (): Foot => ({ x: 0, y: 0, z: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, t: 1, lift: 0, tilt: 0, lean: 0, hook: 0 })
 const minus = (a: readonly number[], b: readonly number[]) => a.map((v, i) => (v - b[i]) / SIZE)
 
 const quat = new Float32Array(4)
@@ -142,6 +147,8 @@ export class BreuBody {
   readonly face = new Face()
   readonly feet: Foot[] = STEPS.map(foot)
   readonly fists: Foot[] = [foot(), foot()]
+  readonly grip = new Float32Array(4)
+  readonly holds: (readonly [x: number, z: number] | null)[] = [null, null, null, null]
   fade = 0
   standing = 0
   far = 0
@@ -234,6 +241,10 @@ export class BreuBody {
     return -Math.sin(this.#phase - 0.5) * this.springs.at[AT.power] * (1 - this.standing) * 0.95
   }
 
+  get breath() {
+    return Math.sin(this.#breath * TAU - 0.6)
+  }
+
   get hunting() {
     return this.springs.at[AT.hunt]
   }
@@ -248,6 +259,7 @@ export class BreuBody {
 
   settle(stand: number) {
     const { springs, flyer } = this
+    this.holds.fill(null)
     this.standing = stand
     springs.set(AT.fold, stand)
     springs.set(AT.power, stand ? 0 : 0.7)
@@ -309,7 +321,10 @@ export class BreuBody {
     this.#floor = floor
     this.feet.forEach((one, i) => {
       this.#step(i, step)
-      this.#put(one, spot[0] + c * step[0] + s * step[1], spot[2] + c * step[1] - s * step[0], floor)
+      const hold = this.holds[i]
+      this.#put(one, hold ? hold[0] : spot[0] + c * step[0] + s * step[1], hold ? hold[1] : spot[2] + c * step[1] - s * step[0], floor)
+      this.#feel(one, i)
+      one.lean = one.tilt
     })
     this.fists.forEach((one, i) => {
       const x = i ? -FIST[0] : FIST[0]
@@ -337,6 +352,19 @@ export class BreuBody {
       one.by += y
       one.bz += z
     }
+  }
+
+  #feel(one: Foot, i: number) {
+    const { yaw } = this.flyer
+    const s = Math.sin(yaw)
+    const c = Math.cos(yaw)
+    const floor = this.#floor
+    const at = (d: number) => floor(one.x - s * d, one.z - c * d) - one.y
+    const edge = EDGE[i > 1 ? 1 : 0]
+    const ahead = at(edge - 0.06)
+    const behind = at(edge - 0.9)
+    one.hook = ahead > -0.3 && at(edge + 0.3) < -DROP * 0.7 && at(edge + 0.75) < -DROP ? 1 : 0
+    one.tilt = Math.abs(ahead) < 0.55 && Math.abs(behind) < 0.55 ? Math.atan2(ahead - behind, 0.84) * 0.9 : 0
   }
 
   #raise(one: Foot) {
@@ -379,11 +407,13 @@ export class BreuBody {
       const one = feet[i]
       this.#step(i, step)
       const lead = one.t < 1 ? 0.42 : 0.3
-      const x = spot[0] + c * step[0] + s * step[1] + vx * lead
-      const z = spot[2] + c * step[1] - s * step[0] + vz * lead
+      const hold = this.holds[i]
+      const x = hold ? hold[0] : spot[0] + c * step[0] + s * step[1] + vx * lead
+      const z = hold ? hold[1] : spot[2] + c * step[1] - s * step[0] + vz * lead
       if (one.t < 1) {
         if (this.#swing(one, x, z, dt, long, i < 2 ? 1.05 : 0.8, floor)) {
           one.lift = 0
+          this.#feel(one, i)
           this.landed = i
           this.weight = clamp(0.55 + pace * 0.07, 0, 1.2)
           this.#sink += 1.1 * this.weight
@@ -572,7 +602,7 @@ export class BreuBody {
     face.snarl = at[AT.snarl]
     face.perk = clamp(at[AT.perk], -1, 1.2) + this.charge * 0.5 + this.#jitter * Math.sin(this.#time * 37) * 0.12
     face.pupil = clamp(at[AT.pupil] - hunt * 0.3, 0, 1)
-    face.glow = 0.95 + this.dark * 0.3 + at[AT.glow] * 0.75 + this.far * 0.6 + this.charge * 0.5
+    face.glow = 0.95 + this.dark * 0.3 + at[AT.glow] * 0.75 + this.far * 0.95 + this.charge * 0.5
     const signs = extra.signs!
     face.write(signs)
     signs[NIGHT] = clamp(Math.max(at[AT.night], ease(0.05, 0.4, this.fade)), 0, 1)
@@ -583,16 +613,32 @@ export class BreuBody {
     const lit = charge > 0.001
     signs[FUSE] = lit ? lerp(1.12, -0.2, clamp(charge, 0, 1)) : this.#ripple < 1.35 ? 1.1 - this.#ripple * 1.1 : 1.3
     signs[FUSE + 1] = lit ? 0.07 : 0.1
-    signs[FUSE + 2] = Math.max(bolt, at[AT.glow] * 0.16, this.dark * 0.12)
+    signs[FUSE + 2] = bolt
     signs[FUSE + 3] = lit ? 1 : this.#ripple < 1.35 ? 0.34 : 0
     signs[LOOK + 1] = (0.5 + 0.5 * Math.sin(this.#breath * TAU - 0.6)) * (0.6 + 0.4 * this.dark)
-    signs[LOOK + 2] = this.rim * (1 + this.far * 0.5 + this.dark * 0.35)
+    signs[LOOK + 2] = this.rim * (1 + this.far * 0.45 + this.dark * 0.55)
     signs[LOOK + 3] = clamp(Math.max(bolt, charge * 0.8), 0, 1)
-    signs[RIM + 3] = 1
+    signs[RIM] = this.far
     const fold = clamp(at[AT.fold], 0, 1)
     signs[CLOSE] = GATHER * Math.min(1, fold + clamp(at[AT.cloak], 0, 1) * 0.92 + clamp(at[AT.tuck], 0, 1) * 0.3)
     signs[CLOSE + 1] = GATHER * fold
+    signs[CLOSE + 2] = clamp(at[AT.snarl], 0, 1.15)
+    this.#clasp(signs, dt)
     gaze.pitch = clamp(gaze.pitch, -1.25, 1)
+  }
+
+  #clasp(signs: Float32Array, dt: number) {
+    const { feet, grip, standing: still, flyer, run } = this
+    const open = clamp(this.springs.at[AT.flare], 0, 1)
+    const soft = damp(9, dt)
+    for (let i = 0; i < 4; i++) {
+      const one = feet[i]
+      const down = one.t >= 1 && one.lift < 0.05
+      const goal = down && still > 0.3 && run < 0.1 ? one.hook : lerp(lerp(0.42, 0.06, open), down ? 0 : 0.34 * one.lift, still)
+      grip[i] += (goal - grip[i]) * soft
+      one.lean += ((run > 0.1 ? flyer.pitch * 0.8 : one.tilt) - one.lean) * soft
+      signs[GRIP + i] = grip[i]
+    }
   }
 
   show(stage: Stage) {
@@ -690,7 +736,9 @@ export class BreuBody {
     const rest = Math.max(0, 1 - fold - cloak - spread)
     const flying = rest * (1 - clamp(flare, 0, 1) * 0.55)
     const rise = Math.max(0, Math.cos(phase))
-    share[0] = fold
+    const nest = clamp(Math.max(at[AT.sit] * 0.85, at[AT.lie], at[AT.wrap]), 0, 1)
+    share[0] = fold * (1 - nest)
+    share[5] = fold * nest
     share[1] = cloak
     share[2] = spread * 0.86
     share[3] = Math.max(spread * 0.14, flare * rest)
@@ -782,7 +830,7 @@ export class BreuBody {
       const strong = blended * (i === 0 ? 1 - lifted : 1)
       if (strong < 0.001) continue
       const toes = one.lift * (hind ? 0.5 : 0.55)
-      attitude(yaw + this.twirl, this.flyer.pitch * 0.8 - toes, 0, flat)
+      attitude(yaw + this.twirl, one.lean - toes, 0, flat)
       rotate(flat, 0, 0, ANKLE[hind], HEEL[hind], seat, 0)
       rotate(back, 0, (one.x + seat[0] - spot[0]) / SIZE, (one.y + seat[1] - spot[1] - rise) / SIZE, (one.z + seat[2] - spot[2]) / SIZE, target, 0)
       for (let k = 0; k < 4; k++) parent[k] = q[hold + k]

@@ -160,7 +160,7 @@ for (const [name, more = {}] of jobs) {
   s.set([shot.night ?? 0, shot.veins ?? 0, 0, 0.3], NIGHT)
   s.set([1.3, 0.05, 0, 1], FUSE)
   s.set([shot.glow ?? 1, 1, shot.rim ?? 1, 0], LOOK)
-  s.set([1, 1, 1, 1], RIM)
+  s.set([0, 0, 0, 0], RIM)
   face.write(s)
   studio.stage.begin()
   studio.stage.sight.sees = () => true

@@ -5,9 +5,12 @@ export const LOOK = 16
 export const RIM = 20
 export const FLASH = 24
 export const CLOSE = 28
+export const GRIP = 32
 
 export const SCALE = 8.2
 export const PIXEL = 0.0009
+export const BEND = 5.28
+export const WRAP = 1.45
 export const WRIST = [9.3, 2.2, -3] as const
 export const VEINS: readonly (readonly (readonly [number, number])[])[] = [
   [[1.15, -1.75], [4.65, -0.45], [9.3, -3], [14.9, -3.1], [17.7, -1.3], [19.6, 2]],

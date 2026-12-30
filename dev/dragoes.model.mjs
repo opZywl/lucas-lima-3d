@@ -17,7 +17,7 @@ const { Face } = await import('../src/wings/beasts/breu/face.ts')
 const { twist } = await import('../src/wings/draw/turn.ts')
 const faces = JSON.parse(flag('faces', '[{}]'))
 const face = new Face()
-if (kins[0] === 'breu') face.bind((name) => studio.stage.bones('breu', [name])[name])
+if (kins.includes('breu')) face.bind((name) => studio.stage.bones('breu', [name])[name])
 const blank = { ...face }
 let turn = 0
 const dress = (extra) => {
@@ -29,7 +29,7 @@ const dress = (extra) => {
   s.set([Number(flag('night', 0)), 1, 0, 0.3], NIGHT)
   s.set([Number(flag('fuse', 1.3)), 0.05, 0, 1], FUSE)
   s.set([1, 1, Number(flag('rim', 1)), 0], LOOK)
-  s.set([1, 1, 1, 1], RIM)
+  s.set([Number(flag('far', 0)), 0, 0, 0], RIM)
   face.write(s)
 }
 const stand = JSON.parse(flag('bones', '{}'))

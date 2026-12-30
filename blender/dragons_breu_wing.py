@@ -5,6 +5,7 @@ from life_shape import unit
 
 S = 8.2
 GAIN = 6.0
+EASE = 0.02
 SHOULDER, ELBOW, WRIST = (np.array(p) for p in ((1.15, 1.35, -1.75), (4.65, 1.95, -0.45), (9.3, 2.2, -3.0)))
 UPPER = [(0.5, 0.95, -1.7), (1.6, 1.42, -1.7), (3.1, 1.72, -1.12), (4.65, 1.95, -0.45)]
 FINGERS = [
@@ -62,7 +63,26 @@ def bundle(upper, lower, near, tail, up, wide=0.36, slim=0.07):
     return tuple(out)
 
 
-POSES['fold'] = bundle(((0.34, 0.08, 0.937), (0.93, 0.1, -0.35)), ((-0.03, 0.452, -0.892), (1, 0.14, 0.04)), (-0.03, -0.11, 0.99), (-0.12, -0.235, 0.965), (1, 0.14, 0.1), 0.36, 0.03)
+def bent(way, one, two, pole):
+    far = min(float(np.linalg.norm(way)), (one + two) * 0.995)
+    way, pole = unit(way), np.asarray(pole, float)
+    along = (one ** 2 + far ** 2 - two ** 2) / (2 * far)
+    return way * along + unit(pole - way * (way @ pole)) * math.sqrt(max(0, one ** 2 - along ** 2)), way * far
+
+
+def fan(wrist, tips, pole=(0.25, -0.2, 1.0), up=(1, 0.14, 0.1), bulge=(0.35, 1.0, 0.1)):
+    wrist = np.array(wrist, float)
+    knee, whole = bent(wrist - SHOULDER, float(np.linalg.norm(ELBOW - SHOULDER)), float(np.linalg.norm(WRIST - ELBOW)), pole)
+    out = [(unit(knee), (0.93, 0.1, -0.35)), (unit(whole - knee), (1, 0.14, 0.04))]
+    for row, tip in zip(FINGERS, tips):
+        first, second = np.array(row[2]) - WRIST, np.array(row[4]) - np.array(row[2])
+        knee, whole = bent(np.array(tip, float) - wrist, float(np.linalg.norm(first)), float(np.linalg.norm(second)), bulge)
+        out += [(unit(knee), up), (unit(whole - knee), up)]
+    return tuple(out)
+
+
+POSES['fold'] = fan((3.7, 5.4, -1.9), ((1.7, 1.65, 9.9), (2.45, 0.05, 9.1), (2.9, -1.15, 7.65), (3.05, -1.6, 5.9)))
+POSES['nest'] = fan((3.5, 3.5, -2.6), ((2.1, 1.5, 9.7), (3.0, 0.35, 9.3), (3.6, -0.8, 8.0), (4.0, -1.7, 6.4)))
 POSES['cloak'] = bundle(((0.87, 0.37, 0.18), (0.1, 0.7, -0.6)), ((0.17, -0.905, -0.39), (1, 0.12, 0.02)), (0.34, 0.33, 0.88), (0.2, 0.24, 0.95), (0.92, 0.05, -0.38), 0.46, 0.05)
 
 
@@ -122,7 +142,7 @@ def gathered(turns, first, second, weight, p, goal):
     for i in range(len(p)):
         a, c = hold(first[i]), hold(second[i])
         m = weight[i] * a[0] + (1 - weight[i]) * c[0]
-        out[i] = np.linalg.solve(m, goal[i] - weight[i] * a[1] - (1 - weight[i]) * c[1]) - p[i]
+        out[i] = np.linalg.solve(m.T @ m + np.eye(3) * EASE, m.T @ (goal[i] - weight[i] * a[1] - (1 - weight[i]) * c[1] - m @ p[i]))
     return out
 
 
@@ -198,12 +218,13 @@ def web(b, s, n, turns):
                 first[k], second[k], weight[k] = tie[0], tie[1], 1 - np.clip((v - 0.42) / 0.16, 0, 1)
         keep = np.minimum(0.7 * belly, 0.7) * np.clip(t * 2.2, 0, 1)
         keep[-1] = np.where((across > 0) & (across < 1), 1.0, 0.72)
-        fold = lambda k: np.where((run <= 0.5)[..., None], carried(turns, TIES[k][0], finger(k, run)), carried(turns, TIES[k][1], finger(k, run)))
+        late = t * (0.985 - 0.13 * bay - 0.4 * (0.985 - (0.34, 0.36, 0.37)[i] * bay - reach))[None, :]
+        fold = lambda k: np.where((late <= 0.5)[..., None], carried(turns, TIES[k][0], finger(k, late)), carried(turns, TIES[k][1], finger(k, late)))
         goal = fold(i) * (1 - q[..., None]) + fold(i + 1) * q[..., None]
-        hang = belly * np.sin(np.clip(run / 0.97, 0, 1) ** 0.7 * math.pi)
-        wave = np.sin(run * 15 + i * 1.7)
-        drop = np.array(((0.3, -2.3, 0), (0.08, -1.85, 0), (-0.14, -1.35, 0))[i])
-        goal += (drop * (1 + 0.22 * wave)[..., None] + np.array((0.24, 0, 0)) * wave[..., None]) * hang[..., None]
+        hang = belly * np.clip(late / 0.42, 0, 1) ** 1.2 * (1 - 0.45 * np.clip((late - 0.6) / 0.4, 0, 1))
+        wave = np.sin(late * 13 + i * 1.7)
+        drop = np.array(((-0.8, -0.2, 0), (-0.66, -0.25, 0), (-0.52, -0.25, 0))[i])
+        goal += (drop * (1 + 0.22 * wave)[..., None] + np.array((0.16, 0, 0)) * wave[..., None]) * hang[..., None]
         most = max(most, lay(b, s, n, grid, first, second, weight, keep, goal, turns, () if far else HOLES.get((i, s), ())))
     return most
 
@@ -251,11 +272,10 @@ def sail(b, s, n, turns):
     keep[-1] = np.where((across > 0) & (across < 1), 1.0, 0.72)
     elbow, wrist = carried(turns, 'wing1', ELBOW), carried(turns, 'wing2', WRIST)
     hand = np.array([carried(turns, 'fin4' if v * 0.985 <= 0.5 else 'ray4', finger(3, v * 0.985)) for v in along])
-    low = hand[-1] + (hip - hand[-1]) * across[:, None] + np.array((0, -0.5, -2.6)) * bay[:, None]
+    low = hand[-1] + (hip - hand[-1]) * across[:, None] + np.array((-0.1, 0.75, -1.9)) * bay[:, None]
     goal = coons(arm(wrist, elbow, flank[0]), low, hand, flank, q[..., None], t[..., None])
     goal += np.array((-0.2, -0.3, 0)) * (np.sin(q * math.pi) * np.sin(t * math.pi))[..., None]
-    gone = () if far else ((5, 8, 0), (5, 8, 1), (5, 9, 1)) if s < 0 else ()
-    return lay(b, s, n, grid, first, second, np.array(weight), keep, goal, turns, gone, ARMED)
+    return lay(b, s, n, grid, first, second, np.array(weight), keep, goal, turns, (), ARMED)
 
 
 def fore(b, s, n, turns):
