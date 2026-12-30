@@ -1,6 +1,6 @@
 import { Board, BONES, COLUMNS, TONES, TONES_AT } from '../../life/draw/board.ts'
 
-export { BONES, COLUMNS, LOOKS_AT, PLACE_AT, SPIN_AT, TONES_AT } from '../../life/draw/board.ts'
+export { BONES, COLUMNS, LOOKS_AT, PLACE_AT, SPIN_AT, TONES, TONES_AT } from '../../life/draw/board.ts'
 
 export const OWN_ROW = 0
 export const SIGNS = 13

@@ -68,14 +68,14 @@ export const TAPES = {
   breuvoa: (kit) => Object.assign(breu(null, (one, dt) => {
     one.wish.power = 0.95
     one.ahead(dt)
-  })(kit), { every: 0.17, view: [-52, 12, 17] }),
+  })(kit), { every: 0.17, view: [-52, 10, 46] }),
   breufrente: (kit) => Object.assign(breu(null, (one, dt) => {
     one.wish.power = 0.95
     one.wish.hunt = 1
     one.wish.heat = 1.2
     one.flyer.speed = 16
     one.ahead(dt)
-  })(kit), { every: 0.17, view: [-12, -16, 15] }),
+  })(kit), { every: 0.17, view: [-12, -16, 42] }),
   breucai: (kit) => Object.assign(breu(null, (one, dt, t) => {
     one.flyer.speed = 30
     one.wish.power = t < 1 ? 0 : 0.2
@@ -86,7 +86,7 @@ export const TAPES = {
     one.wish.jaw = t > 1.25 ? 1 : 0
     one.flyer.pitch = t < 1.1 ? -0.7 : 0
     one.ahead(dt)
-  })(kit), { every: 0.24, frames: 8, view: [-60, 8, 16] }),
+  })(kit), { every: 0.24, frames: 8, view: [-60, 8, 44] }),
   breuespreita: (kit) => Object.assign(breu((one) => {
     one.flyer.speed = 0
     one.settle(1)
@@ -99,7 +99,7 @@ export const TAPES = {
     one.flyer.spot[2] -= dt * (t > 0.5 && t < 3 ? 1.3 : 0)
     one.look(-14, 0, -12 + one.flyer.spot[2], dt)
     one.walk(dt, floor)
-  })(kit), { every: 0.4, view: [-48, 9, 13] }),
+  })(kit), { every: 0.4, view: [-48, 7, 34] }),
   breude_frente: (kit) => Object.assign(breu((one) => {
     one.flyer.speed = 0
     one.settle(1)
@@ -114,7 +114,7 @@ export const TAPES = {
     one.wish.jaw = t > 2.4 ? 1 : 0
     one.look(Math.sin(t * 1.4) * 12, -5, -18, dt)
     one.walk(dt, (x, z) => -Math.abs(z) * 0.55)
-  })(kit), { every: 0.5, view: [-16, 2, 11] }),
+  })(kit), { every: 0.5, view: [-16, 2, 32] }),
   cruzeiro: (kit) => Object.assign(brasa(null, (one) => {
     one.wish.power = 0.95
   })(kit), { every: 0.075, view: [-50, 14, 8] }),

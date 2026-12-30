@@ -4,9 +4,10 @@ import sharp from 'sharp'
 import { Group, PerspectiveCamera } from 'three/webgpu'
 import { Stage } from '../src/wings/draw/stage.ts'
 import { COLUMNS, SIGNS_AT } from '../src/wings/draw/board.ts'
+import { CLOSE } from '../src/wings/draw/signs.ts'
 import { ownSkin } from './dragoes.skin.mjs'
 
-const root = path.resolve(import.meta.dirname, '..')
+const root = process.cwd()
 const shelf = process.env.ZOO ? path.resolve(root, process.env.ZOO) : null
 const file = (name) => {
   const own = shelf && path.join(shelf, name)
@@ -29,15 +30,77 @@ const unit = (v) => {
 
 export const MOODS = {
   dia: { sun: unit([0.45, 0.72, 0.5]), light: hex('#fff2df', 0.98), low: hex('#5a3fd0', 0.6), high: hex('#86a4ff', 0.66), crease: hex('#7a45d8'), top: hex('#3f8df0'), line: hex('#cfeaff'), sea: hex('#2fa9d6'), haze: hex('#bfe2ff'), thin: 0.0006 },
-  noite: { sun: unit([0.62, 0.36, 0.7]), light: hex('#a9cbff', 0.8), low: hex('#2743c0', 0.5), high: hex('#6f9bff', 0.5), crease: hex('#3f4fd0'), top: hex('#0b1550'), line: hex('#3f6cb8'), sea: hex('#20407c'), haze: hex('#3a5ea8'), thin: 0.0016 },
-  nevoa: { sun: unit([0.45, 0.72, 0.5]), light: hex('#f4ecff', 0.7), low: hex('#7a86c8', 0.6), high: hex('#c9d6f4', 0.62), crease: hex('#6a6ab8'), top: hex('#b9c6de'), line: hex('#d6deea'), sea: hex('#8fa9bd'), haze: hex('#cdd7e4'), thin: 0.006 },
-  tarde: { sun: unit([-0.6, 0.34, 0.5]), light: hex('#ffd9a8', 1), low: hex('#5a32b0', 0.55), high: hex('#a07fe0', 0.55), crease: hex('#7a3fb8'), top: hex('#7a62c8'), line: hex('#ffc29a'), sea: hex('#4a86b8'), haze: hex('#e8b8b0'), thin: 0.0008 }
+  noite: { sun: unit([0.62, 0.36, 0.7]), light: hex('#a9cbff', 0.8), low: hex('#2743c0', 0.5), high: hex('#6f9bff', 0.5), crease: hex('#3f4fd0'), top: hex('#0b1550'), line: hex('#3f6cb8'), sea: hex('#20407c'), haze: hex('#3a5ea8'), thin: 0.0016, clear: 0.3 },
+  nevoa: { sun: unit([0.45, 0.72, 0.5]), light: hex('#f4ecff', 0.7), low: hex('#7a86c8', 0.6), high: hex('#c9d6f4', 0.62), crease: hex('#6a6ab8'), top: hex('#b9c6de'), line: hex('#d6deea'), sea: hex('#8fa9bd'), haze: hex('#cdd7e4'), thin: 0.006, clear: 0.4 },
+  tarde: { sun: unit([-0.6, 0.34, 0.5]), light: hex('#ffd9a8', 1), low: hex('#5a32b0', 0.55), high: hex('#a07fe0', 0.55), crease: hex('#7a3fb8'), top: hex('#7a62c8'), line: hex('#ffc29a'), sea: hex('#4a86b8'), haze: hex('#e8b8b0'), thin: 0.0002 }
 }
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
+
+export class Shadow {
+  constructor(sun, at, reach, size = 1400) {
+    const l = Math.hypot(sun[2], sun[0]) || 1
+    this.w = sun
+    this.u = [sun[2] / l, 0, -sun[0] / l]
+    this.v = [this.w[1] * this.u[2] - this.w[2] * this.u[1], this.w[2] * this.u[0] - this.w[0] * this.u[2], this.w[0] * this.u[1] - this.w[1] * this.u[0]]
+    this.at = at
+    this.reach = reach
+    this.size = size
+    this.map = new Float32Array(size * size).fill(-Infinity)
+    this.mood = { sun }
+  }
+
+  spot(x, y, z, out, o) {
+    const { u, v, w, at, reach, size } = this
+    const dx = x - at[0]
+    const dy = y - at[1]
+    const dz = z - at[2]
+    out[o] = ((dx * u[0] + dy * u[1] + dz * u[2]) / reach + 1) * 0.5 * size
+    out[o + 1] = ((dx * v[0] + dy * v[1] + dz * v[2]) / reach + 1) * 0.5 * size
+    out[o + 2] = dx * w[0] + dy * w[1] + dz * w[2]
+  }
+
+  triangle(p) {
+    const s = cast
+    const { size, map } = this
+    for (let i = 0; i < 3; i++) this.spot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s, i * 3)
+    const area = (s[3] - s[0]) * (s[7] - s[1]) - (s[6] - s[0]) * (s[4] - s[1])
+    if (Math.abs(area) < 1e-9) return
+    const x0 = Math.max(0, Math.floor(Math.min(s[0], s[3], s[6]) - 0.5))
+    const x1 = Math.min(size - 1, Math.ceil(Math.max(s[0], s[3], s[6])))
+    const y0 = Math.max(0, Math.floor(Math.min(s[1], s[4], s[7]) - 0.5))
+    const y1 = Math.min(size - 1, Math.ceil(Math.max(s[1], s[4], s[7])))
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5
+      const py = y + 0.5
+      const a = ((s[3] - px) * (s[7] - py) - (s[6] - px) * (s[4] - py)) / area
+      const b = ((s[6] - px) * (s[1] - py) - (s[0] - px) * (s[7] - py)) / area
+      const c = 1 - a - b
+      if (a < -0.02 || b < -0.02 || c < -0.02) continue
+      const d = a * s[2] + b * s[5] + c * s[8]
+      if (d > map[y * size + x]) map[y * size + x] = d
+    }
+  }
+
+  lit(x, y, z, slack = 0.16) {
+    const { size, map } = this
+    this.spot(x, y, z, cast, 0)
+    const fx = cast[0] - 0.5
+    const fy = cast[1] - 0.5
+    const d = cast[2] + slack
+    const ix = Math.floor(fx)
+    const iy = Math.floor(fy)
+    if (ix < 1 || iy < 1 || ix > size - 3 || iy > size - 3) return 1
+    let sum = 0
+    for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) if (map[(iy + j) * size + ix + i] <= d) sum++
+    return sum / 16
+  }
+}
+
+const cast = new Float64Array(9)
 
 export class Canvas {
   constructor(width, height, mood = MOODS.dia) {
@@ -86,6 +149,15 @@ export class Canvas {
             const wx = this.eye[0] + dx * t
             const wz = this.eye[2] + dz * t
             const far = 1 - Math.exp(-t * n * mood.thin * 2)
+            if (this.floor) {
+              const line = (v) => { const d = Math.abs(v / 5 - Math.round(v / 5)) * 5; return Math.max(0, 1 - d / (0.05 + t * n * 0.0012)) }
+              const mark = Math.max(line(wx), line(wz)) * 0.16 * Math.exp(-t * n * 0.012)
+              const grit = (Math.sin(wx * 7.3 + Math.sin(wz * 5.1) * 3) * Math.sin(wz * 6.7 + Math.sin(wx * 4.3) * 2)) * 0.03 * Math.exp(-t * n * 0.03)
+              const lit = (this.shadow ? this.shadow.lit(wx, this.sea, wz, 0.05) : 1) * 0.72 + 0.28
+              for (let k = 0; k < 3; k++) color[o + k] = (this.floor[k] * (1 + mark * 2 + grit * 4) * (0.55 * mood.light[k] * 1.8 * (lit - 0.28) / 0.72 + 0.45 * mood.high[k])) * (1 - far) + mood.haze[k] * far
+              depth[y * width + x] = t
+              continue
+            }
             const stripe = (Math.sin(wx * 0.11 + Math.sin(wz * 0.07) * 2) * Math.sin(wz * 0.13) > 0.72 ? 0.12 : 0) * (1 - far)
             for (let k = 0; k < 3; k++) color[o + k] = (mood.sea[k] + stripe) * (1 - far) + mood.haze[k] * far
             depth[y * width + x] = t
@@ -153,12 +225,22 @@ export class Canvas {
           const vz = eye[2] - (p[2] * ka + p[5] * kb + p[8] * kc)
           const long = Math.hypot(vx, vy, vz) || 1
           for (let k = 0; k < 3; k++) seat[k] = bare[k] * ka + bare[3 + k] * kb + bare[6 + k] * kc
+          if (globalThis.CLAY) {
+            const lit = Math.max(0, nx * mood.sun[0] + ny * mood.sun[1] + nz * mood.sun[2]) * (this.shadow ? this.shadow.lit(eye[0] - vx + nx * 0.12, eye[1] - vy + ny * 0.12, eye[2] - vz + nz * 0.12) : 1)
+            const soft = 0.5 + 0.5 * ny
+            const tone = own.kind === 7 ? [1, 0.8, 0.1] : own.kind === 10 ? [0.62, 0.5, 0.4] : own.kind === 2 ? [0.5, 0.35, 0.45] : own.kind === 3 ? [0.25, 0.25, 0.3] : [0.5, 0.52, 0.56]
+            const dark = own.kind === 7 ? 1 : own.kind === 2 || own.kind === 9 ? 1 : Math.min(1, open * 2) * 0.7 + 0.3 + Math.max(0, open * 2 - 1) * 0.5
+            for (let k = 0; k < 3; k++) color[at * 3 + k] = tone[k] * (0.12 + 0.2 * soft + 0.75 * lit) * dark
+            continue
+          }
+          mood.shade = this.shadow ? this.shadow.lit(eye[0] - vx + nx * 0.12, eye[1] - vy + ny * 0.12, eye[2] - vz + nz * 0.12) : 1
           ownSkin(own.kind, seat, [nx, ny, nz], [vx / long, vy / long, vz / long], open, own.signs, mood, own.eye, w, shade3)
           const far = 1 - Math.exp(-w * thin)
           for (let k = 0; k < 3; k++) color[at * 3 + k] = shade3[k] * (1 - far) + haze[k] * far
           continue
         }
-        const lit = smooth(-0.06, 0.42, nx * sun[0] + ny * sun[1] + nz * sun[2])
+        const cover = this.shadow ? this.shadow.lit(p[0] * ka + p[3] * kb + p[6] * kc + nx * 0.12, p[1] * ka + p[4] * kb + p[7] * kc + ny * 0.12, p[2] * ka + p[5] * kb + p[8] * kc + nz * 0.12) : 1
+        const lit = smooth(-0.06, 0.42, nx * sun[0] + ny * sun[1] + nz * sun[2]) * cover
         const up = (ny * 0.5 + 0.5) ** 2
         const grey = tone[0] * 0.2126 + tone[1] * 0.7152 + tone[2] * 0.0722
         const veil = 0.4 * (1 - lit)
@@ -197,7 +279,7 @@ const screen = new Float64Array(9)
 const seat = [0, 0, 0]
 const shade3 = [0, 0, 0]
 const bare = new Float32Array(9)
-const LIT_KINDS = new Set([4, 5, 6])
+const LIT_KINDS = new Set()
 const SHEEN = [0.3, 0.2, 1]
 const enliven = (r, g, b) => {
   const grey = Math.max(0.0004, r * 0.2126 + g * 0.7152 + b * 0.0722)
@@ -240,7 +322,8 @@ export function paintFlock(canvas, { stage, runs }) {
     const at = start + 106 * 4
     const [x, y, z, size] = data.subarray(at, at + 4)
     const [qx, qy, qz, qw] = data.subarray(at + 4, at + 8)
-    const closing = data[at + 8] / shut
+    const shutting = data[at + 8] / shut
+    const signs_ = start + (COLUMNS + SIGNS_AT) * 4
     const line = data[at + 9]
     const wet = data[at + 10]
     const wide = Math.max(wet - 1, 0.045)
@@ -262,6 +345,8 @@ export function paintFlock(canvas, { stage, runs }) {
         const w1 = threads[v + 1]
         const w2 = threads[v + 2]
         const w3 = threads[v + 3]
+        const sort = (w3 & 255) - 15
+        const closing = sort <= 0 ? shutting : (sort === 11 || sort === 12 ? data[signs_ + CLOSE + 1] : data[signs_ + CLOSE]) / shut
         const sx = ((w0 & 65535) - 32768) / scale + (((w3 >>> 8) & 255) - 128) * closing
         const sy = ((w0 >>> 16) - 32768) / scale + (((w3 >>> 16) & 255) - 128) * closing
         const sz = ((w1 & 65535) - 32768) / scale + ((w3 >>> 24) - 128) * closing
@@ -293,7 +378,8 @@ export function paintFlock(canvas, { stage, runs }) {
         ao[c] = (w2 >>> 24) / 255
         zone = w3 & 255
       }
-      const kind = zone - 15
+      const sort = zone - 15
+      const kind = sort === 11 ? 2 : sort === 12 ? 9 : sort
       if (kind > 0 && !LIT_KINDS.has(kind)) {
         const signs = start + (COLUMNS + SIGNS_AT) * 4
         canvas.triangle(p, n, null, ao, 0, 0, { kind, bare, signs: data.subarray(signs, signs + 52), eye: zoo.meta.species.breu.tips.eye })

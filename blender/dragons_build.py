@@ -61,7 +61,7 @@ def main():
     vertices, triangles, first, chunk, species = [], [], 0, 0, {}
     for name, (rig, make) in KINDS.items():
         runs = {part: [] for part in PARTS}
-        own = [texts[key] for key in ('life_shape.py', 'dragons_shape.py', 'dragons_build.py', make.__module__ + '.py')] + ([texts['dragons_sculpt.py']] if name == 'breu' else [])
+        own = [texts[key] for key in ('life_shape.py', 'dragons_shape.py', 'dragons_build.py', make.__module__ + '.py')] + ([texts['dragons_sculpt.py'], texts['dragons_breu_wing.py']] if name == 'breu' else [])
         stamp = hashlib.sha1(name.encode() + b''.join(own)).hexdigest()
         kept = os.path.join(KEEP, f'{name}.pickle')
         ready = pickle.load(open(kept, 'rb')) if os.path.exists(kept) else {}

@@ -1,72 +1,59 @@
-import { BROW, CHEEKS, EYE, FRECKLE, FUSE, LINES, LOOK, MOUTH, NIGHT, PIXEL, RIM, SCALE, STARS, TAIL } from '../src/wings/draw/signs.ts'
+import { EYE, FUSE, LOOK, NIGHT, PIXEL, RIM, SCALE, VEINS, WRIST } from '../src/wings/draw/signs.ts'
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 const mix = (a, b, t) => a + (b - a) * t
-const hash = (x, y) => {
-  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-  return v - Math.floor(v)
-}
 const curve = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const hex = (text) => [1, 3, 5].map((i) => curve(parseInt(text.slice(i, i + 2), 16) / 255))
-const DEEP = hex('#0b0a35')
-const FAR = hex('#251a7c')
-const CLOUD = hex('#4a2bb8')
-const LINE = hex('#86b4ff')
-const STAR = hex('#e6f1ff')
-const COLD = hex('#5a48ff')
-const GLOSS = hex('#6d86ff')
-const WARM = hex('#86b8ff')
-const DIM = hex('#1b1d52')
-const LIT = hex('#4fd2ff')
-const CORE = hex('#e4fbff')
-const IRIS = [hex('#0f5fe0'), hex('#27b4ff'), hex('#a8f1ff')]
-const PUPIL = hex('#060614')
-const WHITE_OF = hex('#0c0e40')
-
-function night(x, y, z, S, grain, out) {
-  const glimmer = S[NIGHT + 1]
-  const time = S[NIGHT + 2]
-  const u = Math.abs(x)
-  const v = z + y * 0.6
-  const far = smooth(-1.8, 2.4, v)
-  const cloud = smooth(0.15, 0.95, Math.sin(u * 0.8 + Math.sin(v * 1.2) * 1.1) * Math.cos(v * 0.9 - u * 0.4)) * 0.35
-  for (let k = 0; k < 3; k++) out[k] = mix(mix(DEEP[k], FAR[k], far), CLOUD[k], cloud)
-  let shine = 0
-  for (const [size, from, big] of [[0.3, 0.42, 0.034], [0.95, 0.5, 0.085]]) {
-    const cx = Math.floor(u / size)
-    const cy = Math.floor(v / size)
-    const h = hash(cx + 3.1, cy + 7.7)
-    if (h < from) continue
-    const dx = Math.abs(u / size - cx - 0.3 - hash(cx, cy) * 0.4) * size
-    const dy = Math.abs(v / size - cy - 0.3 - hash(cy, cx + 5) * 0.4) * size
-    const r = big * (0.55 + h * 0.6)
-    const d = size > 0.5 ? (Math.sqrt(dx) + Math.sqrt(dy)) ** 2 * 0.62 : Math.hypot(dx, dy)
-    shine = Math.max(shine, smooth(r + grain, Math.max(0, r - grain), d) * (0.55 + 0.45 * Math.sin(time * (1.5 + h * 3) + h * 40)))
-  }
-  let line = 9
-  for (const [a, b] of LINES) {
-    const [ax, ay] = STARS[a]
-    const [bx, by] = STARS[b]
-    const wx = bx - ax
-    const wy = by - ay
-    const t = Math.min(0.88, Math.max(0.12, ((u - ax) * wx + (z - ay) * wy) / (wx * wx + wy * wy)))
-    line = Math.min(line, Math.hypot(u - ax - wx * t, z - ay - wy * t))
-  }
-  let node = 9
-  for (const [a, b] of STARS) node = Math.min(node, (Math.sqrt(Math.abs(u - a)) + Math.sqrt(Math.abs(z - b))) ** 2 * 0.6)
-  const thin = Math.max(0.016, grain * 0.7)
-  const drawn = smooth(thin + grain, thin, line) * (0.016 / thin) * 0.55
-  const lit = smooth(0.115 + grain, 0.1, node)
-  for (let k = 0; k < 3; k++) out[k] += (STAR[k] * Math.max(shine * 0.9, lit) + LINE[k] * drawn) * glimmer
+export const TINTS = {
+  gelo: [hex('#0a4fd8'), hex('#6fdcff'), hex('#f4fdff')],
+  brasa: [hex('#a81206'), hex('#ff6a14'), hex('#fff0b8')],
+  violeta: [hex('#4a10d8'), hex('#b25cff'), hex('#fbeaff')]
 }
+const SOOT = [0.0042, 0.004, 0.0058]
+const COAL = [0.0155, 0.0165, 0.0225]
+const COLD = hex('#8fb2e8')
+const HAZE = hex('#5a6fc0')
+const SMOKE = hex('#110c18')
+const WINE = hex('#3d1434')
+const EMBER = hex('#8f2f5c')
+const LIT = hex('#8fd8ff')
+const CORE = hex('#f0fbff')
+const tint = () => TINTS[globalThis.TINT ?? 'gelo']
 
-const tmp = [0, 0, 0]
-const mouth = (z) => {
-  for (let i = 0; i < MOUTH.length - 1; i++) if (z < MOUTH[i + 1][0]) return mix(MOUTH[i][1], MOUTH[i + 1][1], (z - MOUTH[i][0]) / (MOUTH[i + 1][0] - MOUTH[i][0]))
-  return 0.95
+const ELBOW = [4.65, -0.45]
+const BONE = hex('#b4ada0')
+const ROOT = hex('#2b1a2c')
+const GUM = hex('#220b22')
+const pebble = (x, y, z, f, w) => {
+  const fade = smooth(0.42, 0.14, w * PIXEL * f)
+  if (fade <= 0) return 1
+  const a = Math.cos(x * f)
+  const b = Math.cos(y * f)
+  const c = Math.cos(z * f * 0.72)
+  return 1 - fade * 0.34 * smooth(0.4, 0.05, Math.abs(a * b + b * c + c * a + 0.12))
+}
+const veined = (x, z, hub, grain) => {
+  const dx = x - hub[0]
+  const dz = z - hub[1]
+  const r = Math.hypot(dx, dz)
+  const turn = Math.atan2(dz, dx) + Math.sin(r * 0.8 + dx * 0.4) * 0.05
+  const line = (k, wide, more) => smooth(wide + grain, wide * 0.25, (Math.abs(Math.sin(turn * k + more)) * r) / k)
+  return Math.max(line(5.5, 0.075, 0.6) * smooth(9.5, 3, r), line(13, 0.045, r * 0.24) * 0.6 * smooth(1.2, 3, r) * smooth(11, 6, r)) * smooth(0.5, 1.4, r)
+}
+const near = (x, z) => {
+  let best = 9
+  for (const line of VEINS) for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i]
+    const [bx, bz] = line[i + 1]
+    const wx = bx - ax
+    const wz = bz - az
+    const t = Math.min(1, Math.max(0, ((x - ax) * wx + (z - az) * wz) / (wx * wx + wz * wz)))
+    best = Math.min(best, Math.hypot(x - ax - wx * t, z - az - wz * t))
+  }
+  return best
 }
 
 export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
@@ -81,88 +68,73 @@ export function ownSkin(kind, b, n, v, open, S, mood, eye, w, out) {
   if (kind === 7) {
     const side = x > 0 ? 1 : -1
     const S0 = EYE + (x > 0 ? 0 : 4)
-    const qx = (x * side - eye[0] * SCALE) / (eye[6] * SCALE)
-    const qy = (y - eye[1] * SCALE) / (eye[6] * SCALE)
-    const qz = (z - eye[2] * SCALE) / (eye[6] * SCALE)
+    const q = [(x * side - eye[0] * SCALE) / (eye[6] * SCALE), (y - eye[1] * SCALE) / (eye[6] * SCALE), (z - eye[2] * SCALE) / (eye[6] * SCALE)]
     const o = eye.slice(3, 6)
     const l = Math.hypot(o[2], o[0])
     const lat = [o[2] / l, 0, -o[0] / l]
-    const up = [o[1] * lat[2] - o[2] * lat[1], o[2] * lat[0] - o[0] * lat[2], o[0] * lat[1] - o[1] * lat[0]]
-    const p = qx * lat[0] + qy * lat[1] + qz * lat[2]
-    const q = qx * up[0] + qy * up[1] + qz * up[2]
-    const gx = S[S0]
-    const gy = S[S0 + 1]
-    const a = p - gx
-    const c = q - gy
-    const ia = p - gx * 0.7
-    const ib = q - gy * 0.7
-    const r = Math.hypot(ia, ib)
-    const e = mix(1.05, 2, smooth(0.15, 0.4, S[S0 + 2]))
-    const inside = (Math.abs(a) / S[S0 + 2]) ** e + (Math.abs(c) / S[S0 + 3]) ** 2
-    const rays = 1 + 0.1 * Math.sin(Math.atan2(ib, ia) * 16) * smooth(0.2, 0.5, r)
-    const t = smooth(0.7, 0.2, r)
-    const low = smooth(0.25, -0.55, ib)
-    for (let k = 0; k < 3; k++) {
-      let value = mix(IRIS[0][k], IRIS[1][k], Math.min(1, t * 1.6) * rays)
-      value = mix(value, IRIS[2][k], low * 0.6)
-      value = mix(value, IRIS[2][k], smooth(1.5, 1.0, inside) * smooth(0.9, 1.05, inside) * 0.8)
-      value = mix(value, IRIS[2][k], smooth(0.6, 0.66, r) * 0.9)
-      value = mix(value, WHITE_OF[k], smooth(0.71, 0.75, r))
-      value = mix(value, PUPIL[k], smooth(1.06, 0.94, inside))
-      const high = smooth(0.24, 0.2, Math.hypot(p * side + 0.24, q - 0.34)) + smooth(0.12, 0.09, Math.hypot(p * side - 0.3, q + 0.3)) * 0.7
-      value = mix(value, 1, Math.min(1, high))
-      out[k] = value * S[LOOK]
-    }
-    return
-  }
-  if (kind === 8) {
-    const along = y > 1.9 && Math.abs(x) > 0.2 ? -0.08 : (z - BROW) / (TAIL - BROW)
-    const front = S[FUSE]
-    const lit = Math.max(S[FUSE + 2], smooth(front - 0.02, front + 0.03, along) * S[FUSE + 3])
-    const head = Math.exp(-(((along - front) / S[FUSE + 1]) ** 2)) * S[FUSE + 3]
-    const soft = 0.6 + 0.4 * edge
-    for (let k = 0; k < 3; k++) out[k] = DIM[k] * soft + LIT[k] * lit * 1.1 + CORE[k] * Math.max(0, head + lit * 0.3) * 0.9
+    const a = q[0] * lat[0] + q[2] * lat[2]
+    const c = q[1]
+    const slit = Math.abs(a - S[S0]) / 0.075 + (Math.abs(c - S[S0 + 1]) / 0.3) ** 2
+    const [deep, hue, hot] = tint()
+    const long = Math.abs(a) / 0.74
+    const glow = S[LOOK]
+    const core = smooth(1.05, 0.1, long)
+    const pupil = smooth(1.15, 0.8, slit) * smooth(2.2, 1.3, glow)
+    const brim = smooth(2.6, 1.1, slit)
+    for (let k = 0; k < 3; k++) out[k] = mix(mix(mix(deep[k], hue[k], smooth(0, 0.55, core)), hot[k], Math.max(smooth(0.35, 1, core) * 0.8, brim)) * (0.85 + 0.35 * core), 0.003, pupil) * glow * 1.15
     return
   }
   const hx = mood.sun[0] + v[0]
   const hy = mood.sun[1] + v[1]
   const hz = mood.sun[2] + v[2]
-  const shine = Math.max(0, (nx * hx + ny * hy + nz * hz) / Math.hypot(hx, hy, hz))
-  const side = 0.3 + 0.7 * smooth(-0.35, 0.55, sunny)
-  const wing = kind === 9 || kind === 2
-  const hem = wing ? Math.max(smooth(0.05, 0.01, open) * smooth(0.45, 0.8, edge) * smooth(1.4, 3, Math.abs(x)) * 0.8, smooth(0.955 - grain * 0.3, 0.985, open)) : 0
-  const rim = kind === 3 ? Math.max(smooth(0.5, 0.86, edge) * 0.2, smooth(0.86, 1, open) * 0.5) : wing ? Math.max(hem * 0.75, smooth(0.6, 0.98, edge) * 0.14) : smooth(0.5, 0.86, edge) * (kind === 1 ? smooth(0.12, 0.62, open) : 1)
-  const glass = kind === 10
-  const gleam = (glass ? smooth(0.9, 0.95, shine) * 0.8 : smooth(0.8, 0.97, shine) * 0.075 * (wing ? 0.45 : 0.4 + 0.6 * open)) * S[RIM + 3]
-  const sky = smooth(0.1, 1, ny) * 0.013 * S[RIM + 3]
-  const base = kind === 3 ? 1.25 : glass ? 2 : 1
-  for (let k = 0; k < 3; k++) {
-    tmp[k] = [0.0042, 0.0038, 0.0105][k] * base + mix(COLD[k], WARM[k], side) * rim * side * 0.62 * S[LOOK + 2] + (glass ? WARM[k] : GLOSS[k]) * gleam + mood.high[k] * sky
+  const cover = mood.shade ?? 1
+  const shine = Math.max(0, (nx * hx + ny * hy + nz * hz) / Math.hypot(hx, hy, hz)) * (0.6 + 0.4 * cover)
+  const toward = 0.22 + 0.78 * smooth(-0.3, 0.55, sunny) * (0.35 + 0.65 * cover)
+  const lit = smooth(-0.12, 0.95, sunny) * cover
+  const rim = S[LOOK + 2]
+  if (kind === 5 || kind === 4 || kind === 6) {
+    const root = smooth(0.25, 0.85, open)
+    const day = 0.16 + 0.84 * lit
+    for (let k = 0; k < 3; k++) out[k] = kind === 5 ? mix(ROOT[k], BONE[k], root) * day * 0.8 + CORE[k] * smooth(0.93, 0.99, shine) * 0.3 : kind === 6 ? GUM[k] * (0.12 + 0.6 * day) + CORE[k] * smooth(0.8, 0.97, shine) * 0.22 : 0.0015
+    return
   }
-  if (kind === 1 || kind === 9) {
-    let spot = 0
-    const u = Math.abs(x)
-    if (z < -2.7) {
-      if (y < 1.9) for (const [sy, sz, r] of CHEEKS) spot = Math.max(spot, smooth(r + grain, Math.max(0, r - grain), Math.hypot(y - sy, z - sz)) * smooth(0.5, 0.6, u) * 1.5)
-      const lip = y - mouth(z)
-      spot += smooth(0.04, 0.012, Math.abs(lip)) * smooth(-3.42, -3.56, z) * 0.5
-    } else if (y > -0.75 && y < 1.2) {
-      const zone = wing ? smooth(0.3, 0.9, open) * 0.8 : smooth(-0.7, -0.1, y) * smooth(5.4, 4.2, z)
-      const at = [u / FRECKLE, y / FRECKLE, z / FRECKLE]
-      const cell = at.map(Math.floor)
-      const [cx, cy, cz] = cell
-      const h = hash(cx + cz * 3.7, cy + cz * 1.9)
-      const near = [hash(cy + 9, cz), hash(cz + 5, cx), hash(cx + 3, cy)]
-      const away = Math.hypot(...at.map((v, i) => (v - cell[i] - 0.25 - near[i] * 0.5) * FRECKLE))
-      const r = h * h * 0.03 + 0.012
-      spot = smooth(r + grain, Math.max(0, r - grain), away) * zone
+  if (kind === 2 || kind === 9) {
+    const belly = Math.min(1, open / 0.7)
+    const hem = smooth(0.76, 1, open)
+    const vein = veined(Math.abs(x), z, open > 0 && Math.abs(x) < 9.1 - Math.max(0, z + 2.85) * 0.1 ? ELBOW : [WRIST[0], WRIST[2]], grain) * smooth(0.05, 0.3, belly)
+    if (kind === 9) {
+      const soft = smooth(-0.35, 0.9, sunny) * cover
+      for (let k = 0; k < 3; k++) out[k] = SOOT[k] * 0.8 + COAL[k] * (0.35 + 0.45 * vein) * soft * (0.55 + 0.45 * belly) + COLD[k] * smooth(0.8, 1, edge) * toward * 0.035 * rim + COLD[k] * hem * hem * smooth(0.965 - grain, 0.99, open) * toward * 0.13 * rim + COLD[k] * vein * toward * 0.018 * rim
+    } else {
+      const through = smooth(0.1, -0.75, sunny) * (0.4 + 0.6 * cover) * (mood.clear ?? 1)
+      const glow = 0.05 + 0.2 * hem + through * (0.35 + 0.65 * belly) + lit * 0.12
+      for (let k = 0; k < 3; k++) out[k] = (mix(SMOKE[k], WINE[k], Math.min(1, glow)) + EMBER[k] * through * (hem * 0.4 + belly * 0.1)) * (1 - 0.62 * vein) * (0.3 + 0.7 * smooth(0, 0.45, belly))
     }
-    spot *= 0.2 + 0.5 * S[NIGHT + 3]
-    for (let k = 0; k < 3; k++) tmp[k] += LINE[k] * spot
+  } else {
+    const glass = kind === 10
+    const slate = kind === 8
+    const headed = smooth(-8.0, -9.2, z)
+    const scale = kind === 1 || slate ? pebble(x, y, z, mix(13, 25, headed), w) : 1
+    const ao = (glass || slate || kind === 1 ? Math.min(1, open * 2) : open) * scale
+    const ridge = Math.max(0, open * 2 - 1)
+    const brim = smooth(0.6, 0.96, edge) * toward * (0.35 + 0.65 * ao) * 0.28
+    const crest = (glass ? 0 : ridge) * smooth(-0.15, 0.7, sunny + ny * 0.25) * 0.12
+    const wet = glass ? smooth(0.9, 0.985, shine) * 0.42 + smooth(0.62, 0.95, shine) * 0.03 : smooth(0.8, 0.98, shine) * 0.012
+    const base = kind === 3 ? 0.4 : 1
+    const old = glass ? ridge * ridge * 0.03 * (0.35 + 0.65 * lit) : 0
+    for (let k = 0; k < 3; k++) out[k] = (SOOT[k] * (glass ? 1.3 : slate ? 2.6 : 1) + COAL[k] * lit * ao * (slate ? 1.9 : glass ? 0.8 : 1)) * (0.4 + 0.6 * ao) * base + COLD[k] * (brim + crest) * rim * base + (glass ? CORE[k] : HAZE[k]) * wet * ao + mood.high[k] * smooth(0.1, 1, ny) * 0.006 * ao * base + old
   }
-  const whole = kind === 2 ? 1 : S[NIGHT]
-  if (whole > 0) {
-    night(x, y, z, S, grain, out)
-    for (let k = 0; k < 3; k++) out[k] = mix(tmp[k], out[k] * (0.72 + 0.28 * smooth(-0.6, 0.6, sunny)) + mix(COLD[k], WARM[k], side) * rim * 0.4, whole)
-  } else for (let k = 0; k < 3; k++) out[k] = tmp[k]
+  const spill = kind === 1 || kind === 3 || kind === 10 ? Math.hypot(Math.abs(x) - eye[0] * SCALE - eye[3] * eye[6] * SCALE, y - eye[1] * SCALE, z - eye[2] * SCALE - eye[5] * eye[6] * SCALE) : 9
+  if (spill < 0.9) {
+    const [, hue] = tint()
+    const near_ = smooth(0.85, 0.06, spill) ** 2 * 0.045 * S[LOOK]
+    for (let k = 0; k < 3; k++) out[k] += hue[k] * near_
+  }
+  const veins = S[NIGHT + 1]
+  if (veins > 0.001 && (kind === 2 || kind === 9 || kind === 1)) {
+    const run = Math.abs(x) > 0.7 ? near(Math.abs(x) + Math.sin(z * 9 + Math.abs(x) * 5) * 0.045, z + Math.sin(Math.abs(x) * 11) * 0.045) : 9
+    const line = smooth(0.045 + grain, 0.0, run)
+    const halo = smooth(0.5, 0, run) * 0.16
+    for (let k = 0; k < 3; k++) out[k] += (CORE[k] * line + LIT[k] * halo) * veins
+  }
 }

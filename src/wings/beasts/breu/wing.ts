@@ -3,11 +3,11 @@ import type { Field } from '../field.ts'
 import { Flyer, type Agility } from '../flyer.ts'
 
 const LOOKS = [0.2, 0.5, 0.9, 1.4, 2.1]
-const SIDES = [9, -9, 18, -18]
-const GIRTH = 3.4
-const BELLY = 1.3
-const MOST = 44
-const TALL = 4
+const SIDES = [20, -20, 40, -40]
+const GIRTH = 8.5
+const BELLY = 3.3
+const MOST = 60
+const TALL = 11
 
 export type Solid = Pick<Field, 'hits'>
 

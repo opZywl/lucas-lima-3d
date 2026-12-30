@@ -17,9 +17,9 @@ import { openFlock } from './packs.ts'
 const ROWS: Record<Tier, number> = { low: 46, medium: 64, high: 80, ultra: 100 }
 const CLOSE: Record<Tier, number> = { low: 0.45, medium: 0.75, high: 1, ultra: 1.4 }
 const SHADE: Record<Tier, number> = { low: 0, medium: 40, high: 65, ultra: 90 }
-const REACH: Record<Kin, number> = { gull: 330, dove: 170, toucan: 220, macaw: 300, owl: 190, goose: 620, penguin: 190, dolphin: 420, whale: 760, turtle: 130, dragon: 1500, brasa: 900, breu: 900, ilheu: 1500, marulho: 1500, fossa: 1500, coal: 700, net: 260, crag: 900 }
+const REACH: Record<Kin, number> = { gull: 330, dove: 170, toucan: 220, macaw: 300, owl: 190, goose: 620, penguin: 190, dolphin: 420, whale: 760, turtle: 130, dragon: 1500, brasa: 900, breu: 1600, ilheu: 1500, marulho: 1500, fossa: 1500, coal: 700, net: 260, crag: 900 }
 const CAST: Partial<Record<Kin, number>> = { dragon: 3.4, brasa: 2, breu: 3, ilheu: 4.5, marulho: 4.5, fossa: 4.5 }
-const CLOSER: Partial<Record<Kin, number>> = { ilheu: 230, breu: 95, marulho: 190, fossa: 190 }
+const CLOSER: Partial<Record<Kin, number>> = { ilheu: 230, breu: 170, marulho: 190, fossa: 190 }
 const NEVER: Partial<Record<Kin, number>> = { ilheu: 125 }
 const REST = 24
 

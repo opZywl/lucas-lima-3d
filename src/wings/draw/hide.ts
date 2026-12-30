@@ -3,11 +3,13 @@ import { Fn, If, attribute, bool, cross, float, int, interleavedGradientNoise, i
 import { painted } from '../../core/paint.ts'
 import type { Zoo } from '../../life/draw/zoo.ts'
 import { CHUNK, WIDE } from '../../people/draw/tailor.ts'
-import { BONES, LOOKS_AT, OWN_ZONES, PLACE_AT, SIGNS_AT, SPIN_AT, TONES_AT, type Loom } from './board.ts'
-import { nightSkin, ownGlow } from './night.ts'
+import { BONES, LOOKS_AT, OWN_ZONES, PLACE_AT, SIGNS_AT, SPIN_AT, TONES, TONES_AT, type Loom } from './board.ts'
+import { nightSkin, ownGlow, ownShade } from './night.ts'
+import { CLOSE } from './signs.ts'
 
 const THIN = 0.8
 const WHOLE = 2.6
+const ARM = OWN_ZONES + 10
 const spun = (q: any, v: any) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2))
 
 export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, veil: any) {
@@ -35,7 +37,13 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
         const a = pull(threads, int(corner.y.lessThan(0.5).select(ids.x, corner.y.lessThan(1.5).select(ids.y, ids.z))).toVar()).toVar()
         const closing: any = vec3(byte(a.w, 1), byte(a.w, 2), byte(a.w, 3)).sub(128).mul(lid)
         const still: any = vec3(half(a.x, 0), half(a.x, 1), half(a.y, 0)).sub(32768).div(meta.unit)
-        const from = vec4(still.add(closing.mul(looks.x)), 1).toVar()
+        const zone = int(byte(a.w, 0)).toVar()
+        const shut = looks.x.toVar()
+        If(zone.greaterThanEqual(int(OWN_ZONES)), () => {
+          const pair = sign(CLOSE / 4).toVar()
+          shut.assign(zone.greaterThanEqual(int(ARM)).select(pair.y, pair.x))
+        })
+        const from = vec4(still.add(closing.mul(shut)), 1).toVar()
         const share = byte(a.z, 2).div(255).toVar()
         const first = int(byte(a.y, 2)).toVar()
         const rows = [0, 1, 2].map((i) => bone(first, i).mul(share).toVar()) as any[]
@@ -51,10 +59,9 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
         const n = vec3(flat.x.sub(flat.x.sign().mul(fold)), up, flat.y.sub(flat.y.sign().mul(fold))).toVar()
         normalLocal.assign(spun(spin, vec3(rows[0].xyz.dot(n), rows[1].xyz.dot(n), rows[2].xyz.dot(n)).toVar()).normalize())
         if (shadow) return
-        const zone = int(byte(a.w, 0)).toVar()
-        const dye = read(zone.mod(int(OWN_ZONES)).add(TONES_AT)).toVar()
+        const dye = read((min as any)(zone.mod(int(OWN_ZONES)), int(TONES - 1)).add(TONES_AT)).toVar()
         tone.assign(vec4(dye.xyz, byte(a.z, 3).div(255)))
-        bare.assign(vec4(still, float(zone).sub(OWN_ZONES - 1)))
+        bare.assign(vec4(still, zone.greaterThanEqual(int(ARM)).select(zone.equal(int(ARM)).select(float(2), float(9)), float(zone).sub(OWN_ZONES - 1))))
         bath.assign(vec3(looks.y.sub(out.y), looks.z, dye.w.sub(1)))
       }
       if (shadow) If(looks.w.greaterThan(0.5), draw)
@@ -68,10 +75,8 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
   material.colorNode = Fn(() => {
     const base = tone.xyz.mul(min(bath.y, 1).mul(0.2).oneMinus()).toVar()
     ownGlow.assign(vec3(0))
-    If(bare.w.greaterThan(0.5).and(bare.w.lessThan(3.5).or(bare.w.greaterThan(6.5))), () => {
-      base.assign(vec3(0.0004))
-      own()
-    })
+    ownShade.assign(tone.w)
+    If(bare.w.greaterThan(0.5), () => own(base))
     const wide = max(bath.y.sub(1), 0.045).toVar()
     If(bath.x.greaterThan(wide.mul(-1.4)), () => {
       base.assign(mix(base, vec3(0.05, 0.44, 0.47), smoothstep(0, wide.mul(4.4), bath.x).mul(0.4).add(0.45)))
@@ -88,7 +93,7 @@ export function createSkin(board: Loom, { meta, threads, seams }: Zoo<string>, v
     return (interleavedGradientNoise as any)((screenCoordinate as any).xy).lessThan(smoothstep(THIN, WHOLE, seen.length()).mul(window.mul(0.9).oneMinus()))
   })()
   ;(material as any).maskShadowNode = bool(true)
-  material.aoNode = tone.w
+  material.aoNode = ownShade
   material.emissiveNode = Fn(() => {
     const edge: any = (normalView as any).dot(positionViewDirection).clamp(0, 1).oneMinus()
     const sheen: any = smoothstep(0.42, 0.96, edge).mul((normalWorld as any).y.mul(0.3).add(0.7)).mul(max(bath.z.negate(), 0))
