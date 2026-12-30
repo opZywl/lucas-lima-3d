@@ -199,7 +199,7 @@ export class Happenings {
     this.#beat = 99
     this.#phase = 'soon'
     this.trophies.watch(entry.id)
-    this.banner.soon(entry.id, wordsOf(entry, play.biome), this.#total)
+    this.banner.soon(entry.id, wordsOf(entry, play.biome, play.goal), this.#total)
     this.kit.voice.say('start', { rate: 0.8 })
     this.#tell(entry.id, 'soon')
   }

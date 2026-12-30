@@ -154,4 +154,9 @@ export const ROSTER: readonly Entry[] = [
 
 export const entryOf = (id: string) => ROSTER.find((entry) => entry.id === id) ?? null
 
-export const wordsOf = (entry: Entry, biome: BiomeId) => entry.other?.[biome] ?? entry
+export const wordsOf = (entry: Entry, biome: BiomeId, goal = entry.goal): { name: Text; task: Text } => {
+  const { name, task } = entry.other?.[biome] ?? entry
+  if (goal === entry.goal) return { name, task }
+  const counted = (text: string) => text.replace(String(entry.goal), String(goal))
+  return { name, task: { en: counted(task.en), pt: counted(task.pt) } }
+}

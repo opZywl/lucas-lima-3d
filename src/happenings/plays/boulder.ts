@@ -12,6 +12,7 @@ import { PARTY, SNOW, WHITE, tones } from '../tones'
 const RADIUS = 2.5
 const RUN = 235
 const LEAD = 26
+const TURN = 2.6
 const FALL = 0.95
 const START = 26
 const THIN = 3.2
@@ -103,10 +104,11 @@ export default class Boulder extends Play {
 
   go() {
     const { kit } = this
-    const { position } = kit.car
+    const { position, forward } = kit.car
     const at = this.#road.nearest(position.x, position.z).at
+    const { dx, dz } = this.#road.sample(at, this.#step)
     this.#from = Math.min(at - LEAD * 0.86, this.#chase.goal - 110)
-    this.#chase = new Chase(this.#from, this.#chase.goal)
+    this.#chase = new Chase(this.#from, this.#chase.goal, forward.x * dx + forward.z * dz < 0.3 ? TURN : 0)
     this.#age = 0
     this.place = this.#end
     this.#mark?.set({ ...this.#end, radius: 0.01, alpha: 0.9, arrow: 7.4, beam: 40 })

@@ -46,6 +46,12 @@ test('every entry has both languages, biomes, a goal and a length between 30 and
   for (const biome of BIOMES) assert.ok(ROSTER.filter(({ biomes }) => biomes.includes(biome)).length >= 5, biome)
 })
 
+test('the announcement asks for the number that really counts', () => {
+  assert.match(wordsOf(entryOf('blizzard'), 'natal', 7).task.pt, /\b7 lanternas/)
+  assert.match(wordsOf(entryOf('balloons'), 'praia', 16).task.en, /\b16\b/)
+  for (const entry of ROSTER) for (const biome of entry.biomes) assert.deepEqual(wordsOf(entry, biome, entry.goal), wordsOf(entry, biome))
+})
+
 test('nothing starts in the first minute and the pauses last 90 to 150 seconds', () => {
   for (let seed = 1; seed < 12; seed++) {
     const opened = drive(new Director(ROSTER, dice(seed)), 1800)

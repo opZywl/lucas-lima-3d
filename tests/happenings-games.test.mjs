@@ -178,8 +178,8 @@ test('the beeps speed up and the word warms up on the way to the chest', () => {
   assert.ok(SHOW > 6)
 })
 
-const race = (pace, lead = 22, goal = 229) => {
-  const chase = new Chase(20 - lead, goal)
+const race = (pace, lead = 22, goal = 229, hold = 0) => {
+  const chase = new Chase(20 - lead, goal, hold)
   let car = 20
   for (let i = 0; i < 60 * 60; i++) {
     car += pace(i * DT) * DT
@@ -197,6 +197,13 @@ test('the boulder can be outrun without turbo, but not by stopping', () => {
   assert.equal(race((t) => (t < 4 ? 0 : Math.min(9, (t - 4) * 5)))[0], 'safe')
   assert.equal(race((t) => (t < 8 ? 6.4 : 0))[0], 'caught')
   assert.equal(race((t) => (t % 6 < 2.6 ? 0 : 6.4))[0], 'caught')
+})
+
+test('who is turned away when the boulder falls gets time to turn around', () => {
+  const late = (t) => (t < 7 ? 0 : Math.min(9, (t - 7) * 5))
+  assert.equal(race(late)[0], 'caught')
+  assert.equal(race(late, 22, 229, 2.6)[0], 'safe')
+  assert.equal(race(() => 0, 22, 229, 2.6)[0], 'caught')
 })
 
 test('the beat keeps time and the next tile is never the same nor under the car', () => {

@@ -13,9 +13,10 @@ export class Chase {
   readonly goal: number
   #age = 0
 
-  constructor(at: number, goal: number) {
+  constructor(at: number, goal: number, hold = 0) {
     this.at = at
     this.goal = goal
+    this.#age = -hold
   }
 
   gap(car: number) {
