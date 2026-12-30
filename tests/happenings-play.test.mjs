@@ -31,3 +31,25 @@ test('the chase: a boat that leans on a ship hits it and is thrown off, never dr
   assert.ok(stage.news.some((line) => line.endsWith('won hunt')), stage.news.join(' | '))
   assert.ok(worst < 1.2, `${worst.toFixed(2)} s against a hull`)
 })
+
+test('a bell always starts something: an event with no room hands over to another one', async () => {
+  const stage = await openStage({ biome: 'serra', seed: 4 })
+  const { happenings } = stage
+  stage.put(-399, -82, 0)
+  assert.equal(await stage.start('party'), false, 'no room for a party on this slope')
+  assert.equal(happenings.phase, 'idle')
+  const { director } = happenings
+  const pick = director.pick.bind(director)
+  const asked = []
+  director.pick = (biome, allows = () => true) => {
+    const id = asked.length ? pick(biome, allows) : 'party'
+    asked.push(id)
+    return id
+  }
+  assert.ok(happenings.ring('serra'))
+  for (let i = 0; i < 4000 && happenings.phase !== 'soon'; i++) await new Promise((done) => setTimeout(done, 2))
+  assert.equal(happenings.phase, 'soon')
+  assert.equal(asked[0], 'party')
+  assert.notEqual(happenings.play.entry.id, 'party')
+  assert.ok(!director.recent.includes('party'), 'what never opened is not remembered')
+})

@@ -109,7 +109,7 @@ export default class Boulder extends Play {
     this.#chase = new Chase(this.#from, this.#chase.goal)
     this.#age = 0
     this.place = this.#end
-    this.#mark?.set({ ...this.#end, radius: 0.1, alpha: 0, arrow: 7.4, beam: 40 })
+    this.#mark?.set({ ...this.#end, radius: 0.01, alpha: 0.9, arrow: 7.4, beam: 40 })
     this.#shade = kit.marks.take()
     kit.voice.say('whoosh', { rate: 0.6, volume: 1.2 })
   }

@@ -1,10 +1,10 @@
-import { AdditiveBlending, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Shape, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
+import { DoubleSide, DynamicDrawUsage, ExtrudeGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Shape, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
 import { Fn, atan, attribute, cameraPosition, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, step, uv, varying, varyingProperty, vec3, vec4 } from 'three/tsl'
 import type { Engine } from '../core/engine'
 import { painted } from '../core/paint'
 import { uTime } from '../core/uniforms'
 import { Crowd } from './crowd'
-import type { Tone } from './tones'
+import { INK, type Tone } from './tones'
 
 const ROOM = 48
 const ARROWS = 24
@@ -125,7 +125,7 @@ export class Marks {
 
   #ground() {
     const { maps } = this.#engine
-    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })
     const seat: any = attribute('seat', 'vec4')
     const look: any = varying(attribute('look', 'vec4') as any)
     const form: any = varying(attribute('form', 'vec4') as any)
@@ -155,17 +155,20 @@ export class Marks {
       const box = max(corner.x.abs(), corner.y.abs()).toVar()
       const round = length(max(corner.abs().sub(0.72), 0)).toVar()
       const slab = smoothstep(0.25, 0.22, round)
-      const core = smoothstep(0.94, 0.7, box).mul(form.y)
-      const tile = slab.mul(core.mul(0.55).add(0.4))
+      const live = smoothstep(0.3, 0.9, form.y)
+      const core = smoothstep(0.94, 0.3, box).mul(form.y)
+      const rim = smoothstep(0.1, 0.13, round).mul(live)
+      const tile = slab.mul(mix(float(0.6), float(1), live))
+      const glass = mix(look.rgb.mul(core.mul(0.5).add(0.75)), vec3(...INK), rim)
       const kind = form.x
       const alpha = kind.lessThan(0.5).select(ring, kind.lessThan(1.5).select(shade, tile))
-      return vec4(look.rgb.mul(kind.greaterThan(1.5).select(core.mul(1.3).add(0.7), float(1))), alpha.mul(look.a))
+      return vec4(kind.greaterThan(1.5).select(glass, look.rgb), alpha.mul(look.a))
     })()
     return material
   }
 
   #beam() {
-    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: AdditiveBlending })
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, forceSinglePass: true })
     const seat: any = attribute('seat', 'vec4')
     const look: any = varying(attribute('look', 'vec4') as any)
     const tall: any = attribute('tall', 'float')
@@ -181,7 +184,7 @@ export class Marks {
       const core = across.max(0).pow(2.2)
       const fade = at.y.oneMinus().max(0).pow(1.5)
       const wave = sin(at.y.mul(26).sub(uTime.mul(5))).mul(0.16).add(0.84)
-      return vec4(look.rgb.mul(core).mul(fade).mul(wave).mul(look.a), 1)
+      return vec4(look.rgb.mul(core.mul(0.35).add(0.9)), core.mul(fade).mul(wave).mul(look.a).mul(0.85))
     })()
     return material
   }

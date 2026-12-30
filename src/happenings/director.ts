@@ -87,6 +87,12 @@ export class Director {
     this.left = this.#draw()
   }
 
+  refuse(id: string) {
+    this.close()
+    this.#recent = this.#recent.filter((known) => known !== id)
+    this.#times.set(id, Math.max(0, (this.#times.get(id) ?? 1) - 1))
+  }
+
   #draw() {
     return this.pace.low + (this.pace.high - this.pace.low) * this.#random()
   }

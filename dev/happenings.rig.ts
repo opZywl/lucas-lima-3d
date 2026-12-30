@@ -221,7 +221,9 @@ export class Player {
       const turn = Math.atan2(forward.x * dz - forward.z * dx, forward.x * dx + forward.z * dz)
       this.#round = Math.abs(turn) > 0.9 && away < 16 ? this.#round + this.lag : 0
       if (this.#round > 1.5) (this.#round = 0), (this.#loose = 0.9)
-      const wanted = Math.min(aim.pace ?? this.pace, aim.ram ? 99 : aim.stop ? away * 1.1 - 0.6 : 6 + away * 1.5) * (Math.abs(turn) > 1.1 ? 0.5 : 1)
+      const bend = away / (2 * Math.max(0.05, Math.abs(turn) > Math.PI / 2 ? 1 : Math.sin(Math.abs(turn))))
+      const curve = aim.ram ? 99 : Math.max(3.5, Math.sqrt(8 * bend))
+      const wanted = Math.min(aim.pace ?? this.pace, curve, aim.ram ? 99 : aim.stop ? away * 1.1 - 0.6 : 6 + away * 1.5)
       this.#wish.steer = turn > 0.07 ? 1 : turn < -0.07 ? -1 : 0
       this.#wish.throttle = real < wanted ? 1 : 0
       this.#wish.brake = real > wanted + (aim.stop ? 1 : 3) ? 1 : 0

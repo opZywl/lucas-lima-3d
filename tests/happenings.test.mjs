@@ -88,6 +88,16 @@ test('a biome gets its own happenings and never the same one twice in a row', ()
   }
 })
 
+test('an event that found no room is forgotten and leaves the turn to another', () => {
+  const director = new Director(ROSTER, dice(4))
+  const first = director.pick('serra')
+  assert.ok(director.open(first))
+  director.refuse(first)
+  assert.equal(director.busy, false)
+  assert.ok(!director.recent.includes(first))
+  assert.notEqual(director.pick('serra', (id) => id !== first), first)
+})
+
 test('a refused place is skipped and tried again soon', () => {
   const director = new Director([{ id: 'a', biomes: ['serra'] }], dice(2))
   let asked = 0

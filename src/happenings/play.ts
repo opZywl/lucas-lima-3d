@@ -31,7 +31,7 @@ export abstract class Play {
 
   abstract open(): boolean
 
-  soon(_dt: number) {}
+  soon(_dt: number, _left: number) {}
 
   go() {}
 

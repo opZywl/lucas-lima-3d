@@ -7,7 +7,7 @@ import { Play, type Verdict } from '../play'
 import { Beat, melody, nextTile, type Tile } from '../rules/beat'
 import { DISCO } from '../skies'
 import { Spell } from '../spell'
-import { PARTY, WHITE, type Tone } from '../tones'
+import { INK, PARTY, WHITE, tone, type Tone } from '../tones'
 import { semitone } from '../voice'
 
 const TILES = 13
@@ -23,6 +23,7 @@ const BAR = 12
 const HUE = 0.72
 const SLOW = 0.9
 const QUICK = 2
+const LAMP = tone('#12e6ff')
 
 export default class Party extends Play {
   #ball!: Mesh
@@ -170,10 +171,10 @@ export default class Party extends Play {
       const on = this.#glow[i]
       mark.radius = (1.95 + on * (0.45 + punch * 0.3)) * rise
       mark.fill = 0.25 + on * 0.75 + (lit ? punch * 0.4 : 0)
-      mark.alpha = 0.42 + on * 0.55 + (lit ? 0 : punch * 0.1)
-      mark.arrow = lit ? 2.6 : 0
-      mark.beam = lit ? 14 : 0
-      mark.color = lit ? WHITE : PARTY[(i + index) % PARTY.length]
+      mark.alpha = 0.5 + on * 0.48 + (lit ? 0 : punch * 0.12)
+      mark.arrow = lit ? 3 : 0
+      mark.beam = lit ? 18 : 0
+      mark.color = lit ? LAMP : INK
     })
   }
 

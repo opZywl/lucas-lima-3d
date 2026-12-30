@@ -120,19 +120,25 @@ export class Happenings {
     return world.started && !world.paused && !world.ui.modal && !world.ui.photographing && !this.#racing && this.#quiet <= 0
   }
 
-  start(id: string, caller: Caller = 'call') {
+  start(id: string, caller: Caller = 'call', biome: BiomeId = this.#biome, refused: readonly string[] = []) {
     const entry = entryOf(id)
     if (!entry || !PLAYS[entry.id] || this.#phase !== 'idle' || this.#racing) return false
     if (!this.director.open(id)) return false
     this.#phase = 'loading'
-    void this.#open(entry, caller)
+    void this.#open(entry, caller, biome, refused)
     return true
   }
 
   ring(biome: BiomeId) {
     if (this.#phase !== 'idle' || this.#racing) return false
     const id = this.director.pick(biome)
-    return id ? this.start(id, 'bell') : false
+    return id ? this.start(id, 'bell', biome) : false
+  }
+
+  #another(caller: Caller, biome: BiomeId, refused: readonly string[]) {
+    if (caller === 'call') return false
+    const id = this.director.pick(biome, (id) => !refused.includes(id))
+    return id ? this.start(id, caller, biome, refused) : false
   }
 
   stop() {
@@ -156,7 +162,7 @@ export class Happenings {
     return play
   }
 
-  async #open(entry: Entry, caller: Caller) {
+  async #open(entry: Entry, caller: Caller, biome: BiomeId, refused: readonly string[]) {
     const play = await this.#make(entry).catch((error) => {
       console.warn(`happening ${entry.id}`, error)
       return null
@@ -172,7 +178,8 @@ export class Happenings {
     if (!ready || !play.open()) {
       play?.shut()
       this.#phase = 'idle'
-      this.director.close()
+      this.director.refuse(entry.id)
+      if (ready && this.#another(caller, biome, [...refused, entry.id])) return
       this.director.left = Math.min(this.director.left, 12)
       return
     }
@@ -229,7 +236,7 @@ export class Happenings {
     play.time += dt
     if (!this.world.ui.photographing) this.#left -= dt
     if (play.place && this.kit.away(play.place.x, play.place.z) < HERE) this.#left = Math.min(this.#left, LAST)
-    play.soon(dt)
+    play.soon(dt, this.#left)
     this.#show(play)
     this.#tick(LAST)
     if (this.#left <= 0) this.#begin(play)
