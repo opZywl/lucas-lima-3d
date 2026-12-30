@@ -16,6 +16,8 @@ const FENCES = 12
 const OPEN = 0.52
 const SIZE = 0.98
 const SMALL = 0.64
+const LENS = 2
+const CLEAR = 3.5
 const PILE = [[-0.8, 0], [0, 0], [0.8, 0], [-0.42, 1], [0.42, 1], [0, 2]] as const
 const DECK = 2.42
 const FLOOR = 0.74
@@ -239,12 +241,15 @@ export default class Sheep extends Play {
     const hold = this.#won ? PARTY_TIME : 0.5
     const out = 1 - smooth((this.#gone - hold) / 0.6)
     const { quaternion } = this.kit.car
+    const { position: eye } = this.kit.ctx.camera
+    const posing = this.kit.world.ui.photographing
     flock.all.forEach((own, i) => {
       const { mood, next, k } = own
       const riding = mood === 'ride'
       const leaping = mood === 'leap'
       this.#size[i] = riding ? SMALL : leaping ? mix(this.#size[i], next === 'ride' ? SMALL : SIZE, smooth(k)) : damp(this.#size[i], SIZE, 8, 1 / 60)
-      const size = this.#size[i] * elastic(clamp(this.#age / 0.9 - i * 0.09)) * out
+      const room = posing ? 1 : smooth((Math.hypot(own.x - eye.x, own.y + 0.8 - eye.y, own.z - eye.z) - LENS) / CLEAR)
+      const size = Math.max(0.001, this.#size[i] * elastic(clamp(this.#age / 0.9 - i * 0.09)) * out * room)
       const beat = own.hop * Math.PI
       const glad = mood === 'home' ? (this.#won ? 1.5 : 0.7) : riding ? 0.35 + clamp(this.kit.pace / 14) * 0.4 : own.glad
       const wave = leaping ? 0.5 : Math.abs(Math.sin(beat + (riding ? own.seat * 0.9 : 0)))
