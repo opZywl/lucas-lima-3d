@@ -49,6 +49,7 @@ interface Worn {
 }
 
 const FIRST: Worn = { paint: 'factory', hat: 'bare' }
+const GONE: Record<string, GroupId> = { fold: 'dragons', bigcat: 'dragons', snowbath: 'dragons' }
 
 export class Wardrobe {
   onWear: (reward: Reward) => void = () => {}
@@ -77,8 +78,10 @@ export class Wardrobe {
     return this.#open.has(id)
   }
 
-  count(reward: Reward) {
-    return reward.group === null ? 0 : reward.group === 'total' ? this.#board.done : this.#board.doneIn(reward.group)
+  count({ group }: Reward) {
+    if (group === null) return 0
+    const past = this.#board.ledger.done.filter((id) => GONE[id] && (group === 'total' || GONE[id] === group)).length
+    return past + (group === 'total' ? this.#board.done : this.#board.doneIn(group))
   }
 
   wear(id: string) {

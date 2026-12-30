@@ -266,6 +266,15 @@ test('rewards follow the groups, can be worn and go away with a reset', () => {
   for (const reward of rewards) if (reward.group && reward.group !== 'total') assert.ok(reward.need <= goals.filter((goal) => goal.group === reward.group).length, reward.id)
 })
 
+test('a hat won with goals that left the list stays won', () => {
+  const dragons = goals.filter((goal) => goal.group === 'dragons').slice(0, 4)
+  const { board } = make({ version: 2, done: [...dragons.map(({ id }) => id), 'fold', 'bigcat', 'snowbath'] })
+  assert.equal(board.doneIn('dragons'), 4)
+  const wardrobe = new Wardrobe(board)
+  assert.ok(wardrobe.open('cub') && wardrobe.open('moonless'))
+  assert.ok(!wardrobe.open('paper'))
+})
+
 test('every ramp out of the water counts once and only when the car really leaves', () => {
   const { ledger } = make({})
   const landings = [0, 100, 200, 300].map((x, i) => ({ id: `rampa ${i}`, x, z: 500 }))
