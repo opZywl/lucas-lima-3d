@@ -26,6 +26,7 @@ export function achievements(shell: Shell): View {
     [t(W.finished), finished > 0 && hours(finished)]
   ]
   const worn = wardrobe.list.filter((reward) => reward.need > 0)
+  let again: ReturnType<typeof setTimeout> | undefined
   const side: Child[] = [
     h(
       'div',
@@ -37,7 +38,9 @@ export function achievements(shell: Shell): View {
         'div',
         { class: 'tally-buttons' },
         h('button', { type: 'button', class: 'button solid', 'aria-label': t(sections.wardrobe), onclick: () => shell.open({ kind: 'achievements', part: 'wardrobe' }) }, drawing(icon('hat', { size: 17 })), h('span', { text: t(W.wardrobe) }), h('span', { class: 'tally-share', text: `${worn.filter((reward) => wardrobe.open(reward.id)).length}/${worn.length}` })),
-        eraser(shell, () => setTimeout(() => shell.swap({ kind: 'achievements' }), 900))
+        eraser(shell, () => {
+          again = setTimeout(() => shell.swap({ kind: 'achievements' }), 900)
+        })
       )
     ),
     cup(share).node
@@ -66,5 +69,5 @@ export function achievements(shell: Shell): View {
       h('ul', null, ...group.goals.map(item))
     )
   )
-  return { node: split(shell, 'achievements', body, side), layout: 'split' }
+  return { node: split(shell, 'achievements', body, side), layout: 'split', dispose: () => clearTimeout(again) }
 }

@@ -67,11 +67,17 @@ export function settings(shell: Shell): View {
   ]
   if (document.fullscreenEnabled) {
     const full = () => !!document.fullscreenElement
-    const button = h('button', { type: 'button', class: 'button' }, drawing(icon('expand', { size: 16 })), h('span', { text: t(full() ? L.leave : L.enter) }))
+    const button = h('button', { type: 'button', class: 'button' }, drawing(icon('expand', { size: 16 })), h('span', null))
+    const name = () => {
+      const label = t(full() ? L.leave : L.enter)
+      button.lastElementChild!.textContent = label
+      button.setAttribute('aria-label', `${t(L.screen)}: ${label}`)
+    }
     button.addEventListener('click', async () => {
       await (full() ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
-      button.lastElementChild!.textContent = t(full() ? L.leave : L.enter)
+      name()
     })
+    name()
     body.push(line(t(L.screen), button))
   }
   body.push(line(t(L.progress), eraser(shell), `${achievements.done}/${achievements.list.length}`))
