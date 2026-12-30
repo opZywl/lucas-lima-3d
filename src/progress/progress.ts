@@ -83,6 +83,7 @@ export class Progress {
     ctx.events.on('biome', ({ id }) => (this.#driving.biome = id))
     ctx.events.on('jump', ({ meters }) => this.#driving.leapt(meters))
     ctx.events.on('horn', () => this.#company.honk(ctx.car.position.x, ctx.car.position.z))
+    ctx.events.on('lap', () => this.confetti(ctx.car.position, 1.4))
     ui.achievements.onParty = () => (this.#parties = Math.min(3, this.#parties + 1))
     ctx.events.on('hush', ({ seconds }) => (this.#wait = Math.max(this.#wait, seconds)))
     places.onFound = (place, found) => {

@@ -11,8 +11,6 @@ import type { Locale } from './i18n'
 import { L, biomes, count, placeName, sections } from './labels'
 import { Minimap } from './minimap'
 
-export { clock }
-
 const TOP_SPEED = 200
 const BAR_STEPS = 120
 const BAR_PACE = 11

@@ -6,6 +6,7 @@ import { tempo } from '../core/tempo'
 import type { Input } from '../input/input'
 import type { Physics } from '../physics/world'
 import type { Frame, Portfolio, Text } from '../types'
+import { clock } from '../ui/amounts'
 import type { MapPoint, Ui } from '../ui/ui'
 import { Alley } from './alley'
 import { Balls } from './ball'
@@ -50,6 +51,10 @@ const PINS = 10
 const says = {
   go: { en: 'GO.', pt: 'VALENDO.' },
   gates: (n: number): Text => ({ en: `${n} gates around the island`, pt: `${n} portais em volta da ilha` }),
+  home: { en: 'FINISH.', pt: 'CHEGADA.' },
+  first: (own: number): Text => ({ en: `${clock(own, 'en')}, your first lap`, pt: `${clock(own, 'pt')}, sua primeira volta` }),
+  record: (own: number): Text => ({ en: `${clock(own, 'en')}, your best lap`, pt: `${clock(own, 'pt')}, sua melhor volta` }),
+  time: (own: number, best: number): Text => ({ en: `${clock(own, 'en')}, the best is ${clock(best, 'en')}`, pt: `${clock(own, 'pt')}, a melhor é ${clock(best, 'pt')}` }),
   off: { en: 'LAP OFF.', pt: 'VOLTA CANCELADA.' },
   again: { en: 'cross the arch to try again', pt: 'cruze o arco para tentar de novo' }
 }
@@ -219,6 +224,8 @@ export class Game {
       this.#progress.best = best > 0 ? Math.min(best, course.seconds) : course.seconds
       saveProgress(this.#progress)
       events.emit('lap', { seconds: course.seconds, best: this.#progress.best })
+      events.emit('toast', { text: says.home, detail: best <= 0 ? says.first(course.seconds) : course.seconds < best ? says.record(course.seconds) : says.time(course.seconds, best) })
+      if (!ui.settings.reduced) tempo.slow(0.35, 0.7, 0.06, 0.5)
       this.cheer(this.#spot.set(course.start.at.x, course.start.at.y + 5, course.start.at.z), 'lap')
     }
     if (news === 'lost') {
