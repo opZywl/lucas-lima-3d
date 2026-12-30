@@ -2,6 +2,7 @@ import type { ScreenData } from '../../biomes/data'
 import type { BiomeId, Lang, Portfolio, Social, Text } from '../../types'
 import { CRESTS, NAMES } from '../../ui/map/sites.ts'
 import { localized } from '../../portfolio/language.ts'
+import { toolsOf } from '../../portfolio/tools.ts'
 import { gist, hostOf, pick, shout, twoDigits } from '../texts/words.ts'
 
 export type Kind = 'project' | 'now' | 'job' | 'stack' | 'certificate' | 'download' | 'social' | 'map' | 'photo' | 'section' | 'name'
@@ -75,7 +76,7 @@ export function panelOf(data: ScreenData, source: Portfolio, lang: Lang, words: 
     const totals: Record<string, Text | null> = {
       projects: words.count.projects(portfolio.projects.length),
       jobs: words.count.jobs(portfolio.jobs.length),
-      stack: words.count.tools(new Set(portfolio.stack.flatMap((group) => group.items)).size),
+      stack: words.count.tools(toolsOf(portfolio).length),
       certificates: words.count.certificates(portfolio.certificates.length),
       downloads: words.count.downloads(portfolio.downloads.length),
       socials: words.count.links(portfolio.socials.length)

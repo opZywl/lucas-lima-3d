@@ -1,4 +1,5 @@
 import type { Device } from '../../input/mapping'
+import { toolsOf } from '../../portfolio/tools'
 import type { PanelRequest, Portfolio, Text } from '../../types'
 import { count } from '../labels'
 
@@ -36,7 +37,7 @@ export const tally = (request: PanelRequest | undefined, portfolio: Portfolio): 
     case 'downloads':
       return count.downloads(portfolio.downloads.length)
     case 'stack':
-      return count.tools(portfolio.stack.reduce((sum, group) => sum + group.items.length, 0))
+      return count.tools(toolsOf(portfolio).length)
     default:
       return null
   }

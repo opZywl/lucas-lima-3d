@@ -1,4 +1,5 @@
 import '../styles/menu.css'
+import { toolsOf } from '../../portfolio/tools'
 import { logo } from '../art/logo'
 import { drawing, external, h, type Child } from '../dom'
 import { icon, socialIcon, type IconName } from '../icons'
@@ -17,7 +18,7 @@ export function menu(shell: Shell): View {
     h('button', { type: 'button', class: `bento-card frame ${className}`, 'aria-label': t(sections[section]), onclick: () => shell.open(request) }, heading(section, locale, 'span'), ...content)
 
   const latest = portfolio.jobs.slice(-5).reverse()
-  const tools = [...new Set(portfolio.stack.flatMap((group) => group.items))]
+  const tools = toolsOf(portfolio)
   const fact = (label: string, value?: string) => value && h('span', null, h('span', { class: 'mono', text: label }), h('span', { text: value }))
 
   const brand = logo()

@@ -1,4 +1,5 @@
 import '../styles/reading.css'
+import { toolsOf } from '../../portfolio/tools'
 import { box } from '../art/box'
 import { clock } from '../art/clock'
 import { follow } from '../art/draw'
@@ -72,9 +73,8 @@ export function jobs(shell: Shell, index?: number): View {
 export function stack(shell: Shell): View {
   const { portfolio, locale } = shell
   const art = plates(portfolio.stack)
-  const total = new Set(portfolio.stack.flatMap((group) => group.items)).size
   const groups = portfolio.stack.map((group, at) => follow(h('section', { class: 'stack-group' }, h('h3', { text: group.title }), h('ul', { class: 'pills' }, ...group.items.map((item) => h('li', { class: 'pill', text: item })))), art, at))
-  return { node: split(shell, 'stack', groups.length ? groups : [nothing(shell)], art), note: locale.t(count.tools(total)), layout: 'split' }
+  return { node: split(shell, 'stack', groups.length ? groups : [nothing(shell)], art), note: locale.t(count.tools(toolsOf(portfolio).length)), layout: 'split' }
 }
 
 const row = (href: string, content: Child[], newTab: string, className = '') =>
