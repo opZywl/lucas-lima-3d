@@ -9,6 +9,7 @@ const PRESETS: Record<Tier, Omit<Quality, 'tier' | 'webgpu' | 'mobile'>> = {
   ultra: { pixelRatio: 2, samples: 4, shadowSize: 3072, cascades: 3, viewDistance: 2600, density: 1.35, people: 84, bloom: true }
 }
 
+const HANDHELD = 1.5
 const STORE = 'll3d.quality'
 
 export const isMobile = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
@@ -36,7 +37,7 @@ export function saveTier(tier: Tier | null) {
 export function makeQuality(tier: Tier, webgpu: boolean): Quality {
   const mobile = isMobile()
   const preset = PRESETS[tier]
-  const pixelRatio = Math.min(devicePixelRatio, mobile ? Math.min(preset.pixelRatio, 1.25) : preset.pixelRatio)
+  const pixelRatio = Math.min(devicePixelRatio, mobile ? HANDHELD : preset.pixelRatio)
   return { tier, webgpu, mobile, ...preset, pixelRatio, people: mobile ? Math.round(preset.people * 0.6) : preset.people }
 }
 
