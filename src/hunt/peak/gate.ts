@@ -58,8 +58,8 @@ const BREEZE = 0.34
 const LAMP = [1, 0.62, 0.22] as const
 const INK = '#fff1cf'
 const line = (text: string, y: number, size: number, width: number, x: number, z: number): Line => ({ text, at: [x, y, z], size, width, color: INK, glow: 0.55 })
-const GATE_LINES = [line('PAST HERE,||DAQUI PRA FRENTE,', 4.45, 0.52, 4.6, -0.3, -0.066), line('ONLY HIM.||SÓ ELE.', 3.8, 0.58, 4.6, -0.3, -0.066)]
-const WARN_LINES = [line('NO HONKING.||NÃO BUZINE.', 2.02, 0.34, 2.2, -0.16, -0.112), line('HE IS||ELE ESTÁ', 1.6, 0.34, 2.2, -0.16, -0.112), line('ASLEEP.||DORMINDO.', 1.19, 0.34, 2.2, -0.16, -0.112)]
+const GATE_LINES = [line('PAST HERE,||DAQUI PRA FRENTE,', 4.45, 0.52, 4.6, -0.3, -0.1), line('ONLY HIM.||SÓ ELE.', 3.8, 0.58, 4.6, -0.3, -0.1)]
+const WARN_LINES = [line('NO HONKING.||NÃO BUZINE.', 2.02, 0.34, 2.2, -0.16, -0.145), line('HE IS||ELE ESTÁ', 1.6, 0.34, 2.2, -0.16, -0.145), line('ASLEEP.||DORMINDO.', 1.19, 0.34, 2.2, -0.16, -0.145)]
 
 export class Gate {
   readonly player: Player
@@ -86,6 +86,7 @@ export class Gate {
   #ring = 4
   #lost = 0
   #afraid = false
+  #lit = false
 
   constructor(hinge: Hinge, scenery: Scenery, dread: Dread) {
     this.#hinge = hinge
@@ -187,6 +188,7 @@ export class Gate {
     if (this.away > LIVELY) {
       if (!player.still) player.settled = false
       player.still = true
+      this.#lit = this.#dread.home
       return
     }
     player.still = false
@@ -200,9 +202,11 @@ export class Gate {
     const afraid = dread.calm < 1.5 || dread.over(GATE.x, GATE.z, 90)
     if (afraid && !this.#afraid) this.shake(0.8, 1)
     this.#afraid = afraid
+    if (dread.home && !this.#lit) this.shake(0.9, 1)
+    this.#lit = dread.home
     this.#ring -= dt
     if (this.#ring < 0) {
-      this.#ring = 7 + random() * 12
+      this.#ring = (dread.home ? 4 : 7) + random() * (dread.home ? 6 : 12)
       if (this.away < 60) this.shake(0.1 + random() * 0.12, 0.3)
     }
     const wind = Math.sin(time * 0.83) * 0.6 + Math.sin(time * 1.97 + 1) * 0.4

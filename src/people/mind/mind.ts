@@ -10,8 +10,8 @@ import { back, follow, gossip, run, skating, swimming, walk } from './errands.ts
 import { playing, Rally, SnowFight } from './games.ts'
 import type { Home, Scene } from './homes.ts'
 import { facing, goes, turnTo } from './moving.ts'
-import { calm, News, softly } from './news.ts'
-import type { Person, Town } from './person.ts'
+import { calm, cringing, News, softly } from './news.ts'
+import type { Fear, Person, Town } from './person.ts'
 import { riding } from './rides.ts'
 import { perform, proceed, SCRIPTS, slide } from './scripts.ts'
 import type { Solids } from './solids.ts'
@@ -53,6 +53,7 @@ export class Mind implements Town {
   readonly news: News
   readonly shows: Shows
   readonly brink: Brink
+  dread: Fear | null = null
   time = REAL
   beat = REAL
   effort = EFFORT
@@ -120,6 +121,7 @@ export class Mind implements Town {
     this.clutter?.update(this, dt)
     this.#chairs?.update(this)
     this.shows.update(dt)
+    this.news.shade()
     this.brink.update(dt)
     if (threat.still > PARKED && this.time > this.#invited) {
       this.#invited = this.time + (threat.still < PARKED + 1 ? 0.2 : 0.7 + this.luck() * 1.2)
@@ -298,7 +300,8 @@ export class Mind implements Town {
     const { cue, mode } = p
     p.cue = null
     const walking = mode === 'walk' || mode === 'follow'
-    if (calm(p) && !(walking && cue === SCRIPTS.greet)) {
+    const cowed = cue === SCRIPTS.cowed && mode === 'react' && !p.floored && !cringing(p)
+    if (cowed || (calm(p) && !(walking && cue === SCRIPTS.greet))) {
       perform(this, p, cue)
       p.aimed = p.cueAimed
       p.aimX = p.cueX

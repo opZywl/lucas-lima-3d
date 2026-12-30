@@ -104,6 +104,21 @@ test('prey: a shadow freezes the herd, then all of it runs and hides, then all o
   assert.ok(prey.goats.every((goat) => goat.state === 'free' || goat.state === 'duel'))
 })
 
+test('prey: he is home and his eyes light up: the herd stares at the skull, hides, and grazes again soon after', () => {
+  const { prey, run, hunter } = field()
+  run(5)
+  hunter.home = true
+  run(0.4)
+  const wary = prey.goats.filter((goat) => goat.state === 'freeze')
+  assert.ok(wary.length > prey.goats.length * 0.7, `${wary.length} pararam`)
+  assert.ok(wary.every((goat) => goat.gazePitch > 0.1), 'nao olharam para cima')
+  const ran = new Set()
+  run(6, () => prey.goats.forEach((goat) => goat.state === 'bolt' && ran.add(goat)))
+  assert.ok(ran.size > prey.goats.length * 0.6, `${ran.size} correram`)
+  run(45)
+  assert.ok(prey.goats.every((goat) => goat.state === 'free' || goat.state === 'duel'), 'com ele quieto em casa elas voltam')
+})
+
 test('prey: take, carry, done: one goat less, and a kid later', () => {
   const { prey, run } = field()
   run(3)

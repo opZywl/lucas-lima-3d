@@ -200,6 +200,7 @@ export class People implements View {
     this.#off.push(
       events.on('horn', () => news.horn()),
       events.on('boom', ({ position, radius }) => news.boom(position, radius)),
+      events.on('dragon', ({ act, position }) => act === 'roar' && news.roar(position)),
       events.on('crash', ({ position, force }) => news.crash(position, force)),
       events.on('wreck', ({ position }) => news.wreck(position)),
       events.on('repaired', () => news.party(26, 0.8)),
@@ -411,7 +412,7 @@ export class People implements View {
     this.#stream.update(dt, this)
     if (this.#curtain) {
       this.#curtain = false
-      this.mind.news.hail(CENTRE.x, CENTRE.z, SKY, WATCH)
+      this.mind.news.hail(CENTRE.x, CENTRE.z, SKY, WATCH, true)
     }
     this.#court(dt)
     this.mind.update(dt)

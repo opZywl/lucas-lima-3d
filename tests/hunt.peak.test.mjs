@@ -196,6 +196,12 @@ test('peak: the gate swings and rings under a car, a fence that is hit falls and
   idle(24, { x: 500, y: 60, z: -320 })
   assert.equal(fence.fall.state, 'up')
   listen()
+  dread.home = true
+  idle(0.2)
+  assert.ok(sounds.includes('chime'), 'ele voltou para casa e o sino nao tremeu')
+  idle(4)
+  listen()
+  dread.home = false
   dread.calm = 0
   idle(0.5)
   assert.ok(sounds.includes('chime'))

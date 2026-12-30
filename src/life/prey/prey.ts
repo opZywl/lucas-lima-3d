@@ -13,6 +13,7 @@ import { SHAPES, STONES, topOf } from './stones.ts'
 
 export interface Hunter {
   readonly about: boolean
+  readonly home?: boolean
   readonly x: number
   readonly y: number
   readonly z: number
@@ -29,6 +30,8 @@ interface Perch {
 }
 
 const SHADOW = 75
+const EYES = 112
+const LIT = 5
 const TALL = 95
 const SLOW = 14
 const BACK = 0.98
@@ -58,6 +61,7 @@ export class Prey implements Keeper {
   #perches: readonly Perch[]
   #random: Dice
   #known = false
+  #lit = false
   #from = { x: 0, y: -1e4, z: 0 }
   #swift = 0
   #threatX = PEAK.x
@@ -242,6 +246,12 @@ export class Prey implements Keeper {
   #watch(dt: number) {
     const hunter = this.hunter?.()
     this.dread = Math.max(0, this.dread - dt)
+    const lit = hunter?.home === true
+    if (lit && !this.#lit) {
+      this.scare(PEAK.x, PEAK.z, LIT)
+      this.#threatY = EYES
+    }
+    this.#lit = lit
     if (!hunter?.about || dt <= 0) {
       this.#known = false
       this.#from.y = -1e4

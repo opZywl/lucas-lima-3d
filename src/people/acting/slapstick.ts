@@ -1,4 +1,4 @@
-import { ARM, ARM_L, ARM_R, BP, BR, BW, FP, HP, HR, HW, HX, HY, LEG_L, LEG_R, LIFT, LOOSE, NP, NR, NW, PLANT, SQ, act, arc, breathe, clamp, ease, foot, hold, mix, mood, ramp, sway, swell, wave, type Stage } from './kit.ts'
+import { ARM, ARM_L, ARM_R, BP, BR, BW, FP, HP, HR, HW, HX, HY, HZ, LEG_L, LEG_R, LIFT, LOOSE, NP, NR, NW, PLANT, SQ, act, arc, breathe, clamp, during, ease, foot, hold, mix, mood, ramp, sway, swell, wave, type Stage } from './kit.ts'
 import type { Pose } from '../body/pose.ts'
 
 const down = (p: Pose, s: Stage) => {
@@ -25,6 +25,76 @@ export const startle = act({
     }
     p[LEG_R + FP] = p[LEG_L + FP] = -0.6 * up
     mood(p, mix(-0.4, 0.2, calm), mix(0.95, 0.15, calm), mix(1.42, 1.1, calm), mix(1.15, 0.6, calm), 0.5, 0.7)
+  }
+})
+
+export const duck = act({
+  gaze: 0.3,
+  fade: 0.08,
+  snap: 1.35,
+  write(p, s) {
+    const fall = ramp(s.t, 0, 0.2)
+    const hit = arc(s.t, 0.14, 0.44)
+    const peek = during(s.t, 1.05, 1.75, 0.2)
+    const shake = wave(s.clock * 8 + s.seed) * 0.011 * fall
+    p[HY] = (-0.31 - 0.03 * hit + 0.05 * peek) * fall
+    p[HZ] = -0.075 * fall
+    p[HP] = 0.16 * fall
+    p[SQ] = -0.07 * hit + shake
+    p[BP] = mix(0.66, 0.34, peek) * fall
+    p[BR] = 0.05 * wave(s.seed * 3) * fall
+    p[NP] = mix(0.3, -0.42, peek) * fall
+    p[NW] = 0.3 * wave(s.seed * 7) * peek
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) {
+      sway(p, arm, 0.5, 1.5, 2, 0.1)
+      hold(p, arm, 0.185, 0.375 - 0.05 * peek, 0.035, fall, 1)
+    }
+    foot(p, LEG_R, 0.05, 0, 0.05, 0, 0.35, 0.2)
+    foot(p, LEG_L, 0.05, 0, -0.03, 0, 0.35, 0.2)
+    mood(p, -0.5, mix(0.25, 0.8, peek), mix(0.2, 1.4, peek), mix(0.4, 1.1, peek), 0.7, 0.75)
+  }
+})
+
+export const behold = act({
+  gaze: 1,
+  fade: 0.1,
+  snap: 1.2,
+  hands: ['point', 'open'],
+  write(p, s) {
+    const jab = Math.max(0, wave(s.t * 1.7)) * (1 - ramp(s.t, 2.4, 3))
+    const hop = arc(s.t, 0.05, 0.36)
+    p[LIFT] = 0.09 * hop
+    p[HY] = -0.05 + 0.03 * jab
+    p[SQ] = 0.05 * jab
+    p[BP] = -0.12
+    p[BR] = -0.13
+    p[BW] = 0.22
+    p[HX] = -0.03
+    sway(p, ARM_R, 2.38 + 0.16 * jab, 0.8, 0.06, 0, 0)
+    sway(p, ARM_L, 0.4, 1.5, 2, 0.1)
+    hold(p, ARM_L, 0.17, 0.3, 0.06, 1, 1)
+    foot(p, LEG_L, 0.06, 0, -0.07, 0, 0.35, 0.1)
+    foot(p, LEG_R, 0.04, 0, 0.05, 0, 0.2, 0.1)
+    mood(p, -0.35, 0.95, 1.42, 1.15, 0.5, 0.75)
+  }
+})
+
+export const shrink = act({
+  gaze: 1,
+  fade: 0.09,
+  snap: 1.3,
+  write(p, s) {
+    const tremor = wave(s.clock * 8 + s.seed) * 0.012
+    p[HY] = -0.09
+    p[SQ] = tremor - 0.03
+    p[HP] = -0.1
+    p[BP] = -0.16
+    p[NP] = 0.04
+    for (let arm = ARM_R, k = 1; arm <= ARM_L; arm += ARM, k = -1) {
+      sway(p, arm, 1.5, 0.95, 1.35, 0.2, -0.5)
+      hold(p, arm, 0.25, 0.2 + 0.03 * k, 0.2, 0.85)
+    }
+    mood(p, -0.5, 0.75, 1.42, 1.1, 0.7, 0.7)
   }
 })
 

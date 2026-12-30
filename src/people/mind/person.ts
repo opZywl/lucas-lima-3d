@@ -19,11 +19,24 @@ export interface Beat {
   face?: boolean
 }
 
+export interface Fear {
+  readonly home: boolean
+  readonly flying: boolean
+  readonly heard: number
+  readonly roarX: number
+  readonly roarZ: number
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  over(x: number, z: number, reach: number): boolean
+}
+
 export interface Town {
   ground: Ground
   solids: Solids
   finder: Finder
   threat: Threat
+  dread: Fear | null
   clutter: Clutter | null
   luck: Luck
   people: Person[]

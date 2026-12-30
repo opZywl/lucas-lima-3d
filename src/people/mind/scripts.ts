@@ -3,7 +3,7 @@ import { clamp, type Luck } from './dice.ts'
 import type { Beat, Person, Town } from './person.ts'
 
 const beat = (act: Act, low: number, high = low, face = false): Beat => ({ act, low, high, face })
-const { chill, landing, scold, laugh, startle, plop, daze, shake, rise, dust, gasp, photo, point, cheer, clap, greet, bigWave, shrug, look, ponder, dodgeStep, phone, shift, stretch } = ACTS
+const { chill, landing, scold, laugh, startle, duck, plop, daze, shake, rise, dust, gasp, photo, point, cheer, clap, greet, bigWave, shrug, look, ponder, dodgeStep, phone, shift, stretch } = ACTS
 
 const FALL = [beat(plop, 0.5), beat(daze, 1.6, 2.5), beat(shake, 0.9), beat(rise, 0.78)]
 
@@ -18,6 +18,9 @@ export const SCRIPTS = {
   slipped: [beat(plop, 0.5), beat(shake, 0.86), beat(rise, 0.78), beat(laugh, 1.3, 2)],
   jump: [beat(startle, 1.25, 1.5, true)],
   scared: [beat(startle, 1.2, 1.4, true), beat(gasp, 1.2, 2, true)],
+  cowed: [beat(duck, 1.5, 2.7, true), beat(look, 1, 1.6, true), beat(chill, 1.2, 2.2, true)],
+  spooked: [beat(startle, 0.9, 1.1, true), beat(look, 1.2, 2, true), beat(chill, 1.4, 2.4, true)],
+  turned: [beat(look, 1.8, 2.8, true)],
   gasp: [beat(gasp, 1.6, 2.8, true)],
   laugh: [beat(laugh, 1.8, 3, true)],
   point: [beat(point, 2.2, 3.2, true)],

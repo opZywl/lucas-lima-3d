@@ -1,3 +1,4 @@
+import type { Vec3Like } from '../../types.ts'
 import { ACTS } from '../acting/index.ts'
 import { TAU } from './dice.ts'
 import { dash, join } from './errands.ts'
@@ -5,12 +6,16 @@ import type { Person, Town } from './person.ts'
 import { SCRIPTS, type Script } from './scripts.ts'
 import { launch, leap } from './stunts.ts'
 
-const { greet, hello, cheer, clap, jive, dance, gasp, laugh, point, photo, jump, scared, puffed, cross, crowdGasp, crowdPoint, crowdLaugh, crowdJoy, fanPhoto, fanPoint, fanCheer, fanDance } = SCRIPTS
+const { greet, hello, cheer, clap, jive, dance, gasp, laugh, point, photo, jump, scared, cowed, spooked, turned, puffed, cross, crowdGasp, crowdPoint, crowdLaugh, crowdJoy, fanPhoto, fanPoint, fanCheer, fanDance } = SCRIPTS
 const CROWD = [crowdGasp, crowdPoint, crowdLaugh, crowdGasp]
 const HEARD = 26
 const NOISY = 4
 const PLACES = 10
 const SKYWARD = 62
+const COWED = 60
+const AUDIBLE = 240
+const UNDER = 27
+const TALL = 48
 const TRIES = 14
 const COMES = 32
 const EAGER = 20
@@ -24,7 +29,10 @@ export const ELBOW = 0.9
 
 export const calm = (p: Person) => p.mode === 'walk' || p.mode === 'follow' || p.mode === 'play' || (p.mode === 'spot' && !p.seated && !p.actor.act.low && p.home?.pose !== 'dance' && p.home?.pose !== 'fish')
 
+export const cringing = (p: Person) => p.mode === 'react' && p.script === cowed && p.line === 0
+
 export const tell = (p: Person, script: Script, wait: number, x?: number, z?: number) => {
+  if (p.cue === cowed) return
   p.cue = script
   p.cueIn = wait
   p.cueAimed = x !== undefined
@@ -150,14 +158,35 @@ export class News {
     this.rouse(threat.x, threat.z, 34, 0.7, (p, roll) => (roll < 0.45 || p.small ? laugh : roll < 0.8 ? gasp : point), 0.1)
   }
 
-  hail(x: number, z: number, high: number, seconds: number) {
+  roar({ x, y, z }: Vec3Like) {
+    const { near, luck } = this.#town
+    for (const p of near) {
+      const d = gapTo(p, x, z)
+      if (d > AUDIBLE || p.mode === 'fly' || p.home?.part) continue
+      p.lookAt(x, y, z, 2.4 + luck() * 1.6)
+      if (d < COWED) tell(p, cowed, luck() * 0.4, x, z)
+      else if (!p.cue && luck() < 0.6) tell(p, turned, 0.1 + luck() * 0.5, x, z)
+    }
+  }
+
+  shade() {
+    const { near, dread, luck } = this.#town
+    if (!dread?.flying) return
+    for (const p of near) {
+      if (p.home?.part || dread.y - p.base > TALL || gapTo(p, dread.x, dread.z) > UNDER) continue
+      if (cringing(p)) p.left = Math.max(p.left, 0.5)
+      else tell(p, cowed, luck() * 0.25, dread.x, dread.z)
+    }
+  }
+
+  hail(x: number, z: number, high: number, seconds: number, glad = false) {
     const { near, luck } = this.#town
     for (const p of near) {
       const d = gapTo(p, x, z)
       if (d > SKYWARD) continue
       const roll = luck()
       p.lookAt(x, p.base + high, z, seconds)
-      if (roll < 0.86) tell(p, roll < 0.34 ? point : roll < 0.6 ? gasp : p.small || roll < 0.7 ? hello : photo, luck() * 0.7, x, z)
+      if (roll < 0.86) tell(p, roll < 0.34 ? point : roll < 0.6 ? gasp : !glad ? spooked : p.small || roll < 0.7 ? hello : photo, luck() * 0.7, x, z)
     }
   }
 

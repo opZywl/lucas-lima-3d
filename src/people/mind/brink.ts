@@ -9,21 +9,10 @@ import { calm, tell } from './news.ts'
 import type { Beat, Person, Town } from './person.ts'
 import { perform } from './scripts.ts'
 
-export interface Fear {
-  readonly home: boolean
-  readonly flying: boolean
-  readonly heard: number
-  readonly roarX: number
-  readonly roarZ: number
-  readonly x: number
-  readonly z: number
-  over(x: number, z: number, reach: number): boolean
-}
-
 type Act = Beat['act']
 
 const beat = (act: Act, low: number, high = low, face = false): Beat => ({ act, low, high, face })
-const { point, gasp, startle, chill, look, ponder, bigWave, laugh, clap, cheer, shrug, listen } = ACTS
+const { point, behold, shrink, gasp, startle, duck, chill, look, ponder, bigWave, laugh, clap, cheer, shrug, listen } = ACTS
 
 const OMEN = [beat(look, 0.7, 1.1, true), beat(point, 2, 2.8, true), beat(startle, 0.8, 1, true), beat(chill, 1.6, 2.4, true)]
 const PEER = [beat(look, 1.4, 2.2, true), beat(gasp, 0.9, 1.3, true), beat(startle, 0.8, 1, true), beat(chill, 1.6, 2.6, true)]
@@ -34,14 +23,21 @@ const TEASE = [beat(point, 1.6, 2.2, true), beat(laugh, 1.2, 1.8, true)]
 const SPOOK = [beat(look, 1.1, 1.6, true), beat(chill, 0.9, 1.3, true), beat(startle, 0.7, 0.9, true)]
 const PROUD = [beat(cheer, 1.86, 2.4, true)]
 const BRAVO = [beat(clap, 1.6, 2.4, true), beat(laugh, 1.2, 1.8, true)]
-const AWE = [beat(gasp, 1, 1.5, true), beat(point, 2, 2.8, true), beat(chill, 1.4, 2.2, true)]
+const BEHOLD = [beat(behold, 2.8, 3.6, true), beat(gasp, 0.9, 1.3, true), beat(behold, 1.5, 2.2, true), beat(chill, 1.6, 2.4, true)]
+const RETREAT = [beat(gasp, 0.35, 0.5, true), beat(shrink, 2.4, 3.2, true), beat(chill, 2, 3, true), beat(look, 1.2, 2, true)]
+const CLUTCH = [beat(gasp, 1.5, 2.1, true), beat(look, 1.2, 1.8, true), beat(chill, 1.8, 2.6, true)]
+const HIDE = [beat(duck, 2, 2.9, true), beat(look, 1, 1.6, true), beat(chill, 1.4, 2.2, true)]
 const GLAD = [beat(look, 1.2, 1.8, true), beat(chill, 1.4, 2, true)]
 const HUDDLE = [beat(gasp, 1.4, 2.2, true), beat(look, 1.8, 3, true), beat(chill, 2, 3.4, true)]
+const CRINGE = [beat(duck, 1.8, 2.9, true), beat(look, 1.1, 1.8, true), beat(chill, 1.6, 2.6, true)]
+const DROP = [beat(duck, 2)]
 const WAIT = [beat(look, 1.6, 2.8, true), beat(ponder, 2, 3.4, true)]
 
 const OVER = 165
 const EAR = 235
 const CORNER = 30
+const BENEATH = 30
+const PAST = 6
 const LOUD = 0.6
 const SAFE = 13
 const CLOSE = 46
@@ -49,11 +45,23 @@ const HASTY = 9
 const NEAR_CAR = 16
 const JOURNEY = 24
 const RECOIL = 3.3
+const RETIRE = 1.15
+const BACKING = 1.2
+const ASIDE = 0.45
 const EDGE = 2.4
 const REFUGE: Record<Part, Flat> = { tale: [80, -332], omen: [76, -317.4], friend: [80, -317.6], child: [82, -317.2] }
 const DARE: Flat = atGate(-3.3, 2.3) as Flat
 
+type Script = readonly Beat[]
 type Stage = 'home' | 'dared' | 'out' | 'there' | 'back'
+
+const ROLES: Record<Part, readonly (readonly [script: Script, wait: number])[]> = {
+  tale: [[CLUTCH, 1], [BEHOLD, 0.5], [RETREAT, 1.1]],
+  friend: [[BEHOLD, 0.8], [HIDE, 1.4]],
+  child: [[RETREAT, 1.2]],
+  omen: [[RETREAT, 0.7], [CLUTCH, 0.9]]
+}
+const STARTLED = new Set<Script | null>([PEER, OMEN, RETREAT])
 
 const calmHome = (home: Home | undefined) => {
   const p = home?.person
@@ -61,7 +69,6 @@ const calmHome = (home: Home | undefined) => {
 }
 
 export class Brink {
-  dread: Fear | null = null
   stage: Stage = 'home'
   fled = false
   readonly #town: Town
@@ -70,6 +77,9 @@ export class Brink {
   readonly #friends: Home[]
   readonly #child: Home | undefined
   readonly #start: Float32Array
+  readonly #low: Uint8Array
+  readonly #roles: (readonly [script: Script, wait: number])[]
+  readonly #turns: Float32Array
   readonly #far: Flat[]
   #lit = false
   #quiet = REAL
@@ -78,7 +88,7 @@ export class Brink {
   #dare = 9
   #left = REAL
   #hero: Person | null = null
-  readonly #hops = new Set<Person>()
+  readonly #hops = new Map<Person, number>()
   readonly #gone = new Set<Person>()
 
   constructor(town: Town, homes: Home[]) {
@@ -88,6 +98,12 @@ export class Brink {
     this.#friends = homes.filter(({ part }) => part === 'friend')
     this.#child = homes.find(({ part }) => part === 'child')
     this.#start = new Float32Array(homes.length)
+    this.#low = new Uint8Array(homes.length)
+    this.#turns = new Float32Array(homes.length)
+    this.#roles = homes.map(({ part }, i) => {
+      const roles = ROLES[part!]
+      return roles[homes.slice(0, i).filter((home) => home.part === part).length % roles.length]
+    })
     this.#far = homes.map(({ part }, i) => {
       const [x, z] = REFUGE[part!]
       return [x - (i % 3) * 1.5, z + (i % 2 ? 1.1 : -0.6)]
@@ -101,6 +117,8 @@ export class Brink {
     this.#hero = null
     this.#hops.clear()
     this.#gone.clear()
+    this.#turns.fill(0)
+    this.#lit = this.#town.dread?.home ?? false
   }
 
   #live() {
@@ -110,7 +128,7 @@ export class Brink {
 
   update(dt: number) {
     if (!this.#live()) return this.#rest()
-    const { dread } = this
+    const { dread } = this.#town
     const loud = dread !== null && dread.heard < LOUD && span(dread.roarX - GATE.x, dread.roarZ - GATE.z) < EAR
     const afraid = loud || (dread !== null && dread.over(GATE.x, GATE.z, OVER))
     this.#quiet = afraid ? 0 : this.#quiet + dt
@@ -120,7 +138,8 @@ export class Brink {
       this.#lit = dread.home
       if (this.#lit) this.#awe()
     }
-    this.#recoil()
+    this.#marvel(dt)
+    this.#recoil(dt)
     this.#omen()
     this.#venture(dt)
     this.#next -= dt
@@ -136,11 +155,18 @@ export class Brink {
     this.fled = true
     this.stage = 'home'
     this.#hero = null
-    for (let i = 0; i < this.#start.length; i++) this.#start[i] = 0.12 + luck() * 0.7
+    for (let i = 0; i < this.#start.length; i++) this.#start[i] = 0.05 + luck() * 0.4
+    this.#low.fill(0)
+    this.#turns.fill(0)
   }
 
   #flee(dt: number, afraid: boolean) {
-    const { luck } = this.#town
+    const { luck, dread } = this.#town
+    if (this.#trapped && dread?.flying && dread.x > GATE.x + PAST) {
+      this.#trapped = false
+      this.#low.fill(1)
+      for (let i = 0; i < this.#start.length; i++) this.#start[i] = 0.1 + luck() * 0.8
+    }
     let away = 0
     this.#homes.forEach((home, i) => {
       const p = home.person
@@ -152,15 +178,25 @@ export class Brink {
         away++
         if (this.#start[i] > 0) return
         p.cue = null
-        if (this.#trapped) return this.#cower(p, HUDDLE)
+        if (this.#trapped) return this.#cower(p, CRINGE)
+        if (!this.#low[i]) {
+          this.#low[i] = 1
+          this.#start[i] = 0.7 + luck() * 0.7
+          return this.#cower(p, DROP)
+        }
         this.#run(p, x, z, 'flee', HUDDLE)
         p.haste *= 0.86 + luck() * 0.22
         return
       }
-      if (!afraid || p.mode === 'run' || p.mode === 'react') return
+      if (!afraid || p.mode === 'run') return
+      const beneath = far <= 5 && dread !== null && dread.over(p.actor.x, p.actor.z, BENEATH)
+      if (p.mode === 'react') {
+        if (!beneath) return
+        if (p.script === CRINGE && !p.line) return void (p.left = Math.max(p.left, 0.6))
+      }
       p.cue = null
       if (far > 5) this.#run(p, x, z, 'flee', HUDDLE)
-      else this.#cower(p, luck() < 0.5 ? HUDDLE : WAIT)
+      else this.#cower(p, beneath ? CRINGE : luck() < 0.5 ? HUDDLE : WAIT)
     })
     if (!afraid && !away) {
       this.fled = false
@@ -169,7 +205,7 @@ export class Brink {
     }
   }
 
-  #run(p: Person, x: number, z: number, style: 'flee' | 'sneak' | 'relaxed' | 'hurried' | 'jog', then: readonly Beat[]) {
+  #run(p: Person, x: number, z: number, style: 'flee' | 'sneak' | 'relaxed' | 'hurried' | 'jog', then: Script) {
     dash(p, x, z, style, JOURNEY, then)
     p.leg = -1
     p.tries = 0
@@ -178,15 +214,15 @@ export class Brink {
     p.aimZ = SKULL.z
   }
 
-  #face(p: Person, script: readonly Beat[], x: number = SKULL.x, z: number = SKULL.z) {
+  #face(p: Person, script: Script, x: number = SKULL.x, z: number = SKULL.z) {
     perform(this.#town, p, script)
     p.aimed = true
     p.aimX = x
     p.aimZ = z
   }
 
-  #cower(p: Person, script: readonly Beat[]) {
-    const { dread } = this
+  #cower(p: Person, script: Script) {
+    const { dread } = this.#town
     if (this.#trapped && dread) this.#face(p, script, dread.flying ? dread.x : dread.roarX, dread.flying ? dread.z : dread.roarZ)
     else this.#face(p, script)
   }
@@ -197,29 +233,44 @@ export class Brink {
 
   #awe() {
     const { luck } = this.#town
-    for (const { person: p } of this.#homes) {
-      if (!p || !calm(p)) continue
-      this.#up(p, 7)
-      tell(p, AWE, 0.1 + luck() * 0.9, SKULL.x, SKULL.z)
-    }
-    this.#next = 7
-    this.#dare = Math.max(this.#dare, 14)
+    this.#roles.forEach(([, wait], i) => (this.#turns[i] = wait + luck() * 0.3))
+    this.#next = 9
+    this.#dare = Math.max(this.#dare, 16)
   }
 
-  #recoil() {
+  #marvel(dt: number) {
+    for (let i = 0; i < this.#turns.length; i++) {
+      if (this.#turns[i] <= 0) continue
+      this.#turns[i] -= dt
+      const { person: p, part } = this.#homes[i]
+      if (this.#turns[i] > 0 || !p || p === this.#hero || p.floored || !(calm(p) || p.mode === 'react')) continue
+      const [script] = this.#roles[i]
+      const turn = script === BEHOLD ? ASIDE : 0
+      const dx = SKULL.x - p.actor.x
+      const dz = SKULL.z - p.actor.z
+      p.cue = null
+      this.#face(p, script, p.actor.x + dx * Math.cos(turn) + dz * Math.sin(turn), p.actor.z + dz * Math.cos(turn) - dx * Math.sin(turn))
+      this.#up(p, 9)
+      if (part === 'omen') this.#gone.add(p)
+    }
+  }
+
+  #recoil(dt: number) {
     for (const { person: p } of this.#homes) {
       if (!p) continue
-      if (p.mode !== 'react' || (p.script !== PEER && p.script !== OMEN) || p.script[p.line].act !== startle) {
+      const act = p.mode === 'react' && STARTLED.has(p.script) ? p.script![p.line].act : null
+      if (act !== startle && act !== shrink) {
         this.#hops.delete(p)
         continue
       }
-      if (this.#hops.has(p)) continue
-      this.#hops.add(p)
+      const since = this.#hops.get(p) ?? 0
+      this.#hops.set(p, since + dt)
+      if (act === shrink ? since > BACKING : since > 0) continue
       const dx = p.actor.x - SKULL.x
       const dz = p.actor.z - SKULL.z
-      const size = span(dx, dz)
-      p.dirX = (dx / size) * RECOIL
-      p.dirZ = (dz / size) * RECOIL
+      const push = (act === shrink ? RETIRE : RECOIL) / span(dx, dz)
+      p.dirX = dx * push
+      p.dirZ = dz * push
     }
   }
 
@@ -265,7 +316,7 @@ export class Brink {
     return Math.max(-GATE.half + 0.9, Math.min(GATE.half - 0.9, side)) + (side > 0 ? 0.2 : -0.2)
   }
 
-  #cheer(script: readonly Beat[], x: number, z: number, wait: number) {
+  #cheer(script: Script, x: number, z: number, wait: number) {
     const { luck } = this.#town
     for (const home of this.#friends) {
       const p = calmHome(home)
@@ -299,7 +350,7 @@ export class Brink {
     if (!p || p !== this.#hero || p.mode === 'fly' || p.mode === 'leap') return this.#over()
     if (this.stage === 'dared') {
       if (this.#left > 0) return
-      if (this.dread?.home && luck() < 0.5) return this.#over()
+      if (this.#town.dread?.home && luck() < 0.5) return this.#over()
       p.cue = null
       this.#run(p, DARE[0], DARE[1], 'sneak', SPOOK)
       this.#up(p, 8)

@@ -35,6 +35,7 @@ export class Peak {
   readonly gate: Gate
   readonly #kit: Kit
   #herd = false
+  #folk = false
 
   constructor(kit: Kit) {
     this.#kit = kit
@@ -63,7 +64,12 @@ export class Peak {
   }
 
   #listen() {
-    const { prey } = this.#kit.world.life ?? {}
+    const { life, people } = this.#kit.world
+    if (!this.#folk && people) {
+      this.#folk = true
+      people.mind.dread = this.dread
+    }
+    const { prey } = life ?? {}
     if (this.#herd || !prey) return
     this.#herd = true
     prey.cry = (goat, name, volume, rate) => this.#cry(goat, name, volume, rate)
