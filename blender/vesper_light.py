@@ -75,10 +75,5 @@ def lights(k, s):
     for q in range(7):
         x = (x0 + x1) / 2 + (q - 3) * 5.2
         for z, side in ((z0 - 1.9, -1), (z1 + 1.9, 1)):
-            k.wash((x, WARD + 6.6, z), (x, WARD, z + side * 4.6), 230, (1.6, 2.6), '#ffb95a', 140.0)
-    for t in (0.12, 0.3, 0.48, 0.66, 0.84):
-        p, y, _ = ramp_line(2.0)
-        i = int(t * (len(p) - 1))
-        n = outward(p)[i]
-        k.lamp((p[i][0] + n[0] * 2.6, y[i] + 1.5, p[i][1] + n[1] * 2.6), LAMPLIGHT, 120, 0.3)
+            k.wash((x, WARD + 6.6, z), (x, WARD, z + side * 4.6), 230 if side < 0 else 130, (1.6, 2.6), '#ffb95a', 140.0)
     posts(k, ((270.6, 103.4), (264.4, 122.6), (299.6, 97.2), (306.2, 108.8), (277.2, 124.6), (303.0, 124.6)))

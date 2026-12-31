@@ -154,7 +154,7 @@ def owls(k):
     return t, h
 
 
-def plain(k, name, at, rows, seed, hat, lean=(0, 0), n=18, windows=(), side=None, stars=14, size=(0.7, 1.25), band=0.12, rock=True):
+def plain(k, name, at, rows, seed, hat, lean=(0, 0), n=18, windows=(), side=None, stars=14, size=(0.7, 1.25), band=0.12, bays=()):
     c = Clay(seed)
     x, z = at
     t = Tower(x, z, rows, lean, n, 2.4, seed, 1)
@@ -176,6 +176,8 @@ def plain(k, name, at, rows, seed, hat, lean=(0, 0), n=18, windows=(), side=None
         h.band(c, band, 0.05)
     h.sky(c, stars, size, (0.18, 0.7))
     extra = tourelle(c, t, *side) if side else None
+    for y, da, cap in bays:
+        oriel(c, t, y, da, cap=cap)
     k.clay(c, f'torre:{name}')
     solid(k, t, (11.5, 24.0), (24.0, 45.0))
     return t, h, extra
@@ -191,8 +193,8 @@ def others(k):
     made = {}
     mix = ('arch', 'round', 'arch', 'slit')
     made['spire'] = plain(k, 'agulha', SPIRE, [(14.0, 6.4, CLIFF), (24.0, 4.9, FOOT), (31.0, 4.2, RUBBLE), (38.0, 3.7, BLOCK), (48.0, 3.35, CREAMY), (56.5, 3.2, TRIM), (58.0, 4.0, CREAMY), (62.0, 4.05, None)], 31, (2.4, 19.0, CURL, 0.9, NIGHT, ((0.42, 0.03, 0.1),)), (0.7, -0.9), 18, ((33.0, 56.0, -0.9, 3.0, 0.8, mix, 0.95), (58.7, 59.0, 0.0, 9, 0, ('arch',), 0.9), (58.7, 59.0, 0.9, 9, 0, ('arch',), 0.9), (58.7, 59.0, -0.9, 9, 0, ('arch',), 0.9)), (46.0, towards(*SPIRE) + 0.95, 1.5, 6.2, 7.0, None, TEAL, 33), 13)
-    made['plum'] = plain(k, 'ameixa', ROSY, [(12.5, 7.4, CLIFF), (22.0, 6.0, FOOT), (31.0, 5.2, RUBBLE), (38.0, 4.8, BLUSH), (47.0, 4.9, BLUSH), (51.0, 5.3, None)], 41, (towards(*ROSY) + 1.9, 19.0, LOP, 0.8, SEA, ((0.36, 0.04, 0.1), (0.5, 0.04, 0.12))), (1.0, -0.4), 20, ((33.0, 48.0, -0.8, 2.7, 0.75, mix, 1.05), (40.0, 47.0, 0.6, 4.2, -0.5, ('wide',), 0.9)), (41.0, towards(*ROSY) - 1.25, 1.7, 6.6, 7.6, None, TEAL, 43), 15, (0.8, 1.4))
+    made['plum'] = plain(k, 'ameixa', ROSY, [(12.5, 7.4, CLIFF), (22.0, 6.0, FOOT), (31.0, 5.2, RUBBLE), (38.0, 4.8, BLUSH), (47.0, 4.9, BLUSH), (51.0, 5.3, None)], 41, (towards(*ROSY) + 1.9, 19.0, LOP, 0.8, SEA, ((0.36, 0.04, 0.1), (0.5, 0.04, 0.12))), (1.0, -0.4), 20, ((33.0, 48.0, -0.8, 2.7, 0.75, mix, 1.05), (40.0, 47.0, 0.6, 4.2, -0.5, ('wide',), 0.9), (25.0, 36.0, 2.6, 3.4, 0.7, mix, 1.0)), (41.0, towards(*ROSY) - 1.25, 1.7, 6.6, 7.6, None, TEAL, 43), 15, (0.8, 1.4), bays=((40.6, 2.0, NIGHT),))
     made['corner'] = plain(k, 'quina', CORNER, [(14.0, 5.6, CLIFF), (23.0, 4.5, FOOT), (31.0, 3.7, RUBBLE), (36.6, 3.4, TRIM), (38.0, 4.2, CREAMY), (41.4, 4.3, None)], 51, (towards(*CORNER) - 1.7, 11.0, SHY, 0.6, TEAL, ((0.4, 0.06, 0.1),)), (-0.3, -0.4), 18, ((25.0, 36.0, -0.5, 3.6, 0.6, mix, 0.95), (38.7, 38.8, 0.0, 9, 0, ('arch',), 0.9), (38.7, 38.8, 1.0, 9, 0, ('arch',), 0.9), (38.7, 38.8, -1.0, 9, 0, ('arch',), 0.9)), None, 9, (0.6, 1.05), 0.2)
-    made['south'] = plain(k, 'sul', SOUTH, [(12.0, 6.6, CLIFF), (22.0, 5.4, FOOT), (33.0, 4.6, RUBBLE), (44.0, 4.1, CREAMY), (56.0, 4.1, TRIM), (57.4, 4.9, CREAMY), (61.4, 4.9, None)], 61, (3.4, 17.0, HOOK, 0.85, TEAL, ((0.35, 0.04, 0.1),)), (0.6, 0.8), 18, ((24.0, 55.0, 2.2, 3.1, 0.8, mix, 1.0), (45.0, 55.0, -1.0, 4.0, 0.6, mix, 1.0), (58.2, 58.4, 3.0, 9, 0, ('arch',), 1.0), (58.2, 58.4, 2.0, 9, 0, ('arch',), 1.0), (58.2, 58.4, -2.2, 9, 0, ('arch',), 1.0)), (48.0, 2.0, 1.6, 6.4, 7.4, None, NIGHT, 63), 14)
-    made['east'] = plain(k, 'leste', EAST, [(12.0, 6.0, CLIFF), (21.0, 4.8, FOOT), (32.0, 4.1, RUBBLE), (39.0, 3.9, BLUSH), (47.0, 4.0, BLUSH), (50.4, 4.5, None)], 71, (1.4, 14.0, LOP, 0.75, NIGHT, ((0.4, 0.05, 0.12),)), (0.7, 0.3), 18, ((24.0, 47.0, 2.0, 3.0, 0.8, mix, 1.0), (40.0, 48.0, 3.6, 3.6, 0.5, mix, 1.0)), None, 12)
+    made['south'] = plain(k, 'sul', SOUTH, [(12.0, 6.6, CLIFF), (22.0, 5.4, FOOT), (33.0, 4.6, RUBBLE), (44.0, 4.1, CREAMY), (56.0, 4.1, TRIM), (57.4, 4.9, CREAMY), (61.4, 4.9, None)], 61, (3.4, 17.0, HOOK, 0.85, TEAL, ((0.35, 0.04, 0.1),)), (0.6, 0.8), 18, ((24.0, 55.0, 2.2, 3.1, 0.8, mix, 1.0), (45.0, 55.0, -1.0, 4.0, 0.6, mix, 1.0), (58.2, 58.4, 3.0, 9, 0, ('arch',), 1.0), (58.2, 58.4, 2.0, 9, 0, ('arch',), 1.0), (58.2, 58.4, -2.2, 9, 0, ('arch',), 1.0)), (48.0, 2.0, 1.6, 6.4, 7.4, None, NIGHT, 63), 14, bays=((49.0, 0.35, SEA),))
+    made['east'] = plain(k, 'leste', EAST, [(12.0, 6.0, CLIFF), (21.0, 4.8, FOOT), (32.0, 4.1, RUBBLE), (39.0, 3.9, BLUSH), (47.0, 4.0, BLUSH), (50.4, 4.5, None)], 71, (1.4, 14.0, LOP, 0.75, NIGHT, ((0.4, 0.05, 0.12),)), (0.7, 0.3), 18, ((24.0, 47.0, 2.0, 3.0, 0.8, mix, 1.0), (40.0, 48.0, 3.6, 3.6, 0.5, mix, 1.0), (22.0, 36.0, 3.4, 3.2, 0.7, mix, 1.0)), None, 12, bays=((39.6, 1.5, TEAL),))
     return made

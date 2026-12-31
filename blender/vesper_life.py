@@ -89,7 +89,7 @@ def roots(k, c):
         base = np.array((x, 0.0, z)) + o * 1.2
         path = [base + (0, top, 0) - o * 0.8, base + (0, top - 0.6, 0) + o * 0.9 + side * 0.4, base + (0, lerp(top, 14, 0.42), 0) + o * 1.7 + side * rng.uniform(0.6, 1.6), base + (0, 16.6, 0) + o * 2.5 + side * rng.uniform(0.4, 2.2), base + (0, 13.6, 0) + o * rng.uniform(4.2, 5.6) + side * rng.uniform(1.4, 3.2)]
         thick = rng.uniform(0.38, 0.66)
-        c.tube(smooth_path(path, 2), np.interp(np.linspace(0, 1, 9), [0, 0.3, 1], [thick * 0.5, thick, 0.12]), 'bark', 6)
+        c.tube(path, np.interp(np.linspace(0, 1, len(path)), [0, 0.3, 1], [thick * 0.5, thick, 0.12]), 'bark', 4, caps=(False, False))
 
 
 def ivy(k, c, s):
@@ -266,7 +266,7 @@ def laundry(k):
         with c.at(-8.6, 0, 2.5, 0.25):
             chunk(c, (0.16, 1.3, 0.16), (0, 0, 0), TIMBER, e=0.03)
             chunk(c, (2.7, 1.25, 0.12), (0, 1.15, 0.06), MAUVE, e=0.05, bottom=True)
-    k.clay(c, 'varal')
+    k.clay(c, 'varal', detail=True)
     for name, w, m, trim, seed in (('tapete_a', 2.0, 'cloth_blue', STAR, 5), ('tapete_b', 1.8, 'cloth_white', BRASS, 7)):
         c = Clay(177 + seed)
         rug(c, w, 2.35, m, trim, seed)
@@ -281,12 +281,109 @@ def laundry(k):
     k.text('LAUNDRY||LAVANDERIA', place(-8.55, 2.14, 2.66), a + 0.25 + math.pi, size=0.32, color='#fff0c8')
     k.text('Do not wring the ones that complain||Não torça os que reclamarem', place(-8.55, 1.62, 2.66), a + 0.25 + math.pi, size=0.15, color='#fff0c8')
     for px in (-7.4, 0.0, 6.2):
-        k.lamp(place(px, 3.3, 2.0), LAMPLIGHT, 130, 0.3)
+        k.lamp(place(px, 3.3, 2.4), LAMPLIGHT, 85, 0.3)
     k.spot(place(-7.3, 0, 2.1), a + math.pi - 0.9, 'talk')
     for px, pz in spots[:2]:
-        k.point('perch', place(px + 0.5, 3.5, pz), a, kind='owl')
+        seat(k, place(px + 0.5, 3.5, pz), a, kind='owl')
     k.point('carpet', (303.6, WARD + 0.02, 154.4), -math.pi / 2, dock='ward')
     k.point('lights', (289.0, WARD + 15.0, 113.0), 0, radius=12.0, height=5.0, count=36)
+
+
+SHOPS = (
+    ('HATS TO MEASURE||CHAPÉUS SOB MEDIDA', 'from tower size up||de torre para cima', 'hat', 'roof_shingles', 'cloth_white'),
+    ('COFFEE POTION||POÇÃO DE CAFÉ', 'wakes even Mondays||acorda até segunda-feira', 'brew', 'cloth_red', 'cloth_white'),
+    ('USED SPELLS||FEITIÇOS USADOS', 'warranty ends at midnight||garantia até a meia-noite', 'spell', 'cloth_blue', 'planks_yellow'),
+    ('WANDS: NEW BATTERIES||VARINHAS: TROCO A PILHA', 'while you vanish||enquanto você some', 'wand', 'cloth_green', 'cloth_white'),
+    ('LOST AND FOUND||ACHADOS E PERDIDOS', 'the invisible cloak is here, we think||a capa invisível está aqui, achamos', 'lost', 'planks_brown', 'planks_yellow')
+)
+
+
+def goods(c, kind):
+    if kind == 'hat':
+        with c.at(-1.72, 0, 0.42):
+            c.tube([(0, 0, 0), (0, 1.05, 0)], 0.05, TIMBER, 5)
+            c.lathe([(0.24, 0.0), (0.05, 0.1)], TIMBER, 7)
+            Hat((0, 1.0, 0), 0.3, 1.15, 1.2, LOP, 0.85, 0.75, 0.16, 0.2, n=9, rows=6, m=SEA, hem=0.05, seed=5, tip=0.03).build(c)
+    elif kind == 'brew':
+        for q, (x, r, m) in enumerate(((0.36, 0.13, 'glow_mint'), (0.76, 0.16, 'glow_pink'), (1.14, 0.12, 'glow_volt'))):
+            with c.at(x, 1.02, 0.34):
+                c.lathe([(r, 0.0), (r * 1.25, r * 1.1), (r * 0.42, r * 2.3), (r * 0.42, r * 3.1)], known(m, STAR), 7, caps=(False, True))
+    elif kind == 'spell':
+        c.slab((1.5, 0.5, 0.42), (0.78, 0.0, 0.42), TIMBER, skip=('bottom', 'back'))
+        for q, (x, y, r, m) in enumerate(((0.34, 0.62, 0.2, 'glow_ice'), (0.78, 0.68, 0.26, STAR), (1.2, 0.6, 0.18, 'glow_pink'))):
+            solid_star(c, (x, y, 0.42), r, known(m, STAR), 0.4, 0.2 * q - 0.2, 5, 0.5, 0.3 * q)
+    elif kind == 'wand':
+        with c.at(-1.72, 0, 0.42):
+            c.lathe([(0.24, 0.0), (0.3, 0.28), (0.26, 0.62), (0.2, 0.6)], ASH, 8)
+            torus(c, (0, 0.46, 0), 0.29, 0.03, BRASS, 8, 3, (0, 1, 0))
+            for q in range(5):
+                a = q * TAU / 5
+                top = (math.sin(a) * 0.3, 1.0 + 0.1 * (q % 3), math.cos(a) * 0.16)
+                c.tube([(math.sin(a) * 0.1, 0.4, math.cos(a) * 0.08), top], [0.035, 0.022], (MAUVE, TIMBER)[q % 2], 4, caps=(False, False))
+                bead(c, top, 0.055, (STAR, known('glow_ice', STAR))[q % 2], 5, 4)
+    else:
+        c.tube([(-0.3, 3.0, 0.3), (0.0, 3.24, 0.34), (0.3, 3.0, 0.3), (-0.3, 3.0, 0.3)], 0.025, BRASS, 4, caps=(False, False))
+        c.tube([(0.0, 3.24, 0.34), (0.0, 3.42, 0.3)], 0.02, BRASS, 4, caps=(False, False))
+        c.slab((0.42, 0.26, 0.02), (0.0, 2.7, 0.32), 'cloth_white', roll=0.12, skip=('bottom', 'back'))
+        with c.at(-1.72, 0, 0.42, 0.3):
+            c.slab((0.5, 0.36, 0.34), (0, 0, 0), ASH, skip=('bottom',))
+            c.tube([(0.05, 0.3, 0), (0.12, 1.15, 0.04), (0.02, 1.22, 0.1)], 0.028, TIMBER, 4)
+            c.lathe([(0.03, 0.42), (0.13, 0.55), (0.05, 1.02)], 'cloth_red', 6)
+
+
+def bunting(c, p, n, s):
+    spot = lambda v, y, off: np.array([np.interp(v, s, p[:, 0]) - np.interp(v, s, n[:, 0]) * off, y, np.interp(v, s, p[:, 1]) - np.interp(v, s, n[:, 1]) * off])
+    tones = ('cloth_red', 'planks_yellow', 'cloth_green', 'cloth_white', 'cloth_blue')
+    knots = [STALLS[0] - 5.0, *[(a + b) / 2 for a, b in zip(STALLS, STALLS[1:])], STALLS[-1] + 4.4]
+    for q, (a, b) in enumerate(zip(knots, knots[1:])):
+        count = int((b - a) / 0.72)
+        t = np.linspace(0, 1, count + 1)
+        line = np.array([spot(lerp(a, b, u), WARD + 6.1 - 1.15 * math.sin(u * math.pi), 3.82) for u in t])
+        c.tube(line[::2] if count % 2 == 0 else np.vstack([line[::2], line[-1:]]), 0.022, TIMBER, 3, caps=(False, False))
+        bead(c, tuple(line[0]), 0.1, BRASS, 5, 3)
+        for j in range(count):
+            l, r = lerp(line[j], line[j + 1], 0.14), lerp(line[j], line[j + 1], 0.86)
+            want = np.array((spot(a, 0, 1.0) - spot(a, 0, 0.0)))
+            c.face([l, r, (l + r) / 2 - (0, 0.62, 0)], tones[(j + q) % 5], want)
+
+
+def shops(k):
+    c = Clay(181)
+    p, _, s = ramp_line(2.7)
+    n = outward(p)
+    front = gate_arch(2.2, 1.9, 3.75)
+    niche = np.vstack([[(-2.2, -0.05)], front, [(2.2, -0.05)]])
+    leaf = np.vstack([[(-0.56, 0.0)], gate_arch(0.56, 1.7, 2.45)[::2], [(0.56, 0.0)]])
+    up = lambda pts, z: np.c_[pts, np.full(len(pts), z)]
+    for v, (name, note, kind, m, other) in zip(STALLS, SHOPS):
+        px, pz, nx, nz = (float(np.interp(v, s, q)) for q in (p[:, 0], p[:, 1], n[:, 0], n[:, 1]))
+        a = math.atan2(-nx, -nz)
+        x, z = px - nx * 3.55, pz - nz * 3.55
+        with c.at(x, WARD, z, a):
+            panel(c, up(niche, 0.17), BLUSH, (0, 0, 1), (0.74, 0.4))
+            c.rail(up(niche, 0.2), 0.36, 0.3, TRIM, (0, 0, 1), caps=(False, False), profile=SQUARE)
+            panel(c, up(leaf + (-1.0, 0.0), 0.24), m, (0, 0, 1))
+            c.rail(up(leaf + (-1.0, 0.0), 0.24), 0.15, 0.16, TIMBER, (0, 0, 1), caps=(False, False), profile=SQUARE)
+            c.disc(0.2, (-1.0, 1.72, 0.26), AMBER, 8)
+            bead(c, (-0.62, 1.08, 0.3), 0.06, BRASS, 6, 4)
+            c.slab((1.4, 0.12, 0.42), (-1.0, 0, 0.36), SLAB, skip=('bottom', 'back'))
+            pane(c, 'wide', (0.78, 0.98, 0.16), 0, 0.64, AMBER, deep=0.2, thick=0.2)
+            for q in range(6):
+                l, r = -0.16 + q * 0.32, 0.16 + q * 0.32
+                c.quads(c.put([(l, 2.98, 0.2), (r, 2.98, 0.2), (r, 2.58, 1.0), (l, 2.58, 1.0), (l, 2.4, 1.0), (r, 2.4, 1.0)]) + np.array([(0, 3, 2, 1), (3, 4, 5, 2)]), np.zeros((2, 4, 2)), other if q % 2 else m)
+            chunk(c, (3.7, 0.6, 0.14), (0, 3.86, 0.2), MAUVE, e=0.05, grow=1.0, bottom=True)
+            goods(c, kind)
+            c.tube([(-2.05, 2.75, 0.2), (-2.05, 2.95, 0.5), (-2.05, 2.8, 0.66)], 0.04, TIMBER, 4, caps=(False, False))
+            lantern(c, (-2.05, 2.1, 0.66), 0.42)
+            to = lambda *q: tuple(c.world(q))
+            k.text(name, to(0, 4.16, 0.36), a + math.pi, size=0.27, color='#ffe9b8', glow=0.55)
+            k.text(note, to(0, 3.3, 0.22), a + math.pi, size=0.125, color='#ffe9b8', glow=0.3)
+            k.lamp(to(-1.5, 2.6, 1.7), LAMPLIGHT, 190, 0.3)
+            k.lamp(to(0.8, 2.0, 1.6), LAMPLIGHT, 130, 0.3)
+        if kind in ('hat', 'brew', 'lost'):
+            k.spot((x - nx * 1.7 - nz * 0.5, WARD, z - nz * 1.7 + nx * 0.5), a + math.pi, {'hat': 'photo', 'brew': 'talk', 'lost': 'phone'}[kind])
+    bunting(c, p, n, s)
+    k.clay(c, 'vendinhas', detail=True)
 
 
 def braziers(k):
@@ -332,6 +429,80 @@ def life(k, s):
     hut(k)
     garden(k)
     laundry(k)
+    shops(k)
+    tunnel(k)
+    signpost(k)
+    climb(k)
     braziers(k)
     gateposts(k)
     hidden(k, foot[0])
+
+
+def tunnel(k):
+    c = Clay(187)
+    at, a = k.mouth(0.0, 32.9)
+    with c.at(*at, a):
+        to = lambda *q: tuple(c.world(q))
+        solid_star(c, (0, -1.34, 0.5), 0.72, STAR, 0.4)
+        chunk(c, (6.9, 1.42, 0.16), (0, -0.52, 0.16), MAUVE, e=0.06, grow=1.0, bottom=True)
+        for s in (-1, 1):
+            chunk(c, (0.2, 1.7, 0.24), (s * 3.2, -0.66, 0.16), TIMBER, e=0.05, grow=1.0, bottom=True)
+            bead(c, (s * 3.2, 0.66, 0.32), 0.09, BRASS, 6, 4)
+        k.text('MIND YOUR HAT||CUIDADO COM O CHAPÉU', to(0, 0.42, 0.36), a + math.pi, size=0.44, color='#ffe9b8', glow=0.6)
+        k.text('the last one is still up here||o último ainda está aqui em cima', to(-0.2, -0.2, 0.36), a + math.pi, size=0.21, color='#e4d6ff', glow=0.35)
+        with c.at(2.75, 0.84, 0.3, 0.4, roll=-0.24):
+            Hat((0, 0, 0), 0.42, 1.5, 1.2, LOP, 0.85, 0.75, 0.16, 0.2, n=9, rows=6, m=SEA, hem=0.06, seed=9, tip=0.03).build(c)
+    for v in (-4.7, 4.7):
+        at, a = k.mouth(v, 28.2)
+        with c.at(*at, a):
+            c.tube([(0, 1.35, 0.0), (0, 1.62, 0.6), (0, 1.3, 0.95)], 0.07, TIMBER, 5, caps=(False, False))
+            lantern(c, (0, 0.1, 0.95), 0.8)
+            k.lamp(tuple(c.world((0, 0.6, 1.7))), LAMPLIGHT, 190, 0.35)
+    k.clay(c, 'corte:placa', detail=True)
+
+
+WAYS = (
+    ('STAR HALL||SALÃO DAS ESTRELAS', 3.34, 1.86, 1, 0.06, MAUVE, 0.27),
+    ('MOON TERRACE||TERRAÇO DA LUA', 2.76, 1.62, -1, 0.14, SEA, 0.27),
+    ('OWL TOWER||CORUJAL', 2.2, 1.2, 1, 0.12, TIMBER, 0.27),
+    ('MONDAY (CLOSED)||SEGUNDA (FECHADA)', 1.68, 1.6, -1, -0.2, ASH, 0.23)
+)
+
+
+def signpost(k):
+    c = Clay(191)
+    x, z, a = 288.3, 111.3, 3.0
+    with c.at(x, WARD + 0.34, z, a):
+        c.lathe([(0.36, -0.1), (0.3, 0.12), (0.14, 0.22)], SLAB, 7)
+        c.tube([(0, 0.1, 0), (0.03, 2.1, 0), (-0.02, 3.8, 0)], [0.12, 0.1, 0.08], TIMBER, 6)
+        solid_star(c, (-0.02, 4.06, 0), 0.34, STAR, 0.4)
+        for text, y, half, way, turn_, m, size in WAYS:
+            with c.at(0.12 * way, y, 0.17, turn_):
+                w = np.array([(-half, -0.22), (half - 0.06, -0.24), (half + 0.34, 0.0), (half - 0.06, 0.24), (-half - 0.05, 0.22), (-half + 0.12, 0.0)]) * (way, 1)
+                front, back = np.c_[w, np.full(6, 0.05)], np.c_[w, np.full(6, -0.05)]
+                patch(c, front, [(0, 1, 3, 4, 5), (1, 2, 3)], m, (0, 0, 1))
+                patch(c, back, [(0, 1, 3, 4, 5), (1, 2, 3)], m, (0, 0, -1))
+                for q in range(6):
+                    p, r = front[q], front[(q + 1) % 6]
+                    c.face([p, r, r - (0, 0, 0.1), p - (0, 0, 0.1)], TIMBER, np.r_[(p + r)[:2] / 2, 0.0])
+                k.text(text, rounded(c.world((0, 0, 0.075))), a + turn_ + math.pi, size=size, color='#ffe9b8', glow=0.45)
+    k.clay(c, 'orbitas:rumos', detail=True)
+
+
+def climb(k):
+    p, y, s = ramp_line(2.7)
+    n = outward(p)
+    for v in np.arange(11.0, s[-1] - 8.0, 14.2):
+        x, h, z, u, w = (float(np.interp(v, s, q)) for q in (p[:, 0], y, p[:, 1], n[:, 0], n[:, 1]))
+        k.place('candeia', (x + u * 3.36, h + 1.1, z + w * 3.36), math.atan2(-u, -w))
+        k.lamp((x + u * 2.4, h + 2.6, z + w * 2.4), LAMPLIGHT, 130, 0.25)
+
+
+def colours(k, s):
+    teal, rose = '#1f8a99', '#b03468'
+    pennon(k, s['dome'][0], 66.8, towards(*DOME) - 0.34, 1.9, 8.4, rose)
+    for q, tone in ((10, rose), (12, teal), (14, rose)):
+        pennon(k, s['drum'], 44.6, q * TAU / 16 + 0.1 + TAU / 32, 1.6, 6.8, tone)
+    pennon(k, s['east'][0], 46.2, 2.6, 1.5, 6.4, rose)
+    pennon(k, s['south'][0], 55.0, 1.2, 1.5, 7.6, teal)
+    pennon(k, s['plum'][0], 46.4, 1.2, 1.5, 6.4, rose)

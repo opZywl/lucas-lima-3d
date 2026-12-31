@@ -29,13 +29,12 @@ def plaza(k):
     for lo, hi in ((door + 0.29, WEST + TAU - gap), (WEST + gap, door - 0.29)):
         n = max(8, int((hi - lo) / 0.13))
         q = np.linspace(lo, hi, n)
-        c.rail(arc_at(13.35, HIGH + 0.5, q), 0.56, 1.02, BLOCK, (0, 1, 0), 0.08)
-        c.rail(arc_at(13.35, HIGH + 1.08, q), 0.8, 0.26, TRIM, (0, 1, 0), 0.08)
+        parapet(c, arc_at(13.35, HIGH, q), thick=0.56, tall=1.04, wide=0.8)
         for i, v in enumerate(q[1:-1:3]):
             top = (x + math.sin(v) * 13.35, HIGH + 1.15, z + math.cos(v) * 13.35)
             chunk(c, (1.3, 0.85, 0.66), top, TRIM, v, e=0.24, grow=1.0)
             if i % 4 == 2:
-                k.point('perch', (top[0], HIGH + 2.0, top[2]), v + math.pi, kind='owl')
+                seat(k, (top[0], HIGH + 2.0, top[2]), v, kind='owl')
         m = max(3, int((hi - lo) / 0.42))
         w = np.linspace(lo, hi, m + 1)
         for u, v in zip(w, w[1:]):
@@ -43,7 +42,7 @@ def plaza(k):
             fence(k, a0[[0, 2]], b0[[0, 2]], HIGH - 1.0, HIGH + 2.0, 0.62)
     k.clay(c, 'terraco:praca')
     k.point('carpet', (DOCK[0], HIGH + 0.02, DOCK[1]), math.pi, dock='terrace')
-    k.point('perch', (266.8, HIGH + 0.02, 158.6), math.pi * 0.75, kind='griffin')
+    seat(k, (266.8, HIGH + 0.02, 158.6), math.pi * 0.75, kind='griffin')
     k.point('sound', (x, HIGH + 4.0, z), 0, kind='wind', radius=26)
     for q in range(5):
         a = (0.42, 1.74, 2.7, 3.75, 5.42)[q]
@@ -69,8 +68,11 @@ def jump(k):
         c.rail(row(o, 0.12), 0.3, 0.34, BRASS, (0, 1, 0), 0.05)
         side = np.stack([np.stack([px, np.full(len(t), HIGH - 0.02), np.full(len(t), z + o)], 1), row(o, 0.02)])
         inside_ = px > x - 13.6
-        c.sheet(side[:, inside_], TIMBER, (0, 0, 1 if o > 0 else -1))
+        for way in (1, -1):
+            c.sheet(side[:, inside_], TIMBER, (0, 0, way))
     c.sheet(np.stack([row(-JUMP, -0.18), row(JUMP, -0.18)]), TIMBER, (0, -1, 0))
+    lipped = np.stack([row(o, lift)[-1] for lift in (-0.18, 0.06) for o in (-JUMP - 0.1, JUMP + 0.1)]).reshape(2, 2, 3)
+    c.sheet(lipped, BRASS, (-1, 0, 0))
     for s in (-1, 1):
         a = np.array((x - 13.0, HIGH - 2.6, z + s * 1.7))
         b = np.array((px[-2], py[-2] - 0.2, z + s * 1.7))
@@ -125,8 +127,8 @@ def nest(k):
     for q in range(12):
         a = q * TAU / 12 + 0.13
         rib = [t.spot(y, a, out) for y, out in ((41.4, -0.1), (43.4, 0.22), (45.6, 0.3), (47.4, 0.34), (49.0, 0.3), (50.3, 0.1))]
-        c.tube(smooth_path(rib, 2), np.interp(np.linspace(0, 1, 11), [0, 0.35, 1], [0.12, 0.3, 0.5]), TRIM, 6)
-        bead(c, tuple(t.spot(41.5, a, 0.08)), 0.3, TRIM, 7, 5)
+        c.tube(rib, np.interp(np.linspace(0, 1, 6), [0, 0.35, 1], [0.12, 0.3, 0.5]), TRIM, 5, caps=(False, False))
+        bead(c, tuple(t.spot(41.5, a, 0.08)), 0.3, TRIM, 6, 4)
     t.stones(c, 14, 21.0, 30.0, RUBBLE, (1.4, 0.8), 0.24)
     climb(c, t, 22.0, 45.0, towards(x, z) - 1.0, 2.8, 0.8, ('arch', 'round', 'slit', 'arch'), 1.0)
     cx, cz = (float(v) for v in t.middle(51.0))
@@ -139,11 +141,11 @@ def nest(k):
             a = q * TAU / count + rng.uniform(-0.12, 0.12) + level
             span = rng.uniform(0.42, 0.62)
             path = []
-            for v in np.linspace(-1, 1, 6):
+            for v in np.linspace(-1, 1, 5):
                 b = a + v * span
                 r = r0 + rng.uniform(-0.22, 0.22) + 0.35 * abs(v) ** 2
                 path.append((cx + math.sin(b) * r, 51.2 + level + rng.uniform(-0.1, 0.2) + 0.45 * abs(v) ** 3, cz + math.cos(b) * r))
-            c.tube(smooth_path(path, 2), np.interp(np.linspace(0, 1, 11), [0, 0.3, 0.7, 1], [0.05, thick, thick * 0.8, 0.04]), ('bark', MAUVE, TIMBER)[q % 3], 6)
+            c.tube(path, [0.05, thick, thick * 1.02, thick * 0.8, 0.04], ('bark', MAUVE, TIMBER)[q % 3], 4, caps=(False, False))
     for q in range(9):
         a = q * TAU / 9 + 0.2
         m = (VIOLET, 'glow_mint', VIOLET)[q % 3]
@@ -155,10 +157,10 @@ def nest(k):
         o = heading(a)
         base = np.array((cx, 50.8, cz)) + o * 6.5
         path = [base, base + o * 1.1 + (0, 1.8, 0), base + o * 1.5 + (0, 3.7, 0), base + o * 0.8 + (0, 5.4, 0)]
-        c.tube(smooth_path(path, 4), np.interp(np.linspace(0, 1, 13), [0, 0.5, 1], [0.7, 0.44, 0.06]), TRIM, 7)
+        c.tube(smooth_path(path, 2), np.interp(np.linspace(0, 1, 7), [0, 0.5, 1], [0.7, 0.44, 0.06]), TRIM, 6)
         at = path[2]
-        torus(c, (at[0], at[1] - 0.1, at[2]), 0.72, 0.17, BRASS, 14, 5, (0, 1, 0.2))
-        torus(c, (at[0] + o[0] * 0.05, at[1] - 0.72, at[2] + o[2] * 0.05), 0.62, 0.15, BRASS, 14, 5, (0.25, 1, 0))
+        torus(c, (at[0], at[1] - 0.1, at[2]), 0.72, 0.17, BRASS, 10, 4, (0, 1, 0.2))
+        torus(c, (at[0] + o[0] * 0.05, at[1] - 0.72, at[2] + o[2] * 0.05), 0.62, 0.15, BRASS, 10, 4, (0.25, 1, 0))
     for q in range(7):
         a = rng.random() * TAU
         r = rng.uniform(1.6, 4.4)
@@ -179,7 +181,7 @@ def nest(k):
     c.tube(smooth_path([p + (0, 0.92, 0) for p in posts_], 2), 0.05, TRIM, 5)
     k.clay(c, 'terraco:ninho')
     k.collider('cylinder', (x, 31.0, z), radius=5.2, height=39.0)
-    k.point('perch', (cx, 51.1, cz), away, kind='griffin', home=True)
+    seat(k, (cx, 51.1, cz), away, kind='griffin', home=True)
     for q in range(4):
         a = q * TAU / 4 + 0.8
         k.lamp((cx + math.sin(a) * 4.8, 52.6, cz + math.cos(a) * 4.8), SPELL if q % 2 else '#8dffd6', 110, 0.4)
@@ -248,7 +250,7 @@ def roost(k, t):
             o = heading(at)
             p = t.spot(y - 0.12, at, 0.0)
             c.tube([p + o * 0.05, p + o * 0.85], [0.075, 0.06], TIMBER, 6)
-            bead(c, tuple(p + o * 0.88), 0.09, BRASS, 6, 4)
+            bead(c, tuple(p + o * 0.88), 0.09, BRASS, 5, 3)
             for j in range(rng.choice((2, 3, 4))):
                 d = heading(at + rng.uniform(-0.9, 0.9))
                 c.tube([p + (0, 0.12, 0) + o * 0.1, p + d * 0.42 + (0, rng.uniform(-0.25, 0.1), 0)], [0.05, 0.015], 'thatch', 4, caps=(False, False))
@@ -256,7 +258,7 @@ def roost(k, t):
                 with c.at(*(p + o * 0.36 + (0, 0.16, 0)), yaw=at, pitch=-0.5, roll=rng.uniform(-0.4, 0.4)):
                     c.box((0.5, 0.34, 0.03), (0, 0, 0), 'cloth_white', c=0.01)
                     c.disc(0.07, (0, 0, 0.025), 'cloth_red', 7)
-            if (row + q) % 2 == 0 and made < 10:
+            if (row + q) % 2 == 0 and made < 10 and math.hypot(p[0] - 263.6, p[2] - 115.6) > 3.4:
                 made += 1
-                k.point('perch', tuple(p + o * 0.62 + (0, 0.07, 0)), at, kind='owl')
-    k.clay(c, 'torre:poleiros')
+                seat(k, tuple(p + o * 0.62 + (0, 0.07, 0)), at, kind='owl')
+    k.clay(c, 'torre:poleiros', detail=True)

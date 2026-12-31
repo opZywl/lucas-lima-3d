@@ -13,7 +13,8 @@ def dormer(c, at, yaw, w=1.9, h=2.4, m=SEA, glass=AMBER):
                 y = h * 1.32 - (h * 0.9) * t ** 0.75
                 rows.append([(x, y + 0.12, 1.35), (x, y + 0.12, -2.6)])
             c.sheet(np.array(rows), m, (s * 0.5, 1, 0))
-            c.rail([(s * (w / 2 + 0.45), h * 0.42 + 0.1, 1.36), (s * (w / 4 + 0.22), h * 1.32 - h * 0.9 * 0.5 ** 0.75 + 0.12, 1.36), (0, h * 1.32 + 0.14, 1.36)], 0.22, 0.22, BRASS, (0, 0, 1), 0.06)
+            skin(c, np.array([[(x, y - 0.1, z) for z in (0.88, 1.35)] for (x, y, _), _ in rows]), TIMBER, (-s * 0.5, -1, 0))
+            c.rail([(s * (w / 2 + 0.45), h * 0.42 + 0.1, 1.36), (s * (w / 4 + 0.22), h * 1.32 - h * 0.9 * 0.5 ** 0.75 + 0.12, 1.36), (0, h * 1.32 + 0.14, 1.36)], 0.22, 0.22, BRASS, (0, 0, 1), caps=(True, False), profile=SQUARE)
         pane(c, 'arch', (0, 0.24, 0.9), 0.0, 0.72, glass, sill=False)
         spikelet(c, (0, h * 1.36, 1.3), 0.42)
 
@@ -75,7 +76,7 @@ def hall(k):
                 c.rail(np.c_[path, np.full(len(path), 0.2)], 0.9, 0.7, TRIM, (0, 0, 1), 0.16, caps=(False, False))
                 for y in (1.6, 4.4):
                     plank(c, (-3.2, y, 0.2), (3.2, y, 0.2), 0.4, 0.18, BRASS, step=9)
-                c.rail([(0, 0.05, 0.16), (0, 8.2, 0.16)], 0.16, 0.12, 'metal_black', (0, 0, 1), 0.03)
+                c.rail([(0, 0.05, 0.16), (0, 8.2, 0.16)], 0.16, 0.12, 'granite_black', (0, 0, 1), 0.03)
                 c.disc(2.1, (0, 12.4, 0.16), AMBER, 20)
                 torus(c, (0, 12.4, 0.16), 2.2, 0.34, TRIM, 20, 7)
                 for q in range(5):
@@ -129,7 +130,7 @@ def lodgings(k):
             if q < 2:
                 k.point('letterbox', step, yaw + face * math.pi / 2)
             z_ = -long * 0.22
-            k.point('perch', tuple(c.world((0, float(slope.p[0][1]) + float(drop(z_)) + 0.5, z_))), yaw + face * math.pi / 2, kind='owl')
+            seat(k, tuple(c.world((0, float(slope.p[0][1]) + float(drop(z_)) + 0.5, z_))), yaw + face * math.pi / 2, kind='owl')
             cx, cy, cz = chimney(c, w * 0.22, long * 0.24, tall + rise * 0.2, tall + rise + 1.5, 1.0, BLOCK, TRIM, 0.13 * (-1) ** q)
         cs, sn = math.cos(yaw), math.sin(yaw)
         k.point('smoke', (x + cx * cs + cz * sn, WARD + cy, z - cx * sn + cz * cs), 0, size=0.5)

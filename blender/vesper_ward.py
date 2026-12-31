@@ -5,15 +5,15 @@ BASTION = (316.8, 87.6)
 
 
 def globe(c, r, m, belts=2, ring_=0.0, tilt=0.35):
-    bead(c, (0, 0, 0), r, m, 12, 7)
+    bead(c, (0, 0, 0), r, m, 12, 6)
     for q in range(belts):
         a = q * math.pi / belts + 0.3
-        torus(c, (0, 0, 0), r * 1.04, r * 0.09, BRASS, 16, 4, (math.sin(a), 0, math.cos(a)))
-    torus(c, (0, 0, 0), r * 1.05, r * 0.11, BRASS, 16, 4, (0, 1, 0))
+        torus(c, (0, 0, 0), r * 1.04, r * 0.09, BRASS, 12, 3, (math.sin(a), 0, math.cos(a)))
+    torus(c, (0, 0, 0), r * 1.05, r * 0.11, BRASS, 12, 3, (0, 1, 0))
     with c.at(0, r * 1.02, 0, scale=r * 0.34):
         c.lathe([(0.5, 0.0), (0.3, 0.3), (0.34, 0.6), (0.001, 0.95)], BRASS, 7)
     if ring_:
-        a = np.linspace(0, TAU, 29)
+        a = np.linspace(0, TAU, 23)
         n = unit(np.array((math.sin(tilt), math.cos(tilt), 0.0)))
         u = unit(np.cross(n, (0, 0, 1)))
         v = np.cross(n, u)
@@ -29,19 +29,19 @@ def toy_car(c):
     for s in (-1, 1):
         c.box((0.03, 0.2, 0.5), (s * 0.4, 0.76, -0.12), AMBER, c=0.02)
         for z in (0.55, -0.55):
-            torus(c, (s * 0.46, 0.24, z), 0.17, 0.16, NIGHT, 12, 6, (1, 0, 0))
+            torus(c, (s * 0.46, 0.24, z), 0.17, 0.16, NIGHT, 10, 4, (1, 0, 0))
             c.disc(0.13, (s * 0.55, 0.24, z), BRASS, 8, (s, 0, 0))
         bead(c, (s * 0.28, 0.46, 0.88), 0.1, 'bulb_warm', 7, 5)
 
 
 def spiky(c, r, m, long=0.62, count=12):
-    bead(c, (0, 0, 0), r, m, 16, 10)
+    bead(c, (0, 0, 0), r, m, 14, 8)
     for q in range(count):
         a = q * TAU / count
         for tilt in (0.0,) if q % 2 else (-0.75, 0.75):
             o = np.array((math.cos(tilt) * math.sin(a), math.sin(tilt), math.cos(tilt) * math.cos(a)))
             size = long * (1.0 if q % 2 else 0.72)
-            c.tube([o * r * 0.92, o * (r + size * 0.55), o * (r + size)], [r * 0.24, r * 0.13, 0.015], m, 6, caps=(False, False))
+            c.tube([o * r * 0.92, o * (r + size * 0.55), o * (r + size)], [r * 0.24, r * 0.13, 0.015], m, 5, caps=(False, False))
     for s in (1, -1):
         c.tube([(0, s * r * 0.92, 0), (0, s * (r + long * 0.55), 0), (0, s * (r + long), 0)], [r * 0.24, r * 0.13, 0.015], m, 6, caps=(False, False))
 
@@ -50,19 +50,19 @@ def orrery(k):
     x, z = ORRERY
     c = Clay(91)
     with c.at(x, WARD, z):
-        c.lathe([(3.55, -0.2), (3.55, 0.24), (3.4, 0.34), (2.95, 0.36)], BLOCK, 30)
-        c.lathe([(2.95, 0.3), (2.95, 0.6), (2.8, 0.72), (2.05, 0.74)], TRIM, 30)
-        c.lathe([(1.95, 0.7), (1.86, 1.05), (1.2, 1.5), (0.88, 2.3), (1.0, 2.86), (1.46, 3.16), (1.46, 3.5), (1.2, 3.64), (0.3, 3.66)], BLOCK, 18)
+        c.lathe([(3.55, -0.2), (3.55, 0.24), (3.4, 0.34), (2.95, 0.36)], BLOCK, 24)
+        c.lathe([(2.95, 0.3), (2.95, 0.6), (2.8, 0.72), (2.05, 0.74)], TRIM, 24)
+        c.lathe([(1.95, 0.7), (1.86, 1.05), (1.2, 1.5), (0.88, 2.3), (1.0, 2.86), (1.46, 3.16), (1.46, 3.5), (1.2, 3.64), (0.3, 3.66)], BLOCK, 14)
         for y, r, thick in ((1.06, 1.9, 0.16), (2.86, 1.06, 0.14), (3.5, 1.5, 0.18)):
-            torus(c, (0, y, 0), r, thick, BRASS, 24, 5, (0, 1, 0))
-        c.lathe([(0.42, 3.6), (0.36, 3.95), (0.22, 4.4), (0.19, 7.4), (0.34, 7.65), (0.2, 7.9), (0.16, 8.5)], BRASS, 10)
+            torus(c, (0, y, 0), r, thick, BRASS, 18, 4, (0, 1, 0))
+        c.lathe([(0.42, 3.6), (0.36, 3.95), (0.22, 4.4), (0.19, 7.4), (0.34, 7.65), (0.2, 7.9), (0.16, 8.5)], BRASS, 8)
         for q in range(8):
             a = q * TAU / 8 + 0.2
             solid_star(c, (math.sin(a) * 2.98, 0.45, math.cos(a) * 2.98), 0.2, STAR, 0.3, a)
         for q in range(4):
             a = q * TAU / 4 + 0.6
             path = [heading(a) * 1.5 + (0, 3.6, 0), heading(a) * 1.75 + (0, 4.4, 0), heading(a) * 1.1 + (0, 5.1, 0), heading(a) * 0.25 + (0, 5.3, 0)]
-            c.tube(smooth_path(path, 4), 0.09, BRASS, 6)
+            c.tube(smooth_path(path, 2), 0.09, BRASS, 5)
     k.clay(c, 'orbitas:pedestal')
     k.collider('cylinder', (x, WARD + 0.3, z), radius=3.45, height=1.2)
     k.collider('cylinder', (x, WARD + 2.6, z), radius=1.5, height=3.6)
@@ -72,7 +72,7 @@ def orrery(k):
     k.mover('sol', ['sol'], 'spin', at=rounded((x, WARD + 9.6, z)), axis='y', speed=0.16)
     c = Clay(93)
     for tilt, r in ((0.42, 2.35), (1.25, 2.6)):
-        torus(c, (0, 0, 0), r, 0.12, BRASS, 34, 5, (math.sin(tilt), math.cos(tilt), 0))
+        torus(c, (0, 0, 0), r, 0.12, BRASS, 28, 4, (math.sin(tilt), math.cos(tilt), 0))
     k.proto('esfera', c, reach=420)
     k.mover('esfera', ['esfera'], 'spin', at=rounded((x, WARD + 9.6, z)), axis='y', speed=-0.24)
     for name, y, r, lift, speed, phase, make in (
@@ -226,7 +226,7 @@ def bastion(k):
     star(c, x, z, 3.6, 8, BRASS, 39.64, 0.4, 0.0)
     k.clay(c, 'torre:pouso')
     solid(k, t, (11.5, 24.0), (24.0, 39.6))
-    k.point('perch', (x, 39.66, z), math.atan2(ORRERY[0] - x, ORRERY[1] - z), kind='griffin')
+    seat(k, (x, 39.66, z), math.atan2(ORRERY[0] - x, ORRERY[1] - z), kind='griffin')
     crown(k, t, 37.2, 4, 1.9, 150, start=towards(x, z) - 0.6)
     return t
 

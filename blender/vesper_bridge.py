@@ -36,7 +36,7 @@ def bridge(k):
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line[:, [0, 2]], axis=0), axis=1))]
     total = s[-1]
     at = lambda v: np.stack([np.interp(v, s, line[:, q]) for q in range(3)], -1)
-    fine = np.linspace(0, total, 41)
+    fine = np.linspace(0, total, 31)
     deck = at(fine)
     n = outward(deck[:, [0, 2]], (deck[:, 0].mean() - 40, deck[:, 2].mean()))
     off = lambda q, o, lift=0.0: np.stack([deck[:, 0] + n[:, 0] * o, deck[:, 1] + lift, deck[:, 2] + n[:, 1] * o], 1)
@@ -44,16 +44,15 @@ def bridge(k):
     k.clay(c, 'ponte:piso')
     c = Clay(52)
     for o in (-3.85, 3.85):
-        c.rail(off(0, o, 0.46), 0.56, 1.0, BLOCK, (0, 1, 0), 0.08)
-        c.rail(off(0, o, 1.03), 0.78, 0.24, TRIM, (0, 1, 0), 0.08)
-        c.rail(off(0, o * 1.045, -0.42), 0.5, 0.42, TRIM, (0, 1, 0), 0.1)
+        parapet(c, off(0, o), thick=0.56, wide=0.78)
+        lip(c, off(0, o * 1.045, -0.42), 0.5, 0.42, TRIM, (n[15, 0] * o, 0, n[15, 1] * o))
     spans, edge = 6, 1.15
     size = total / spans
     for q in range(spans):
         a, b = q * size + edge * (q > 0), (q + 1) * size - edge * (q < spans - 1)
         half = (b - a) / 2
         r = half * 1.55
-        u = np.linspace(-half, 0, 8)
+        u = np.linspace(-half, 0, 7)
         lift = np.sqrt(np.maximum(0, r * r - (r - (u + half)) ** 2))
         u = np.r_[u, -u[-2::-1]]
         lift = np.r_[lift, lift[-2::-1]] * 1.12
@@ -66,7 +65,7 @@ def bridge(k):
         for o in (-3.9, 3.9):
             c.sheet(np.stack([side(o, level), side(o, lerp(level, d[:, 1] - 0.35, 0.5)), side(o, d[:, 1] - 0.35)]), CREAMY, (m[0, 0] * o, 0, m[0, 1] * o))
             rim = side(o * 1.02, level)
-            c.rail(rim, 0.62, 0.42, TRIM, (m[0, 0], 0, m[0, 1]), 0.1, caps=(False, False))
+            c.rail(rim, 0.62, 0.42, TRIM, (m[0, 0] * o, 0, m[0, 1] * o), 0.1, caps=(False, False), skip=(0, 6, 7))
         skin(c, np.stack([side(o, level) for o in (-3.9, 0, 3.9)]), RUBBLE, (0, -1, 0))
         if q:
             mid = at(q * size)
@@ -104,7 +103,7 @@ def bridge(k):
         v = 3.0 + q * (total - 6.0) / count
         d = at(v)
         i = int(np.searchsorted(fine, v))
-        m = n[min(i, 40)]
+        m = n[min(i, 30)]
         for o in (-1, 1):
             x, z = d[0] + m[0] * 3.86 * o, d[2] + m[1] * 3.86 * o
             back = math.atan2(-m[0] * o, -m[1] * o)

@@ -18,23 +18,24 @@ def shore(k):
         big = rng.uniform(2.2, 4.2)
         tall = rng.uniform(2.6, 8.4)
         into = Clay(1) if any(math.hypot(px - a, pz - b) < r for a, b, r in calm) else c
-        boulder(into, (px, 12.4, pz), (big, tall + 2.4, big * rng.uniform(0.8, 1.15)), CLIFF, 8, 5)
+        boulder(into, (px, 12.4, pz), (big, tall + 2.4, big * rng.uniform(0.8, 1.15)), CLIFF, 7, 4)
         if rng.random() < 0.62:
-            boulder(into, (px, 12.4 + (tall + 2.4) * 0.7, pz), (big * 0.74, (tall + 2.4) * 0.36, big * 0.74), MOSS, 8, 4, 0.1)
+            boulder(into, (px, 12.4 + (tall + 2.4) * 0.7, pz), (big * 0.74, (tall + 2.4) * 0.36, big * 0.74), MOSS, 7, 3, 0.1)
         if rng.random() < 0.7:
             far = way + rng.uniform(2.2, 4.4)
             small = rng.uniform(0.9, 1.9)
-            boulder(into, (x + m[0] * far + rng.uniform(-2, 2), 13.6, z + m[1] * far + rng.uniform(-2, 2)), (small, rng.uniform(1.8, 2.8), small), CLIFF, 7, 4)
+            boulder(into, (x + m[0] * far + rng.uniform(-2, 2), 13.6, z + m[1] * far + rng.uniform(-2, 2)), (small, rng.uniform(1.8, 2.8), small), CLIFF, 6, 3)
     k.clay(c, 'pedras')
 
 
 PIT = (277.8, 308.2, 134.05, 136.95)
+GRATES = ((262.6, 271.4), (315.0, 325.4))
+SLOT = 1.32
 
 
 def cutting(k, opened=False):
     c = Clay(72)
-    rail = np.array(json.load(open(os.path.join(ROOT, 'shared', 'layout.json'), encoding='utf8'))['rails'][0]['points'], float)[119:171]
-    p = rail[::2, [0, 2]]
+    p = rails(119, 170, 2)
     n = outward(p, (296, 400))
     for sign in (1, -1):
         rows = [np.stack([p[:, 0] + n[:, 0] * 3.3 * sign, np.full(len(p), y), p[:, 1] + n[:, 1] * 3.3 * sign], 1) for y in (24.5, 27.6, 30.6)]
@@ -44,9 +45,13 @@ def cutting(k, opened=False):
         return np.stack([xs, np.interp(xs, p[:, 0], p[:, 1])], 1), np.stack([np.interp(xs, p[:, 0], n[:, j]) for j in (0, 1)], 1)
 
     flat = lambda q: np.stack([q[:, 0], np.full(len(q), 30.55), q[:, 1]], 1)
-    for a, b in ((259.6, PIT[0]), (PIT[1], 330.0)) if opened else ((259.6, 330.0),):
+    for a, b in ((259.6, GRATES[0][0]), (GRATES[0][1], PIT[0]), (PIT[1], GRATES[1][0]), (GRATES[1][1], p[-1, 0])) if opened else ((259.6, p[-1, 0]),):
         m, o = span(a, b)
         c.sheet(np.stack([flat(m + o * v) for v in (-3.3, 0, 3.3)]), FOOT, (0, -1, 0))
+    for a, b in GRATES if opened else ():
+        m, o = span(a, b)
+        for s in (-1, 1):
+            c.sheet(np.stack([flat(np.c_[m[:, 0], m[:, 1] + s * SLOT]), flat(m + o * 3.3 * (s if o[0, 1] > 0 else -s))]), FOOT, (0, -1, 0))
     if opened:
         m, o = span(PIT[0], PIT[1])
         for v, z in ((3.3, PIT[2]), (-3.3, PIT[3])):
@@ -56,14 +61,14 @@ def cutting(k, opened=False):
         a, b = p[i] - n[i] * 3.25, p[i] + n[i] * 3.25
         path = [(a[0], 26.6, a[1]), (a[0] * 0.94 + b[0] * 0.06, 29.4, a[1] * 0.94 + b[1] * 0.06), (a[0] * 0.8 + b[0] * 0.2, 30.45, a[1] * 0.8 + b[1] * 0.2), (a[0] * 0.2 + b[0] * 0.8, 30.45, a[1] * 0.2 + b[1] * 0.8), (a[0] * 0.06 + b[0] * 0.94, 29.4, a[1] * 0.06 + b[1] * 0.94), (b[0], 26.6, b[1])]
         for part in ((path[:3], path[3:]) if opened and PIT[0] < x < PIT[1] else (path,)):
-            c.rail(part, 0.7, 0.36, TRIM, (1, 0, 0), 0.08)
-    for x in np.arange(265.2, 324.0, 8.8):
+            c.rail(part, 0.7, 0.36, TRIM, (1, 0, 0), 0.08, skip=(4, 5, 6))
+    for j, x in enumerate(np.arange(263.0, 332.0, 7.2)):
         i = int(np.argmin(np.abs(p[:, 0] - x)))
-        for sign in (1, -1):
+        for sign in ((1, -1)[j % 2],):
             q = p[i] + n[i] * 3.15 * sign
             way = math.atan2(*(-n[i] * sign))
             lantern(c, (q[0] + math.sin(way) * 0.42, 27.7, q[1] + math.cos(way) * 0.42), 0.7)
-            k.lamp((q[0] + math.sin(way) * 0.9, 28.3, q[1] + math.cos(way) * 0.9), LAMPLIGHT, 90, 0.3)
+            k.lamp((q[0] + math.sin(way) * 0.9, 28.3, q[1] + math.cos(way) * 0.9), LAMPLIGHT, 130, 0.3)
     k.clay(c, 'corte')
 
 
@@ -80,9 +85,13 @@ def ground(k, opened=False):
     c.sheet(np.stack(rows), PAVE, (0, 1, 0))
     deck = lambda a, b, zs_: c.sheet(np.stack([np.stack([np.linspace(a, b, max(2, int((b - a) / 2.4))), np.full(max(2, int((b - a) / 2.4)), 31.03), np.full(max(2, int((b - a) / 2.4)), z)], 1) for z in zs_]), PAVE, (0, 1, 0))
     if opened:
-        deck(260.6, HALL[0], (126.0, 129.0, 132.5, 136.0, 139.5, 143.0))
+        line = rails(119, 170)
+        full = (126.0, 129.0, 132.5, 136.0, 139.5, 143.0)
+        for a, b, stops in ((260.6, HALL[0], GRATES[0]), (HALL[1], 328.6, GRATES[1])):
+            deck(a, stops[0], full)
+            deck(stops[1], b, full)
+            grate(k, c, line, *stops)
         deck(HALL[0], HALL[1], (126.0, HALL[2] + 0.1))
-        deck(HALL[1], 328.6, (126.0, 129.0, 132.5, 136.0, 139.5, 143.0))
     else:
         deck(260.6, 328.6, (126.0, 129.0, 132.5, 136.0, 139.5, 143.0))
     south = np.array([(262.0, 143.0), (263.0, 150.0), (274.0, 160.5), (292.0, 165.0)])
@@ -101,6 +110,29 @@ def ground(k, opened=False):
         c.sheet(np.stack([np.stack([x + np.sin(a) * r, np.full(49, 31.055), z + np.cos(a) * r], 1) for r in (r0, r1)]), m, (0, 1, 0))
     k.clay(c, 'chao', floor=True, shadow=False)
     k.collider('box', (294.6, 30.52, 134.9), half=(34.2, 0.5, 7.6))
+
+
+def grate(k, c, line, a, b):
+    xs = np.linspace(a, b, max(3, int((b - a) / 2.2) + 1))
+    zs = np.interp(xs, line[:, 0], line[:, 1])
+    row = lambda z, y=31.03: np.stack([xs, np.full(len(xs), y), z], 1)
+    for s, far in ((-1, 126.0), (1, 143.0)):
+        edge = zs + s * SLOT
+        c.sheet(np.stack([row(lerp(far, edge, t)) for t in (0, 0.5, 1)]), PAVE, (0, 1, 0))
+        c.sheet(np.stack([row(edge, 30.55), row(edge)]), BLOCK, (0, 0, -s))
+        c.rail(row(edge + s * 0.12, 31.05), 0.28, 0.06, BRASS, (0, 1, 0), 0.02, caps=(False, False), skip=(6, 7, 0))
+        c.rail(row(zs + s * SLOT / 3, 31.01), 0.09, 0.1, BRASS, (0, 1, 0), 0.02, caps=(False, False), skip=(6, 7, 0))
+    for x, s in ((a, 1), (b, -1)):
+        z = float(np.interp(x, line[:, 0], line[:, 1]))
+        ends = np.array([[(x, y, z - SLOT), (x, y, z + SLOT)] for y in (30.55, 31.03)])
+        c.sheet(ends, BLOCK, (s, 0, 0))
+        c.rail([(x - s * 0.12, 31.05, z - SLOT - 0.26), (x - s * 0.12, 31.05, z + SLOT + 0.26)], 0.28, 0.06, BRASS, (0, 1, 0), 0.02, skip=(6, 7, 0))
+    for x in np.linspace(a, b, int((b - a) / 0.95) + 1)[1:-1]:
+        z = float(np.interp(x, line[:, 0], line[:, 1]))
+        c.rail([(x, 31.01, z - SLOT), (x, 31.01, z + SLOT)], 0.12, 0.12, BRASS, (0, 1, 0), 0.02, caps=(False, False), skip=(6, 7, 0))
+    glass = Clay(74)
+    glass.sheet(np.stack([row(zs + s * SLOT, 31.052) for s in (-1, 1)]), 'glass_clear', (0, 1, 0))
+    k.clay(glass, 'interior:vidro', shadow=False, detail=True)
 
 
 def star(c, x, z, r, points, m, y, inner, turn_):

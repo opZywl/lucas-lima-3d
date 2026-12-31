@@ -1,9 +1,15 @@
+import json
+
 from vesper_towers import *
 
 
-def lay(c, path, tall, m, out, offset=0.0, foot=0.0):
+def rails(a, b, step=1):
+    return np.array(json.load(open(os.path.join(ROOT, 'shared', 'layout.json'), encoding='utf8'))['rails'][0]['points'], float)[a:b:step][:, [0, 2]]
+
+
+def lay(c, path, tall, m, out, offset=0.0, normal=None):
     p = np.asarray(path, float)
-    n = outward(p) * out
+    n = (outward(p) if normal is None else np.asarray(normal, float)) * out
     rows = []
     for y, o in tall:
         level = y(p) if callable(y) else np.broadcast_to(np.asarray(y, float), len(p))
@@ -26,10 +32,9 @@ def buttress(c, at, way, top, low, deep=1.9, wide=1.5, m=RUBBLE):
     side = heading(way + math.pi / 2)
     o = heading(way)
     rows = []
-    for t in (0.0, 0.34, 0.72, 0.9, 1.0):
+    for t, k, q in ((0.0, 1.22, 1.16), (0.6, 0.8, 0.94), (0.88, 0.54, 0.87), (1.0, 0.06, 0.8)):
         y = lerp(low, top, t)
-        d = deep * (1.25, 1.0, 0.72, 0.5, 0.06)[[0.0, 0.34, 0.72, 0.9, 1.0].index(t)]
-        w = wide / 2 * (1.2, 1.0, 0.9, 0.86, 0.8)[[0.0, 0.34, 0.72, 0.9, 1.0].index(t)]
+        d, w = deep * k, wide / 2 * q
         base = np.array((x, y, z))
         rows.append([base - side * w - o * 0.3, base - side * w + o * (d - 0.2), base - side * (w - 0.22) + o * d, base + side * (w - 0.22) + o * d, base + side * w + o * (d - 0.2), base + side * w - o * 0.3])
     c.loft(rows, m, closed=False, facing=o)
@@ -118,38 +123,61 @@ def curtains(k):
 
 def ramp(k):
     c = Clay(22)
-    p, y, s = ramp_line(2.0)
+    p, y, s = ramp_line(2.7)
     n = outward(p)
     side = lambda o, lift=0.0: np.stack([p[:, 0] + n[:, 0] * o, y + lift, p[:, 1] + n[:, 1] * o], 1)
     c.sheet(np.stack([side(o) for o in (-3.05, -1.0, 1.0, 3.05)]), PAVE, (0, 1, 0))
     for o in (-3.3, 3.3):
-        c.rail(side(o, 0.46), 0.52, 1.02, BLOCK, (0, 1, 0), 0.08)
-        c.rail(side(o, 1.05), 0.72, 0.24, TRIM, (0, 1, 0), 0.08)
-    over = np.array([127.6 < z < 137.4 and x > 320 for x, z in p])
+        parapet(c, side(o), thick=0.52, tall=1.02, wide=0.72)
     ground = np.array([k.ground(*(q + m * 4.3)) for q, m in zip(p, n)])
-    low = np.where(over, 31.0, np.minimum(ground, 30.0) - 1.6)
-    low = np.maximum(low, 12.5)
-    rows = [(low, 4.35), (lerp(low, 31.0, 0.5), 3.95), (np.full(len(p), 31.2), 3.72)]
-    lay(c, p, rows, FOOT, 1)
+    low = np.maximum(np.minimum(ground, 30.0) - 1.6, 12.5)
+    first = int(np.nonzero((p[:, 0] > 320) & (p[:, 1] < 124.9))[0].max())
+    last = first + int(np.nonzero(p[first:, 1] > 133.6)[0].min())
+    for i, j in ((0, first + 1), (last, len(p))):
+        lay(c, p[i:j], [(low[i:j], 4.35), (lerp(low[i:j], 31.0, 0.5), 3.95), (np.full(j - i, 31.2), 3.72)], FOOT, 1, normal=n[i:j])
+    mouth(k, c, p, n, s, low, first, last)
     crest = np.maximum(y - 0.75, 31.22)
     lay(c, p, [(np.full(len(p), 31.2), 3.72), (lerp(31.2, crest, 0.5), 3.62), (crest, 3.55)], RUBBLE, 1)
     lay(c, p, [(y - 0.75, 3.55), (y - 0.5, 3.86), (y - 0.1, 3.86), (y + 0.02, 3.4)], TRIM, 1)
-    lay(c, p, [(np.full(len(p), 30.8), 3.62), (lerp(30.8, y, 0.5), 3.58), (y - 0.5, 3.55)], BLOCK, -1)
+    i, j = int(np.searchsorted(s, STALLS[0] - 5.4)), int(np.searchsorted(s, STALLS[-1] + 4.6))
+    more = lambda a: np.concatenate([np.stack([a[:-1], (a[:-1] + a[1:]) / 2], 1).reshape(-1, *a.shape[1:]), a[-1:]])
+    for a, b in ((0, i + 1), (j, len(p))):
+        if b - a > 1:
+            lay(c, p[a:b], [(np.full(b - a, 30.8), 3.62), (lerp(30.8, y[a:b], 0.5), 3.58), (y[a:b] - 0.5, 3.55)], BLOCK, -1, normal=n[a:b])
+    q, h, m = more(p[i:j + 1]), more(y[i:j + 1]), more(n[i:j + 1])
+    lay(c, q, [(lerp(30.8, h - 0.5, t), lerp(3.62, 3.55, t)) for t in (0, 0.16, 0.36, 0.62, 1)], BLOCK, -1, normal=m)
     lay(c, p, [(y - 0.5, 3.55), (y - 0.35, 3.76), (y - 0.05, 3.76), (y + 0.02, 3.4)], TRIM, -1)
     rng = random.Random(4)
-    for at in np.arange(9.0, s[-1] - 4, 8.4):
-        i = int(np.searchsorted(s, at))
-        way = math.atan2(*n[i])
-        if over[max(0, i - 1):i + 2].any():
-            continue
-        buttress(c, p[i] + n[i] * 3.5, way, y[i] - 1.0, low[i], 1.8, 1.6)
-        j = min(len(p) - 1, i + 2)
-        if y[j] > 35.4 and not over[j]:
-            for level in np.arange(32.4, y[j] - 3.0, 4.2):
-                pane(c, 'arch', (p[j][0] + n[j][0] * 3.6, level, p[j][1] + n[j][1] * 3.6), math.atan2(*n[j]), 1.1, lit(rng, 0.1))
-        if y[j] > 36.2 and not over[j]:
-            back = math.atan2(*-n[j])
-            pane(c, 'wide', (p[j][0] - n[j][0] * 3.58, 31.9 if rng.random() < 0.6 else 33.0, p[j][1] - n[j][1] * 3.58), back, 1.0, lit(rng, 0.06))
+    along = lambda v: [float(np.interp(v, s, q)) for q in (p[:, 0], y, p[:, 1], n[:, 0], n[:, 1], low)]
+    bored = lambda v: s[first] - 0.3 < v < s[last] + 0.3
+    marks = np.arange(9.0, s[-1] - 4, 8.4)
+    phase = 0.06
+    for at in marks:
+        if not bored(at - 1.6) and not bored(at + 1.6):
+            x, h, z, u, w, deep = along(at)
+            buttress(c, np.array((x, z)) + np.array((u, w)) * 3.5, math.atan2(u, w), h - 1.0, deep, 1.8, 1.6)
+        x, h, z, u, w, deep = along(at + 4.2)
+        way = math.atan2(u, w)
+        free = not bored(at + 2.2) and not bored(at + 6.2)
+        if at + 4.2 < s[-1] - 2:
+            level = 26.9
+            if free and deep < level - 3:
+                off = float(np.interp(level, [deep, (deep + 31.0) / 2, 31.2], [4.35, 3.95, 3.72])) + 0.16
+                moon(c, (x + u * off, level, z + w * off), way, 1.75, phase)
+                for side, lift, size in ((-1, 1.5, 0.42), (1, -1.3, 0.34), (-1, -1.7, 0.24)):
+                    solid_star(c, (x + u * off + w * side * 2.6, level + lift, z + w * off - u * side * 2.6), size, STAR, 0.2, way)
+            phase += 0.1 if free else 0.0
+            tiers = np.arange(32.4, h - 3.0, 4.2)[int(bored(at + 4.2)):]
+            for lift in tiers:
+                pane(c, 'arch', (x + u * 3.6, lift, z + w * 3.6), way, 1.1, lit(rng, 0.1))
+            if not len(tiers) and h > 33.9 and not bored(at + 4.2):
+                pane(c, 'round', (x + u * 3.6, (30.9 + h) / 2, z + w * 3.6), way, 0.95, AMBER)
+        if h > 36.2 and not bored(at + 4.2) and min(abs(at + 4.2 - v) for v in STALLS) > 4.9:
+            pane(c, 'wide', (x - u * 3.58, 31.9 if rng.random() < 0.6 else 33.0, z - w * 3.58), math.atan2(-u, -w), 1.0, lit(rng, 0.06))
+    for v in np.arange(3.0, s[-1] - 1.0, 2.1):
+        x, h, z, u, w, _ = along(v)
+        if h > 32.6:
+            bracket(c, (x + u * 3.5, h - 0.72, z + w * 3.5), math.atan2(u, w), 0.95, 0.42, 0.55)
     k.clay(c, 'muro:rampa')
     line = thin(np.stack([p[:, 0], y, p[:, 1]], 1), 0.16, 9.0)
     m = outward(line[:, [0, 2]])
@@ -158,6 +186,54 @@ def ramp(k):
         for o in (-3.32, 3.32):
             u, v = np.array((a[0] + na[0] * o, a[2] + na[1] * o)), np.array((b[0] + nb[0] * o, b[2] + nb[1] * o))
             plank_box(k, (u[0], a[1] + 1.15, u[1]), (v[0], b[1] + 1.15, v[1]), 0.28, 1.5, spare=0.1)
+
+
+GAPE = [(3.25, 24.6), (3.25, 28.7), (3.1, 29.6), (2.7, 30.35), (1.9, 30.85), (0.0, 31.12)]
+HOOP = [(3.62, 22.4), (3.62, 28.75), (3.42, 29.78), (2.95, 30.66), (2.08, 31.24), (0.0, 31.56)]
+
+
+def mouth(k, c, p, n, s, low, first, last):
+    both = lambda half: np.array([(-v, y) for v, y in half] + [(v, y) for v, y in half[-2::-1]])
+    line = rails(163, 178)
+    mid = (line[8] + line[9]) / 2
+    d = (line[9] - line[8]) / math.dist(line[9], line[8])
+    m = np.array((-d[1], d[0]))
+    t = np.linspace(s[first] - 1, s[last] + 1, 260)
+    x, z, nx, nz, b = (np.interp(t, s, v) for v in (p[:, 0], p[:, 1], n[:, 0], n[:, 1], low))
+    def out(y):
+        return np.array([np.interp(y, [q, (q + 31.0) / 2, 31.2, 36.0], [4.35, 3.95, 3.72, 3.56]) for q in b])
+    def face(v, y, lift=0.0):
+        o = out(y)
+        plan = np.stack([x + nx * o, z + nz * o], 1)
+        q = np.interp(v, (plan - mid) @ m, t)
+        flat = np.array([np.interp(q, t, w) for w in (nx, nz)])
+        at = np.array([np.interp(q, t, plan[:, j]) for j in (0, 1)]) + flat * lift
+        return np.array((at[0], y, at[1])), math.atan2(*flat)
+    def edge(i, y):
+        y = max(y, low[i])
+        o = np.interp(y, [low[i], (low[i] + 31.0) / 2, 31.2], [4.35, 3.95, 3.72])
+        return p[i, 0] + n[i, 0] * o, y, p[i, 1] + n[i, 1] * o
+    hole = both(GAPE)
+    ring = np.array([face(v, y)[0] for v, y in hole])
+    top = [edge(i, 31.2) for i in np.unique(np.round(np.linspace(first, last, 5)).astype(int))]
+    rim = [edge(first, y) for y in (24.6, 28.7, 30.2)] + top + [edge(last, y) for y in (30.2, 28.7, 24.6)]
+    way = face(0, 29)[1]
+    skin(c, np.stack([np.array(rim), ring]), FOOT, heading(way))
+    i = np.arange(first, last + 1)
+    sill = np.maximum(low[i], 24.6)
+    lay(c, p[i], [(low[i], 4.35), (sill, np.array([np.interp(y, [q, (q + 31.0) / 2, 31.2], [4.35, 3.95, 3.72]) for q, y in zip(low[i], sill)]))], FOOT, 1, normal=n[i])
+    a, e = line[6], (line[7] - line[5]) / math.dist(line[7], line[5])
+    side = np.array((-e[1], e[0]))
+    inner = np.array([(a[0] + side[0] * v, y, a[1] + side[1] * v) for v, y in hole])
+    toward = [(side[0] * -v, 28.0 - y, side[1] * -v) for v, y in (hole[1:] + hole[:-1]) / 2]
+    skin(c, np.stack([ring, inner]), BLOCK, np.array(toward)[None])
+    square = np.array([(np.sign(v) * 3.36 if abs(v) > 2.9 else v, y if y < 29 else 30.62) for v, y in hole])
+    wall = np.array([(a[0] + side[0] * v, y, a[1] + side[1] * v) for v, y in square])
+    for sign in (1, -1):
+        skin(c, np.stack([inner, wall]), BLOCK, (e[0] * sign, 0, e[1] * sign))
+    hoop = [face(v, y, 0.12) for v, y in both(HOOP)]
+    c.rail([q for q, _ in hoop], 0.78, 0.62, TRIM, heading(way), 0.14, caps=(False, False), skip=(7,))
+    k.mouth = face
 
 
 def drum(k):
@@ -260,6 +336,27 @@ def shingles(c, slope, z0, z1, m, rows, drop, thick=0.26, gap=1.3):
             c.sheet(np.stack(grid), m, (side * 0.6, 1, 0))
 
 
+SQUARE = np.array([(0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (-0.5, -0.5)])
+
+
+def barge(c, slope, z, drop, m=TRIM, thick=0.5, deep=0.5, lift=0.12, over=0.35):
+    v = np.linspace(0.0, slope.length + over, 6)
+    x, y = slope.at(np.minimum(v, slope.length))
+    nx, ny = slope.normal(np.minimum(v, slope.length))
+    extra = np.maximum(0, v - slope.length)
+    for side in (-1, 1):
+        path = np.stack([side * (x + nx * lift + extra), y + ny * lift + extra * 0.25 + drop(z), np.full(6, z)], 1)
+        c.rail(path, thick, deep, m, (0, 0, 1), caps=(False, True), profile=SQUARE)
+
+
+def crest(c, slope, z0, z1, drop, m=BRASS, r=0.34, rise=0.7):
+    zs = np.linspace(z0 - 0.5, z1 + 0.5, 7)
+    y = slope.p[0][1] + 0.16 + drop(np.clip(zs, z0, z1)) + rise * np.clip(np.abs((zs - (z0 + z1) / 2) / (z1 - z0) * 2) - 0.72, 0, 1) ** 2 * 6
+    path = np.stack([np.zeros(7), y, zs], 1)
+    c.tube(path, np.array([0.7, 1, 1, 1, 1, 1, 0.7]) * r, m, 6)
+    bead(c, path[-1] + (0, 0.12, 0.16), r * 1.15, STAR, 8, 5)
+
+
 def roof(c, w, z0, z1, y, rise, m=TEAL, over=0.9, seed=1, rows=5, curve_=1.55, dip=0.5, tip=0.5, front=0.7, frieze=None):
     slope = swoop(w / 2 + over, rise, curve_, 0.5, 8, 0.05)
     slope = Slope(slope.p + (0, y - float(np.interp(w / 2, slope.p[:, 0], slope.p[:, 1])) + 0.1))
@@ -274,13 +371,13 @@ def roof(c, w, z0, z1, y, rise, m=TEAL, over=0.9, seed=1, rows=5, curve_=1.55, d
             rows_.append(np.stack([np.full(len(flat), side * x), h + drop(flat) - 0.05, flat], 1))
         skin(c, np.stack(rows_), TIMBER, (0, -1, 0))
     for z in (a, b):
-        rake(c, slope, z, drop, TRIM, ball=None)
-    ridge(c, slope, a, b, drop, BRASS, ball=STAR)
-    xs = np.linspace(-w / 2 - over * 0.8, w / 2 + over * 0.8, 7)
-    eave = np.interp(np.abs(xs), slope.p[:, 0], slope.p[:, 1]) - 0.05
+        barge(c, slope, z, drop)
+    crest(c, slope, a, b, drop)
+    xs = np.linspace(-w / 2 - over * 0.8, w / 2 + over * 0.8, 11)
+    eave = np.interp(np.abs(xs), slope.p[:, 0], slope.p[:, 1]) - 0.22
     for z, end, s in ((z1, b, 1), (z0, a, -1)):
         gable(c, slope, y - (0.75 if frieze else 0.2), z, CREAMY, drop, w / 2 - 0.02, s)
-        skin(c, np.stack([np.stack([xs, eave + drop(q), np.full(7, q)], 1) for q in (z, end)]), TIMBER, (0, -1, 0))
+        skin(c, np.stack([np.stack([xs, eave + drop(q), np.full(11, q)], 1) for q in (z, end)]), TIMBER, (0, -1, 0))
     if frieze:
         zs = np.linspace(z0, z1, max(4, int((z1 - z0) / 1.3)))
         top = float(np.interp(w / 2, slope.p[:, 0], slope.p[:, 1])) + drop(zs) - 0.04

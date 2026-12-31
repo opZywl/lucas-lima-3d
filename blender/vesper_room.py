@@ -57,6 +57,13 @@ def twinkle(c, vault, side, z, v, size, spin=0.0, points=4, lift=0.12, m=STAR):
     patch(c, np.vstack([ring, mid]), [(q, (q + 1) % len(a), len(a)) for q in range(len(a))], m, vault.out(side, v))
 
 
+def speck(c, vault, side, z, v, size, spin):
+    for turn_ in (0, math.pi / 2)[:1 + (size > 0.12)]:
+        a = np.arange(4) * math.pi / 2 + spin + turn_
+        r = np.array((1.0, 0.3, 1.0, 0.3)) * size
+        patch(c, vault.spot(side, z + np.cos(a) * r, v + np.sin(a) * r, 0.07), [(0, 1, 2, 3)], STAR, vault.out(side, v))
+
+
 def constellation(c, vault, name, side, z0, v0, size):
     lines, stars = SIGNS[name]
     turn_ = lambda p: (z0 + side * p[0] * size, v0 + p[1] * size)
@@ -102,7 +109,7 @@ def shell(k):
                 z = (q - 3.5) * BAY
                 buttress(c, (s * (w / 2 - 0.1), z), s * math.pi / 2, tall - 1.6, -0.6, 1.7, 1.25, BLOCK)
                 with c.at(s * (w / 2 + 0.75), tall - 1.6, z):
-                    c.lathe([(0.52, 0.0), (0.58, 0.5), (0.4, 0.7), (0.38, 1.7), (0.56, 1.9), (0.3, 2.9), (0.08, 4.4), (0.001, 4.5)], TRIM, 6)
+                    c.lathe([(0.001, -0.8), (0.56, 0.0), (0.4, 0.66), (0.56, 1.95), (0.27, 3.0), (0.001, 4.5)], TRIM, 6)
         for s in (-1, 1):
             yaw = 0 if s > 0 else math.pi
             with c.at(0, 0, 0, yaw):
@@ -121,7 +128,7 @@ def shell(k):
                 line = np.vstack([[(-DOOR, -0.2)], [(-DOOR, 2.4)], arch_, [(DOOR, 2.4)], [(DOOR, -0.2)]])
                 c.sheet(np.stack([up(line, zz) for zz in (z - SKIN, z)]), BLOCK, (1, 0, 0))
                 c.disc(2.0, (0, 12.2, z + 0.14), AMBER, 20)
-                torus(c, (0, 12.2, z + 0.14), 2.1, 0.34, TRIM, 20, 7)
+                torus(c, (0, 12.2, z + 0.14), 2.1, 0.34, TRIM, 18, 5)
                 for q in range(5):
                     a = q * TAU / 5
                     c.rail([(0, 12.2, z + 0.24), (math.sin(a) * 2.0, 12.2 + math.cos(a) * 2.0, z + 0.24)], 0.16, 0.12, TRIM, (0, 0, 1), 0.03, caps=(False, False))
@@ -208,16 +215,19 @@ def inside(k):
             for q in range(8):
                 z = (q - 3.5) * BAY
                 with c.at(s * (INNER - 0.12), 0, z):
-                    c.lathe([(0.62, 0.0), (0.62, 0.7), (0.42, 0.95), (0.36, 1.2), (0.33, FOOT_V - 1.5), (0.4, FOOT_V - 1.1), (0.66, FOOT_V - 0.4), (0.7, FOOT_V)], TRIM, 9)
-                    torus(c, (0, FOOT_V - 1.35, 0), 0.38, 0.1, BRASS, 10, 4, (0, 1, 0))
-            v = np.linspace(0, vault.long, 11)
+                    if s < 0 and abs(z) < 5:
+                        c.lathe([(0.001, 8.2), (0.24, 8.45), (0.42, FOOT_V - 0.8), (0.68, FOOT_V - 0.3)], TRIM, 8)
+                        continue
+                    c.lathe([(0.62, 0.0), (0.62, 0.7), (0.38, 1.1), (0.33, FOOT_V - 1.5), (0.4, FOOT_V - 1.1), (0.68, FOOT_V - 0.3)], TRIM, 8)
+                    torus(c, (0, FOOT_V - 1.35, 0), 0.38, 0.1, BRASS, 8, 3, (0, 1, 0))
+            v = np.linspace(0, vault.long, 9)
             cells = np.linspace(-FAR, FAR, 23)
             c.sheet(np.stack([np.stack([vault.spot(s, z, q) for z in cells]) for q in v]), NIGHT, (-s, -1, 0))
         for q in range(8):
             z = (q - 3.5) * BAY
             v = np.linspace(0, vault.long, 9)
             path = np.vstack([vault.spot(1, z, v, 0.1), vault.spot(-1, z, v[-2::-1], 0.1)])
-            c.rail(path, 0.42, 0.3, TRIM, (0, 0, 1), 0.08, caps=(False, False))
+            c.rail(path, 0.42, 0.3, TRIM, (0, 0, 1), 0.08, caps=(False, False), skip=(0, 1, 2) if q else (4, 5, 6))
         c.rail([(0, TOP_V - 0.1, -FAR), (0, TOP_V - 0.1, 0), (0, TOP_V - 0.1, FAR)], 0.46, 0.34, BRASS, (0, 1, 0), 0.08, caps=(False, False))
         for s in (-1, 1):
             with c.at(0, 0, 0, 0 if s > 0 else math.pi):
@@ -234,7 +244,7 @@ def inside(k):
                     leaf = np.vstack([[(-DOOR, 0.06)], half, [(0, 0.06)]])
                     leaf = np.c_[(leaf[:, 0] + DOOR) * 0.98 + DOOR + 0.1, leaf[:, 1] * 0.985]
                     leaf[:, 0] *= t
-                    c.face(up(leaf, z - 0.3), MAUVE, (0, 0, -1), (0, 1, 0))
+                    panel(c, up(leaf, z - 0.3), MAUVE, (0, 0, -1))
                     c.rail(up(np.vstack([leaf, leaf[:1]]), z - 0.32), 0.24, 0.22, TIMBER, (0, 0, 1), 0.04, caps=(False, False))
                     for y in (1.5, 4.2):
                         plank(c, (t * (DOOR + 0.15), y, z - 0.38), (t * (DOOR * 2 - 0.3), y, z - 0.38), 0.34, 0.1, BRASS, step=9)
@@ -242,7 +252,7 @@ def inside(k):
                 path = np.vstack([[(-DOOR, -0.1)], arch_, [(DOOR, -0.1)]])
                 c.rail(up(path + unit(np.gradient(path, axis=0)) @ np.array([[0, 1], [-1, 0]]) * 0.22, z - 0.06), 0.6, 0.4, TRIM, (0, 0, 1), 0.1, caps=(False, False))
                 c.disc(1.5, (0, 12.4, z - 0.12), VIOLET, 18, (0, 0, -1))
-                torus(c, (0, 12.4, z - 0.12), 1.6, 0.28, TRIM, 18, 6)
+                torus(c, (0, 12.4, z - 0.12), 1.6, 0.28, TRIM, 16, 5)
                 solid_star(c, (0, 12.4, z - 0.2), 0.95, STAR, 0.14)
     k.clay(c, 'interior:paredes', detail=True)
     c = Clay(132)
@@ -251,7 +261,7 @@ def inside(k):
             constellation(c, vault, name, side, z, v, size)
         for q in range(150):
             side = 1 if q % 2 else -1
-            twinkle(c, vault, side, c.rng.uniform(-17.8, 17.8), c.rng.uniform(0.7, vault.long - 0.6), c.rng.choice((0.07, 0.09, 0.13, 0.18)), c.rng.random(), 4, 0.07)
+            speck(c, vault, side, c.rng.uniform(-17.8, 17.8), c.rng.uniform(0.7, vault.long - 0.6), c.rng.choice((0.08, 0.1, 0.14, 0.2)), c.rng.random())
     k.clay(c, 'interior:ceu', shadow=False, detail=True)
     c = Clay(133)
     with c.at(*base):
@@ -288,18 +298,18 @@ def inside(k):
 
 def dish(c, kind, rng):
     if kind == 0:
-        c.lathe([(0.001, 0.0), (0.3, 0.02), (0.32, 0.14), (0.3, 0.16)], 'planks_yellow', 8)
-        c.lathe([(0.3, 0.15), (0.2, 0.23), (0.001, 0.25)], 'thatch', 8)
+        c.lathe([(0.001, 0.0), (0.3, 0.02), (0.32, 0.14), (0.3, 0.16)], 'planks_yellow', 7)
+        c.lathe([(0.3, 0.15), (0.2, 0.23), (0.001, 0.25)], 'thatch', 7)
         solid_star(c, (0, 0.25, 0), 0.1, TRIM, 0.3)
     elif kind == 1:
         for r, y in ((0.34, 0.06), (0.25, 0.26), (0.15, 0.44)):
-            c.lathe([(r, y), (r, y + 0.17), (r * 0.94, y + 0.2), (0.001, y + 0.2)], PINK if y < 0.2 else TRIM, 9)
-        c.lathe([(0.4, 0.0), (0.42, 0.04), (0.12, 0.06)], BRASS, 9)
+            c.lathe([(r, y), (r, y + 0.17), (r * 0.94, y + 0.2), (0.001, y + 0.2)], PINK if y < 0.2 else TRIM, 7)
+        c.lathe([(0.41, 0.0), (0.12, 0.06)], BRASS, 7)
         solid_star(c, (0, 0.8, 0), 0.16, STAR, 0.3)
     elif kind == 2:
         for s in (-1, 1):
             with c.at(s * 0.14, 0, rng.uniform(-0.1, 0.1)):
-                c.lathe([(0.09, 0.0), (0.03, 0.05), (0.03, 0.16), (0.11, 0.24), (0.12, 0.38), (0.08, 0.32)], BRASS, 6)
+                c.lathe([(0.09, 0.0), (0.03, 0.06), (0.03, 0.16), (0.12, 0.26), (0.12, 0.38), (0.001, 0.3)], BRASS, 6)
     elif kind == 3:
         c.lathe([(0.25, 0.0), (0.06, 0.08), (0.05, 0.5), (0.08, 0.55)], BRASS, 6)
         for s in (-1, 0, 1):
@@ -310,20 +320,20 @@ def dish(c, kind, rng):
         y = 0.0
         for q in range(rng.choice((2, 3, 4))):
             h = rng.uniform(0.07, 0.12)
-            c.box((0.36, h, 0.5), (0, y + h / 2, 0), ('cloth_blue', 'cloth_red', 'cloth_green', MAUVE)[(q + int(rng.random() * 4)) % 4], c=0.015, yaw=rng.uniform(-0.4, 0.4))
+            c.slab((0.36, h, 0.5), (0, y, 0), ('cloth_blue', 'cloth_red', 'cloth_green', MAUVE)[(q + int(rng.random() * 4)) % 4], rng.uniform(-0.4, 0.4), skip=('bottom',))
             y += h
     elif kind == 5:
         for s in (-1, 1):
             c.face([(0, 0.05, -0.3), (s * 0.3, 0.13, -0.3), (s * 0.34, 0.08, -0.3), (s * 0.34, 0.08, 0.3), (s * 0.3, 0.13, 0.3), (0, 0.05, 0.3)], 'cloth_white', (0, 1, 0))
-        c.box((0.74, 0.04, 0.66), (0, 0.02, 0), 'cloth_blue', c=0.01)
+        c.slab((0.74, 0.04, 0.66), (0, 0.02, 0), 'cloth_blue', skip=('bottom',))
     elif kind == 6:
         c.lathe([(0.001, 0.0), (0.2, 0.02), (0.31, 0.14), (0.28, 0.3), (0.1, 0.36), (0.001, 0.34)], 'planks_yellow', 9)
         c.tube([(0, 0.33, 0), (0.03, 0.44, 0.02)], [0.04, 0.02], 'hedge', 5)
     else:
         c.lathe([(0.3, 0.0), (0.34, 0.05), (0.32, 0.06), (0.1, 0.03)], TRIM, 8)
-        for q in range(4):
-            a = q * TAU / 4
-            sausage(c, [(math.cos(a) * 0.12 - 0.07, 0.12, math.sin(a) * 0.12), (math.cos(a) * 0.12 + 0.07, 0.13, math.sin(a) * 0.12)], 0.07, 'thatch', 5)
+        for q in range(3):
+            a = q * TAU / 3
+            sausage(c, [(math.cos(a) * 0.12 - 0.07, 0.12, math.sin(a) * 0.12), (math.cos(a) * 0.12 + 0.07, 0.13, math.sin(a) * 0.12)], 0.07, 'thatch', 4)
 
 
 def table(c, x, z0, z1, rng):
@@ -336,9 +346,9 @@ def table(c, x, z0, z1, rng):
         c.box((0.46, 0.1, long - 0.3), (x + s * 1.18, 0.5, mid), MAUVE, c=0.03, bottom=True, along='z')
     for q in range(max(2, int(long / 3.2) + 1)):
         z = lerp(z0 + 0.6, z1 - 0.6, q / max(1, int(long / 3.2)))
-        c.box((1.1, 0.86, 0.16), (x, 0.43, z), TIMBER, c=0.03)
+        c.slab((1.1, 0.86, 0.16), (x, 0, z), TIMBER, skip=('top', 'bottom'))
         for s in (-1, 1):
-            c.box((0.34, 0.46, 0.14), (x + s * 1.18, 0.23, z), TIMBER, c=0.03)
+            c.slab((0.34, 0.46, 0.14), (x + s * 1.18, 0, z), TIMBER, skip=('top', 'bottom'))
     order = [3, 0, 2, 5, 1, 7, 4, 2, 6, 3, 5, 0, 2, 4, 7, 1]
     n = int(long / 1.0)
     for q in range(n):
@@ -349,8 +359,8 @@ def table(c, x, z0, z1, rng):
 
 def chandelier(c, z, y):
     with c.at(0, y, z):
-        torus(c, (0, 0, 0), 2.3, 0.2, BRASS, 22, 5, (0, 1, 0))
-        torus(c, (0, 0.9, 0), 1.25, 0.14, BRASS, 16, 4, (0, 1, 0))
+        torus(c, (0, 0, 0), 2.3, 0.2, BRASS, 20, 4, (0, 1, 0))
+        torus(c, (0, 0.9, 0), 1.25, 0.14, BRASS, 14, 3, (0, 1, 0))
         for q in range(4):
             a = q * TAU / 4 + 0.4
             c.tube([(math.sin(a) * 2.3, 0.05, math.cos(a) * 2.3), (math.sin(a) * 1.25, 0.9, math.cos(a) * 1.25), (0, 2.6, 0)], 0.05, BRASS, 5, caps=(False, False))
@@ -360,7 +370,7 @@ def chandelier(c, z, y):
             a = q * TAU / 12
             r, h = (2.3, 0.1) if q % 3 else (1.25, 1.0)
             x_, z_ = math.sin(a) * r, math.cos(a) * r
-            c.tube([(x_, h, z_), (x_, h + 0.42, z_)], 0.085, 'cloth_white', 5)
+            c.tube([(x_, h, z_), (x_, h + 0.42, z_)], 0.085, 'cloth_white', 5, caps=(False, True))
             c.tube([(x_, h + 0.42, z_), (x_, h + 0.54, z_), (x_, h + 0.76, z_)], [0.05, 0.085, 0.006], 'bulb_warm', 5, caps=(False, False))
 
 
@@ -400,7 +410,10 @@ def furniture(k):
                 zz = s * (wide / 2 + 0.55 + folds * span)
                 rows.append(np.stack([-INNER + 0.5 + 0.14 * np.cos(folds * math.pi * 6), np.full(n, y), zz], 1))
             c.sheet(np.stack(rows), 'cloth_blue', (1, 0, 0))
-            torus(c, (-INNER + 0.5, 3.9, s * (wide / 2 + 1.05)), 0.62, 0.13, BRASS, 12, 5, (0, 1, 0))
+            for j, way in ((-1, s), (0, -s)):
+                hem = np.array([row[j] for row in rows])
+                c.sheet(np.stack([hem, np.c_[np.full(len(hem), -INNER), hem[:, 1:]]]), 'cloth_blue', (0, 0, way))
+            torus(c, (-INNER + 0.5, 3.9, s * (wide / 2 + 1.05)), 0.62, 0.13, BRASS, 10, 4, (0, 1, 0))
         for y in (low - 0.32, low + high + 0.32):
             c.rail([(-INNER + 0.3, y, -wide / 2 - 0.4), (-INNER + 0.3, y, wide / 2 + 0.4)], 0.4, 0.34, BRASS, (1, 0, 0), 0.06)
         n = 25
@@ -409,6 +422,9 @@ def furniture(k):
         low_ = top.copy()
         low_[:, 1] = 7.15 - 0.55 * np.abs(np.sin(u * math.pi * 2.5))
         c.sheet(np.stack([low_, top]), 'cloth_red', (1, 0, 0))
+        for j, way in ((0, -1), (-1, 1)):
+            hem = np.array([low_[j], top[j]])
+            c.sheet(np.stack([hem, np.c_[np.full(2, -INNER), hem[:, 1:]]]), 'cloth_red', (0, 0, way))
         c.rail([(-INNER + 0.7, 8.25, -6.5), (-INNER + 0.7, 8.25, 6.5)], 0.26, 0.24, BRASS, (1, 0, 0), 0.05)
         solid_star(c, (-INNER + 0.98, 8.35, 0), 0.8, STAR, 0.24, math.pi / 2)
         with c.at(-INNER + 1.7, 0.5, 5.2, math.pi / 2 - 0.4):
@@ -434,9 +450,45 @@ def furniture(k):
     k.lamp(to(4.9, 3.2, 0), '#a8e4ff', 70, 0.4)
     k.point('lights', to(0, 9.2, 0), 0.0, radius=6.0, height=3.2, count=44)
     k.point('books', to(0, 7.8, 0), 0.0, radius=5.2, height=2.6, count=14)
+    k.point('sound', to(0, 0, 0), math.pi / 2, kind='hall', radius=19, width=16, height=16)
+
+
+def unfinished(k):
+    x0, x1, z0, z1 = HALL
+    base = ((x0 + x1) / 2, WARD, (z0 + z1) / 2, math.pi / 2)
+    vault = Vault()
+    c = Clay(143)
+    at, low, high = 6.74, np.array((-4.95, 0.0)), np.array((-6.82, 10.4))
+    step = lambda t: low + (high - low) * t
+    with c.at(*base):
+        for side in (-1, 1):
+            c.rail([(low[0], low[1], at + side * 0.27), (high[0], high[1], at + side * 0.27)], 0.09, 0.12, TIMBER, (1, 0, 0), caps=(False, True), profile=SQUARE)
+        for q in range(17):
+            x, y = step((q + 0.8) / 17.6)
+            c.tube([(x, y, at - 0.27), (x, y, at + 0.27)], 0.035, ASH, 4, caps=(False, False))
+        x, y = step(0.8)
+        with c.at(x + 0.24, y - 0.62, at):
+            c.lathe([(0.001, 0.0), (0.2, 0.02), (0.26, 0.44), (0.23, 0.36), (0.001, 0.35)], BRASS, 8)
+            c.disc(0.225, (0, 0.38, 0), STAR, 8, (0, 1, 0))
+            c.tube([(0.05, 0.3, 0.04), (0.2, 0.86, 0.12)], 0.028, TIMBER, 4)
+            c.tube([(0, 0.4, 0.24), (0, 0.72, 0.0), (0, 0.4, -0.24)], 0.015, TIMBER, 3, caps=(False, False))
+        c.disc(0.2, (-4.72, 0.034, at - 0.62), STAR, 9, (0, 1, 0))
+        c.disc(0.1, (-4.42, 0.034, at - 0.42), STAR, 7, (0, 1, 0))
+        a = np.arange(10) * math.pi / 5 + 0.3
+        ring = lambda size, lift: vault.spot(-1, at + np.cos(a) * np.where(np.arange(10) % 2, 0.46, 1.0) * size, 2.0 + np.sin(a) * np.where(np.arange(10) % 2, 0.46, 1.0) * size, lift)
+        full = np.vstack([ring(1.05, 0.13), vault.spot(-1, at, 2.0, 0.2)])
+        patch(c, full, [(q, (q + 1) % 10, 10) for q in range(2, 8)], STAR, vault.out(-1, 2.0))
+        chalk = np.vstack([ring(1.12, 0.1), ring(1.0, 0.1)])
+        patch(c, chalk, [(q, (q + 1) % 10, (q + 1) % 10 + 10, q + 10) for q in range(10)], 'cloth_white', vault.out(-1, 2.0))
+        x, y = step(0.2)
+        c.slab((0.07, 0.66, 1.24), (x + 0.14, y - 0.3, at), TRIM, roll=-0.18)
+        c.rail([(x + 0.2, y + 0.4, at - 0.66), (x + 0.2, y + 0.4, at + 0.66)], 0.08, 0.08, MAUVE, (0, 1, 0), profile=SQUARE)
+    k.clay(c, 'interior:escada', detail=True)
+    k.text('SKY UNDER\nCONSTRUCTION||CÉU EM\nOBRAS', (base[0] + at, WARD + y + 0.06, base[2] - (x + 0.24)), 0.0, size=0.19, color='#3a2a63', pitch=0.18)
 
 
 def star_hall(k):
     shell(k)
     inside(k)
     furniture(k)
+    unfinished(k)

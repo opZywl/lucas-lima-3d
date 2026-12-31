@@ -42,7 +42,7 @@ def gatehouse(k):
             c.rail([(s * wide * 0.98, tall - 0.1, -deep), (s * wide * 0.98, tall - 0.1, deep)], 0.4, 0.4, TRIM, (0, 1, 0), 0.1)
         slope, drop = roof(c, 13.6, -deep - 0.2, deep + 0.2, tall - 0.4, 8.6)
         for z in (-1.6, 1.9):
-            k.point('perch', tuple(c.world((0, float(slope.p[0][1]) + float(drop(z)) + 0.5, z))), GATE_YAW + (math.pi if z < 0 else 0.0), kind='owl')
+            seat(k, tuple(c.world((0, float(slope.p[0][1]) + float(drop(z)) + 0.5, z))), GATE_YAW + (math.pi if z < 0 else 0.0), kind='owl')
         clock(c, (0, 10.9, deep + 0.05))
         dial = c.world((0, 10.9, deep + 0.32))
     k.clay(c, 'porta:corpo')

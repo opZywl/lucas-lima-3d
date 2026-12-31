@@ -51,6 +51,38 @@ def skin(c, grid, m, want):
     c.sheet(g if (each * np.asarray(want, float)).sum() >= 0 else g[::-1], m, (0.0, 0.0, 0.0))
 
 
+def panel(c, outline, m, want, deep=(0.62,)):
+    p = np.asarray(outline, float)
+    n = len(p)
+    mid = p.mean(0)
+    rings = [p] + [lerp(mid, p, t) for t in deep]
+    cells = [(r * n + q, r * n + (q + 1) % n, (r + 1) * n + (q + 1) % n, (r + 1) * n + q) for r in range(len(deep)) for q in range(n)]
+    last = len(deep) * n
+    patch(c, np.vstack(rings + [mid]), cells + [(last + q, last + (q + 1) % n, last + n) for q in range(n)], m, want)
+
+
+def seat(k, at, a, **data):
+    k.point('perch', at, (a + TAU) % TAU - math.pi, **data)
+
+
+WALL = (0, 2, 3, 4, 6, 7)
+COPE = (7,)
+
+
+def parapet(c, path, m=None, cope=None, lift=0.0, thick=0.54, tall=1.0, wide=0.75):
+    up = np.array((0.0, 1.0, 0.0))
+    p = np.asarray(path, float) + up * lift
+    c.rail(p + up * (tall * 0.46), thick, tall, m or BLOCK, (0, 1, 0), 0.02, skip=WALL)
+    c.rail(p + up * (tall * 0.46 + tall / 2 + 0.07), wide, 0.24, cope or TRIM, (0, 1, 0), 0.08, skip=COPE)
+
+
+def lip(c, path, w, h, m, away, up=(0, 1, 0), e=0.1):
+    p = np.asarray(path, float)
+    q = len(p) // 2
+    right = np.cross(p[min(q + 1, len(p) - 1)] - p[max(0, q - 1)], np.asarray(up, float))
+    c.rail(p, w, h, m, up, e, caps=(False, False), skip=(4, 5, 6) if right @ np.asarray(away, float) > 0 else (0, 1, 2))
+
+
 def ledge(c, wide, tall, deep, y, m):
     w = wide / 2
     side = [(0.0, y), (deep, y - 0.02), (deep * 0.86, y - tall), (0.0, y - tall)]
@@ -137,7 +169,7 @@ class Hat:
         inner = self.at + (edge - self.at) * np.array((1, 0, 1)) * ((wall or self.base) * 0.93 / self.radius(0.0)) + np.array((0, self.base * 0.03, 0))
         c.loft([edge + (0, -0.02, 0), inner], under, caps=(False, False), facing=(0, -1, 0))
         if self.hem:
-            hoop(c, edge, unit((edge - self.at) * np.array((1, 0, 1))), self.hem, BRASS, 6, 0.85)
+            hoop(c, edge, unit((edge - self.at) * np.array((1, 0, 1))), self.hem, BRASS, 5, 0.85)
         return self
 
     def band(self, c, t=0.12, wide=0.05, m=BRASS, lift=0.14):
@@ -186,6 +218,8 @@ class Hat:
 
 
 class Tower:
+    made = []
+
     def __init__(self, x, z, rows, lean=(0.0, 0.0), n=18, step=2.4, seed=1, bow=0.0):
         self.x, self.z, self.n, self.step = x, z, n, step
         self.rows = rows
@@ -215,6 +249,7 @@ class Tower:
         return np.stack([cx + np.sin(a) * k, np.full(self.n, float(y)), cz + np.cos(a) * k], 1)
 
     def body(self, c):
+        Tower.made.append(self)
         for (y0, r0, m), (y1, r1, _) in zip(self.rows, self.rows[1:]):
             if m is None or y1 - y0 < 1e-3:
                 continue
@@ -375,14 +410,14 @@ def balcony(c, tower, y, a, spread=1.0, deep=1.5, m=TRIM, rail=1.0, n=9, door=Tr
 
 def lantern(c, at, size=1.0, m=TIMBER, glass='bulb_warm'):
     with c.at(*at, scale=size):
-        c.lathe([(0.001, 0.0), (0.3, 0.02), (0.34, 0.12), (0.22, 0.16)], m, 6)
-        c.lathe([(0.24, 0.14), (0.36, 0.4), (0.34, 0.72), (0.2, 0.9)], glass, 6)
-        c.lathe([(0.5, 0.82), (0.46, 0.94), (0.2, 1.22), (0.07, 1.6), (0.001, 1.66)], m, 6)
+        c.lathe([(0.001, -0.02), (0.32, 0.08)], m, 6)
+        c.lathe([(0.29, 0.07), (0.38, 0.5), (0.2, 0.9)], glass, 6)
+        c.lathe([(0.52, 0.82), (0.19, 1.2), (0.001, 1.72)], m, 6)
 
 
 def spikelet(c, at, size, m=BRASS):
     with c.at(*at, scale=size):
-        c.lathe([(0.3, 0.0), (0.34, 0.12), (0.13, 0.3), (0.12, 0.6), (0.3, 0.86), (0.26, 1.1), (0.08, 1.32), (0.03, 2.1), (0.001, 2.2)], m, 7)
+        c.lathe([(0.32, 0.0), (0.13, 0.32), (0.12, 0.62), (0.3, 0.94), (0.09, 1.3), (0.001, 2.2)], m, 6)
 
 
 def solid_star(c, at, size, m=STAR, deep=0.3, yaw=0.0, points=5, inner=0.46, roll=0.0):
@@ -412,14 +447,51 @@ def boulder(c, at, size, m=CLIFF, n=9, rows=5, rough=0.16, flat=0.0, yaw=None):
 
 def vine(c, tower, y0, y1, a, wide=0.5, m=VINE, seed=0):
     rng = random.Random(seed + 3)
-    n = max(4, int(abs(y1 - y0) / 1.2))
-    drift = rng.uniform(-0.5, 0.5)
+    n = max(5, int(abs(y1 - y0) / 0.85))
+    drift, turn_ = rng.uniform(-0.35, 0.35), rng.uniform(0, 6)
+    rows = []
     for q in range(n):
         t = q / (n - 1)
+        y, r = lerp(y0, y1, t), float(tower.radius(lerp(y0, y1, t)))
+        k = a + drift * math.sin(t * 3.6 + turn_)
+        size = wide * (1.75 - 1.45 * t) * (1.28 if q % 2 else 0.72)
+        sides = [rng.uniform(0.82, 1.2) for _ in range(2)]
+        rows.append(np.stack([tower.spot(y + dy - 0.42 * (q % 2) * abs(v), k + v * size * (sides[0] if v < 0 else sides[1]) / r, out) for v, dy, out in ((-1, 0, 0.03), (-0.5, 0.1, 0.24), (0, 0.16, 0.36 if q % 2 else 0.22), (0.5, 0.1, 0.24), (1, 0, 0.03))]))
+    skin(c, np.stack(rows), m, tuple(heading(a)))
+    for q in range(max(2, n // 4)):
+        t = rng.uniform(0.05, 0.95)
         y = lerp(y0, y1, t)
-        k = a + drift * math.sin(t * 4 + seed) * 0.5
-        size = wide * (1.25 - 0.7 * t) * rng.uniform(0.8, 1.25)
-        p = tower.spot(y, k, 0.02)
-        with c.at(*p, yaw=k, roll=rng.uniform(-0.5, 0.5)):
-            ring = [(math.sin(v) * size * rng.uniform(0.8, 1.2), math.cos(v) * size * 1.2 * rng.uniform(0.85, 1.2), 0.02) for v in np.linspace(0, TAU, 7)[:-1]]
-            patch(c, ring + [(0, 0.05, size * 0.55)], [(v, (v + 1) % 6, 6) for v in range(6)], m, (0, 0, 1))
+        side = rng.choice((-1, 1))
+        size = wide * rng.uniform(0.5, 0.8)
+        k = a + drift * math.sin(t * 3.6 + turn_) + side * wide * (1.75 - 1.45 * t) * 1.25 / float(tower.radius(y))
+        with c.at(*tower.spot(y, k, 0.02), yaw=k, roll=side * rng.uniform(0.3, 1.1)):
+            ring = [(math.sin(v) * size * (0.62 if j % 2 else 1.0), math.cos(v) * size * (0.62 if j % 2 else 1.0) * 1.1, 0.02) for j, v in enumerate(np.linspace(0, TAU, 9)[:-1])]
+            patch(c, ring + [(0, 0.05, size * 0.4)], [(v, (v + 1) % 8, 8) for v in range(8)], m, (0, 0, 1))
+
+
+def moon(c, at, a, r, phase):
+    flat = np.linspace(0, TAU, 17)[:-1]
+    with c.at(*at, yaw=a):
+        c.face(np.stack([np.cos(flat) * r * 1.16, np.sin(flat) * r * 1.16, np.zeros(16)], 1), NIGHT, (0, 0, 1))
+        k = math.cos(TAU * phase)
+        q = np.radians(np.linspace(-90, 90, 9))
+        limb, edge = np.cos(q), np.cos(q) * k
+        side = 1 if phase <= 0.5 else -1
+        rows = [np.stack([side * v * r, np.sin(q) * r, np.full(9, 0.07)], 1) for v in (limb, edge)]
+        patch(c, np.vstack(rows), [(j, j + 1, j + 10, j + 9) if 0 < j < 7 else (j, j + 1, j + 10) if j == 0 else (j, j + 1, j + 9) for j in range(8)], STAR, (0, 0, 1))
+
+
+def oriel(c, t, y, a, wide=3.3, tall=3.3, deep=1.8, m=MAUVE, cap=TEAL, scale=0.96):
+    flat = np.array([(-wide / 2, 0.0), (-wide * 0.31, deep), (wide * 0.31, deep), (wide / 2, 0.0)])
+    ring = lambda k, h, lift=0.0: np.stack([flat[:, 0] * k, np.full(4, h), flat[:, 1] * k + lift], 1)
+    with c.at(*t.spot(y, a, -0.3), yaw=a):
+        foot = np.vstack([ring(0.22, -2.0), ring(0.72, -0.7), ring(1.0, 0.0), ring(1.0, tall)])
+        patch(c, foot, [(p * 4 + q, p * 4 + q + 1, p * 4 + q + 5, p * 4 + q + 4) for p in range(3) for q in range(3)], m, (0, 0, 1))
+        for h, k in ((-0.06, 1.05), (tall - 0.05, 1.05)):
+            c.rail(ring(k, h), 0.24, 0.26, TRIM, (0, 1, 0), caps=(False, False), profile=np.array([(0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (-0.5, -0.5)]))
+        eave = np.vstack([ring(1.26, tall + 0.02), ring(0.7, tall + 1.0, 0.0), [(0, tall + 2.7, 0.1)]])
+        patch(c, eave, [(q, q + 1, q + 5, q + 4) for q in range(3)] + [(q + 4, q + 5, 8) for q in range(3)], cap, (0, 0.4, 1))
+        solid_star(c, (0, tall + 3.0, 0.12), 0.42, STAR, 0.3)
+        for p, q in zip(flat, flat[1:]):
+            mid, way = (p + q) / 2, math.atan2(q[1] - p[1], q[0] - p[0])
+            pane(c, 'arch', (mid[0], 0.42, mid[1]), -way, scale if abs(way) < 0.1 else scale * 0.86, AMBER, sill=False, deep=0.16, thick=0.2)
