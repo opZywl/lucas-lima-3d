@@ -46,7 +46,8 @@ export const biomes: Record<BiomeId, { name: Text; place?: Text; line: Text }> =
   lucas: { name: same('LUCAS LIMA'), place: { en: 'PLAZA', pt: 'PRAÇA' }, line: { en: 'my name, my projects and my links', pt: 'meu nome, meus projetos e meus links' } },
   natal: { name: { en: 'CHRISTMAS', pt: 'NATAL' }, line: { en: 'a village under the snow', pt: 'uma vila debaixo de neve' } },
   praia: { name: { en: 'BEACH', pt: 'PRAIA' }, line: { en: 'sun, sea and real physics', pt: 'sol, mar e física de verdade' } },
-  serra: { name: { en: 'HIGHLANDS', pt: 'SERRA' }, line: { en: 'forest, river and a trail to the top', pt: 'mata, rio e uma trilha até o topo' } }
+  serra: { name: { en: 'HIGHLANDS', pt: 'SERRA' }, line: { en: 'forest, river and a trail to the top', pt: 'mata, rio e uma trilha até o topo' } },
+  mistico: { name: { en: 'MYSTIC', pt: 'MÍSTICO' }, line: { en: 'a castle on the lake, a night train and loose spells', pt: 'um castelo no lago, um trem noturno e feitiços soltos' } }
 }
 
 export const placeName = (id: BiomeId): Text => biomes[id].place ?? biomes[id].name

@@ -1,6 +1,6 @@
 import { carousel } from '../portfolio/carousel'
 import type { PlaceBook, PlaceData } from '../progress/places'
-import type { BiomeId, PanelRequest, Text } from '../types'
+import { BIOMES, type BiomeId, type PanelRequest, type Text } from '../types'
 import type { Arrival } from '../world/travel/arrivals'
 import type { IconName } from './icons'
 import type { Look } from './map/figures'
@@ -86,7 +86,7 @@ export function worldFromLayout(layout: LayoutLike, points: readonly MapPoint[] 
   return {
     size: layout.size,
     roads: Object.values(layout.roads),
-    biomes: { lucas: place('lucas'), natal: place('natal'), praia: place('praia'), serra: place('serra') },
+    biomes: Object.fromEntries(BIOMES.map((id) => [id, place(id)])) as WorldMap['biomes'],
     points,
     ...more
   }
@@ -94,7 +94,7 @@ export function worldFromLayout(layout: LayoutLike, points: readonly MapPoint[] 
 
 const CHASE = 40
 
-export const biomeIcons: Record<BiomeId, IconName> = { lucas: 'brace', natal: 'tree', praia: 'sun', serra: 'peak' }
+export const biomeIcons: Record<BiomeId, IconName> = { lucas: 'brace', natal: 'tree', praia: 'sun', serra: 'peak', mistico: 'wand' }
 
 export class Chart {
   readonly world: WorldMap

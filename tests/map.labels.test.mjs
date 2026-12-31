@@ -9,7 +9,7 @@ import { CRESTS, NAMES } from '../src/ui/map/sites.ts'
 
 const marks = JSON.parse(readFileSync(new URL('./map.marks.json', import.meta.url), 'utf8'))
 const view = new Projection(VIEW)
-const TITLES = { en: { lucas: 'LUCAS LIMA.', natal: 'CHRISTMAS.', praia: 'BEACH.', serra: 'HIGHLANDS.' }, pt: { lucas: 'LUCAS LIMA.', natal: 'NATAL.', praia: 'PRAIA.', serra: 'SERRA.' } }
+const TITLES = { en: { lucas: 'LUCAS LIMA.', natal: 'CHRISTMAS.', praia: 'BEACH.', serra: 'HIGHLANDS.', mistico: 'MYSTIC.' }, pt: { lucas: 'LUCAS LIMA.', natal: 'NATAL.', praia: 'PRAIA.', serra: 'SERRA.', mistico: 'MÍSTICO.' } }
 const STAGES = { desktop: [794, 648, 46], full: [1218, 934, 46], landscape: [504, 364, 49], portrait: [374, 361, 0] }
 const CAR = { u: view.u(0), v: view.v(14, 62) }
 const LETTER = 0.62
@@ -57,11 +57,11 @@ for (const lang of ['pt', 'en']) for (const [name, stage] of Object.entries(STAG
     }
   })
 
-  test(`the sanctuary and the four regions always say their name: ${name}, ${lang}`, () => {
+  test(`the sanctuary and the five regions always say their name: ${name}, ${lang}`, () => {
     for (const zoom of [1, 1.3, 1.7]) {
       const { find } = scene(lang, stage, zoom)
       const [wide, high, bar] = stage
-      for (const id of ['sanctuary', 'lucas', 'natal', 'praia', 'serra']) {
+      for (const id of ['sanctuary', ...Object.keys(NAMES)]) {
         const box = find(id)
         if (zoom === 1) assert.ok(box, `${id} is missing`)
         if (!box || !seen(box, stage)) continue

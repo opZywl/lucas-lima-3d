@@ -33,5 +33,6 @@ export const NAMES: Record<BiomeId, { x: number; z: number; top: number }> = {
   lucas: { x: 0, z: 150, top: 14 },
   natal: { x: 0, z: -415, top: 100 },
   praia: { x: -42, z: 402, top: 0 },
-  serra: { x: -350, z: 100, top: 24 }
+  serra: { x: -350, z: 100, top: 24 },
+  mistico: { x: 262, z: 214, top: 18 }
 }
