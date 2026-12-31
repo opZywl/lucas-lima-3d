@@ -3,6 +3,7 @@ import { magic } from '../audio/magic.ts'
 import type { Frame } from '../types.ts'
 import type { World } from '../world/world.ts'
 import { Fleet } from './brooms/fleet.ts'
+import { Caravan } from './carpets/caravan.ts'
 import { createCloth } from './carpets/cloth.ts'
 import { Taxi } from './carpets/taxi.ts'
 import { Crew } from './draw/crew.ts'
@@ -21,6 +22,7 @@ export class Skies {
   readonly crew: Crew
   readonly roost: Roost
   readonly fleet: Fleet
+  readonly caravan: Caravan
   readonly taxi: Taxi | null
   readonly scene: Scene
   milliseconds = 0
@@ -46,7 +48,9 @@ export class Skies {
     this.crew = crew
     this.roost = new Roost(world.regions.points('perch'), stage)
     this.fleet = new Fleet(stage)
-    this.taxi = Taxi.open(world, createCloth(), group)
+    const cloth = createCloth()
+    this.caravan = new Caravan(stage, cloth, group)
+    this.taxi = Taxi.open(world, cloth, group)
     const { car, camera, events } = world.engine.ctx
     this.scene = { car: car.position, pace: 0, eye: camera.position, train: null, gate: null, calm: false, here: world.regions.ready, say: (name, options) => magic.play(name, options) }
     stage.warm()
@@ -57,12 +61,14 @@ export class Skies {
         const { x, y, z } = car.position
         this.roost.horn(x, y, z)
         this.fleet.horn(x, y, z, this.scene.calm)
+        this.caravan.horn(x, y, z)
         this.taxi?.honk(x, y, z)
       }),
       events.on('boom', ({ position: { x, y, z } }) => {
         if (!this.awake) return
         this.roost.startle(x, y, z, 48)
         this.fleet.boom(x, y, z, this.scene.calm)
+        this.caravan.boom(x, y, z)
       })
     ]
   }
@@ -86,7 +92,9 @@ export class Skies {
     const jump = span(x - this.#was.x, z - this.#was.z)
     this.#was.x = x
     this.#was.z = z
-    if (jump > LEAP && span(x - DOOR.x, z - DOOR.z) < DOOR.near) this.fleet.welcome()
+    if (jump < LEAP || span(x - DOOR.x, z - DOOR.z) > DOOR.near) return
+    this.fleet.welcome()
+    this.caravan.welcome()
   }
 
   update(frame: Frame) {
@@ -105,10 +113,12 @@ export class Skies {
     this.taxi?.update(dt, scene)
     this.roost.update(dt, scene)
     this.fleet.update(dt, scene)
+    this.caravan.update(dt, scene)
     stage.begin()
     crew.begin()
     this.roost.paint(stage, scene.here)
     this.fleet.paint(stage, crew, dt)
+    this.caravan.paint(stage, crew, dt)
     crew.end()
     stage.end()
     this.milliseconds += (performance.now() - began - this.milliseconds) * 0.04
@@ -116,6 +126,7 @@ export class Skies {
 
   dispose() {
     for (const off of this.#off) off()
+    this.caravan.dispose()
     this.taxi?.dispose()
     this.crew.dispose()
     this.stage.dispose()

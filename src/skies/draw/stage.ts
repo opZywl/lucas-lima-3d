@@ -11,19 +11,27 @@ import { clamp } from '../../wings/math.ts'
 import { span } from '../ways.ts'
 import { PROPS, dye, type Coat, type Prop } from './tones.ts'
 
-const ROWS: Record<Tier, number> = { low: 64, medium: 84, high: 104, ultra: 120 }
+const ROWS: Record<Tier, number> = { low: 72, medium: 92, high: 112, ultra: 128 }
 const FINE: Record<Tier, number> = { low: 0.45, medium: 0.75, high: 1, ultra: 1.5 }
 const SHADE: Record<Tier, number> = { low: 0, medium: 30, high: 46, ultra: 70 }
-const REACH: Record<Prop, number> = { post: 230, judge: 250, owlet: 150, broom: 420, cape: 260, hat: 420 }
+const REACH: Record<Prop, number> = { post: 230, judge: 250, owlet: 150, broom: 420, cape: 260, hat: 420, picnic: 170, wares: 190, cat: 70, books: 150, quilt: 190, glass: 60, mug: 60, camp: 170 }
 const STEPS: Record<Prop, readonly [number, number, number]> = {
   post: [9, 26, 62],
   judge: [11, 32, 74],
   owlet: [7, 18, 44],
   broom: [10, 30, 90],
   cape: [10, 1e4, 1e4],
-  hat: [10, 30, 90]
+  hat: [10, 30, 90],
+  picnic: [13, 26, 60],
+  wares: [15, 28, 70],
+  cat: [9, 18, 40],
+  books: [12, 24, 60],
+  quilt: [14, 30, 80],
+  glass: [6, 12, 30],
+  mug: [6, 12, 30],
+  camp: [12, 26, 60]
 }
-const WIDE: Partial<Record<Prop, number>> = { broom: 6 }
+const WIDE: Partial<Record<Prop, number>> = { broom: 6, picnic: 0.7, books: 0.4 }
 const REST = 24
 const NOTHING = -1e5
 const EMPTY: Run = [0, 0]

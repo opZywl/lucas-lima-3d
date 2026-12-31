@@ -1,7 +1,7 @@
 import { Route } from '../wings/sky/route.ts'
 import PLAN from './ways.json' with { type: 'json' }
 
-export type WayId = 'moon' | 'bridge' | 'pair' | 'learner' | 'tag' | 'out' | 'home' | 'owlA' | 'owlB'
+export type WayId = 'moon' | 'bridge' | 'pair' | 'learner' | 'tag' | 'out' | 'home' | 'owlA' | 'owlB' | 'rugs' | 'market' | 'scout' | 'high'
 
 interface Plan {
   made: string

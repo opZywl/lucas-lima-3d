@@ -101,7 +101,7 @@ export async function studio(tier = 'high') {
     folks.length = 0
     start()
   }
-  const shot = async (eye, at, fov, paint, size = [360, 360], mood = MOODS.noite, close = null, dt = 1 / 60) => {
+  const shot = async (eye, at, fov, paint, size = [360, 360], mood = MOODS.noite, close = null, dt = 1 / 60, extra = null) => {
     camera.position.set(...eye)
     camera.fov = fov
     camera.aspect = size[0] / size[1]
@@ -117,6 +117,7 @@ export async function studio(tier = 'high') {
     const canvas = new Canvas(size[0] * 2, size[1] * 2, mood)
     canvas.sea = null
     canvas.look(eye, at, fov)
+    extra?.(canvas)
     const count = paintFlock(canvas, { stage, runs }) + paintFolk(canvas, crew, folks)
     return { image: await canvas.image(0.5), count }
   }

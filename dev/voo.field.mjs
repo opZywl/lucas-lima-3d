@@ -37,13 +37,33 @@ const PLANS = {
   owlB: { room: 1.3, soft: 10, points: [[300, 66, 52], [281, 62, 32], [262, 57, 24], [240, 50, 22], [221.5, 41, 27], [206, 38, 36], [190, 40, 40], [177, 44, 26], [182, 50, 6], [204, 52, -16], [236, 54, -34], [270, 56, -30], [298, 62, 6]] }
 }
 
+const over = (points) => points.map(([x, up, z]) => [x, floor(x, z) + up, z])
+const CARPETS = {
+  rugs: { room: 2, gap: 5, points: over([[230, 3, 30], [236, 3, 26], [247, 3, 25.5], [256, 3, 28.5], [257, 3, 34], [249, 3, 37], [239, 3, 37], [231, 3, 35]]) },
+  market: { room: 1.7, gap: 7, points: over([[262, 3.6, 5], [274, 3.6, 6.5], [285, 3.6, 5], [287, 3.6, -5], [285, 3.6, -19], [280, 3.6, -31], [273, 3.6, -34], [269, 3.6, -26], [261, 3.6, -17], [257, 3.6, -6]]) },
+  scout: { room: 2, gap: 8, points: [[283, 27.5, 38], [288, 28.5, 50], [291.5, 30, 62], [296, 31.5, 73], [305, 32, 76], [312, 31, 66], [309, 30, 54], [301, 29, 44], [292, 27.5, 35]] },
+  high: { room: 2.2, gap: 8, points: [[243, 47, 164], [244, 46.5, 148], [243, 47.5, 132], [239, 49.5, 116], [226, 52, 108], [211, 52.5, 110], [203, 52.5, 121], [204, 52, 135], [212, 50.5, 150], [228, 48.5, 163]] }
+}
+const APART = 3.2
+const TAXI = 6.4
+const busy = new Map()
+const crowd = (x, y, z) => {
+  for (let i = Math.floor((x - 8) / 8); i <= Math.floor((x + 8) / 8); i++) for (let k = Math.floor((z - 8) / 8); k <= Math.floor((z + 8) / 8); k++) for (const [a, b, c, r, who] of busy.get(i * 4096 + k) ?? []) if (Math.hypot(a - x, (b - y) * 0.9, c - z) < r) return who
+  return ''
+}
+const claim = ([x, y, z], r, who) => {
+  const key = Math.floor(x / 8) * 4096 + Math.floor(z / 8)
+  if (!busy.has(key)) busy.set(key, [])
+  busy.get(key).push([x, y, z, r, who])
+}
+
 const blocked = (route, room) => {
   const bad = []
   const p = [0, 0, 0]
   const n = Math.ceil(route.length / 1.2)
   for (let i = 0; i < n; i++) {
     route.at((route.length * i) / n, p)
-    if (!free(p[0], p[1], p[2], room) || inside(woods, p[0], p[2])) bad.push([...p])
+    if (!free(p[0], p[1], p[2], room) || inside(woods, p[0], p[2]) || crowd(p[0], p[1], p[2])) bad.push([...p])
   }
   return bad
 }
@@ -52,7 +72,7 @@ const even = (points, gap) => {
   const n = Math.max(8, Math.round(route.length / gap))
   return Array.from({ length: n }, (_, i) => route.at((route.length * i) / n, [0, 0, 0]))
 }
-const relax = (name, { points, room, soft, hold = [] }) => {
+const relax = (name, { points, room, soft, hold = [], climb = 0.44 }) => {
   let list = even(points, Math.min(9, new Route(points, true, 1).length / 12))
   const n = list.length
   const pins = hold.map((spot) => [spot, list.reduce((best, q, i) => (Math.hypot(...q.map((v, k) => v - spot[k])) < Math.hypot(...list[best].map((v, k) => v - spot[k])) ? i : best), 0)])
@@ -60,7 +80,7 @@ const relax = (name, { points, room, soft, hold = [] }) => {
     if (round < soft) list = list.map((q, i) => q.map((v, k) => v + 0.5 * ((list[(i + n - 1) % n][k] + list[(i + 1) % n][k]) / 2 - v)))
     for (const [spot, i] of pins) list[i] = [...spot]
     for (let pass = 0; pass < 6; pass++) for (let i = 0; i < n; i++) for (const j of [(i + 1) % n, (i + n - 1) % n]) {
-      const run = Math.hypot(list[j][0] - list[i][0], list[j][2] - list[i][2]) * 0.44
+      const run = Math.hypot(list[j][0] - list[i][0], list[j][2] - list[i][2]) * climb
       if (list[i][1] < list[j][1] - run) list[i][1] = list[j][1] - run
     }
     const route = new Route(list, true, 2)
@@ -74,10 +94,50 @@ const relax = (name, { points, room, soft, hold = [] }) => {
   throw new Error(`${name}: sem caminho livre perto de ${blocked(new Route(list, true, 2), room)[0].map(Math.round)}`)
 }
 
+const SHELL = []
+for (let a = -7; a <= 7; a++) for (let b = -7; b <= 7; b++) for (let c = -7; c <= 7; c++) if (Math.hypot(a, b, c) <= 7.2) SHELL.push([a, b, c, Math.hypot(a, b < 0 ? b * 1.4 : b * 1.1, c)])
+SHELL.sort((a, b) => a[3] - b[3])
+const slip = (name, { points, room, gap = 6, climb = 0.3 }) => {
+  const home = even(points, gap)
+  const list = home.map((q) => [...q])
+  const n = list.length
+  const fine = (x, y, z) => free(x, y, z, room + 0.15) && !inside(woods, x, z) && !crowd(x, y, z)
+  for (let round = 0; round < 260; round++) {
+    const route = new Route(list, true, 1)
+    const bad = blocked(route, room)
+    if (!bad.length && round > 12) return { list, route, round }
+    const push = list.map(() => [0, 0, 0, 0])
+    for (const p of bad) {
+      const way = SHELL.find(([a, b, c]) => fine(p[0] + a, p[1] + b, p[2] + c))
+      if (!way) continue
+      list.forEach((q, i) => {
+        const near = Math.exp(-(((q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2) / (gap * gap)))
+        if (near < 0.05) return
+        for (let k = 0; k < 3; k++) push[i][k] += way[k] * near
+        push[i][3] += near
+      })
+    }
+    const next = list.map((q, i) => q.map((v, k) => {
+      const [before, after] = [list[(i + n - 1) % n][k], list[(i + 1) % n][k]]
+      return v + (push[i][3] ? (push[i][k] / push[i][3]) * 0.6 : 0) + 0.12 * ((before + after) / 2 - v) + 0.04 * (home[i][k] - v)
+    }))
+    next.forEach((q, i) => (list[i] = q))
+    for (let pass = 0; pass < 6; pass++) for (let i = 0; i < n; i++) for (const j of [(i + 1) % n, (i + n - 1) % n]) {
+      const run = Math.hypot(list[j][0] - list[i][0], list[j][2] - list[i][2]) * climb
+      if (list[i][1] < list[j][1] - run) list[i][1] = list[j][1] - run
+    }
+  }
+  const bad = blocked(new Route(list, true, 1), room)
+  const words = `${name}: sem caminho livre em ${bad.map((p) => `${p.map(Math.round)} ${crowd(...p) || 'parede'}`).join(' | ')}`
+  if (!process.argv.includes('--dry')) throw new Error(words)
+  say(words)
+  return { list, route: new Route(list, true, 1), round: -1 }
+}
+
 const round2 = (v) => Math.round(v * 100) / 100
 const ways = {}
-for (const [name, plan] of Object.entries(PLANS)) {
-  const { list, route, round } = relax(name, plan)
+const lay = (name, plan, weave = relax) => {
+  const { list, route, round } = weave(name, plan)
   const p = [0, 0, 0]
   const q = [0, 0, 0]
   let steep = 0
@@ -95,6 +155,11 @@ for (const [name, plan] of Object.entries(PLANS)) {
   }
   ways[name] = { room: plan.room, points: list.map((spot) => spot.map(round2)) }
   say(name.padEnd(8), 'metros', route.length.toFixed(0), 'subiu', round, 'rampa', steep.toFixed(2), 'curva', least.toFixed(1), 'altura minima', low.toFixed(1), 'pontos', list.length)
+  for (let s = 0; s < route.length; s += 1) claim(route.at(s, p), APART, name)
+}
+for (const [name, plan] of Object.entries(PLANS)) {
+  lay(name, plan)
+  busy.clear()
 }
 
 const perches = pointsOf('perch').filter(({ kind }) => kind === 'owl').map(({ at, yaw, pack }) => ({ pack, at: at.map(round2), yaw: round2(yaw) }))
@@ -168,7 +233,16 @@ for (const id of Object.keys(DRAFTS)) {
   rides[id] = { from, to, points: list.map((p) => p.slice(0, 3).map(round2)), drops: drops(air, course), gates: course.gates.length ? [[course.at(course.gates[0], {}).x, course.at(course.gates[0], {}).z].map(round2)] : [] }
   say(id.padEnd(8), 'metros', course.length.toFixed(0), 'segundos', course.time.toFixed(1), 'subiu', round, 'pulos', JSON.stringify(rides[id].drops), 'camera tapada', (blind.bad.length * 0.1).toFixed(1), 's, corre', blind.turn.toFixed(0), 'm/s')
 }
+for (const [name, { points }] of Object.entries(ways)) {
+  const route = new Route(points, true, 1)
+  for (let s = 0; s < route.length; s += 1) claim(route.at(s, [0, 0, 0]), APART, name)
+}
+for (const [name, { points }] of Object.entries(rides)) {
+  const route = new Route(points, false, 1)
+  for (let s = 0; s < route.length; s += 1) claim(route.at(s, [0, 0, 0]), TAXI, name)
+}
+for (const [name, plan] of Object.entries(CARPETS)) lay(name, plan, slip)
 const out = { made: signature(), ways, perches: perches.map(({ pack, at, yaw }) => [pack, ...at, yaw]), links, docks: docks(), rides }
 const text = JSON.stringify(out)
-if (!process.argv.includes('--dry')) writeFileSync(new URL('../src/skies/ways.json', import.meta.url), text)
+writeFileSync(new URL(process.argv.includes('--dry') ? '../notes/voo/ways.json' : '../src/skies/ways.json', import.meta.url), text)
 say('ways.json', (text.length / 1024).toFixed(1), 'KB', out.made)

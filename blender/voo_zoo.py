@@ -439,6 +439,9 @@ def speck(name):
 
 ZOO = {'post': post, 'judge': judge, 'owlet': owlet, 'broom': broom, 'cape': cape, 'hat': hat, 'post2': speck('post'), 'judge2': speck('judge'), 'owlet2': speck('owlet'), 'broom2': twig, 'hat2': cone}
 RIGS.update({f'{name}2': RIGS[name] for name in (*OWLS, 'broom', 'hat')})
+from voo_goods import GOODS, RIGS as STANDS
+ZOO.update(GOODS)
+RIGS.update(STANDS)
 
 
 def bones(name):

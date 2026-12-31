@@ -1,7 +1,7 @@
 import { TONES } from '../../life/draw/board.ts'
 import { tone } from '../../people/draw/tone.ts'
 
-export const PROPS = ['post', 'judge', 'owlet', 'broom', 'cape', 'hat'] as const
+export const PROPS = ['post', 'judge', 'owlet', 'broom', 'cape', 'hat', 'picnic', 'wares', 'cat', 'books', 'quilt', 'glass', 'mug', 'camp'] as const
 export type Prop = (typeof PROPS)[number]
 
 const ZONES = ['fur', 'soft', 'dark', 'ink', 'white', 'blush', 'gear', 'bell', 'mark', 'horn'] as const
@@ -30,6 +30,17 @@ export const BROOM: readonly Coat[] = [
   { fur: '#e8a85a', soft: '#ffd487', dark: '#4f3a78', mark: '#7f5a9c', gear: '#2f9a86', blush: '#7fffd0', bell: ['#ffc873', 2.2], horn: '#e8b04e', white: ['#d2b8ff', 2.4] },
   { fur: '#f6cb74', soft: '#fff0b4', dark: '#6b4a7c', mark: '#c08a72', gear: '#4f62d0', blush: '#ff9ae0', bell: ['#ffb95a', 2.2], horn: '#e8b04e', white: ['#a8ffe0', 2.2] }
 ]
+
+export const GOODS = {
+  picnic: { fur: '#f0567c', soft: '#fff1dc', dark: '#c9824e', ink: '#5a3a8c', white: '#fff8ee', blush: '#ff8f9f', gear: '#2fa59a', bell: ['#ffc85e', 1.5], mark: '#f0b65e', horn: ['#ffc74e', 0.1] },
+  wares: { fur: '#f0567c', soft: '#ffe3a8', dark: '#7a4fc0', ink: '#3a2f7a', white: ['#8affe0', 1.5], blush: ['#ff7fc8', 1.5], gear: '#2f9fb0', bell: ['#ffbe54', 1.7], mark: '#a86ad0', horn: ['#ffc74e', 0.15] },
+  cat: { fur: '#f7a64e', soft: '#fff1dc', dark: '#d9743e', ink: '#241d44', white: '#fff8ee', blush: '#ff8f9f', gear: '#6f4ad0', bell: ['#c8ff7a', 0.9], mark: '#a98af0', horn: ['#ffc74e', 0.2] },
+  books: { fur: '#d8476a', soft: '#f0a83e', dark: '#3f55b8', ink: '#4a3f8c', white: ['#fff2d8', 0.15], blush: '#ff8fb0', gear: '#2f9a9a', bell: ['#ffc45a', 2], mark: '#7a56d6', horn: ['#ffc74e', 0.15] },
+  quilt: { fur: '#6f82f0', soft: '#ffe0a0', dark: '#4a4fb0', ink: '#3a2f6a', white: '#fff8ee', blush: '#ff8fa8', gear: '#3fb0a4', bell: ['#ffe07a', 0.8], mark: '#b08af0', horn: ['#ffc74e', 0.15] },
+  glass: { fur: '#ffffff', dark: '#3f4a9a', gear: '#e0507e', bell: ['#a8f0ff', 0.7], horn: ['#ffc74e', 0.15] },
+  mug: { white: '#fff8ee', gear: '#ff7f6a', bell: ['#ffc05a', 1.1], horn: ['#ffc74e', 0.15] },
+  camp: { fur: '#6f4ad0', soft: '#ffd97a', dark: '#4a4fb0', white: '#fff4e0', blush: '#e0507e', gear: '#2fa59a', bell: ['#c8ff8a', 1.7], mark: '#b87ad0', horn: ['#ffc74e', 0.15] }
+} satisfies Partial<Record<Prop, Coat>>
 
 const CLOTHS: readonly (readonly [string, string, string])[] = [
   ['#2d3f92', '#8f7cf0', '#ffcf62'],
