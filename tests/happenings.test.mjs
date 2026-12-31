@@ -9,7 +9,7 @@ import { gapToCar } from '../src/happenings/reach.ts'
 import { Drizzle, blankFall, stepFall } from '../src/happenings/rules/fall.ts'
 import { Streak, slalom } from '../src/happenings/rules/slalom.ts'
 
-const BIOMES = ['lucas', 'natal', 'praia', 'serra']
+const BIOMES = ['lucas', 'natal', 'praia', 'serra', 'mistico']
 const dice = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const free = (biome = 'lucas') => ({ free: true, biome })
 

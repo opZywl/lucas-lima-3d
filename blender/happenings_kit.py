@@ -290,6 +290,79 @@ def frame_serra():
     return c
 
 
+def book(c, at, size, cover, turn=0.0, tilt=0.0):
+    w, h, d = size
+    c.add(rbox((w * 0.93, h * 0.62, d * 0.93), 0.03, 1), CREAM, at=(at[0] + w * 0.02, at[1], at[2]), turn=(tilt, turn, 0), angle=40)
+    for side in (-1, 1):
+        c.add(rbox((w, h * 0.22, d), 0.03, 1), cover, at=(at[0], at[1] + side * h * 0.4, at[2]), turn=(tilt, turn, 0), angle=50)
+    spine = np.array([math.cos(turn) * -w * 0.48, 0, math.sin(turn) * w * 0.48])
+    c.add(rbox((h * 0.34, h, d), 0.07, 1), cover, at=tuple(np.array(at) + spine), turn=(tilt, turn, 0), angle=50)
+    for k in (-0.3, 0.3):
+        c.add(rbox((h * 0.4, h * 1.05, 0.09), 0.02, 1), GOLD, at=tuple(np.array(at) + spine + np.array([math.sin(turn) * k * d, 0, math.cos(turn) * k * d])), turn=(tilt, turn, 0), angle=50)
+
+
+def frame_mistico():
+    c = Clay('frame_mistico')
+    piles = [[('#6b3fd0', 1.5, 0.36, 1.2, 0.2), ('#1fa793', 1.34, 0.3, 1.06, -0.35), ('#d2447e', 1.16, 0.28, 0.96, 0.12)], [('#d2447e', 1.52, 0.34, 1.18, -0.16), ('#e8932a', 1.3, 0.3, 1.04, 0.4), ('#6b3fd0', 1.14, 0.3, 0.94, -0.1)]]
+    for side, low, high in posts():
+        y = 0.0
+        for cover, w, h, d, turn in piles[side > 0]:
+            book(c, (low[0], y + h / 2, 0), (w, h, d), cover, turn + (math.pi if side > 0 else 0))
+            y += h
+        foot = low + np.array([0, y - 0.08, 0])
+        for k, (r, color) in enumerate(((0.21, '#8a5c86'), (0.18, '#a8749c'), (0.15, '#74496f'))):
+            way = []
+            for s in np.linspace(0, 1, 15):
+                a = s * 5.4 * side + k * TAU / 3
+                wide = 0.2 + 0.2 * (1 - s) ** 3
+                way.append(foot + (high + np.array([0, 0.34, 0]) - foot) * s + np.array([math.cos(a) * wide, 0, math.sin(a) * wide]))
+            c.add(tube(way, np.linspace(r * 1.25, r * 0.86, 15), 9), color, angle=70)
+        limb = [(side * 2.52, 2.95, 0.06), (side * 2.2, 3.45, 0.1), (side * 1.74, 3.92, 0), (side * 1.5, 4.36, 0)]
+        c.add(tube(curve(limb, 9), np.linspace(0.16, 0.1, 9), 8), '#8a5c86', angle=70)
+        for k, (dx, h, dz, r) in enumerate(((0.36, 1.5, 0.22, 0.24), (0.3, 1.94, -0.24, 0.18), (-0.34, 1.72, 0.26, 0.16))):
+            at = (side * (2.72 + dx), h, dz)
+            c.add(tube([(side * 2.7, h - 0.2, dz * 0.5), (at[0] - side * 0.04, h - 0.1, dz * 0.9), (at[0], h, dz)], 0.055, 7), '#f3e6ff', angle=70)
+            c.add(lathe([(0, 0.62 * r / 0.24 * 0.4), (r * 0.62, r * 0.74), (r, r * 0.16), (r * 0.94, 0), (0, 0.02)], 12, paint=lambda j, i: 1 if j >= 2 else 0), [['#58f0d0', '#ff8fd8', '#58f0d0'][k], '#eafff8'], at=at, angle=60)
+    beam = curve([(-3.3, 4.62, 0), (-1.6, 4.44, 0), (0.6, 4.46, 0), (2.6, 4.62, 0), (4.3, 4.98, 0)], 15)
+    c.add(tube(beam, np.linspace(0.23, 0.17, 15), 9, up=(0, 1, 0)), '#b9693f', angle=60)
+    ball(c, (4.36, 5.0, 0), 0.24, GOLD, 12)
+    broom = [(0.2, 0.2), (0.3, 0.06), (0.36, -0.05), (0.62, -0.5), (0.72, -1.0), (0.6, -1.52), (0.34, -1.9), (0, -1.98)]
+    c.add(lathe(broom, 20, paint=lambda j, i: 2 if j < 2 else i % 2, swell=lambda j, i: 0.045 * (i % 2) * (j > 2), lift=lambda j, i: -0.16 * (i % 4 == 0) * (j == 6)), ['#f2bd5a', '#d9963a', '#c8743f'], at=(-3.42, 4.65, 0), turn=(0, 0, -math.pi / 2 - 0.12), angle=50)
+    for r, x in ((0.4, -3.62), (0.5, -3.84)):
+        c.add(tube(ring(r, 18), 0.075, 7, closed=True), RED, at=(x, 4.68 + (x + 3.62) * -0.1, 0), turn=(0, 0, math.pi / 2 - 0.12), angle=80)
+    purple, light = '#5b3fc4', '#7f63ea'
+    brim = [(0, 0.1), (0.9, 0.11), (1.66, 0.02), (1.98, -0.06), (2.04, -0.13), (1.94, -0.17), (1.0, -0.05), (0, -0.04)]
+    wave = lambda j, i: 0.11 * math.sin(TAU * i / 32 * 3 + 0.8) * (j in (2, 3, 4, 5))
+    c.add(lathe(brim, 32, lift=wave, paint=lambda j, i: 1 if j in (3, 4) else 0), [purple, light], at=(0.25, 4.86, 0), scale=(1.12, 1, 0.74), angle=60)
+    spine = curve([(0.25, 5.0, 0), (0.2, 5.56, 0), (0.36, 6.2, 0), (0.86, 6.78, 0), (1.5, 6.96, 0), (2.02, 6.66, 0)], 15)
+    width = [1.2, 1.12, 1.0, 0.9, 0.8, 0.71, 0.63, 0.56, 0.49, 0.42, 0.35, 0.28, 0.22, 0.16, 0.09]
+    folds = lambda j, i: 1 if j in (5, 9) else 0
+    c.add(tube(spine, width, 18, paint=folds, flat=0.78, up=(0, 0, 1), tips=(0.08, 0.55)), [purple, light], angle=70)
+    c.add(tube(ring(1.2, 30), 0.17, 8, closed=True, flat=1.5), GOLD, at=(0.24, 5.12, 0), scale=(1, 1, 0.78), angle=80)
+    for z in (0.98, -0.98):
+        emblem(c, z * 1.17, 5.13, 0.4, '#fff0b8')
+        for x, y, r, lean in ((-0.36, 5.86, 0.2, 0.3), (0.74, 5.94, 0.15, -0.2), (0.38, 6.38, 0.13, 0.5)):
+            deep = 0.76 * (1 - (y - 5.1) * 0.36)
+            star(c, (x, y, math.copysign(deep, z)), r, GOLD, 0.12, turn=(0, 0, lean))
+    c.add(tube([(2.02, 6.62, 0), (2.06, 6.2, 0)], 0.03, 5), GOLD, angle=80)
+    moon = [(math.cos(a) * 0.4, math.sin(a) * 0.4) for a in np.linspace(math.radians(52), math.radians(308), 15)] + [(0.17 + math.cos(a) * 0.3, math.sin(a) * 0.3) for a in np.linspace(math.radians(290), math.radians(70), 11)]
+    c.add(slab(moon, 0.2, 0.05, 2, side=0), '#ffe88a', at=(2.04, 5.82, 0), turn=(0, 0, 0.35), angle=40)
+    owl = (3.24, 5.29, 0)
+    ball(c, owl, 0.36, '#f3e9ff', 14, scale=(0.92, 1.14, 0.86))
+    ball(c, (owl[0], owl[1] - 0.05, -0.12), 0.28, '#ffffff', 12, scale=(0.86, 1.05, 0.86))
+    for face in (-1, 1):
+        ball(c, (owl[0] + face * 0.13, owl[1] - 0.39, -0.12), 0.075, '#ff9a3c', 8, scale=(1, 0.7, 1.3))
+        ball(c, (owl[0] + face * 0.33, owl[1] - 0.05, 0.03), 0.2, '#b79ce8', 10, scale=(0.4, 1.3, 0.9), turn=(0, 0, face * 0.18))
+        c.add(lathe([(0.09, 0), (0.05, 0.13), (0, 0.2)], 8), '#b79ce8', at=(owl[0] + face * 0.2, owl[1] + 0.36, 0), turn=(0, 0, face * -0.35), angle=50)
+    eyes(c, (owl[0], owl[1] + 0.13, -0.28), 0.135, 0.13, white='#ffd95a')
+    c.add(lathe([(0.055, 0), (0, 0.12)], 8), '#ff9a3c', at=(owl[0], owl[1] + 0.05, -0.36), turn=(-2.5, 0, 0), angle=60)
+    for x, drop in ((-2.05, 0.62), (2.0, 0.5)):
+        top = 4.42 if x < 0 else 4.5
+        c.add(tube([(x, top, 0), (x, top - drop, 0)], 0.03, 5), INK, angle=80)
+        c.add(lathe([(0, 0.3), (0.07, 0.29), (0.25, 0.14), (0.2, 0.11), (0.19, -0.18), (0.24, -0.2), (0.18, -0.3), (0, -0.31)], 8, paint=lambda j, i: 1 if j == 3 else 0), ['#4a3578', '#ffcf6b'], at=(x, top - drop - 0.28, 0), angle=30)
+    return c
+
+
 def bow(c, at, color, size=1.0):
     x, y, z = at
     for side in (-1, 1):
@@ -637,7 +710,7 @@ def cloud():
 
 
 MAKERS = [
-    (bell, {}), (clapper, {}), (frame_lucas, {}), (frame_natal, {}), (frame_praia, {}), (frame_serra, {}),
+    (bell, {}), (clapper, {}), (frame_lucas, {}), (frame_natal, {}), (frame_praia, {}), (frame_serra, {}), (frame_mistico, {}),
     (lambda: gift('gift_a', '#ff4f6d', '#ffe28a'), {}), (lambda: gift('gift_b', '#37c8b4', '#ff6fa8'), {}), (lambda: gift('gift_bomb', '#5a3fa8', '#ff5a3c', True), {}),
     (parachute, {'power': 0.5}), (sleigh, {}), (deer, {}), (launcher, {}), (rocket, {}), (lantern, {}), (lamp, {'power': 0}),
     (chest, {}), (lid, {}), (cross, {'power': 0.4}), (sheep, {}), (fence, {}), (boulder, {'floor': None}), (snowball, {'floor': None}),
@@ -668,9 +741,10 @@ if __name__ == '__main__':
         rest = [c for c in made if c not in bells and c.name not in ('clapper', 'lamp')]
         if bells:
             spots = []
+            alone = len(bells) < 3
             for c in bells:
-                spots.append((0, 4.2, 9) if c.name == 'bell' else ({'frame_lucas': -13.5, 'frame_natal': -4.5, 'frame_praia': 4.5, 'frame_serra': 13.5}[c.name], 0, 0))
-            show(bells, 'notes/eventos/k_bells.jpg', spots, (0, 5, 30), (0, 2.7, 0), lens=44, size=(1800, 560), floor='#c9b4ff', turns=[0.25] * len(bells))
+                spots.append(((0, 4.12, 0) if alone else (0, 4.2, 9)) if c.name == 'bell' else (0 if alone else {'frame_lucas': -18, 'frame_natal': -9, 'frame_praia': 0, 'frame_serra': 9, 'frame_mistico': 18}[c.name], 0, 0))
+            show(bells, 'notes/eventos/k_bells.jpg', spots, (2, 4.6, -15) if alone else (0, 5, -44), (0.4, 3.4, 0) if alone else (0, 2.7, 0), lens=40, size=(1100, 900) if alone else (1800, 480), floor='#c9b4ff', turns=[0.0 if alone else 0.25] * len(bells))
         if rest:
             wide = {'sleigh': 5.4, 'finish': 11.5, 'deer': 3.4, 'cloud': 8.0, 'parachute': 4.0, 'cross': 4.4, 'fence': 3.2, 'launcher': 3.2, 'sheep': 2.4, 'speaker': 2.6, 'chest': 2.6, 'lid': 2.6, 'lantern': 2.8, 'boulder': 2.8, 'snowball': 3.2}
             lift = {'boulder': 1.05, 'snowball': 1.05, 'disco': 1.1, 'buoy': 0.3, 'crate': 0.55, 'cloud': 2, 'rocket': 1.4, 'lid': 0.3}

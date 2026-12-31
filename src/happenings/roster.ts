@@ -15,7 +15,7 @@ export interface Entry {
   other?: Partial<Record<BiomeId, { name: Text; task: Text }>>
 }
 
-const ALL: readonly BiomeId[] = ['lucas', 'natal', 'praia', 'serra']
+const ALL: readonly BiomeId[] = ['lucas', 'natal', 'praia', 'serra', 'mistico']
 
 export const ROSTER: readonly Entry[] = [
   {
@@ -60,7 +60,7 @@ export const ROSTER: readonly Entry[] = [
   },
   {
     id: 'storm',
-    biomes: ['lucas', 'serra'],
+    biomes: ['lucas', 'serra', 'mistico'],
     seconds: 75,
     goal: 5,
     weight: 1,
@@ -70,7 +70,7 @@ export const ROSTER: readonly Entry[] = [
   },
   {
     id: 'fireworks',
-    biomes: ['lucas', 'praia'],
+    biomes: ['lucas', 'praia', 'mistico'],
     seconds: 60,
     goal: 6,
     weight: 1,

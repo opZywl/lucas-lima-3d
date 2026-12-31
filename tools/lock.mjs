@@ -48,7 +48,7 @@ export async function slot(kind, count, limitMs = 540000) {
   for (;;) {
     const spare = os.freemem()
     const tight = spare < (NEEDS[kind] ?? 0) && (taken() > 0 || (spare < (LEAST[kind] ?? 0) && Date.now() - start < PATIENCE))
-    const room = tight ? 0 : spare < ROOMY && NEEDS[kind] ? 1 : count
+    const room = tight ? 0 : spare < ROOMY && NEEDS[kind] ? 1 : Math.max(count, NEEDS[kind] ? 2 : 1)
     const turn = ahead(kind, ticket) < Math.max(1, room)
     for (let i = 0; turn && i < room; i++) {
       const file = path.join(root, `${kind}-${i}`)

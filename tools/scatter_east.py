@@ -34,7 +34,9 @@ near_lake = cv2.distanceTransform((~pool).astype(np.uint8), cv2.DIST_L2, 5)
 near_road = cv2.distanceTransform((clear < 0.4).astype(np.uint8), cv2.DIST_L2, 5)
 zone = mist > 0.25
 packs = [json.load(open(path, encoding='utf8')) for path in glob.glob(os.path.join(ROOT, 'public', 'assets', 'biomes', '*.json')) if not path.endswith('index.json')]
-rooms = np.array([spot[:3] for pack in packs for spot in pack.get('clear', [])], float).reshape(-1, 3)
+fair = json.load(open(os.path.join(ROOT, 'shared', 'happenings.json')))
+rooms = [[*bell['at'][::2], 6] for bell in fair['bells'].values()] + [[x, z, 10] for spots in fair['boxes'].values() for x, _, z in spots]
+rooms = np.array(rooms + [spot[:3] for pack in packs for spot in pack.get('clear', [])], float)
 lanes = np.array([[p['at'][0], p['at'][2], -np.sin(p['yaw']), -np.cos(p['yaw'])] for pack in packs for p in pack.get('points', []) if p['name'] == 'ramp'], float).reshape(-1, 4)
 
 flights = np.array([[float(v) for v in found] for found in re.findall(r'dock: \[([-\d.]+), ([-\d.]+)\],\s*sea: [-\d.]+,\s*pad: \[([-\d.]+), [-\d.]+, ([-\d.]+)\]', open(os.path.join(ROOT, 'src', 'shores', 'rules', 'exits.ts'), encoding='utf8').read())])
