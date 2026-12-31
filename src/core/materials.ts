@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { cameraPosition, dot, normalView, positionViewDirection, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl'
+import { cameraPosition, dot, mix, normalView, positionViewDirection, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import type { WorldMaps } from '../terrain/maps'
 import type { Surface } from '../types'
 import type { Ctx } from './context'
@@ -30,6 +30,8 @@ export const SPECS = table as unknown as Record<string, MaterialSpec>
 const VIVID = 1.7
 const EARTH = new Set(['cliff', 'turf'])
 const SHAFT = 15
+const PANE = 0.35
+const RIM = 3
 
 export class Materials {
   readonly matter: Matter
@@ -75,9 +77,11 @@ export class Materials {
     return material
   }
 
-  #glass(spec: MaterialSpec) {
-    const material = new THREE.MeshPhysicalNodeMaterial({ color: spec.color, roughness: spec.rough ?? 0.05, metalness: 0, transparent: true, opacity: spec.opacity ?? 0.3, ior: 1.5, depthWrite: false })
+  #glass({ color, rough = 0.05, opacity = 0.3 }: MaterialSpec) {
+    const material = new THREE.MeshPhysicalNodeMaterial({ color, roughness: rough, metalness: 0, transparent: true, ior: 1.5, depthWrite: false })
     material.positionNode = growing()
+    const edge: any = (dot(normalView, positionViewDirection) as any).clamp(0, 1).oneMinus().toVar()
+    material.opacityNode = mix(opacity * PANE, opacity * RIM, edge.mul(edge).mul(edge)) as any
     return material
   }
 
