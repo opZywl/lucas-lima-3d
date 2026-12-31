@@ -78,9 +78,9 @@
 }
 @media (max-width: 640px) and (min-height: 481px) {
   .panel { --room: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); width: calc(100vw - 16px); margin: auto auto calc(8px + var(--safe-bottom)); }
-  .panel-bar { padding-left: 16px; }
+  .panel-bar { order: 1; padding-left: 16px; border-top: 1px solid var(--inner); border-bottom: 0; }
   .split { display: block; max-height: var(--inside); overflow: hidden auto; }
-  .split-side { padding: 18px 20px 0; border-right: 0; }
+  .split-side { padding: 24px 20px 0; border-right: 0; }
   :is(.split-socials, .split-about, .split-now, .split-stack) .split-side { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
   .split-side .title { --cap: 60px; }
   .split-body { min-height: 0; max-height: none; overflow: visible; padding: 24px 20px 32px; }

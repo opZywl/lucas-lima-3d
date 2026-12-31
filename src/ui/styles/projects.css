@@ -32,8 +32,8 @@
 
 @media (min-width: 1001px) and (min-height: 801px) {
   .panel[data-layout='project'] { --wide: min(1032px, calc((100dvh - 330px) * 16 / 9)); }
-  .project { display: flex; flex-direction: column; }
-  .project > .picture { flex: none; align-self: stretch; margin: 0 3px; border-radius: 0; }
+  .project { display: flex; flex-direction: column; height: min(var(--inside), calc(var(--wide) * 9 / 16 + 252px)); }
+  .project > .picture { flex: 1 1 0; align-self: stretch; min-height: 50%; aspect-ratio: auto; margin: 0 3px; border-radius: 0; }
   .project-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto; align-items: start; gap: 36px; min-height: 136px; padding: 24px 28px; }
   .project-title { font-size: 34px; }
   .project-description { margin-top: -3px; }
@@ -48,6 +48,14 @@
   .project-description { margin-top: 10px; font-size: 14px; }
   .project-links { padding-top: 14px; }
   .project-step { padding: 7px 18px; }
+}
+@media (min-width: 641px) and (max-width: 1000px) and (min-height: 801px) {
+  .project { display: flex; flex-direction: column; height: min(var(--inside), calc((100vw - 28px) * 9 / 16 + 252px)); }
+  .project > .picture { flex: 1 1 0; align-self: stretch; min-height: 50%; aspect-ratio: auto; margin: 0 3px; border-radius: 0; }
+  .project-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 24px; padding: 20px 24px; }
+  .project-title { font-size: 32px; }
+  .project-links { order: 1; margin-top: 0; padding-top: 0; }
+  .project-description { order: 2; grid-column: 1 / -1; margin-top: 0; font-size: 16px; }
 }
 @media (max-height: 480px) {
   .project { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.4fr) minmax(0, 1fr); height: var(--inside); overflow: hidden; }
@@ -77,7 +85,7 @@
   .project-card-text b { font-size: 14px; }
   .project-card-text .mono { display: none; }
   .project { display: flex; flex-direction: column; }
-  .project > .picture { flex: none; align-self: stretch; margin: 0 3px; border-radius: 0; }
+  .project > .picture { flex: 0 1 auto; align-self: stretch; min-height: 140px; margin: 3px 3px 0; border-radius: 9px 9px 0 0; }
   .project-text { flex: none; padding: 20px 20px 0; }
   .project-title { font-size: 34px; }
   .project-description { font-size: 15px; }

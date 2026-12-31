@@ -180,7 +180,7 @@
 @media (max-width: 640px) {
   .panel[data-layout='map'] { width: calc(100vw - 16px); }
   .map { display: block; height: auto; max-height: var(--inside); overflow-y: auto; }
-  .map-stage { height: min(calc(100vw + 20px), 62dvh); margin: 0 3px 3px; border: 0; border-bottom: 1px solid var(--inner); border-radius: 0; }
+  .map-stage { height: min(calc(100vw + 20px), 62dvh); margin: 3px; border: 0; border-bottom: 1px solid var(--inner); border-radius: 9px 9px 0 0; }
   .map-legend { left: 8px; bottom: 8px; gap: 4px; max-width: calc(100% - 70px); }
   .map-tools { right: 8px; bottom: 8px; }
   .map-trip { left: 8px; top: 8px; max-width: calc(100% - 16px); }
