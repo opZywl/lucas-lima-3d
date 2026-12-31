@@ -84,6 +84,7 @@ export interface MagicOptions {
 export interface Stage {
   play(name: ClipName, options: PlayOptions): boolean
   learn(sheet: Sheet): void
+  hollow?(at: Point): number
 }
 
 const NAMES = Object.keys(SOUNDS) as MagicName[]
@@ -177,7 +178,7 @@ export class Magic {
     const slot = this.#slot(id, nature)
     if (slot < 0) return false
     const take = this.#take(id, takes.length, options.take)
-    const outside = away > HUSH ? this.#tunnel : 0
+    const outside = position && away > HUSH && this.#tunnel > 0 ? this.#tunnel * (1 - (this.#stage.hollow?.(position) ?? 0)) : 0
     const pace = (PACE[name] ?? 1) * rate
     const say = this.#say
     say.position = position

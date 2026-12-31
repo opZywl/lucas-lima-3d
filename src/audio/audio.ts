@@ -231,6 +231,10 @@ export class GameAudio {
     if (rig.context !== this.#options.context) void (rig.context as AudioContext).close().catch(() => {})
   }
 
+  hollow(at: Point) {
+    return this.#hollows.at(at)
+  }
+
   #play = (name: ClipName, options?: PlayOptions) => this.play(name, options)
 
   #teach() {

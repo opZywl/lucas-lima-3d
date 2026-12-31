@@ -12,7 +12,7 @@ const GRAND = 60
 const CARRY = 5
 const EASE = 0.18
 const LOOK = 0.2
-const LOUD = 0.32
+const LOUD = 0.5
 const BRIGHT = 9000
 
 export const poured = async () => {
@@ -138,7 +138,7 @@ export class Falls {
         return
       }
       const curtain = (this.#curtains[i] ??= new Curtain(this.#context, this.#out, at, radius * 0.4))
-      curtain.flow(this.#water, LOUD * (radius / GRAND) ** 0.4 * Math.min(1, left * 2.5), BRIGHT / (1 + (away / (radius * 1.6)) ** 1.3), (i * 0.37) % 1)
+      curtain.flow(this.#water, LOUD * (radius / GRAND) ** 0.25 * Math.min(1, left * 2.5), BRIGHT / (1 + (away / (radius * 1.6)) ** 1.3), (i * 0.37) % 1)
     }
   }
 

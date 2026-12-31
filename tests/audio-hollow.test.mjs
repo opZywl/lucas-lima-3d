@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Hollows } from '../src/audio/hollow.ts'
+import { boresOf, Hollows } from '../src/audio/hollow.ts'
 import layout from '../shared/layout.json' with { type: 'json' }
 
 const settle = (hollows, at, asked = 0) => {
@@ -45,4 +45,16 @@ test('a covered bridge can ask for less and a manual amount always counts', () =
   assert.ok(Math.abs(settle(hollows, { x: 0, y: 1, z: 20 }) - 0.28) < 0.01)
   assert.ok(Math.abs(settle(hollows, { x: 0, y: 1, z: 20 }, 0.7) - 0.7) < 0.01)
   assert.equal(settle(new Hollows(), { x: 0, y: 0, z: 0 }), 0)
+})
+
+test('the night train carries the visitor through two tunnels, and nobody on the ground above hears them', () => {
+  const bores = boresOf(layout.rails)
+  assert.equal(bores.length, 2)
+  const hollows = new Hollows(bores)
+  const { points } = layout.rails[0]
+  const deep = points.filter((point) => hollows.at(spot(point, 2)) > 0.9).length * 1.5
+  assert.ok(deep > 70 && deep < 115, `${deep} m`)
+  for (const { from, to, kind } of layout.rails[0].stretches)
+    if (kind !== 'bore') for (let i = from; i <= to; i++) assert.equal(hollows.at(spot(points[i % points.length], 2)), 0)
+  for (const { points } of bores) assert.equal(hollows.at(spot(points[points.length >> 1], 6.5)), 0)
 })

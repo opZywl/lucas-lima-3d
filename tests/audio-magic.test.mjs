@@ -13,7 +13,7 @@ const setup = () => {
   const magic = new Magic()
   const heard = []
   const learned = []
-  magic.bind({ play: (name, { position, ...rest }) => heard.push({ name, ...rest }) > 0, learn: (book) => learned.push(book.file) })
+  magic.bind({ play: (name, { position, ...rest }) => heard.push({ name, ...rest }) > 0, learn: (book) => learned.push(book.file), hollow: ({ x }) => (x > 400 ? 1 : 0) })
   const step = (dt = 1, { ear = EAR, weights = HERE, tunnel = 0, woods = 0 } = {}) => magic.update(ear, ear, weights, tunnel, woods, dt)
   return { magic, heard, learned, step }
 }
@@ -135,4 +135,16 @@ test('magic: a tunnel closes the ear to what is outside, the forest only dulls i
   step(9, { tunnel: 1 })
   magic.play('whistle', { position: EAR })
   assert.equal(heard.at(-1).volume, SOUNDS.whistle.volume)
+})
+
+test('magic: whatever sounds inside the same tunnel is not muffled', () => {
+  const { magic, heard, step } = setup()
+  const ear = spot(410, 5)
+  for (const [x, tunnel] of [[450, 0], [450, 1], [370, 1]]) {
+    step(9, { ear, tunnel })
+    magic.play('chuff', { position: spot(x, 5), take: 0 })
+  }
+  const [open, inside, outside] = heard
+  assert.deepEqual(inside, open)
+  assert.ok(outside.volume < open.volume * 0.5 && outside.tone < open.tone * 0.3)
 })
