@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { burnt } from '../src/audio/embers.ts'
 import { Falls, poured } from '../src/audio/falls.ts'
 import { blown } from '../src/audio/gusts.ts'
 
@@ -41,6 +42,16 @@ test('falls: the water loops without a seam, dark rather than hissing, and never
 test('falls: the wind loops too, darker than the water, and comes in gusts', async () => {
   const swing = await loops(blown, 0.2)
   assert.ok(swing > 3 && swing < 9, `${swing}`)
+})
+
+test('falls: a fire loops without a seam and crackles instead of hissing', async () => {
+  await loops(burnt, 1)
+  const fire = await burnt()
+  const peaks = Array.from({ length: fire.length / 1200 }, (_, i) => fire.subarray(i * 1200, (i + 1) * 1200).reduce((most, x) => Math.max(most, Math.abs(x)), 0)).sort((a, b) => a - b)
+  const loudest = peaks.at(-1)
+  assert.ok(loudest / rms(fire) > 12, `${loudest / rms(fire)}`)
+  assert.ok(peaks.at(-6) > loudest / 3, 'one pop alone would give the loop away')
+  assert.ok(peaks[peaks.length >> 1] < loudest / 3)
 })
 
 test('falls: the wind of a tower stands on both sides and stays up there', async () => {

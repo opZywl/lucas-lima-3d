@@ -1,4 +1,5 @@
 import { rest } from '../core/rest.ts'
+import { burnt } from './embers.ts'
 import { blown } from './gusts.ts'
 import { createPlace, move, WALL, type Place } from './place.ts'
 import { clamp, Dice, TAU, wave } from './synth/parts.ts'
@@ -72,7 +73,8 @@ interface Flow {
 
 const STREAMS: Record<string, Stream> = {
   waterfall: { make: poured, loud: 0.5, bright: 9000, carry: 5, near: 0.4, sides: [0] },
-  wind: { make: blown, loud: 0.26, bright: 16000, carry: 1, near: 1, sides: [-0.4, 0.4] }
+  wind: { make: blown, loud: 0.26, bright: 16000, carry: 1, near: 1, sides: [-0.4, 0.4] },
+  fire: { make: burnt, loud: 1.3, bright: 14000, carry: 1.8, near: 0.22, sides: [-0.07, 0.07] }
 }
 
 const flowsOf = (places: Place[]): Flow[] =>
