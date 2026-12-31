@@ -130,6 +130,7 @@ export class Clash {
   }
 
   #busy() {
+    if (this.#realm.raid) return true
     const ships = this.#realm.fleet?.quarries
     if (ships) for (const ship of ships) if (Math.hypot(ship.x - ARENA.x, ship.z - ARENA.z) < 130) return true
     const traffic = this.#ships()

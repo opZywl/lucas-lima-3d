@@ -10,6 +10,8 @@ import type { Crew, Hand } from './hand.ts'
 import { Bell, Chase, Follow, SHY, drill, sighting, spy, type Boat, type Threat } from './aim.ts'
 import { Sling, type Mark } from './sling.ts'
 
+const CLOSE = 26
+const HANDY = 75
 const local = { x: 0, z: 0 }
 
 export class Watch {
@@ -155,7 +157,7 @@ export class Watch {
       this.sling?.step(dt, time, ship.yaw, false, null)
       return
     }
-    const target = spy(prey, ship.x, ship.y, ship.z, this.#seen)
+    const target = spy(prey, ship.x, ship.y, ship.z, this.#seen, ship.coastal ? HANDY : undefined)
     const danger = this.raider
     const seen = danger ?? target
     this.seen = seen
@@ -181,7 +183,7 @@ export class Watch {
       if (armed && this.alarm > 0.7 && this.cool < 0 && target?.prey) {
         const { prey: one } = target
         if (sling.aim(new Follow(one!, this.mercy ? 0 : danger ? (ship.fire > 0 ? 0.3 : 0) : undefined))) this.cool = 5 + this.#random() * 4
-      } else if (armed && !seen && boat.near && this.grudge < 0 && Math.hypot(boat.x - ship.x, boat.z - ship.z) < SHY) {
+      } else if (armed && !seen && boat.near && this.grudge < 0 && Math.hypot(boat.x - ship.x, boat.z - ship.z) < (ship.coastal ? CLOSE : SHY)) {
         if (sling.aim(new Chase(boat))) {
           this.grudge = 15 + this.#random() * 11
           this.captain.gaze = this.#boat

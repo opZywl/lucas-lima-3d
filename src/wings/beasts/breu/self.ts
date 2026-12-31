@@ -38,6 +38,7 @@ const SMOKE = 1.6
 export const ARRIVE = OMEN + LEAD + SETTLE
 export const COURT = 640
 export const NEVER = -1e4
+const HASTY = 17
 const SOUND = 300
 const GUST = 3.2
 const DIM = 1.5
@@ -1151,6 +1152,8 @@ export class Self {
     this.clock += dt
     this.horn = Math.max(0, this.horn - dt)
     this.heading()
+    realm.raid = this.act === 'raid'
+    realm.rushed = realm.raid && this.pace > HASTY
     this.soon.feel(dt)
     body.bolt *= Math.exp(-3.2 * dt)
     if (this.#spin) {

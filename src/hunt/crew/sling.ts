@@ -24,6 +24,7 @@ const HOLD = 0.38
 const SPEED = 27
 const LUCK = 0.22
 const HIT = 3.2
+const BROAD = 6
 
 export interface Mount {
   readonly player: Player
@@ -173,6 +174,7 @@ export class Sling {
       prey: mark.prey,
       home: this.home,
       hold: 2.6 + random() * 1.4,
+      wide: !lucky && mark.prey!.size > BROAD,
       landed: mark.prey ? undefined : (x, y, z) => this.#caught(this.#flying!, x, y, z)
     })
     this.#flying = net

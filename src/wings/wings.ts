@@ -51,7 +51,10 @@ export class Wings {
     this.sea = sea
     this.dragons = dragons
     this.beasts = beasts
-    if (beasts) beasts.clash.omen = (x, z) => birds.gulls.leave(x, z, 340)
+    if (beasts) {
+      beasts.clash.omen = (x, z) => birds.gulls.leave(x, z, 340)
+      beasts.met = ({ quarries }) => (sea.whale.ships = quarries)
+    }
     this.#spray = spray
   }
 

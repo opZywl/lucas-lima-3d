@@ -22,6 +22,7 @@ export interface Throw {
   readonly home: (out: { x: number; y: number; z: number }) => { x: number; y: number; z: number }
   readonly landed?: (x: number, y: number, z: number) => boolean
   readonly hold?: number
+  readonly wide?: boolean
 }
 
 export class Net {
@@ -182,7 +183,7 @@ export class Nets {
     player.scale = mix(0.42, shot.size, open)
     net.spread(open, mix(-0.7, 1.3, open), 0.22 * open, time)
     const { prey } = shot
-    if (prey && part > 0.8 && prey.free) {
+    if (prey && !shot.wide && part > 0.8 && prey.free) {
       const away = Math.hypot(prey.x - net.x, prey.y - net.y, prey.z - net.z)
       if (away < prey.size * 0.6 + 2.2) {
         const hold = shot.hold ?? HOLD

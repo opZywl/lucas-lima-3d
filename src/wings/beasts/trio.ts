@@ -731,10 +731,11 @@ export class Trio {
 
   #idea(rider: Rider, gap: number) {
     const { body } = rider
-    const { ctx, wild } = this.#realm
+    const { ctx, wild, raid } = this.#realm
     const { car } = ctx
     rider.next = 3 + body.random() * 6
     if (rider.called) return this.#call(rider)
+    if (raid) return
     if (this.#still > 5 && this.#visited < 0 && gap < 260 && !car.afloat && this.#beside(rider)) {
       this.#visited = 55
       this.#enter(rider, 'land')

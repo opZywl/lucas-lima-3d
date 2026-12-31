@@ -15,7 +15,7 @@ import { clamp, ease, seeded } from './maths.ts'
 import type { Fleet, Flock, Prey, Spot } from './pact.ts'
 import { Peak } from './peak/peak.ts'
 import { Barge, MOORED, type Gear } from './sea/barge.ts'
-import { Vessels, type Vessel } from './sea/fleet.ts'
+import { BERTH, Vessels, type Vessel } from './sea/fleet.ts'
 import { Hulls } from './sea/hulls.ts'
 import { Locals } from './sea/locals.ts'
 import { Pursuit } from './sea/pursuit.ts'
@@ -40,7 +40,8 @@ const OFFING = 280
 const DECK = 46
 const CALM = 48
 const NOBODY: readonly Prey[] = []
-const DREAD = { barge: 0.88, raid: 0.82, chase: 0.84, sail: 0.5 } as const
+const RISEN = 0.7
+const DREAD = { barge: 0.88, raid: 0.82, chase: 0.84, sail: 0.5, coast: 0.4 } as const
 
 export class Hunt {
   readonly group = new Group()
@@ -96,11 +97,15 @@ export class Hunt {
     this.snare = new Snare(world, physics, this.nets, this.fx)
     this.raids = new Raids(random)
     this.pens = new Pens(troupe, this.fx, random, (pen, kin) => this.#freed(pen, kin))
-    this.vessels = new Vessels(troupe, this.glow, this.fx, this.hulls, { rammed: (vessel, power, at) => this.#rammed(vessel, power, at), omen: (vessel, omen) => this.#omen(vessel, omen) })
+    this.vessels = new Vessels(troupe, this.glow, this.fx, this.hulls, {
+      rammed: (vessel, power, at) => this.#rammed(vessel, power, at),
+      omen: (vessel, omen) => this.#omen(vessel, omen),
+      room: (ship, x, z, yaw, later) => (this.#meets(x, z, BERTH, later) ? 0 : this.pursuit.room(ship, x, z, yaw, later))
+    })
     const loops = { north: new Route(routes.north, true), wind: new Route(routes.wind, true), towers: new Route(routes.towers, true) }
     const ways = { north: new Route(routes.north_in, false), wind: new Route(routes.wind_in, false), towers: new Route(routes.towers_in, false) }
     const north = this.vessels.launch({ id: 'patrol-north', kind: 'patrol', route: loops.north, entry: ways.north, start: 40, cruise: 5.4 }, 'patrol0', 11)
-    const wind = this.vessels.launch({ id: 'patrol-wind', kind: 'patrol', route: loops.wind, entry: ways.wind, start: 120, cruise: 5 }, 'patrol1', 23)
+    const wind = this.vessels.launch({ id: 'patrol-wind', kind: 'patrol', route: loops.wind, entry: ways.wind, start: 120, cruise: 4.4, coastal: true }, 'patrol1', 23)
     const towers = this.vessels.launch({ id: 'patrol-towers', kind: 'patrol', route: loops.towers, entry: ways.towers, start: 40, cruise: 5.6 }, 'patrol2', 37)
     const first = this.vessels.launch({ id: 'chaser-north', kind: 'chaser', route: loops.north, entry: ways.north, start: 10, side: 9, cruise: 5.4 }, 'chaser0', 41)
     const second = this.vessels.launch({ id: 'chaser-towers', kind: 'chaser', route: loops.towers, entry: ways.towers, start: 10, side: -9, cruise: 5.6 }, 'chaser1', 53)
@@ -109,10 +114,10 @@ export class Hunt {
     for (const vessel of this.vessels.list) this.watches.push(new Watch(vessel, this.crew, this.nets, this.fx, random, (net, x, y, z) => this.snare.try(net, x, y, z)))
     for (const [vessel, kin] of [[north, 'cub'], [wind, 'cub'], [towers, 'brasa']] as const) this.#cages.set(vessel, this.pens.add({ id: vessel.ship.id, kin, size: 1.05, coat: 'patrol0', anchor: () => this.#deck(vessel) }))
     this.#ships = this.vessels.list.map(({ ship }) => ship)
-    this.pursuit = new Pursuit(routes.chase, [first, second, wind].map((vessel) => ({ vessel, watch: this.#watchOf(vessel)! })), {
+    this.pursuit = new Pursuit(routes.chase, [first, second, north].map((vessel) => ({ vessel, watch: this.#watchOf(vessel)! })), {
       sees: (x, z, reach) => troupe.sight.sees(x, 6, z, reach),
       away: (x, z) => Math.hypot(ctx.camera.position.x - x, ctx.camera.position.z - z),
-      meets: (x, z, reach, later) => (this.#locals ??= Locals.of(world.regions))?.near(x, z, reach, this.#time + later) ?? false
+      meets: (x, z, reach, later) => this.#meets(x, z, reach, later) || this.vessels.crosses(wind, x, z, reach, later)
     })
     this.skirmish = new Skirmish([[first, north], [second, towers]].map(([hound, leader]) => ({ hound, leader, watch: this.#watchOf(hound)! })), floor.ground, random)
     this.kegs = new Kegs(troupe, this.fx, random)
@@ -158,6 +163,10 @@ export class Hunt {
     return true
   }
 
+  #meets(x: number, z: number, reach: number, later: number) {
+    return (this.#locals ??= Locals.of(this.#world.regions))?.near(x, z, reach, this.#time + later) ?? false
+  }
+
   #watchOf(vessel: Vessel) {
     return this.watches.find((watch) => watch.vessel === vessel)
   }
@@ -168,7 +177,7 @@ export class Hunt {
   }
 
   update({ dt, time }: Frame) {
-    const { engine } = this.#world
+    const { engine, paused } = this.#world
     const { camera, car } = engine.ctx
     this.#time = time
     if (!this.#flock) {
@@ -182,7 +191,7 @@ export class Hunt {
     boat.vx = car.velocity.x
     boat.vz = car.velocity.z
     boat.speed = Math.hypot(boat.vx, boat.vz)
-    boat.near = this.snare.left <= 0 && !this.#world.vehicle.wrecked
+    boat.near = this.snare.left <= 0 && !this.#world.vehicle.wrecked && !paused
     const view = this.#view
     view.x = camera.position.x
     view.z = camera.position.z
@@ -197,7 +206,7 @@ export class Hunt {
     const { raids, pursuit, skirmish } = this
     const clash = !!(this.#world.wings as any)?.beasts?.clash?.on
     skirmish.step(dt, this.#flock, clash || raids.now !== null || pursuit.state !== 'idle' || (!skirmish.on && raids.wait < CALM), view)
-    if (!skirmish.on) raids.step(dt, this.#ships, this.#flock, view)
+    if (!skirmish.on) raids.step(dt, this.#ships, this.#flock, view, clash || paused || pursuit.state !== 'idle')
     pursuit.step(dt)
     const aboard = Math.hypot(MOORED.x - boat.x, MOORED.z - boat.z) < DECK
     this.pall.step(dt, boat.x, boat.z, !!car.afloat || aboard, car.airborne && !aboard, this.#menace(boat.x, boat.z))
@@ -235,7 +244,8 @@ export class Hunt {
     for (const { ship } of this.vessels.list) {
       if (ship.mode === 'away' || (ship.lent && !chase)) continue
       const hot = ship.mode === 'wreck' || this.raids.now?.ship === ship
-      const dread = ship.lent ? DREAD.chase : hot ? DREAD.raid : DREAD.sail
+      if (ship.coastal && !hot && !ship.lent) continue
+      const dread = ship.lent ? DREAD.chase : hot ? (ship.coastal ? DREAD.coast : DREAD.raid) : DREAD.sail
       most = Math.max(most, dread * (1 - ease((Math.hypot(ship.x - x, ship.z - z) - (hot || ship.lent ? 210 : 80)) / 140)))
     }
     return most
@@ -252,7 +262,7 @@ export class Hunt {
     anchor.roll = -ship.roll
     anchor.vx = ship.vx
     anchor.vz = ship.vz
-    anchor.there = ship.mode !== 'away'
+    anchor.there = ship.mode !== 'away' && ship.dawn > RISEN
     return anchor
   }
 
@@ -272,19 +282,24 @@ export class Hunt {
   #return(ship: Ship) {
     const { position } = this.#world.engine.ctx.camera
     let lead = 0
+    let dawn = 1
     for (; lead <= OFFING; lead += OFFING / 2) {
       const at = ship.entry.at(-lead, here)
       const away = Math.hypot(at.x - position.x, at.z - position.z)
-      if (away > HORIZON || (away > 140 && !this.troupe.sight.sees(at.x, 6, at.z, 26))) break
+      if (away > 140 && !this.troupe.sight.sees(at.x, 6, at.z, 26)) break
+      if (away <= HORIZON) continue
+      dawn = 0
+      break
     }
     if (lead > OFFING) return
-    ship.enter(lead)
+    ship.enter(lead, dawn)
     const vessel = this.vessels.list.find((one) => one.ship === ship)!
     this.#watchOf(vessel)?.back()
     this.#refill(vessel)
   }
 
   #brake(keep: number) {
+    if (this.#world.paused) return
     const { body } = this.#world.vehicle
     const v = body.linvel()
     body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true)

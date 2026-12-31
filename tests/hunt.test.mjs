@@ -7,6 +7,7 @@ const { openHunt } = await import('../dev/cacadores.rig.ts')
 const { boundsOf } = await import('../src/physics/shapes.ts')
 const { default: routes } = await import('../src/hunt/data/routes.json', { with: { type: 'json' } })
 const { Route } = await import('../src/hunt/sea/route.ts')
+const { goals } = await import('../src/progress/catalogue.ts')
 
 const span = Math.hypot
 const barge = (lx, lz) => {
@@ -91,7 +92,7 @@ test('tres batidas afundam a patrulha, uma afunda a lancha, e a gaiola abre na p
   for (let i = 0; i < 240; i++) rig.step()
   const [north, , , chaser] = hunt.vessels.list
   assert.equal(ram(north), 1, 'primeira batida')
-  assert.deepEqual(rig.heard.filter(({ name }) => name === 'rescue').map(({ detail }) => [detail.id, detail.found, detail.total]), [['patrol-north', 1, 11]])
+  assert.deepEqual(rig.heard.filter(({ name }) => name === 'rescue').map(({ detail }) => [detail.id, detail.found, detail.total]), [['patrol-north', 1, goals.find(({ id }) => id === 'freedAll').total]])
   assert.equal(north.ship.mode, 'sail')
   for (let i = 0; i < 200; i++) rig.step()
   assert.equal(ram(north), 1, 'segunda batida')
@@ -394,4 +395,182 @@ test('o ataque do dragao: so com hora marcada, volta ate afundar, e desistir lib
   far.one.z = -200
   far.run(4)
   assert.equal(far.raids.count, 1)
+})
+
+test('a ronda do sul fica a vista da praia: de 110 a 200 m da areia, longe da arena dos bichos e dentro das boias', async () => {
+  const { ground } = await openHunt()
+  const { ARENA } = await import('../src/wings/beasts/clash.ts')
+  const shore = []
+  for (let x = -60; x <= 90; x += 10) {
+    let z = 340
+    while (ground.height(x, z) > 0) z++
+    shore.push([x, z])
+  }
+  const loop = new Route(routes.wind, true)
+  const at = { x: 0, z: 0, yaw: 0 }
+  const seen = { near: Infinity, far: 0, arena: Infinity, out: 0, shoal: -Infinity }
+  for (let s = 0; s < loop.length; s += 2) {
+    loop.at(s, at)
+    const sand = Math.min(...shore.map(([x, z]) => span(at.x - x, at.z - z)))
+    seen.near = Math.min(seen.near, sand)
+    seen.far = Math.max(seen.far, sand)
+    seen.arena = Math.min(seen.arena, span(at.x - ARENA.x, at.z - ARENA.z))
+    seen.out = Math.max(seen.out, span(at.x, at.z))
+    seen.shoal = Math.max(seen.shoal, ground.height(at.x, at.z))
+  }
+  assert.ok(seen.near > 110 && seen.far < 200, JSON.stringify(seen))
+  assert.ok(seen.arena > 140 && seen.out < 575 && seen.shoal < -6, JSON.stringify(seen))
+  const entry = new Route(routes.wind_in, false)
+  entry.at(0, at)
+  assert.ok(span(at.x, at.z) > 1000, 'a entrada comeca no horizonte')
+})
+
+test('a ronda do sul cede a vez aos barcos da ilha e nunca encosta neles', async () => {
+  const { Track } = await import('../src/content/motion/track.ts')
+  const { mashText } = await import('../src/content/random.ts')
+  const rig = await openHunt({ tier: 'low' })
+  const { hunt } = rig
+  hunt.raids.wait = 1e9
+  const read = (name) => JSON.parse(readFileSync(new URL(`../public/assets/biomes/${name}.json`, import.meta.url))).movers
+  const boats = ['costa', 'praia'].flatMap((name) => read(name).flatMap((mover, i) => {
+    if (mover.kind !== 'path' || mover.follow !== 'water' || !(mover.points?.length > 2)) return []
+    const track = new Track(mover.points, mover.closed)
+    return [{ track, speed: mover.speed ?? 2, start: (mover.phase ?? mashText(`${mover.name}|${i}`)) * track.length }]
+  }))
+  assert.ok(boats.length >= 3)
+  const { ship } = hunt.vessels.list.find(({ ship }) => ship.coastal)
+  const at = [0, 0, 0]
+  const from = ship.s
+  let least = Infinity
+  for (let i = 0; i < 1500 * 10; i++) {
+    rig.step(0.1, { x: 20, y: 8, z: 345 }, false)
+    const [c, s] = [Math.cos(ship.yaw), Math.sin(ship.yaw)]
+    for (const { track, speed, start } of boats) {
+      track.at(start + speed * rig.clock, at)
+      const [dx, dz] = [at[0] - ship.x, at[2] - ship.z]
+      least = Math.min(least, span(Math.max(0, Math.abs(dx * c - dz * s) - ship.beam), Math.max(0, Math.abs(dx * s + dz * c) - ship.half)))
+    }
+  }
+  assert.ok(least > 10, `um barco ficou a ${least.toFixed(1)} m do casco`)
+  assert.ok((ship.s - from) / ship.route.length > 15, 'cedeu tanto que parou de rondar')
+})
+
+test('a ronda do sul atacada foge em chamas mais depressa, e volta do horizonte de mansinho', async () => {
+  const rig = await openHunt()
+  const { hunt } = rig
+  hunt.raids.wait = 1e9
+  const eye = { x: 20, y: 8, z: 345 }
+  const vessel = hunt.vessels.list.find(({ ship }) => ship.coastal)
+  const { ship } = vessel
+  const run = (seconds, each) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      rig.step(1 / 30, eye, false)
+      if (each?.(t)) return t
+    }
+    return seconds
+  }
+  run(20)
+  const calm = ship.speed
+  hunt.fleet.quarries.find(({ id }) => id === ship.id).hit('bolt', { x: ship.x, y: ship.y + 8, z: ship.z }, 1)
+  let quick = 0
+  run(12, () => void (quick = Math.max(quick, ship.speed)))
+  assert.equal(ship.mode, 'sail', 'um raio so nao afunda')
+  assert.ok(quick > calm * 1.4, `fugiu a ${quick.toFixed(1)}, rondava a ${calm.toFixed(1)}`)
+  for (let i = 0; i < 4 && ship.mode === 'sail'; i++) {
+    hunt.fleet.quarries.find(({ id }) => id === ship.id).hit('bolt', { x: ship.x, y: ship.y + 8, z: ship.z }, 1)
+    run(3)
+  }
+  assert.notEqual(ship.mode, 'sail')
+  rig.camera.position.set(eye.x, eye.y, eye.z)
+  rig.camera.lookAt(routes.wind_in[0][0], 4, routes.wind_in[0][1])
+  run(900, () => ship.mode === 'back')
+  assert.equal(ship.mode, 'back', 'nunca voltou')
+  run(0.05)
+  assert.ok(span(ship.x - eye.x, ship.z - eye.z) > 430, 'nasceu perto demais')
+  assert.ok(ship.dawn < 0.05, 'nasceu inteiro a vista')
+  let last = ship.dawn
+  let jump = 0
+  run(16, () => {
+    jump = Math.max(jump, ship.dawn - last)
+    last = ship.dawn
+  })
+  assert.ok(jump < 0.01, `apareceu de uma vez: ${jump}`)
+  assert.equal(ship.dawn, 1)
+})
+
+test('depois de uma luta na praia o navio de la tem descanso, e a luta dos bichos do mar nao divide a cena', async () => {
+  const { Raids } = await import('../src/hunt/sea/raids.ts')
+  const one = { id: 'a', kind: 'patrol', mode: 'sail', x: 0, y: 0, z: -120, yaw: 0, vx: 0, vz: 0, radius: 9, mast: 12, sound: true, lent: false, coastal: true, truce: 0, heat: 0, hit() {} }
+  const raids = new Raids(() => 0.5)
+  const [target] = raids.enlist([one])
+  assert.equal(target.coastal, true)
+  let clash = true
+  const flock = { prey: [], assault: () => (raids.count ? null : 'breu') }
+  const run = (seconds, done) => {
+    for (let t = 0; t < seconds; t += 0.05) {
+      one.truce = Math.max(0, one.truce - 0.05)
+      raids.step(0.05, [one], flock, { x: 0, z: 0, fx: 0, fz: -1 }, clash)
+      if (done?.()) return t
+    }
+    return seconds
+  }
+  run(120)
+  assert.equal(raids.count, 0, 'atacou no meio da luta dos bichos')
+  clash = false
+  run(60, () => raids.now)
+  assert.equal(raids.count, 1)
+  one.heat = 0.6
+  run(30, () => !raids.now)
+  assert.ok(one.truce >= 190 && one.truce <= 265, `descanso ${one.truce}`)
+  flock.assault = () => 'breu'
+  const rest = run(400, () => raids.count > 1)
+  assert.ok(rest >= 190 && rest <= 300, `voltou a atacar em ${rest.toFixed(0)} s`)
+})
+
+test('com o mapa ou um painel aberto nenhum ataque comeca, nenhuma rede sai e a graxa dos barris nao segura o casco', async () => {
+  const rig = await openHunt()
+  const { hunt, world, vehicle } = rig
+  const wind = hunt.vessels.list.find(({ ship }) => ship.coastal).ship
+  rig.step()
+  rig.put(wind.x + 30, 0.6, wind.z - 6, 0, 12)
+  for (let i = 0; i < 20; i++) rig.step()
+  const { touch } = hunt.kegs
+  hunt.kegs.touch = () => true
+  const open = (paused) => {
+    world.paused = paused
+    hunt.raids.wait = 0
+    const { count } = hunt.raids
+    vehicle.body.setLinvel({ x: 0, y: 0, z: -12 }, true)
+    let aimed = 0
+    for (let i = 0; i < 60; i++) {
+      rig.step(1 / 60, null, false)
+      if (hunt.watches.some((watch) => watch.seen && Math.hypot(watch.seen.x - rig.state.position.x, watch.seen.z - rig.state.position.z) < 1)) aimed++
+    }
+    return { began: hunt.raids.count - count, pace: Math.abs(vehicle.body.linvel().z), aimed }
+  }
+  const shut = open(true)
+  const free = open(false)
+  hunt.kegs.touch = touch
+  assert.equal(shut.began, 0, 'um ataque comecou com o mapa aberto')
+  assert.equal(free.began, 1, 'o ataque nunca vem')
+  assert.ok(Math.abs(shut.pace - 12) < 1e-4, `o casco mudou para ${shut.pace}`)
+  assert.ok(free.pace < 2, 'a graxa nao segura ninguem')
+  assert.equal(shut.aimed, 0, 'miraram no barco com o mapa aberto')
+})
+
+test('a rede que o atirador errou nao pega por acaso um dragao grande parado no ar', async () => {
+  const rig = await openHunt()
+  const { nets } = rig.hunt
+  rig.hunt.raids.wait = 1e9
+  const throws = (wide) => {
+    let held = 0
+    const prey = { kin: 'breu', x: 20, y: 22, z: 470, vx: 0, vy: 0, vz: 0, size: 9, free: true, threatened() {}, netted: () => held++ }
+    const net = nets.cast({ from: { x: 14, y: 6, z: 500 }, to: { x: 20, y: 22, z: 470 }, seconds: 1.1, size: 1.25, prey, home: (out) => Object.assign(out, { x: 14, y: 6, z: 500 }), hold: 2, wide })
+    assert.ok(net, 'sem rede livre')
+    for (let i = 0; i < 90; i++) nets.step(1 / 60, i / 60)
+    return held
+  }
+  assert.equal(throws(false), 1)
+  for (let i = 0; i < 600; i++) nets.step(1 / 60, i / 60)
+  assert.equal(throws(true), 0)
 })

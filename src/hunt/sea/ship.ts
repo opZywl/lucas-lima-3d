@@ -18,6 +18,7 @@ export interface ShipSpec {
   readonly start: number
   readonly side?: number
   readonly cruise: number
+  readonly coastal?: boolean
 }
 
 export interface Omen {
@@ -57,6 +58,8 @@ const TWIN = 1.3
 const SPARKING = 1.7
 const SINGED = 0.1
 const RISE = 15
+const FLEE = 1.8
+const DAWN = 14
 
 export class Ship implements Quarry {
   readonly id: string
@@ -67,6 +70,7 @@ export class Ship implements Quarry {
   readonly half: number
   readonly beam: number
   readonly height: number
+  readonly coastal: boolean
   cruise: number
   side: number
   lent = false
@@ -100,6 +104,8 @@ export class Ship implements Quarry {
   fire = 0
   strain = 0
   hurt = 0
+  truce = 0
+  dawn = 1
   readonly scars: Scar[] = []
   #tilt = 0
   #trim = 0
@@ -133,6 +139,7 @@ export class Ship implements Quarry {
     this.beam = size.beam
     this.height = size.mast
     this.radius = size.half
+    this.coastal = spec.coastal ?? false
     this.#random = random
   }
 
@@ -251,8 +258,9 @@ export class Ship implements Quarry {
     this.#sunken = 1
   }
 
-  enter(lead = 0) {
+  enter(lead = 0, dawn = 1) {
     this.#clean()
+    this.dawn = dawn
     this.lent = false
     this.route = this.#home.route
     this.side = this.#home.side
@@ -276,6 +284,7 @@ export class Ship implements Quarry {
     this.scars.length = 0
     this.#list = this.#nose = this.#rockV = this.#tossV = this.rock = this.toss = 0
     this.#push = this.#pushV = this.#slew = this.#slewV = 0
+    this.dawn = 1
     this.#fresh = true
   }
 
@@ -304,6 +313,8 @@ export class Ship implements Quarry {
 
   step(dt: number, sea: Sea, near = true) {
     this.age += dt
+    this.truce = Math.max(0, this.truce - dt)
+    this.dawn = Math.min(1, this.dawn + dt / DAWN)
     this.volts = Math.max(0, this.volts - dt / SPARKING)
     if (this.mode === 'away') return
     if (this.mode === 'wreck') this.#wreck(dt)
@@ -324,7 +335,7 @@ export class Ship implements Quarry {
     const left = way.closed || this.mode === 'back' ? 1 : clamp((way.length - this.s) / 30)
     const going = this.mode === 'wreck' ? this.cruise * 0.5 * Math.max(0, 1 - this.age / 5) : this.mode === 'back' ? this.cruise * 1.25 : this.cruise
     const bend = this.mode === 'back' ? 0 : this.route.bend(this.s + this.half)
-    this.speed = toward(this.speed, going * left * this.pace * this.#keep() * (1 - this.hurt * TIRED) * clamp(1.25 - bend * 9, 0.6, 1), (this.mode === 'wreck' ? 0.9 : 1.6) * dt)
+    this.speed = toward(this.speed, going * left * this.pace * this.haste * this.#keep() * (1 - this.hurt * TIRED) * clamp(1.25 - bend * 9, 0.6, 1), (this.mode === 'wreck' ? 0.9 : 1.6) * dt)
     this.s += this.speed * dt
     const fix = this.#fix
     if (this.mode === 'back' || (this.mode === 'wreck' && this.#entering)) {
@@ -359,7 +370,7 @@ export class Ship implements Quarry {
 
   #keep() {
     const { leader, route } = this
-    if (!leader || leader.mode !== 'sail' || this.mode !== 'sail' || leader.route !== route) return 1
+    if (!leader || this.lent || leader.mode !== 'sail' || this.mode !== 'sail' || leader.route !== route) return 1
     const behind = (((leader.s - this.s) % route.length) + route.length) % route.length
     const gap = behind > route.length * 0.75 ? behind - route.length : behind
     return clamp(1 + (gap - FOLLOW) * 0.035, 0.25, 1.7)
@@ -464,6 +475,10 @@ export class Ship implements Quarry {
       this.strain = 0
       this.vanish(28 + this.#random() * 30)
     }
+  }
+
+  get haste() {
+    return this.coastal && this.fire > 0.05 && this.mode === 'sail' ? FLEE : 1
   }
 
   get topple() {

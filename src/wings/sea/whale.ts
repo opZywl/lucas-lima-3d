@@ -1,4 +1,5 @@
 import type { Ctx } from '../../core/context.ts'
+import type { Quarry } from '../../hunt/pact.ts'
 import { TAU, attitude, clamp, curve, damp, rotate, seeded } from '../math.ts'
 import type { Level } from './pod.ts'
 import type { Splash } from './splash.ts'
@@ -24,6 +25,10 @@ const FLUKE = [0, 0.08, 2]
 const SHY = 36
 const CLOSE = 18
 const UNDER = 7
+const WARY = 22
+const TIGHT = 12
+const RING = 20
+const ROOM = 24
 const LEAP = 48
 const LANDED = 4.2
 
@@ -89,6 +94,7 @@ export class Whale {
   readonly body: Swimmer
   act: ActName = 'roam'
   clock = 0
+  ships: readonly Quarry[] = []
   #ctx: Ctx
   #splash: Splash
   #level: Level
@@ -144,21 +150,41 @@ export class Whale {
     this.body.yaw = Math.PI - this.#turn
   }
 
+  #crowd(x: number, z: number, ahead = 0) {
+    let least = 1e9
+    for (const ship of this.ships) {
+      if (ship.y < -4) continue
+      const s = Math.sin(ship.yaw)
+      const c = Math.cos(ship.yaw)
+      const dx = x - ship.x - ship.vx * ahead
+      const dz = z - ship.z - ship.vz * ahead
+      const along = clamp(-dx * s - dz * c, -ship.radius, ship.radius)
+      least = Math.min(least, Math.hypot(dx + s * along, dz + c * along))
+    }
+    return least
+  }
+
+  #clear(x: number, z: number, room: number) {
+    return this.#crowd(x, z) > room && this.#crowd(x, z, 2.5) > room && this.#crowd(x, z, 5) > room
+  }
+
   #choose() {
     const { car } = this.#ctx
     const [x, z] = this.#home
-    const watched = Math.hypot(car.position.x - x, car.position.z - z) < 300
+    const open = this.#clear(x, z, RING)
+    const watched = open && Math.hypot(car.position.x - x, car.position.z - z) < 300
     if (watched && !this.#met) {
       this.#met = true
       this.#wait = 95 + this.#random() * 45
       this.#step = 0
       return this.play('breach')
     }
-    if (this.#wait < 0 && (this.act === 'roam' || this.act === 'dive')) {
+    if (open && this.#wait < 0 && (this.act === 'roam' || this.act === 'dive')) {
       this.#wait = 95 + this.#random() * 45
       this.#step = 0
       return this.play('breach')
     }
+    if (!this.#clear(this.body.x, this.body.z, ROOM)) return this.play('roam')
     this.play(PROGRAM[this.#step])
     this.#step = (this.#step + 1) % PROGRAM.length
   }
@@ -190,7 +216,8 @@ export class Whale {
     this.#base += (level - this.#base) * damp(this.act === 'breach' ? 0.5 : 1.2, dt)
     const { position } = this.#ctx.car
     const leaping = this.act === 'breach' && t < LANDED
-    const shy = leaping ? 0 : clamp((SHY - Math.hypot(position.x - body.x, position.z - body.z)) / (SHY - CLOSE), 0, 1)
+    const pressed = Math.max((SHY - Math.hypot(position.x - body.x, position.z - body.z)) / (SHY - CLOSE), (WARY - this.#crowd(body.x, body.z)) / (WARY - TIGHT))
+    const shy = leaping ? 0 : clamp(pressed, 0, 1)
     this.#deep += (shy * UNDER - this.#deep) * damp(leaping ? 3 : 1.4, dt)
     body.y = this.#base + curve(act.y, t) - this.#deep
     body.pitch = curve(act.pitch, t)

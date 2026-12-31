@@ -2,6 +2,8 @@ import type { Quarry } from '../../../../hunt/pact.ts'
 import { TAU, clamp, ease, lerp, wrapAngle } from '../../../math.ts'
 import { M, V, type Script, type Self } from '../self.ts'
 import { breathe } from './breath.ts'
+import { PROUD, STRIKE, vantage, type Vantage } from './coast.ts'
+import { pass, type Ring } from './pass.ts'
 import { hold } from './sky.ts'
 
 const HIGH = 24 + 24 * M
@@ -11,6 +13,9 @@ const LINK = 78
 const SIDES = 12
 const RING = 25 * M + 13
 const STAND = 17 * M + 7
+const MERCY = 0.5
+const CIRCLE = 2.3
+const GLIMPSE = 1.4
 
 type Mark = [number, number, number]
 
@@ -21,6 +26,12 @@ const seat = (target: Quarry, across: number, up: number, along: number, late: n
   out[1] = target.y + up
   out[2] = target.z + target.vz * late - across * s + along * c
   return out as Mark
+}
+
+const stay = ({ x, y, z }: Vantage, out: Mark) => {
+  out[0] = x
+  out[1] = y
+  out[2] = z
 }
 
 const framed = (me: Self, x: number, y: number, z: number) => {
@@ -42,27 +53,36 @@ export function* raid(me: Self, target: Quarry): Script {
   const goal: Mark = [0, 0, 0]
   const { position: eye } = realm.ctx.camera
   const away = Math.hypot(target.x - eye.x, target.z - eye.z) || 1
-  const high = clamp(away * 0.22, target.mast + 8 * M + 5, HIGH)
+  const high = clamp(away * (target.coastal ? 0.13 : 0.22), target.mast + 8 * M + 5, HIGH)
   const shift = away < 300 ? 14 / away : 0
   const ox = (target.x - eye.x) * shift
   const oz = (target.z - eye.z) * shift
   me.enter('raid')
-  let turn = me.dice(0, TAU)
-  seat(target, 0, 0, 0, 1, at)
+  const spare = !!target.coastal && me.random() < MERCY
   const pace = 9 + 11 * V
-  yield* me.arrive(at[0] + ox + Math.cos(turn) * RING, high, at[2] + oz + Math.sin(turn) * RING, -turn + Math.PI, { standing: 0, speed: 10 })
-  const way = me.random() < 0.5 ? 1 : -1
+  const ring: Ring = { turn: 0, way: 1 }
+  if (!(yield* pass(me, target, ox, oz, high, RING, pace, ring))) {
+    ring.turn = me.dice(0, TAU)
+    seat(target, 0, 0, 0, 1, at)
+    yield* me.arrive(at[0] + ox + Math.cos(ring.turn) * RING, high, at[2] + oz + Math.sin(ring.turn) * RING, -ring.turn + Math.PI, { standing: 0, speed: 10 })
+    ring.way = me.random() < 0.5 ? 1 : -1
+  }
+  const { way } = ring
+  const post: Vantage = { x: 0, y: 0, z: 0, hand: 0 }
   me.growl(1, 0.84, 160)
-  yield* hold(me, 2.3, () => {
-    turn += ((way * pace) / RING) * me.dt
+  yield* hold(me, target.coastal ? GLIMPSE : CIRCLE, () => {
+    ring.turn += ((way * pace) / RING) * me.dt
+    const { turn } = ring
     flyer.join(target.x + ox + Math.cos(turn) * RING, high + Math.sin(me.clock * 1.6) * 1.4, target.z + oz + Math.sin(turn) * RING, target.vx - Math.sin(turn) * way * pace, 0, target.vz + Math.cos(turn) * way * pace, flyer.yaw, me.dt, 0.9)
     Object.assign(wish, { power: 0.3, hunt: 1, glow: 1.6, snarl: 0.5 })
     body.look(target.x, target.y + 3, target.z, me.dt, 6)
     return !target.sound
   })
+  let fixed = false
   const hover = (across: number, up: number, along: number) => {
-    seat(target, across, up, along, 0, at)
-    me.hover(at[0], at[1] + Math.sin(me.clock * 1.8) * 0.8 * M, at[2], target.vx, target.vz, me.towards(target.x, target.z), 0.9, 1.6)
+    if (fixed) stay(post, at)
+    else seat(target, across, up, along, 0, at)
+    me.hover(at[0], at[1] + Math.sin(me.clock * 1.8) * 0.8 * M, at[2], fixed ? 0 : target.vx, fixed ? 0 : target.vz, me.towards(target.x, target.z), 0.9, 1.6)
     Object.assign(wish, { power: 1, flare: 0.55, hunt: 0.8, glow: 1.6, snarl: 0.6 })
   }
   const open = (across: number, along: number) => {
@@ -95,14 +115,16 @@ export function* raid(me: Self, target: Quarry): Script {
     last = found
     return found >= 0
   }
-  for (let shot = 0; shot < MOST && target.sound; shot++) {
+  for (let shot = 0; shot < (spare ? 1 : MOST) && target.sound; shot++) {
     const stern = shot % 2 === 0
     const up = (big ? 7 : 5) * M + 4
-    if (!choose(target.radius + STAND, up, stern ? 0.7 : -0.5) && !choose(target.radius + STAND * 1.5, up, stern ? 0.7 : -0.5)) break
-    seat(target, across, up, along, 1, at)
+    fixed = !!target.coastal && vantage(me, target, STRIKE, post)
+    if (!fixed && !choose(target.radius + STAND, up, stern ? 0.7 : -0.5) && !choose(target.radius + STAND * 1.5, up, stern ? 0.7 : -0.5)) break
+    if (fixed) stay(post, at)
+    else seat(target, across, up, along, 1, at)
     yield* me.arrive(at[0], at[1], at[2], Math.atan2(at[0] - target.x - target.vx, at[2] - target.z - target.vz), {
       standing: 0,
-      ride: () => {
+      ride: fixed ? null : () => {
         spot[0] += target.vx * me.dt
         spot[2] += target.vz * me.dt
       }
@@ -139,7 +161,7 @@ export function* raid(me: Self, target: Quarry): Script {
     yield* me.away(1.2)
     return true
   }
-  if (big && !target.sound) yield* crow(me, target)
+  if (big && (spare || !target.sound)) yield* crow(me, target, post)
   yield* me.away(1.6)
   return true
 }
@@ -188,7 +210,7 @@ function chain(me: Self, target: Quarry, goal: Mark) {
   })
 }
 
-function* crow(me: Self, target: Quarry): Script {
+function* crow(me: Self, target: Quarry, post: Vantage): Script {
   const { body, realm, volt } = me
   const { wish } = body
   const { position: eye } = realm.ctx.camera
@@ -196,17 +218,18 @@ function* crow(me: Self, target: Quarry): Script {
   const dz = eye.z - target.z
   const far = Math.hypot(dx, dz) || 1
   const back = 9 * M + 3
-  const high = 9 * M + 5
-  const x = () => target.x - (dx / far) * back
-  const z = () => target.z - (dz / far) * back
-  if (me.field.hits(x(), target.y + high, z(), 14 * M, 6 * M)) return false
-  const face = Math.atan2(-dx, -dz)
-  yield* me.arrive(x(), target.y + high, z(), face, { standing: 0 })
+  const proud = !!target.coastal && vantage(me, target, PROUD, post)
+  const high = proud ? post.y : target.y + 9 * M + 5
+  const x = () => (proud ? post.x : target.x - (dx / far) * back)
+  const z = () => (proud ? post.z : target.z - (dz / far) * back)
+  if (!proud && me.field.hits(x(), high, z(), 14 * M, 6 * M)) return false
+  const face = proud ? Math.atan2(post.x - eye.x, post.z - eye.z) : Math.atan2(-dx, -dz)
+  yield* me.arrive(x(), high, z(), face, { standing: 0 })
   me.roar(1)
   let next = 0.25
   yield* hold(me, 1.9, (k, t) => {
     const loud = ease(0, 0.14, k) * (1 - ease(0.78, 1, k))
-    me.hover(x(), target.y + high + 1.6 * M * Math.sin(k * Math.PI), z(), target.vx, target.vz, face, 0.9, 1.4)
+    me.hover(x(), high + 1.6 * M * Math.sin(k * Math.PI), z(), proud ? 0 : target.vx, proud ? 0 : target.vz, face, 0.9, 1.4)
     Object.assign(wish, { power: 1, flare: 0.9, rear: 0.5 * loud, jaw: loud, snarl: 1, glow: 2, hunt: 1, fork: loud })
     body.charge = 0.7 * loud
     me.hum = 0.8 * loud

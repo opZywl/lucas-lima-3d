@@ -10,7 +10,6 @@ import { Clash } from './clash.ts'
 import { Coals } from './coals.ts'
 import { Field } from './field.ts'
 import { Pack } from './flock.ts'
-import type { Rover } from './flyer.ts'
 import { Ilheu } from './ilheu.ts'
 import { Realm, type Joined, type Mist } from './realm.ts'
 import { Trio } from './trio.ts'
@@ -24,7 +23,6 @@ export interface BeastsOptions {
 }
 
 const FAMILY = [13, 5, 5]
-const HULLS = 6
 const FEARS = { boom: 5.2, crash: 26 }
 
 export class Beasts {
@@ -35,10 +33,9 @@ export class Beasts {
   readonly ilheu: Ilheu
   readonly pack: Pack
   readonly clash: Clash
-  readonly #hulls: Rover[]
+  met: ((fleet: Fleet) => void) | null = null
   readonly #off: (() => void)[]
   #family: Dragons
-  #kin
 
   static async open(options: BeastsOptions) {
     const field = await Field.open(options.ctx.assets, options.ctx.ground)
@@ -49,8 +46,7 @@ export class Beasts {
   private constructor({ ctx, stage, mist, roads, family }: BeastsOptions, field: Field) {
     this.realm = new Realm(ctx, stage, mist, field, roads)
     this.#family = family
-    this.#kin = FAMILY.map((r) => this.realm.rover(r))
-    this.#hulls = Array.from({ length: HULLS }, () => this.realm.rover(0))
+    this.realm.family = FAMILY.map((r) => this.realm.rover(r))
     this.coals = new Coals(this.realm)
     this.trio = new Trio(this.realm, this.realm.rovers, this.coals)
     this.breu = new Breu(this.realm)
@@ -75,22 +71,12 @@ export class Beasts {
 
   meet(fleet: Fleet) {
     this.realm.fleet = fleet
-  }
-
-  #sail() {
-    const ships = this.realm.fleet?.quarries
-    this.#hulls.forEach((hull, i) => {
-      const ship = ships?.[i]
-      hull.r = ship ? ship.radius * 0.6 + ship.mast * 0.42 : 0
-      hull.x = ship?.x ?? 0
-      hull.y = ship ? ship.y + ship.mast * 0.4 : -1e4
-      hull.z = ship?.z ?? 0
-    })
+    this.met?.(fleet)
   }
 
   #trace() {
     const { pilot, children } = this.#family
-    this.#kin.forEach((rover, i) => {
+    this.realm.family.forEach((rover, i) => {
       const { spot } = i ? children[i - 1].pilot : pilot
       rover.x = spot[0]
       rover.y = spot[1]
@@ -101,7 +87,6 @@ export class Beasts {
   update({ dt, time }: Frame) {
     if (dt <= 0) return
     this.#trace()
-    this.#sail()
     this.realm.update(dt, time)
     this.trio.update(dt, time)
     this.breu.update(dt)

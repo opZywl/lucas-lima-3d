@@ -14,6 +14,7 @@ export interface Quarry extends Spot {
   readonly radius: number
   readonly mast: number
   readonly sound: boolean
+  readonly coastal?: boolean
   hit(blow: Blow, at: Spot, power: number): void
 }
 

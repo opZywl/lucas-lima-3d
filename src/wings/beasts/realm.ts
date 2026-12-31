@@ -37,7 +37,11 @@ export interface Tale {
 
 const STORMS = ['storm', 'blizzard', 'tornado']
 const spot = { x: 0, y: 0, z: 0 }
+const BEYOND = 900
+const COARSE = 6
+const HULLS = 6
 const notice = { x: 0, y: 0, z: 0 }
+const goal = { x: 0, y: 0, z: 0 }
 
 export class Realm {
   readonly ctx: Ctx
@@ -46,12 +50,16 @@ export class Realm {
   readonly field: Field
   readonly lanes: Lanes
   readonly rovers: Rover[] = []
+  family: readonly Rover[] = []
   joined: Joined | null = null
   fleet: Fleet | null = null
   time = 0
   storm = 0
   view = 0
   aboard = false
+  rushed = false
+  raid = false
+  readonly #hulls = Array.from({ length: HULLS }, () => this.rover(0))
   #raging = false
   #train: Traffic | null = null
   #crown: Crown | null = null
@@ -117,6 +125,18 @@ export class Realm {
     this.storm += ((this.#raging ? 1 : 0) - this.storm) * damp(0.5, dt)
     const e = this.ctx.camera.matrixWorld.elements
     this.view = Math.atan2(e[8], e[10])
+    this.#sail()
+  }
+
+  #sail() {
+    const ships = this.fleet?.quarries
+    this.#hulls.forEach((hull, i) => {
+      const ship = ships?.[i]
+      hull.r = ship ? ship.radius * 0.6 + ship.mast * 0.42 : 0
+      hull.x = ship?.x ?? 0
+      hull.y = ship ? ship.y + ship.mast * 0.4 : -1e4
+      hull.z = ship?.z ?? 0
+    })
   }
 
   hidden(x: number, y: number, z: number, r: number) {
@@ -128,11 +148,35 @@ export class Realm {
     return Math.hypot(x - position.x, y - position.y, z - position.z)
   }
 
+  views(x: number, y: number, z: number, slack = 4) {
+    const { position: eye } = this.ctx.camera
+    const physics = this.joined?.physics
+    if (!physics?.clearance) return this.field.open(eye.x, eye.y, eye.z, x, y, z)
+    goal.x = x
+    goal.y = y
+    goal.z = z
+    const long = this.away(x, y, z)
+    return physics.clearance(eye, goal, 'camera') * long > long - slack
+  }
+
+  clear(x: number, y: number, z: number) {
+    const { position: eye } = this.ctx.camera
+    const dx = x - eye.x
+    const dy = y - eye.y
+    const dz = z - eye.z
+    const long = Math.hypot(dx, dy, dz) || 1
+    const reach = dy < 0 ? Math.min(BEYOND, ((y - 1) * long) / -dy) : BEYOND
+    if (reach < COARSE * 6) return true
+    const k = reach / long
+    return this.field.open(x, y, z, x + dx * k, y + dy * k, z + dz * k, COARSE)
+  }
+
   tell(kin: Kind, act: string, x: number, y: number, z: number) {
     ;(this.ctx.events as unknown as { emit(name: string, tale: Tale): void }).emit('dragon', { kin, act, position: { x, y, z } })
   }
 
   heed(x: number, y: number, z: number) {
+    if (this.rushed) return
     notice.x = x
     notice.y = y
     notice.z = z

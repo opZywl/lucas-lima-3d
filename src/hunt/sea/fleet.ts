@@ -22,6 +22,15 @@ const HALF = Math.SQRT1_2
 const LEAKS = 210
 const BEAMS = 58
 const SHINE = [0.62, 0.58, 0.26] as const
+const GLANCE = 0.4
+const FORESEE = 22
+const STRIDE = 1
+const ROOMY = 3
+const LATER = 0.02
+export const BERTH = 20
+const HELD = 0.08
+const RUSH = 1.5
+const HEFT = 2.6
 
 export interface Vessel {
   readonly ship: Ship
@@ -35,12 +44,16 @@ export interface Vessel {
   wake: number
   puff: number
   creak: number
+  glance: number
+  held: boolean
+  rush: boolean
   readonly light: Searchlight
 }
 
 export interface FleetEvents {
   rammed(vessel: Vessel, power: number, at: Spot): void
   omen(vessel: Vessel, omen: Omen): void
+  room(ship: Ship, x: number, z: number, yaw: number, later: number): number
 }
 
 export class Vessels {
@@ -52,6 +65,7 @@ export class Vessels {
   readonly #events: FleetEvents
   readonly #spot = { x: 0, y: 0, z: 0 }
   readonly #side = { x: 0, z: 0 }
+  readonly #fix = { x: 0, z: 0, yaw: 0 }
 
   constructor(troupe: Troupe, glow: Glow, fx: Fx, hulls: Hulls, events: FleetEvents) {
     this.#troupe = troupe
@@ -73,7 +87,7 @@ export class Vessels {
       wound.scale = spec.kind === 'patrol' ? 1.05 : 0.62
       return wound
     })
-    const vessel: Vessel = { ship, player, flames, wounds, random, leak: 0, approach: 0, cool: 0, wake: random() * WAKE, puff: random(), creak: 3 + random() * 6, light: spec.kind === 'patrol' ? new Searchlight(BEAMS, random() * TAU) : new Searchlight(40, 0, { always: false, wide: 0.7 }) }
+    const vessel: Vessel = { ship, player, flames, wounds, random, leak: 0, approach: 0, cool: 0, wake: random() * WAKE, puff: random(), creak: 3 + random() * 6, glance: 0, held: false, rush: false, light: spec.kind === 'patrol' ? new Searchlight(BEAMS, random() * TAU) : new Searchlight(40, 0, { always: false, wide: 0.7 }) }
     this.#hulls.add(player, this.#troupe.pack.meta.kinds[solids].solids, () => ship.solid)
     this.list.push(vessel)
     return vessel
@@ -96,6 +110,7 @@ export class Vessels {
       const away = Math.hypot(ship.x - eye.x, ship.z - eye.z)
       ship.pace = car.afloat && ship.mode !== 'away' ? this.#mind(vessel, car) : 1
       if (ship.kind === 'chaser' && !ship.lent) ship.pace *= this.#yield(ship)
+      if (ship.coastal && !ship.lent && ship.mode === 'sail') ship.pace *= this.#give(vessel, dt)
       ship.step(dt, sea, away < 420)
       if (ship.mode !== 'away') this.#touch(vessel, dt, car)
       for (const omen of ship.omens) this.#events.omen(vessel, omen)
@@ -120,6 +135,40 @@ export class Vessels {
       pace = side.z < 0 ? Math.min(pace, 0.35) : 1.5
     }
     return pace
+  }
+
+  crosses({ ship }: Vessel, x: number, z: number, reach: number, later: number) {
+    if (ship.mode !== 'sail') return false
+    const at = ship.route.at(ship.s + ship.cruise * later, this.#fix)
+    return Math.hypot(at.x - x, at.z - z) < reach
+  }
+
+  #room(ship: Ship, pace: number) {
+    let least = ROOMY
+    let first = FORESEE
+    for (let t = STRIDE; t <= FORESEE; t += STRIDE) {
+      const { x, z, yaw } = ship.route.at(ship.s + pace * t + (ship.speed - pace) * HEFT * (1 - Math.exp(-t / HEFT)), this.#fix)
+      const room = this.#events.room(ship, x, z, yaw, t)
+      if (room < ROOMY) first = Math.min(first, t)
+      least = Math.min(least, room)
+    }
+    return least + first * LATER
+  }
+
+  #give(vessel: Vessel, dt: number) {
+    const { ship } = vessel
+    vessel.glance -= dt
+    if (vessel.glance < 0) {
+      vessel.glance = GLANCE
+      const pace = ship.cruise * ship.haste
+      const free = ROOMY + FORESEE * LATER
+      const going = this.#room(ship, pace)
+      const staying = going < free ? this.#room(ship, 0) : -Infinity
+      const rushing = going < free && staying < free ? this.#room(ship, pace * RUSH) : -Infinity
+      vessel.held = staying > going && staying >= rushing
+      vessel.rush = rushing > going && !vessel.held
+    }
+    return vessel.held ? HELD : vessel.rush ? RUSH : 1
   }
 
   #touch(vessel: Vessel, dt: number, car: CarState) {
@@ -189,6 +238,7 @@ export class Vessels {
       return
     }
     player.at(ship.x, ship.y, ship.z, ship.yaw, ship.pitch, ship.roll)
+    player.scale = ship.dawn < 1 ? Math.max(0.02, ease(ship.dawn)) : 1
     player.line = 0
     player.burn = ship.burn
     player.rip = toward(player.rip, TORN[Math.min(ship.scars.length, TORN.length - 1)], dt * 1.6)
@@ -202,7 +252,7 @@ export class Vessels {
     this.#limbs(vessel, time, away)
     this.#hurt(vessel, dt, away)
     this.#burn(vessel, dt, time, away)
-    if (drowned > 0.02) this.#lamps(vessel, time, away, drowned)
+    if (drowned > 0.02) this.#lamps(vessel, time, away, drowned * ship.dawn)
     vessel.puff -= dt
     if (vessel.puff < 0 && away < 260 && ship.mode !== 'wreck') {
       vessel.puff = 0.55 + random() * 0.5

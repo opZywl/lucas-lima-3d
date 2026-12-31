@@ -11,6 +11,7 @@ const PASS = 7
 const ASK = 0.8
 const LOST = 18
 const LONGEST = 70
+const TRUCE = [195, 265] as const
 
 export interface Raid {
   readonly ship: Ship
@@ -32,6 +33,7 @@ export class Target implements Quarry {
   readonly id: string
   readonly radius: number
   readonly mast: number
+  readonly coastal: boolean
   readonly #ship: Ship
   readonly #raids: Raids
 
@@ -39,6 +41,7 @@ export class Target implements Quarry {
     this.id = ship.id
     this.radius = ship.radius
     this.mast = ship.mast
+    this.coastal = ship.coastal
     this.#ship = ship
     this.#raids = raids
   }
@@ -98,8 +101,9 @@ export class Raids {
     })
   }
 
-  step(dt: number, ships: readonly Ship[], flock: Flock | null, view: View) {
+  step(dt: number, ships: readonly Ship[], flock: Flock | null, view: View, busy = false) {
     if (this.now) return this.#press(this.now, dt, flock)
+    if (busy) return
     let near = false
     for (const ship of ships) if (ship.sound && Math.hypot(ship.x - view.x, ship.z - view.z) < NEAR) near = true
     if (!near || !flock) return
@@ -137,6 +141,8 @@ export class Raids {
   }
 
   #over(paid: boolean) {
+    const { ship } = this.now!
+    if (paid && ship.coastal) ship.truce = TRUCE[0] + this.#random() * (TRUCE[1] - TRUCE[0])
     this.now = null
     this.mark = null
     this.wait = paid ? NEXT[0] + this.#random() * (NEXT[1] - NEXT[0]) : AGAIN * 4
@@ -146,7 +152,7 @@ export class Raids {
     let best: Ship | null = null
     let most = -Infinity
     for (const ship of ships) {
-      if (!ship.sound || ship.mode !== 'sail' || ship.lent) continue
+      if (!ship.sound || ship.mode !== 'sail' || ship.lent || ship.truce > 0) continue
       const dx = ship.x - x
       const dz = ship.z - z
       const away = Math.hypot(dx, dz) || 1

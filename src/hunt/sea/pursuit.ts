@@ -3,6 +3,7 @@ import { clamp, mix } from '../maths.ts'
 import type { Flock, Fugitive } from '../pact.ts'
 import type { Vessel } from './fleet.ts'
 import { Route } from './route.ts'
+import type { Ship } from './ship.ts'
 
 const UPSTREAM = 300
 const OFFING = 430
@@ -75,6 +76,27 @@ export class Pursuit {
     this.spot.x = fix.x
     this.spot.z = fix.z
     return near
+  }
+
+  room({ half, beam }: Ship, x: number, z: number, yaw: number, later: number) {
+    if (this.state === 'idle') return Infinity
+    let least = Infinity
+    const s = Math.sin(yaw)
+    const c = Math.cos(yaw)
+    for (const { vessel: { ship } } of this.hounds) {
+      if (!ship.lent && ship.mode !== 'wreck') continue
+      const still = ship.mode === 'wreck'
+      const at = still ? ship : this.path.at(ship.s + ship.speed * later, this.#fix)
+      const off = still ? 0 : ship.side
+      const dx = at.x + Math.cos(at.yaw) * off - x
+      const dz = at.z - Math.sin(at.yaw) * off - z
+      const sway = Math.abs(Math.sin(at.yaw - yaw))
+      const run = Math.abs(Math.cos(at.yaw - yaw))
+      const across = Math.abs(dx * c - dz * s) - beam - ship.beam * run - ship.half * sway
+      const along = Math.abs(dx * s + dz * c) - half - ship.half * run - ship.beam * sway
+      least = Math.min(least, across > 0 && along > 0 ? Math.hypot(across, along) : Math.max(across, along))
+    }
+    return least
   }
 
   open(flock: Flock | null, x: number, z: number) {
