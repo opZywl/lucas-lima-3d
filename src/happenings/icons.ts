@@ -14,7 +14,8 @@ const PATHS: Record<HappeningId, string> = {
   party: '<circle cx="7" cy="18" r="2.8"/><circle cx="17" cy="16" r="2.8"/><path d="M9.8 18V6l10-2v12"/>',
   sheep: '<path d="M7 16.5a3.6 3.6 0 0 1-1.2-7A4.2 4.2 0 0 1 12.5 6a4.2 4.2 0 0 1 4.6 4.2 3.2 3.2 0 0 1-1 6.3Z"/><path d="M9 16.5v4M14 16.5v4M17.2 9.2l3-.4.6 2.6-2.6 1.7"/>',
   hunt: '<circle cx="15" cy="4.4" r="1.7"/><path d="M15 6.1v8.4a4.9 4.9 0 0 1-9.8 0v-3.2"/><path d="m5.2 11.3 3 2.9"/>',
-  books: '<path d="M12 6.5c-2-1.6-4.6-2-7.5-2V15c2.9 0 5.5.4 7.5 2 2-1.6 4.6-2 7.5-2V4.5c-2.9 0-5.5.4-7.5 2ZM12 6.5V17M8.5 16.6l-1.7 4M15.5 16.6l1.7 4"/>'
+  books: '<path d="M12 6.5c-2-1.6-4.6-2-7.5-2V15c2.9 0 5.5.4 7.5 2 2-1.6 4.6-2 7.5-2V4.5c-2.9 0-5.5.4-7.5 2ZM12 6.5V17M8.5 16.6l-1.7 4M15.5 16.6l1.7 4"/>',
+  lesson: '<circle cx="12" cy="12" r="8.6" stroke-dasharray="3.4 2.6"/><path d="m8.8 15.2 6.4-6.4M15.2 8.8v4M15.2 8.8h-4"/>'
 }
 
 export const happeningIcon = (id: HappeningId, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[id]}</svg>`

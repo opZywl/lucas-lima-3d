@@ -41,7 +41,7 @@ test('every entry has both languages, biomes, a goal and a length between 30 and
       }
     }
   }
-  assert.equal(ids.size, 14)
+  assert.equal(ids.size, 15)
   assert.equal(entryOf('nothing'), null)
   for (const biome of BIOMES) assert.ok(ROSTER.filter(({ biomes }) => biomes.includes(biome)).length >= 5, biome)
 })

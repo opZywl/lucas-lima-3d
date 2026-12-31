@@ -1,4 +1,5 @@
 export type SignId = 'float' | 'clone' | 'hue' | 'jump' | 'feather' | 'turbo' | 'storm'
+export type FigureId = 'circle' | 'eight' | 'braces'
 export type Stroke = [number, number][]
 
 export const STEPS = 112
@@ -44,7 +45,17 @@ const STROKES: Record<SignId, Stroke> = {
   storm: [...swirl(0, 0, 0.94, 0.28, Math.PI * 0.5, Math.PI * 3.1, 60), [0.22, 0.46], [-0.16, 0.02], [0.14, 0.02], [-0.2, -0.6]]
 }
 
-const even = (points: Stroke, count: number): Stroke => {
+const brace = (side: 1 | -1): Stroke => bend([[-0.36, -1], [-0.7, -0.92], [-0.8, -0.62], [-0.82, -0.26], [-1.1, 0], [-0.82, 0.26], [-0.8, 0.62], [-0.7, 0.92], [-0.36, 1]]).map(([x, y]) => [x * side, y * side])
+
+export const FIGURES: Record<FigureId, readonly Stroke[]> = {
+  circle: [arc(0, 0, 1, 1, -Math.PI / 2, Math.PI * 1.5, 60)],
+  eight: [[...arc(0, -0.7, 0.7, 0.7, -Math.PI / 2, Math.PI / 2, 30), ...arc(0, 0.7, 0.7, 0.7, -Math.PI / 2, -Math.PI * 2.5, 60), ...arc(0, -0.7, 0.7, 0.7, Math.PI / 2, Math.PI * 1.5, 30)]],
+  braces: [brace(1), brace(-1), arc(0, 0, 0.15, 0.15, -Math.PI / 2, Math.PI * 1.5, 12)]
+}
+
+export const lengthOf = (points: Stroke) => points.reduce((sum, [x, y], i) => (i ? sum + Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0), 0)
+
+export const even = (points: Stroke, count: number): Stroke => {
   const long = [0]
   for (let i = 1; i < points.length; i++) long.push(long[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
   const total = long[long.length - 1]

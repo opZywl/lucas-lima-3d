@@ -31,7 +31,9 @@ const RUIN = 2.6
 const ARROWS = 42
 const COVERS = tones('#e8485a', '#2aa6b8', '#ffb43c', '#7a5ad8', '#3dbf86', '#ff7fa8', '#3f78d0')
 const SCRAPS = [WHITE, tone('#fff0c8'), tone('#a48fd6')]
-const LANDS = ['mistico', 'arcano']
+const SHOP = 'mistico'
+const LANDS = [SHOP, 'arcano']
+const ELSEWHERE = 45
 const GOLDEN = 2.39996
 const LEVEL = { x: 0, y: 0, z: 0, w: 1 }
 const ROOM = { x: 0.85, y: 0.5, z: 0.85 }
@@ -77,9 +79,12 @@ export default class RunawayBooks extends Play {
   open() {
     const { kit } = this
     const { ground } = kit.ctx
-    const homes = kit.world.regions.points('books').filter(({ region, at }) => LANDS.includes(region) && kit.away(at[0], at[2]) < REACH)
+    const homes = kit.world.regions
+      .points('books')
+      .map(({ region, at }) => ({ at, away: kit.away(at[0], at[2]) + (region === SHOP ? 0 : ELSEWHERE), region }))
+      .filter(({ region, away }) => LANDS.includes(region) && away < REACH)
     if (!homes.length) return false
-    const [x, y, z] = homes.reduce((best, own) => (kit.away(own.at[0], own.at[2]) < kit.away(best.at[0], best.at[2]) ? own : best)).at
+    const [x, y, z] = homes.reduce((best, own) => (own.away < best.away ? own : best)).at
     Object.assign(this.#home, { x, y, z })
     this.#chart = new Chart((px, pz) => this.#cell(px, pz), (px, pz) => ground.height(px, pz))
     const spots = landings(this.#home, COUNT, NEAR, FAR, this.#chart.at, Math.random)

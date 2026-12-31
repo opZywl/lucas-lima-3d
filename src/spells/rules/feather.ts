@@ -15,6 +15,7 @@ const THIN = 1.5
 const TURN = 1.1
 const HIGH = 9
 const LAST = 7
+const IDLE = 0.3
 
 export class Feather implements Rule {
   over = false
@@ -45,6 +46,7 @@ export class Feather implements Rule {
   steer(input: Pedals) {
     if (!this.aloft) return
     this.#pull = input.throttle - input.brake * 0.6
+    input.throttle *= IDLE
     input.brake = input.handbrake = input.hop = 0
   }
 
