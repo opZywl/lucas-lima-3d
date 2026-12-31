@@ -116,9 +116,9 @@ def hats_pile(c, x, y, z, tones=(TEAL, 'cloth_red', AMBER), k=0.62, seed=1):
 def lantern_(c, at, r=0.24, m=GLOW, cage=IRONS, ring=0.0):
     x, y, z = at
     with c.at(x, y, z):
-        c.lathe([(r * 0.55, -r * 1.1), (r, -r * 0.6), (r * 1.04, r * 0.35), (r * 0.6, r * 0.95)], m, 8)
-        c.lathe([(0.01, -r * 1.55), (r * 0.5, -r * 1.3), (r * 0.72, -r * 1.05), (r * 0.5, -r * 0.98)], cage, 8)
-        c.lathe([(r * 1.22, r * 0.62), (r * 0.95, r * 0.9), (r * 0.45, r * 1.45), (r * 0.12, r * 2.1), (0.01, r * 2.2)], cage, 8)
+        c.lathe([(r * 0.55, -r * 1.1), (r * 1.02, -r * 0.55), (r * 1.04, r * 0.35), (r * 0.6, r * 0.95)], m, 8)
+        c.lathe([(0.01, -r * 1.5), (r * 0.72, -r * 1.05), (r * 0.5, -r * 0.98)], cage, 8)
+        c.lathe([(r * 1.22, r * 0.62), (r * 0.5, r * 1.35), (0.01, r * 2.2)], cage, 8)
         for q in range(4):
             a = q * TAU / 4 + 0.4
             c.tube([(math.sin(a) * r * 0.6, -r * 1.08, math.cos(a) * r * 0.6), (math.sin(a) * r * 1.06, -r * 0.3, math.cos(a) * r * 1.06), (math.sin(a) * r * 0.95, r * 0.75, math.cos(a) * r * 0.95)], r * 0.08, cage, 3)

@@ -146,7 +146,7 @@ def petal(c, yaw, base_r, y0, long, wide, lean, m, rib=BRASS, n=9, cols=5, curl_
 def flower(s, y0, r):
     c = s.c
     for q in range(9):
-        petal(c, q * TAU / 9, r - 0.55, y0, 4.3, 1.42, 2.5, 'window_rose')
+        petal(c, q * TAU / 9, r - 0.55, y0, 4.3, 1.42, 2.5, 'window_rose', n=8)
     for q in range(6):
         petal(c, (q + 0.5) * TAU / 6, r - 1.35, y0 + 0.2, 4.5, 1.12, 0.9, GLOW, veins=False, n=7)
     for q in range(9):
@@ -177,7 +177,7 @@ def dial(s, x, y, z, yaw, r=0.95):
         for q in range(12):
             b = q * TAU / 12
             if q == 6:
-                star(c, (0, -r * 0.8, 0.05), 0.17, PLUM, 0.2)
+                star(c, (0, -r * 0.8, 0.05), 0.17, PLUM, 0.2, back=False)
                 continue
             with c.at(math.sin(b) * r * 0.8, math.cos(b) * r * 0.8, 0.05, roll=-b):
                 c.box((0.07 if q % 3 else 0.11, 0.2, 0.03), (0, -0.1, 0), PLUM, c=0.0)
@@ -264,7 +264,7 @@ def alcove(s, x):
         pumpkin(c, (0.6, 1.66, 0.02), 0.2)
         cat(c, (0.0, 1.66, 0.05), 0.3, 0.7)
     s.point('fire', (x, 0.1, d / 2 - 0.75), size=0.5)
-    s.lamp((x, 1.2, 0.6), 60, '#ff9a50', 0.4)
+    s.lamp((x, 1.2, 0.6), 34, '#ff9a50', 0.4)
     s.lamp((x, 1.5, -d / 2 - 1.3), 34, '#ffae62', 0.5)
     hat = Hat(w, d, h - 0.05, 4.2, (1.5, -0.7), 0.75, 0.32, wave=0.14, spin=1.4, at=(x, 0.0))
     hat.scales(c, MOSS, 8, 0.85, AMBER, 0.08, 0.13)
@@ -345,6 +345,7 @@ def hall_(v):
         y = 2.02 - q * 0.4
         board.text(when, (-1.4, y, 0.09), size=0.24, color='#9ff5da', width=1.45, align='left', glow=1.3)
         board.text(where, (1.4, y, 0.09), size=0.2, color='#ffe9c0', width=1.3, align='right', glow=1.0)
+    board.text('THIS IS THE BACK.\nTHE TRAIN IS ON THE FRONT.||ESTE É O VERSO.\nO TREM PASSA NA FRENTE.', (0, 1.85, -0.09), math.pi, size=0.27, color='#ffe9c0', width=2.7, glow=1.0)
     board.solid((3.1, 3.0, 0.4), (0, 0, 0))
     board.lamp((0, 2.9, 1.2), 30, AMBERLIGHT, 0.4, aim=(0, 1.8, 0))
     board.done()

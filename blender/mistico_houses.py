@@ -4,7 +4,7 @@ from mistico_signs import *
 def lamp_by(s, x, y, z, power=55.0, reach=0.55):
     s.c.tube(smooth_path([(x, y - 0.25, z - 0.05), (x, y + 0.12, z + reach * 0.55), (x, y + 0.02, z + reach)], 3), 0.045, IRONS, 5)
     lantern_(s.c, (x, y - 0.42, z + reach), 0.2)
-    s.lamp((x, y - 0.55, z + reach + 0.55), power, AMBERLIGHT, 0.25)
+    s.lamp((x, y - 0.55, z + reach + 0.55), power * 0.8, AMBERLIGHT, 0.25)
 
 
 def footing(s, w, d, h=9.0, z=0.0):
@@ -262,8 +262,7 @@ def upside(v):
     for sx in (-1.35, 1.35):
         board.c.tube([(sx, -0.3, 0), (sx * 1.05, 1.9, 0)], 0.09, TIMBER, 6)
     plaque(board, 'THIS HOUSE IS FINE.\nIT IS YOU WHO IS UPSIDE DOWN.||ESTA CASA ESTÁ CERTA.\nQUEM ESTÁ AO CONTRÁRIO É VOCÊ.', 0, 1.55, 0.14, 3.3, 1.0, 'planks_yellow', TIMBER, '#2b1c4a', 0.3)
-    board.drum(0.3, 1.6, (-1.35, 0, 0), 'wood')
-    board.drum(0.3, 1.6, (1.35, 0, 0), 'wood')
+    board.solid((3.0, 1.6, 0.3), (0, 0, 0))
     board.done()
     return s
 

@@ -114,8 +114,7 @@ def lamps_street(v, a, b):
         x, z = ROW.side(s, side * 4.75)
         tx, tz = ROW.at(s)
         post(v, float(x), float(z), float(tx), float(tz))
-    for q, s in enumerate(np.arange(b + 7, ROW.length - 5, 15.5)):
-        side = 1 if q % 2 else -1
+    for s, side in ((127.0, 1), (132.4, -1), (138.6, 1), (152.6, -1), (160.6, 1), (168.6, -1), (206.4, -1)):
         x, z = ROW.side(s, side * 4.75)
         tx, tz = ROW.at(s)
         post(v, float(x), float(z), float(tx), float(tz))
@@ -131,9 +130,12 @@ def lanterns(v, a, b):
         t = q * TAU / 12 + 0.2
         r = rng.uniform(6.2, 11.0)
         spots.append((SQUARE[0] + math.sin(t) * r, SQUARE[1] + math.cos(t) * r, rng.uniform(5.4, 8.6)))
-    for s in np.arange(b + 6, ROW.length - 8, 11.0):
+    for s in (129.0, 137.0, 146.5, 156.0, 165.0, 173.0):
         x, z = ROW.side(s, rng.uniform(-2.4, 2.4))
         spots.append((float(x), float(z), rng.uniform(5.7, 7.2)))
+    for s, off in ((202.6, -3.4), (207.6, 3.3)):
+        x, z = ROW.side(s, off)
+        spots.append((float(x), float(z), 5.9))
     floaters(v, spots)
     for s in (40.0, 78.0):
         x, z = ROW.at(s)
@@ -146,36 +148,38 @@ def dressing(v):
     def on(s, off, lift=0.0):
         x, z = ROW.side(s, off)
         return float(x), v.terrain.height(x, z) + lift, float(z)
-    for s, off in ((30.8, -6.4), (42.6, -6.2), (60.9, -6.1), (61.7, -6.9), (77.6, -5.9), (88.6, -6.0), (66.8, 6.4), (24.4, 5.9)):
+    for s, off in ((30.8, -6.4), (42.6, -6.2), (60.9, -6.1), (61.7, -6.9), (77.6, -5.9), (88.6, -6.0), (66.8, 6.4), (24.0, 6.6), (139.4, -6.3), (152.0, -6.6), (156.8, 6.4), (171.2, -6.6), (204.4, -7.2)):
         v.loose('abobora', on(s, off, 0.02), rng.uniform(-0.6, 0.6) + facing_to(*ROW.side(s, off), *ROW.at(s)), rng.uniform(0.85, 1.35))
-    for s, off in ((31.6, -7.1), (60.2, -6.9), (62.3, -6.2), (89.3, -6.6), (25.1, 6.5)):
+    for s, off in ((31.6, -7.1), (60.2, -6.9), (62.3, -6.2), (89.3, -6.6), (152.9, -6.1), (204.9, -6.3)):
         v.loose('abobrinha', on(s, off, 0.02), rng.uniform(0, 6), rng.uniform(0.8, 1.2))
-    for s, off in ((43.4, -6.9), (71.3, -5.9), (89.9, -7.4)):
+    for s, off in ((43.4, -6.9), (71.3, -5.9), (89.9, -7.4), (168.6, -6.8)):
         v.loose('barrica', on(s, off, 0.02), rng.uniform(0, 6), rng.uniform(0.9, 1.05))
-    for s, off in ((44.3, -6.1), (90.8, -6.6)):
+    for s, off in ((44.3, -6.1), (90.8, -6.6), (167.6, -6.3)):
         v.loose('engradado', on(s, off, 0.02), rng.uniform(0, 1.5), rng.uniform(0.9, 1.1))
-    for s, off in ((32.4, -5.7), (41.6, -5.75), (62.9, -5.65), (69.4, -5.65), (72.7, -5.6), (75.7, -5.6), (79.3, -5.65), (86.4, -5.65)):
+    for s, off in ((32.4, -5.7), (41.6, -5.75), (62.9, -5.65), (69.4, -5.65), (72.7, -5.6), (75.7, -5.6), (79.3, -5.65), (86.4, -5.65), (126.9, -5.7), (131.2, -5.7), (131.0, 5.6), (135.0, 5.6), (142.0, -5.7), (146.3, -5.7), (149.8, 5.7), (153.8, 5.7), (158.4, -5.7), (162.6, -5.7), (171.4, -5.75), (175.7, -5.75), (196.9, -5.75), (201.0, -5.75)):
         v.place('vaso_a' if rng.random() < 0.5 else 'vaso_b', on(s, off), rng.uniform(0, 6), rng.uniform(1.0, 1.35))
-    for s, off, name in ((25.0, -5.9, 'arvore_lua'), (57.4, -6.2, 'arvore_mola'), (92.6, -6.2, 'arvore_lua'), (30.5, 6.0, 'arvore_mola'), (52.0, 6.3, 'arvore_lua'), (87.0, 6.0, 'arvore_mola')):
+    for s, off, name in ((25.0, -5.9, 'arvore_lua'), (57.4, -6.2, 'arvore_mola'), (92.6, -6.2, 'arvore_lua'), (52.0, 6.3, 'arvore_lua'), (151.6, -8.4, 'arvore_mola'), (167.8, -9.0, 'arvore_lua'), (207.6, 7.0, 'arvore_mola')):
         v.place(name, on(s, off), rng.uniform(-0.5, 0.5) + facing_to(*ROW.side(s, off), *ROW.at(s)), rng.uniform(0.9, 1.12))
-    for s in (34.5, 49.2, 94.0):
+    for s in (49.2, 94.0, 161.6, 208.0):
         x, _, z = on(s, 6.1)
         tx, tz = ROW.side(s, 20)
-        seat(v, x, z, float(tx), float(tz), ('sit', 'sit') if s == 49.2 else ('sit',))
-    for s in np.arange(33.0, 48.0, 2.02):
-        if 33.4 < s < 36.0:
-            continue
+        seat(v, x, z, float(tx), float(tz), ('sit', 'sit') if s in (49.2, 161.6) else ('sit',))
+    for s in np.arange(37.0, 48.0, 2.02):
         x, y, z = on(s, 7.4)
         v.place('cerquinha', (x, y - 0.05, z), facing_to(x, z, *ROW.at(s)), 1.0)
-    for q in range(26):
-        s, off = rng.uniform(14, 100), rng.choice((-1, 1)) * rng.uniform(6.0, 15.0)
+    for q in range(42):
+        s, off = rng.uniform(14, 100) if q < 26 else rng.uniform(127, 208), rng.choice((-1, 1)) * rng.uniform(6.0, 15.0)
         x, y, z = on(s, off)
-        if min(math.hypot(x - i.x, z - i.z) for i in SITES) < 6.8 or foreign(x, z):
+        if min(math.hypot(x - i.x, z - i.z) for i in SITES) < 6.8 or foreign(x, z) or cramped(v, s, x, z):
             continue
         v.place('cogumelo_a' if q % 2 else 'cogumelo_b', (x, y - 0.03, z), rng.uniform(0, 6), rng.uniform(0.7, 1.5))
     x, y, z = on(77.8, -5.75)
     v.place('vassoureiro', (x, y, z), facing_to(x, z, *ROW.at(77.8)), 0.9)
     v.point('broomrack', (x, y, z), facing_to(x, z, *ROW.at(77.8)) + math.pi)
+
+
+def cramped(v, s, x, z):
+    return s > 120 and any(math.hypot(x - a, z - b) < r - 1.0 for a, b, r in v.data['clear'])
 
 
 def greens(v):
@@ -191,7 +195,7 @@ def greens(v):
                 continue
             if min(road.gap(x, z) for road in (ROW, GROVE, CASTLE, EAST)) < 2.4 or math.hypot(x - MIRRORS[0], z - MIRRORS[1]) < 21 or math.hypot(x - SQUARE[0], z - SQUARE[1]) < 14.5:
                 continue
-            if 206 < x < 252 and z < -76 or foreign(x, z, 1.5):
+            if 206 < x < 252 and z < -76 or foreign(x, z, 1.5) or cramped(v, s, x, z):
                 continue
             name, scale = rng.choice(items), rng.uniform(k0, k1)
             if on_track(name, x, z, scale):

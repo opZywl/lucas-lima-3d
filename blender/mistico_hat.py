@@ -105,7 +105,7 @@ class Hat:
         for k in range(rows):
             a, b = cuts[k], cuts[k + 1]
             around_ = self.shape[2] * float(self.radius(a)) * (1 - 0.1 * min(1, a * 2))
-            n = max(5, int(round(around_ / tooth)))
+            n = max(5, int(round(around_ / (tooth * 1.1))))
             step = 1 / n
             u0 = (np.arange(n) + 0.5 * (k % 2)) * step
             dt = (b - a)
@@ -123,7 +123,7 @@ class Hat:
             p = np.stack([v0, tip, v1, t1, tm, t0, c0, cm, c1], 1)
             at = c.put(p)
             ids = at + np.arange(n)[:, None] * 9
-            quads = np.array([[0, 1, 4, 5], [1, 2, 3, 4], [6, 7, 1, 0], [7, 8, 2, 1]])
+            quads = np.array([[0, 1, 4, 5], [1, 2, 3, 4], [6, 7, 1, 0], [7, 8, 2, 1]][:4 if k < rows * 0.5 else 2])
             outward = p[0, 1] - self.spine.at(np.array(low_t if low_t > 0 else 0.0))
             flip = np.cross(p[0, 1] - p[0, 0], p[0, 5] - p[0, 0]) @ outward < 0
             tone = m if not (spare and every and k % every == every - 1) else spare
@@ -135,7 +135,7 @@ class Hat:
                 uv = np.zeros((len(index), 4, 2))
                 c.quads(index[:, ::-1] if flip else index, uv, name)
 
-    def felt(self, c, m=PLUM, n=30, rows=17, crease=0.05, seed=1.0, start=0.0):
+    def felt(self, c, m=PLUM, n=24, rows=13, crease=0.05, seed=1.0, start=0.0):
         u = np.linspace(0, 1, n, endpoint=False)
         ts = np.linspace(start, 1, rows) ** 1.05
         rings = []
@@ -179,7 +179,7 @@ class Hat:
             o = p - self.spine.at(np.array(t))
             o = unit(o + self.spine.frame(np.array(t))[2] * 0.35)
             yaw = math.atan2(o[0], o[2])
-            star(c, tuple(p), size * lerp(1.1, 0.6, t), m, 0.16, yaw, -math.asin(float(np.clip(o[1], -1, 1))), rng.uniform(-0.5, 0.5))
+            star(c, tuple(p), size * lerp(1.1, 0.6, t), m, 0.16, yaw, -math.asin(float(np.clip(o[1], -1, 1))), rng.uniform(-0.5, 0.5), back=False)
 
 
 def buckle(c, at, w, h, m=BRASS, glass=None, thick=0.2, deep=0.22, yaw=0.0, pitch=0.0):
@@ -196,7 +196,7 @@ def buckle(c, at, w, h, m=BRASS, glass=None, thick=0.2, deep=0.22, yaw=0.0, pitc
 def question(c, at, high, reach, r=0.42, m='brick_red', pot=TEAL, yaw=0.0, twist=1.0):
     pts = np.array([(0, 0, 0), (0.0, 0.3, 0), (0.12, 0.52, 0.03), (0.02, 0.68, 0.05), (-0.42, 0.8, 0), (-0.46, 1.02, -0.03), (-0.05, 1.16, 0), (0.42, 1.06, 0), (0.62, 0.98, 0.02)])
     pts = pts * (reach, high, reach * twist)
-    path = smooth_path(pts, 3)
+    path = smooth_path(pts, 2)
     n = len(path)
     k = np.linspace(0, 1, n)
     with c.at(*at, yaw):

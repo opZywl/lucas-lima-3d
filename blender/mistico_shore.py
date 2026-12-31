@@ -228,8 +228,7 @@ def carpet_dock(v):
     board.c.tube([(-0.9, -0.3, 0), (-0.94, 1.6, 0)], 0.08, TIMBER, 6)
     board.c.tube([(0.9, -0.3, 0), (0.94, 1.6, 0)], 0.08, TIMBER, 6)
     plaque(board, 'CARPET TAXI||TAPETE-TÁXI', 0, 1.3, 0.12, 2.3, 0.62, 'cloth_red', BRASS, size=0.36, glow=1.2)
-    board.drum(0.22, 1.6, (-0.9, 0, 0), 'wood')
-    board.drum(0.22, 1.6, (0.9, 0, 0), 'wood')
+    board.solid((2.2, 1.6, 0.3), (0, 0, 0))
     board.done()
     v.point('carpet', (x, top + 0.02, z), math.pi, dock='shore')
     s.done()
@@ -305,6 +304,8 @@ def shoreline(v):
     v.collider('cylinder', (x, 13.4, z), radius=2.4, height=3.8, surface='stone')
     seat(v, x, z, 285.0, 120.0, ('sit', 'sit'), y=15.32)
     frog(v, 219.6, 27.6)
+    for q, (x, z) in enumerate(((262.4, 41.6), (259.3, 43.9), (264.9, 44.8), (279.0, 40.4), (281.8, 37.9), (246.2, 38.6))):
+        v.spot((x, LAKE - 0.9, z), q * 1.1, 'swim')
     plinth(v, 'margem', 212.4, 17.2, 'float', 210.0, 9.0)
 
 

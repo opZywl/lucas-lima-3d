@@ -43,15 +43,15 @@ def cabinet(c, tone=INDIGO):
     c.face(rows[-1], tone, (0, 0, -1))
     for z in (-1.2, -3.0, -4.32):
         c.rail(np.c_[shape * (1.012, 1.006), np.full(len(shape), z)], 0.26, 0.09, BRASS, np.c_[shape[:, 0], np.maximum(shape[:, 1] - 6.3, 0) * 1.7 + 1e-3, np.zeros(len(shape))], profile=FLAT, caps=(False, False))
-    star(c, (0, 5.4, -4.4), 1.5, INKWOOD, 0.05, yaw=math.pi)
-    star(c, (0, 5.4, -4.46), 1.16, AMBER, 0.14, yaw=math.pi)
+    star(c, (0, 5.4, -4.4), 1.5, INKWOOD, 0.05, yaw=math.pi, back=False)
+    star(c, (0, 5.4, -4.46), 1.16, AMBER, 0.14, yaw=math.pi, back=False)
     for q in range(9):
         t = q * 2.4
         k = 1.0 + 0.22 * q
-        star(c, (math.sin(t) * min(2.6, 1.2 + 0.2 * q), 3.6 + math.cos(t) * min(3.0, 1.4 + 0.25 * q), -4.42), 0.14 + 0.05 * (q % 3), STARRY, 0.15, yaw=math.pi, roll=q)
+        star(c, (math.sin(t) * min(2.6, 1.2 + 0.2 * q), 3.6 + math.cos(t) * min(3.0, 1.4 + 0.25 * q), -4.42), 0.14 + 0.05 * (q % 3), STARRY, 0.15, yaw=math.pi, roll=q, back=False)
     for sx in (-1, 1):
         for q in range(6):
-            star(c, (sx * 3.38, 1.0 + 0.95 * q + 0.3 * math.sin(q * 2.3), -0.9 - ((q * 1.7) % 3.1)), 0.13 + 0.06 * (q % 3), STARRY, 0.15, yaw=sx * math.pi / 2, roll=q)
+            star(c, (sx * 3.38, 1.0 + 0.95 * q + 0.3 * math.sin(q * 2.3), -0.9 - ((q * 1.7) % 3.1)), 0.13 + 0.06 * (q % 3), STARRY, 0.15, yaw=sx * math.pi / 2, roll=q, back=False)
 
 
 def natal_frame(s):
@@ -122,7 +122,7 @@ def natal_stage(s):
     h.felt(c, INDIGO, 14, 8, 0.02, 1)
     for q in range(16):
         x, y = -2.4 + (q * 1.93) % 4.8, 2.6 + (q * 1.37) % 4.0
-        star(c, (x, y, -3.5 if abs(x) < 1.6 else -2.9), 0.09 + 0.05 * (q % 3), 'cloth_white', 0.2, points=6, inner=0.35)
+        star(c, (x, y, -3.5 if abs(x) < 1.6 else -2.9), 0.09 + 0.05 * (q % 3), 'cloth_white', 0.2, points=6, inner=0.35, back=False)
     moon(c, (1.2, 5.6, -3.7), 0.62, STARRY, 0.2, roll=0.3)
     for sx, y in ((-1.2, 6.4), (1.2, 6.4), (0, 3.4)):
         s.lamp((sx, y, -2.1), 40, '#dfeaff', 0.5)
@@ -141,7 +141,7 @@ def serra_frame(s):
         fir(c, sx * (WIDE / 2 + 1.75), -0.1, 0.3, 2.6 + 0.5 * (sx > 0), snow=None, r=0.72, tiers=4)
         lantern_(c, (x - sx * 0.1, 3.35, 0.74), 0.24)
         c.tube([(x, 3.95, 0.4), (x - sx * 0.1, 3.98, 0.74)], 0.045, IRONS, 5)
-        s.lamp((x - sx * 0.3, 3.2, 1.3), 24, AMBERLIGHT, 0.3)
+        s.lamp((x - sx * 0.3, 3.2, 1.3), 17, AMBERLIGHT, 0.3)
     c.tube([(-WIDE / 2 - 1.3, 7.22, 0.05), (0, 7.42, 0.05), (WIDE / 2 + 1.3, 7.26, 0.05)], 0.44, 'log_wall', 10, caps=(True, True))
     for sx in (-1, 1):
         c.disc(0.38, (sx * (WIDE / 2 + 1.31), 7.26, 0.05), PALEWOOD, 10, (sx, 0, 0))
@@ -235,7 +235,7 @@ def praia_frame(s):
         ball_(c, (x + sx * 0.55, 0.32, 0.65), 0.34, 'cloth_white', 10, 7)
         shell_(c, (x - sx * 0.1, 0.12, 0.75), 0.42, 'glow_pink', roll=sx * 0.4)
         star(c, (x + sx * 1.1, 0.24, 0.6), 0.34, ORANGE, 0.24, roll=0.4)
-        s.lamp((x - sx * 0.4, 2.8, 1.6), 17, '#ffe2b0', 0.4)
+        s.lamp((x - sx * 0.4, 2.8, 1.6), 12, '#ffe2b0', 0.4)
     top = smooth_path([(-WIDE / 2 - 0.6, 7.1, 0.1), (-1.2, 7.55, 0.12), (1.2, 7.55, 0.12), (WIDE / 2 + 0.6, 7.1, 0.1)], 4)
     c.tube(top, 0.26, 'bamboo', 9, caps=(True, True))
     c.tube(top + (0, -0.42, 0.02), 0.2, 'bamboo', 9, caps=(True, True))
@@ -265,12 +265,13 @@ def praia_stage(s):
     cyclorama(c, (CREAM, SKY, TEAL), (2.0, 4.9))
     k = np.linspace(-2.86, 2.86, 7)
     g = np.array([[(x, 0.02 + 0.16 * math.sin(np.clip((-w - 2.2) / 1.2, 0, 1) * math.pi), w) for x in k] for w in np.linspace(0, -3.5, 7)])
-    c.sheet(g, 'sand_dry', (0, 1, 0))
-    for q, (z, y, m) in enumerate(((-3.55, 0.36, 'cloth_blue'), (-3.72, 0.72, TEAL), (-3.85, 1.05, 'cloth_blue'))):
-        x = np.linspace(-2.5, 2.5, 21)
-        crest = y + 0.09 * np.abs(np.sin(x * 3.1 + q))
-        c.sheet(np.stack([np.stack([x, np.zeros(21), np.full(21, z)], 1), np.stack([x, crest, np.full(21, z)], 1)]), m, (0, 0, 1))
-        c.tube(np.stack([x, crest, np.full(21, z + 0.02)], 1), 0.04, CREAM, 4)
+    c.sheet(g, BUTTER, (0, 1, 0))
+    for q, (z, low, y, m) in enumerate(((-3.52, 0.06, 0.4, MINT), (-3.66, 0.3, 0.84, TEAL), (-3.8, 0.74, 1.3, 'cloth_blue'))):
+        x = np.linspace(-2.95, 2.95, 24)
+        crest = y + 0.1 * np.abs(np.sin(x * 2.6 + q))
+        line = lambda h: np.stack([x, np.broadcast_to(h, 24), np.full(24, z)], 1)
+        c.sheet(np.stack([line(low), line(crest - 0.1)]), m, (0, 0, 1))
+        c.sheet(np.stack([line(crest - 0.1), line(crest)]), 'cloth_white', (0, 0, 1))
     orb(c, (-0.9, 4.3, -3.88), 0.9, STARRY, ORANGE)
     for q in range(12):
         a = q * TAU / 12
@@ -318,7 +319,7 @@ def lucas_frame(s):
             y += h
         for q, (dx, dz, k) in enumerate(((1.15, 0.35, 0.95), (1.55, -0.45, 0.7), (1.1, 0.4, 0.55))):
             c.box((k, k, k), (x + sx * dx, -0.1 + (0.9 if q == 2 else 0), dz), (dark, light, light)[q], c=0.05, yaw=0.3 * q * sx)
-        s.lamp((x - sx * 0.6, 3.0, 1.6), 17, '#ffe9d0', 0.4)
+        s.lamp((x - sx * 0.6, 3.0, 1.6), 12, '#ffe9d0', 0.4)
     top = 7.18
     n = 11
     for q in range(n):
@@ -372,8 +373,7 @@ def big(v, biome, az, seed):
     stage(s)
     s.point('mirror', (0, 0, 0), biome=biome, width=WIDE, height=TALL, deep=DEEP)
     for sx in (-1, 1):
-        s.solid((0.9, 8.0, 0.9), (sx * (WIDE / 2 + 0.47), -0.2, 0))
-        s.solid((0.4, 8.0, DEEP + 0.2), (sx * (WIDE / 2 + 0.36), -0.2, -DEEP / 2 - 0.25))
+        s.solid((0.74, 8.0, DEEP + 0.8), (sx * (WIDE / 2 + 0.44), -0.2, 0.05 - DEEP / 2))
     s.solid((6.6, 8.0, 0.5), (0, -0.2, -DEEP - 0.2))
     a = np.linspace(0, TAU, 25)
     f = s.d
@@ -531,7 +531,7 @@ def garden(v):
         v.place('lanterna_solta', (x, GARDEN + 6.4 + 0.7 * (q % 3), z), q, 1.0)
         v.lamp((x, GARDEN + 5.4, z), AMBERLIGHT, 24, 0.35)
     v.point('spark', (float(spot_at(105.0, 15.8)[0]), v.terrain.height(*spot_at(105.0, 15.8)) + 1.0, float(spot_at(105.0, 15.8)[1])))
-    for az, pose in ((350.0, 'photo'), (36.0, 'wave'), (82.0, 'dance'), (128.0, 'cheer')):
-        x, z = spot_at(az, RING - 2.3)
+    for az, pose, r in ((350.0, 'photo', 2.3), (36.0, 'wave', 2.3), (82.0, 'dance', 5.3), (128.0, 'cheer', 4.4)):
+        x, z = spot_at(az, RING - r)
         out = spot_at(az, RING)
         v.spot((x, GARDEN + 0.05, z), facing_to(x, z, *out) + math.pi, pose)

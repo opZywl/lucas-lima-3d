@@ -81,10 +81,10 @@ def book(v):
                 ring_ = np.linspace(0, TAU, 25)
                 c.tube(np.stack([np.cos(ring_) * 0.95, np.sin(ring_) * 0.95, np.full(25, 0.02)], 1), 0.06, BRASS, 5, caps=(False, False))
             else:
-                star(c, (0, 0, 0.02), 0.85, STARRY, 0.16)
+                star(c, (0, 0, 0.02), 0.85, STARRY, 0.16, back=False)
                 for q in range(5):
                     a = q * TAU / 5 + 0.9
-                    star(c, (math.cos(a) * 1.05, math.sin(a) * 1.35, 0.02), 0.2, BRASS, 0.2, roll=q)
+                    star(c, (math.cos(a) * 1.05, math.sin(a) * 1.35, 0.02), 0.2, BRASS, 0.2, roll=q, back=False)
     s.text('{.}', on_page(1, 1.5, 2.05, -0.23), -OPEN + math.pi, size=0.95, color='#ffd773', width=1.8, glow=1.4)
     for q, (phase, angle, period) in enumerate(((0.0, 1.02, 9.0), (2.4, 0.9, 13.0))):
         s.mover(f'folha {q}', ['folha'], 'swing', (0, y0 + 0.16 + q * 0.03, -0.32), 0.0, axis='y', angle=angle, period=period, phase=phase)
@@ -281,7 +281,7 @@ def square(v):
     leaf(v)
     book(v)
     well(v, 269.2, -66.6)
-    hatstall(v, 'banca_pocoes', 263.0, -87.3, 941, ('cloth_blue', 'cloth_white'), 'POTIONS & PATCHES||POÇÕES & PATCHES', potions, 'stack')
+    hatstall(v, 'banca_pocoes', 264.4, -87.1, 941, ('cloth_blue', 'cloth_white'), 'POCKET POTIONS||POÇÕES DE BOLSO', potions)
     hatstall(v, 'banca_cartas', 268.3, -85.5, 942, ('cloth_red', 'cloth_white'), 'FLYING MAIL||CARTAS VOADORAS', owls_mail)
     hatstall(v, 'banca_doces', 272.0, -81.6, 943, ('cloth_green', 'cloth_white'), 'EXPLODING SWEETS||DOCES QUE ESTOURAM', sweets)
     signpost(v, 253.6, -64.8, 247.0, -72.0)
@@ -289,20 +289,18 @@ def square(v):
     seat(v, 255.6, -63.4, 262.0, 0.0, ('sit', 'sit'))
     seat(v, 266.4, -62.9, 285.0, 0.0, ('sit',))
     seat(v, 250.3, -65.3, 254.0, -73.0, ('read',))
-    v.place('caldeirao', (260.0, v.terrain.height(260.0, -87.0), -87.0), 0.3, 1.0)
-    v.lamp((260.0, v.terrain.height(260.0, -87.0) + 1.7, -86.6), MINTLIGHT, 34, 0.4)
     for x, z in ((247.4, -77.9), (271.2, -69.8), (273.9, -79.6), (258.9, -63.3), (247.6, -66.2)):
         post(v, x, z, *SQUARE, power=70, scale=1.05)
     for q, (x, z) in enumerate(((248.4, -64.6), (271.6, -67.6), (266.0, -86.6), (270.6, -84.0))):
         v.loose('abobora', (x, v.terrain.height(x, z) + 0.05, z), facing_to(x, z, *SQUARE), 1.0 + 0.12 * (q % 3))
-    for q, (x, z) in enumerate(((252.6, -63.9), (265.4, -87.6), (274.6, -83.0))):
+    for q, (x, z) in enumerate(((252.6, -63.9), (266.5, -87.7), (274.6, -83.0))):
         v.loose('livrao_%d' % q, (x, v.terrain.height(x, z) + 0.05, z), q * 1.1, 1.0)
         v.loose('livrao_%d' % ((q + 1) % 3), (x + 0.05, v.terrain.height(x, z) + 0.31, z), q * 1.1 + 0.4, 1.0)
     for x, z in ((272.6, -84.4), (273.5, -84.0)):
         v.loose('barrica', (x, v.terrain.height(x, z) + 0.05, z), 0.3)
-    for x, z in ((258.7, -88.5), (244.9, -65.0)):
+    for x, z in ((244.9, -65.0),):
         v.place('caixa_carta', (x, v.terrain.height(x, z), z), facing_to(x, z, *SQUARE), 1.1)
         yaw = facing_to(x, z, *SQUARE)
         v.point('letterbox', (x + math.sin(yaw) * 1.2, v.terrain.height(x, z) + 0.05, z + math.cos(yaw) * 1.2), yaw + math.pi)
-    for q, (x, z) in enumerate(((257.3, -62.7), (264.5, -62.2), (267.4, -65.2), (271.0, -65.4), (261.2, -88.6), (266.0, -88.0))):
+    for q, (x, z) in enumerate(((257.3, -62.7), (264.5, -62.2), (267.4, -65.2), (271.0, -65.4), (273.4, -86.4), (267.0, -88.5))):
         v.place(('vaso_a', 'vaso_b')[q % 2], (x, v.terrain.height(x, z), z), q, 1.25)

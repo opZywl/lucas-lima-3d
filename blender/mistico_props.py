@@ -76,26 +76,6 @@ def bench(v):
     v.proto('banco_lua', c, reach=130, solids=[{'shape': 'box', 'at': (0, 0.42, -0.06), 'half': (1.05, 0.42, 0.32), 'surface': 'wood'}])
 
 
-def cauldron(v):
-    c = Clay(822)
-    c.lathe([(0.02, 0.18), (0.42, 0.22), (0.72, 0.48), (0.78, 0.78), (0.64, 1.02), (0.6, 1.1), (0.74, 1.16), (0.74, 1.24), (0.58, 1.24), (0.55, 1.1)], IRONS, 16)
-    c.disc(0.57, (0, 1.14, 0), MINTY, 16, (0, 1, 0))
-    for q, (r, a, k) in enumerate(((0.16, 0.4, 0.3), (0.11, 2.2, 0.36), (0.13, 4.0, 0.2), (0.07, 5.2, 0.42), (0.09, 1.4, 0.08))):
-        ball_(c, (math.sin(a) * k, 1.15 + 0.03 * q, math.cos(a) * k), r, MINTY, 8, 5)
-    for q in range(3):
-        a = q * TAU / 3 + 0.4
-        c.tube([(math.sin(a) * 0.46, 0.36, math.cos(a) * 0.46), (math.sin(a) * 0.66, -0.04, math.cos(a) * 0.66)], [0.12, 0.08], IRONS, 6)
-    for sx in (-1, 1):
-        b = np.linspace(0, TAU, 11)
-        c.tube(np.stack([np.full(11, sx * 0.82), 0.94 + np.sin(b) * 0.15, np.cos(b) * 0.15], 1), 0.03, BRASS, 5, caps=(False, False))
-    for q in range(5):
-        a = q * TAU / 5 + 0.7
-        c.tube([(math.sin(a) * 0.95, 0.05, math.cos(a) * 0.95), (math.sin(a + 0.7) * 0.2, 0.12, math.cos(a + 0.7) * 0.2)], 0.075, EARTH, 6, caps=(True, True))
-    ball_(c, (0, 0.12, 0), 0.22, 'glow_fire', 8, 5)
-    c.tube(smooth_path([(0.2, 1.2, 0.1), (0.5, 1.75, 0.2), (0.62, 2.3, 0.18)], 3), 0.05, PALEWOOD, 6)
-    v.proto('caldeirao', c, reach=170, solids=[{'shape': 'cylinder', 'at': (0, 0.62, 0), 'radius': 0.86, 'height': 1.24, 'surface': 'metal'}])
-
-
 def mailbox(v):
     c = Clay(823)
     c.tube(smooth_path([(0, -0.15, 0), (0.05, 0.45, 0), (-0.04, 0.85, 0.02), (0, 1.12, 0)], 3), 0.075, TIMBER, 7)
@@ -214,7 +194,7 @@ def topiary(v):
 
 
 def more_protos(v):
-    for make in (bench, cauldron, mailbox, pot, shroom, loose_things, rack, picket, topiary):
+    for make in (bench, mailbox, pot, shroom, loose_things, rack, picket, topiary):
         make(v)
 
 

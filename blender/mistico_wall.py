@@ -93,12 +93,13 @@ def boulders(c, s, high, m=ROCKS, size=1.15, out=0.16, gap=None, rows=None):
             if gap and min(abs(mid - gap[0]), 1 - abs(mid - gap[0])) < gap[1]:
                 continue
             k = rng.uniform(0.75, 1.25) * out
-            us = np.array([a, a + (b - a) * 0.22, b - (b - a) * 0.22, b])
-            ys = np.array([lo + 0.02, lerp(lo, hi, 0.24), lerp(lo, hi, 0.76), hi - 0.02]) + s.y0
-            w = np.array([[0, 0, 0, 0], [0, 1, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]]) * k
-            grid = np.stack([s.at(us, np.full(4, y), 0.0) + np.c_[s.normal(us)[:, 0], np.zeros(4), s.normal(us)[:, 1]] * w[i][:, None] for i, y in enumerate(ys)])
+            us = np.array([a, a + (b - a) * 0.2, b - (b - a) * 0.2, b])
+            ys = np.array([lo + 0.02, lerp(lo, hi, 0.22), lerp(lo, hi, 0.78), hi - 0.02]) + s.y0
             normal = s.normal(np.array(mid))
-            c.sheet(grid, m, (normal[0], 0, normal[1]))
+            out3 = np.array((normal[0], 0, normal[1]))
+            ring = [s.at(us[[0, 3, 3, 0]], ys[[0, 0, 3, 3]]), s.at(us[[1, 2, 2, 1]], ys[[1, 1, 2, 2]]) + out3 * k]
+            c.face(ring[1], m, out3)
+            c.sheet(np.stack([np.vstack([ring[0], ring[0][:1]]), np.vstack([ring[1], ring[1][:1]])]), m, lambda g: out3 * 0.3 - (0, 1, 0))
 
 
 def rim_of(w, h, style, grow=0.0):
