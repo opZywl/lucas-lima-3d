@@ -25,6 +25,14 @@ export function signMap(text: string) {
   return map
 }
 
+export const inked =
+  (signs: THREE.Texture, blur: any, soft: any) =>
+  (sign: any, uv: any): any => {
+    const cell = vec2(sign.mod(4), floor(sign.div(4)))
+    const ink = texture(signs, cell.add(uv.clamp(0.02, 0.98)).div(4)).level(blur).r.toVar()
+    return smoothstep(float(0.86).sub(soft), float(0.86).add(soft), ink).add(ink.mul(ink).mul(ink).mul(0.28))
+  }
+
 export function runeSkin(charms: Charms, signs: THREE.Texture, span: number) {
   const { material, lit } = airy('griffin runes', false)
   const dye = attribute('dye', 'vec4') as any
@@ -98,11 +106,7 @@ export function runeSkin(charms: Charms, signs: THREE.Texture, span: number) {
     const far = length((positionWorld as any).sub(cameraPosition)).toVar()
     const blur = log2(far.div(13)).max(0).toVar()
     const soft = smoothstep(4, 60, far).mul(0.14).add(0.035).toVar()
-    const written = (sign: any, uv: any) => {
-      const cell = vec2(sign.mod(4), floor(sign.div(4)))
-      const ink = texture(signs, cell.add(uv.clamp(0.02, 0.98)).div(4)).level(blur).r.toVar()
-      return smoothstep(float(0.86).sub(soft), float(0.86).add(soft), ink).add(ink.mul(ink).mul(ink).mul(0.28))
-    }
+    const written = inked(signs, blur, soft)
     const flare = (at: any, thin: number) => {
       const [x, y] = [abs(at.x), abs(at.y)]
       return exp(x.mul(-thin)).mul(y.oneMinus().max(0).pow(2.4)).add(exp(y.mul(-thin)).mul(x.oneMinus().max(0).pow(2.4)))

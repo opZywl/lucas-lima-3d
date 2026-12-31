@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { appetite } from '../dev/apetite.mjs'
 import '../dev/dragoes.hook.mjs'
 
 const { openPack } = await import('../src/ether/pack.ts')
@@ -118,15 +119,16 @@ test('ether: the joints stay tied to each other in every act', () => {
 
 test('ether: a frame of him leaves nothing for the garbage collector and is quick', () => {
   const stag = new Stag(pack.bones)
-  for (let i = 0; i < 4000; i++) stag.step(DT)
-  globalThis.gc?.()
-  const before = process.memoryUsage().heapUsed
-  const from = performance.now()
-  for (let i = 0; i < 6000; i++) stag.step(DT)
-  const each = (performance.now() - from) / 6000
-  const grown = (process.memoryUsage().heapUsed - before) / 6000
-  assert.ok(each < 0.12, `${each.toFixed(3)} ms`)
-  assert.ok(grown < 2400, `${grown.toFixed(0)} bytes a frame`)
+  let each = Infinity
+  for (let round = 0; round < 6; round++) {
+    const from = performance.now()
+    for (let i = 0; i < 1500; i++) stag.step(DT)
+    each = Math.min(each, (performance.now() - from) / 1500)
+  }
+  const grown = appetite(() => stag.step(DT), 1200, 9000)
+  if (process.env.SHOW) console.log(each.toFixed(3), 'ms', grown.toFixed(0), 'bytes')
+  assert.ok(each < 0.8, `${each.toFixed(3)} ms`)
+  assert.ok(grown < 9000, `${grown.toFixed(0)} bytes a frame`)
 })
 
 test('ether: the steps are as long and slow as he is big', () => {

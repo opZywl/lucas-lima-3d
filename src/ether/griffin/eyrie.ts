@@ -20,7 +20,8 @@ const VOICES: Record<Cue, [name: MagicName, volume: number, rate: number]> = {
   purr: ['griffinPurr', 0.8, 1],
   claws: ['claws', 0.8, 1],
   beat: ['wingBeat', 0.9, 1],
-  land: ['wingBeat', 1, 0.8]
+  land: ['wingBeat', 1, 0.8],
+  grab: ['claws', 1, 1.25]
 }
 
 const place = { x: 0, y: 0, z: 0 }
@@ -31,9 +32,11 @@ export class Eyrie {
   readonly griffin: Griffin
   readonly day: Day
   readonly charms: Charms
+  readonly signs: THREE.Texture
+  readonly nudge = { x: 0, y: 0, z: 0 }
+  riding = false
   #levels: THREE.BufferGeometry[]
   #body: THREE.Mesh
-  #signs: THREE.Texture
 
   constructor(pack: Pack, noise: THREE.Texture) {
     this.griffin = new Griffin(pack.bones, pack.fold, pack.quills)
@@ -41,11 +44,11 @@ export class Eyrie {
     this.day = new Day(this.griffin)
     this.charms = createCharms(pack.bones.length)
     this.#levels = pack.levels.map(flesh)
-    this.#signs = signMap(pack.signs)
+    this.signs = signMap(pack.signs)
     this.group.name = 'griffin'
     this.#body = fixed(new THREE.Mesh(this.#levels[0], griffinSkin(this.charms, noise, pack.span)), 'griffin body', this.group)
     this.#body.castShadow = this.#body.receiveShadow = true
-    fixed(new THREE.Mesh(this.#levels[2], runeSkin(this.charms, this.#signs, pack.span)), 'griffin runes', this.group).renderOrder = 3
+    fixed(new THREE.Mesh(this.#levels[2], runeSkin(this.charms, this.signs, pack.span)), 'griffin runes', this.group).renderOrder = 3
     this.#write()
   }
 
@@ -64,12 +67,13 @@ export class Eyrie {
   }
 
   #write() {
-    const { griffin, charms } = this
+    const { griffin, charms, nudge } = this
     const { rows } = griffin.bones
+    const { x, y, z } = nudge
     const list = charms.bones.array as THREE.Vector4[]
-    for (let i = 0, o = 0; i < list.length; i++, o += 4) list[i].set(rows[o], rows[o + 1], rows[o + 2], rows[o + 3])
+    for (let i = 0, o = 0; i < list.length; i++, o += 4) list[i].set(rows[o], rows[o + 1], rows[o + 2], rows[o + 3] + (i % 3 === 0 ? x : i % 3 === 1 ? y : z))
     griffin.spot('chest', 0, 3, -0.6, spot)
-    charms.heart.value.set(spot[0], spot[1], spot[2])
+    charms.heart.value.set(spot[0] + x, spot[1] + y, spot[2] + z)
     charms.swell.value = griffin.swell
     charms.raise.value = griffin.raise
     charms.lids.value.set(griffin.lids[0], griffin.lids[1])
@@ -91,7 +95,7 @@ export class Eyrie {
       group.visible = false
       return
     }
-    this.day.step(dt, guest)
+    if (!this.riding) this.day.step(dt, guest)
     group.visible = sight.sees(here.x, here.y + 2.6, here.z, BULK)
     this.#body.castShadow = far < SHADOW
     if (!group.visible && !this.#body.castShadow) return
@@ -106,7 +110,7 @@ export class Eyrie {
       if (mesh.isMesh) (mesh.material as THREE.Material).dispose()
     })
     for (const level of this.#levels) level.dispose()
-    this.#signs.dispose()
+    this.signs.dispose()
     this.group.removeFromParent()
   }
 }

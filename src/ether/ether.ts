@@ -5,6 +5,7 @@ import { Sight } from '../core/sight.ts'
 import type { Frame } from '../types.ts'
 import type { World } from '../world/world.ts'
 import { Eyrie } from './griffin/eyrie.ts'
+import { Ferry } from './griffin/ferry.ts'
 import { openPack, type Pack } from './pack.ts'
 import { Guardian } from './stag/guardian.ts'
 
@@ -17,6 +18,7 @@ export class Ether {
   readonly group = new THREE.Group()
   readonly guardian: Guardian
   readonly eyrie: Eyrie
+  readonly ferry: Ferry
   #world: World
   #sight = new Sight()
   #lonely = LONELY
@@ -42,9 +44,10 @@ export class Ether {
     this.eyrie = new Eyrie(wild, noise)
     this.guardian = new Guardian(world, tame, noise, this.eyrie)
     this.group.add(this.eyrie.group, this.guardian.group)
+    this.ferry = new Ferry(world, this.eyrie, this.group)
     const { events, car } = world.engine.ctx
     this.#deaf = events.on('horn', () => {
-      this.eyrie.day.honk(car.position)
+      if (!this.ferry.honk()) this.eyrie.day.honk(car.position)
       this.guardian.manners.honk(car.position)
     })
   }
@@ -58,7 +61,7 @@ export class Ether {
   }
 
   update({ dt }: Frame) {
-    const { eyrie, guardian } = this
+    const { eyrie, ferry, guardian } = this
     const { engine, ui } = this.#world
     const { camera, car, quality } = engine.ctx
     const { here } = guardian.stag
@@ -71,7 +74,7 @@ export class Ether {
     }
     const jumped = this.#was.distanceToSquared(car.position) > LEAP * LEAP
     this.#was.copy(car.position)
-    if (this.#lonely > LONELY || jumped) {
+    if ((this.#lonely > LONELY || jumped) && !ferry.lift) {
       guardian.greet()
       eyrie.day.greet(car.position)
     }
@@ -79,11 +82,13 @@ export class Ether {
     const step = Math.min(dt, 0.05)
     this.#sight.aim(camera)
     guardian.update(step, far, this.#sight)
+    ferry.update(step, ui.settings.reduced)
     eyrie.update(step, car.position, camera, quality.tier, this.#sight, ui.settings.reduced)
   }
 
   dispose() {
     this.#deaf()
+    this.ferry.dispose()
     this.eyrie.dispose()
     this.guardian.dispose()
     this.group.removeFromParent()

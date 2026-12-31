@@ -1,6 +1,9 @@
 export const STRIDE = { long: 2.7, seconds: 1.5, lift: [0.5, 0.42] as [number, number], loose: 0.16, same: 0.09, slow: 1.05 }
 export const CRUISE = 14.5
+export const HAUL = 21
 export const HIPS = [0, 2.2, 1.35] as const
+export const ROOF = 1.8
+export const GRIP = [0.7, 1.94, 1.14] as const
 
 export const POSE = ['y', 'pitch', 'belly', 'chest', 'neck', 'neck2', 'neck3', 'head', 'tail', 'front', 'hind', 'ear', 'raise', 'lid'] as const
 
@@ -20,6 +23,7 @@ export const POSES = {
   roar: [-0.12, -0.24, -0.03, -0.04, -0.3, -0.26, -0.12, 0.34, 0.3, 0.45, 0, 0.45, 1, 0.3],
   sky: [0, 0, 0, 0, -0.52, -0.42, -0.24, 0.86, 0.06, 0, 0, 0.5, 0, 0],
   flare: [0, 0, -0.05, -0.02, -0.12, -0.1, -0.08, -0.02, 0.26, 0, 0, 0.1, 0.4, 0],
+  peek: [0, 0, -0.03, -0.08, -0.95, -0.85, -0.6, -0.28, 0.1, 0, 0, 0.1, 0.35, 0],
   proud: [0, 0, -0.04, -0.06, -0.12, -0.16, -0.2, -0.42, -0.3, 0, 0, 0.1, 1, 0]
 } satisfies Record<string, readonly number[]>
 

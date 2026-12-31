@@ -1,15 +1,15 @@
-import { attitude, clamp, curve, damp, ease, lerp, seeded, TAU, wrapAngle } from '../../wings/math.ts'
+import { attitude, clamp, curve, damp, ease, lerp, rotate, seeded, TAU, wrapAngle } from '../../wings/math.ts'
 import { Springs } from '../../wings/beasts/spring.ts'
 import { Bones, type BoneRow } from '../bones.ts'
 import { Feet } from '../feet.ts'
 import { Limb } from '../limb.ts'
 import type { Step } from '../way.ts'
-import { HIPS, POSE, POSES, STRIDE, type Pose } from './plan.ts'
+import { GRIP, HIPS, POSE, POSES, ROOF, STRIDE, type Pose } from './plan.ts'
 import { Trip, type Place } from './trip.ts'
 import { beat, press, Wings } from './wings.ts'
 
 export type Act = 'sleep' | 'wake' | 'stand' | 'sit' | 'stretch' | 'groom' | 'claws' | 'yawn' | 'cry' | 'roar' | 'watch' | 'leave' | 'sky' | 'settle'
-export type Cue = 'cry' | 'roar' | 'purr' | 'claws' | 'beat' | 'land'
+export type Cue = 'cry' | 'roar' | 'purr' | 'claws' | 'beat' | 'land' | 'grab'
 
 export interface Sense {
   x: number
@@ -33,12 +33,13 @@ const RAISE = at('raise')
 const LID = at('lid')
 const FRONT = at('front')
 const HIND = at('hind')
-const S = { yaw: N, tilt: N + 1, jaw: N + 2, fold: N + 3, lift: N + 4, thump: N + 5, swing: N + 6, curl: N + 7, bank: N + 8, slope: N + 9, up: N + 10, high: N + 11, tilted: N + 12 } as const
+const S = { yaw: N, tilt: N + 1, jaw: N + 2, fold: N + 3, lift: N + 4, thump: N + 5, swing: N + 6, curl: N + 7, bank: N + 8, slope: N + 9, up: N + 10, high: N + 11, tilted: N + 12, grip: N + 13, nod: N + 14, sway: N + 15 } as const
 const SPREAD = 0.4
 const TUCK = [0.62, 1.3, -1.35, 0.55, 1.62, 2.75] as const
 
 const q = new Float32Array(4)
 const p = new Float32Array(3)
+const box = new Float32Array(4)
 const goal: Step = { x: 0, z: 0, yaw: 0 }
 
 export class Griffin {
@@ -50,6 +51,7 @@ export class Griffin {
   readonly here = { x: 0, y: 0, z: 0, yaw: 0 }
   readonly sense: Sense = { x: 1e4, y: 0, z: 1e4, near: false }
   readonly lids = new Float32Array(2)
+  readonly cargo = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }
   act: Act = 'stand'
   place: Place = 'home'
   clock = 0
@@ -61,9 +63,12 @@ export class Griffin {
   dream = 0
   raise = 0
   puff = 9
+  loaded = false
+  grip = 0
+  peek = 0
   cue: (cue: Cue, x: number, y: number, z: number, power: number) => void = () => {}
   #ids: Record<string, number> = {}
-  #springs = new Springs(N + 13)
+  #springs = new Springs(N + 16)
   #goal = new Float64Array(N)
   #jaw = 0
   #fold = 1
@@ -80,6 +85,7 @@ export class Griffin {
   #tail = 0
   #wag = 0
   #song = 1e3
+  #tips: number[][]
   #random = seeded(4099)
   #still = (_: number, out: Step) => Object.assign(out, goal)
 
@@ -87,6 +93,12 @@ export class Griffin {
     this.bones = new Bones(rows)
     for (const name of this.bones.names) this.#ids[name] = this.bones.index(name)
     this.wings = new Wings(this.bones, fold, quills)
+    const { joints } = this.bones
+    this.#tips = LEGS.map((side) => {
+      const bone = this.#ids[`prime5${side}`]
+      const [, x, y, z, long] = quills.find(([id]) => id === bone) ?? [bone, 0, 0, 1, 2]
+      return [bone, joints[bone * 3] + x * long, joints[bone * 3 + 1] + y * long, joints[bone * 3 + 2] + z * long]
+    })
     this.limbs = [
       ...LEGS.map((side, i) => new Limb(this.bones, { bones: [`arm${side}`, `fore${side}`, `shank${side}`, `claw${side}`], ground: [i ? -0.9 : 0.9, 0, -1.2], toe: 0.45, share: 0, give: 0.08 })),
       ...LEGS.map((side, i) => new Limb(this.bones, { bones: [`thigh${side}`, `shin${side}`, `hock${side}`, `paw${side}`], ground: [i ? -0.86 : 0.86, 0, 1.3], toe: 0.42, share: 0.7, give: 0.08 }))
@@ -111,6 +123,33 @@ export class Griffin {
     if (this.aloft) return
     this.trip.plan(this.place, to, rounds)
     this.begin('leave')
+  }
+
+  fetch(from: 'home' | 'ward') {
+    if (this.aloft) return false
+    this.loaded = true
+    this.grip = this.peek = 0
+    this.trip.plan(from === 'home' ? 'homelift' : 'wardlift', 'drop', 1, this.here.yaw)
+    this.begin('leave')
+    return true
+  }
+
+  grab() {
+    this.grip = 1
+    this.#tell('grab')
+  }
+
+  release() {
+    const { trip, act } = this
+    if (!this.loaded) return
+    this.loaded = false
+    this.grip = this.peek = 0
+    if (act === 'leave') this.begin('stand')
+    else if (!trip.over) trip.settle()
+    else {
+      trip.plan('ward', 'home', 1)
+      trip.start(this.here.yaw, true)
+    }
   }
 
   get aloft() {
@@ -216,7 +255,10 @@ export class Griffin {
       case 'claws':
         this.#set(t < 5 ? 'scratch' : 'stand')
         this.#turn *= 0.25
-        if (this.#once(0.9)) this.#tell('claws', 0.9)
+        if (t < 5 && Math.floor(t * 1.7) > Math.max(1, this.#done)) {
+          this.#done = Math.floor(t * 1.7)
+          this.#tell('claws', 0.55 + 0.35 * this.#random())
+        }
         if (t > 6) this.#decide()
         break
       case 'cry':
@@ -270,7 +312,7 @@ export class Griffin {
     this.#fold = curve([0, 1, 0.7, 0.92, 1.15, 0.14], t)
     this.#lift = curve([0, 0, 0.7, 0.2, 1.15, 1.2], t)
     if (t < 1.18) return
-    this.trip.start()
+    this.trip.start(this.here.yaw)
     this.begin('sky')
     this.#flap = 0
     this.#power = 1
@@ -279,7 +321,7 @@ export class Griffin {
   dawn() {
     const { trip, here } = this
     trip.plan('dawn', 'home', 1)
-    trip.start()
+    trip.start(0)
     here.x = trip.x
     here.y = trip.y
     here.z = trip.z
@@ -315,6 +357,7 @@ export class Griffin {
     const proud = trip.show
     if (flare > 0) this.#set('flare', flare)
     if (proud > 0) this.#set('proud', proud)
+    if (this.peek > 0) this.#set('peek', this.peek)
     this.#turn = clamp(rate * 0.5, -0.5, 0.5) * (1 - proud)
     const effort = clamp(trip.effort, 0, 1)
     this.#power += (effort - this.#power) * damp(2.2, dt)
@@ -324,15 +367,17 @@ export class Griffin {
     if (Math.floor(this.#flap) !== Math.floor(before) && this.#power > 0.25) this.#tell('beat', clamp(this.#power, 0.3, 1))
     const wide = lerp(0.1, 0.78, this.#power)
     this.#fold = lerp(0.1 * Math.max(0, -press(this.#flap)) * this.#power * 2.2 + trip.tight * 0.24, 0.14, trip.leap)
-    this.#lift = lerp(lerp(0.12 + wide * beat(this.#flap) + flare * 0.42, 0.06 + 0.34 * beat(this.#flap), proud), 1.2, trip.leap)
+    const low = this.loaded ? 1 - ease(1.5, 9, trip.left) : 0
+    this.#lift = lerp(lerp(0.12 + wide * (1 - low * 0.5) * beat(this.#flap) + flare * 0.42 + low * 0.34, 0.06 + 0.34 * beat(this.#flap), proud), 1.2, trip.leap)
     this.#song += dt
     this.#jaw = curve([0, 0, 0.25, 0.95, 1.7, 0.8, 2.2, 0], this.#song)
     if (trip.show > 0.92 && this.#song > 9) this.sing()
     springs.pull(S.bank, clamp(rate * trip.speed * 0.075, -0.75, 0.75) * (1 - proud), 1.1, 0.95, dt)
-    springs.pull(S.slope, lerp(clamp(trip.slope * 0.72, -0.5, 0.75) + flare * 0.42, 0.98, proud), 1.2, 0.95, dt)
+    const nose = this.loaded ? clamp(trip.slope * 0.55 * (1 - ease(0.7, 1.3, Math.abs(trip.slope))), -0.34, 0.34) + flare * 0.14 : clamp(trip.slope * 0.72, -0.5, 0.75) + flare * 0.42
+    springs.pull(S.slope, lerp(nose, 0.98, proud), 1.2, 0.95, dt)
     this.feet.stand(trip.nearing ? trip.end : here)
-    if (!trip.over) return
-    this.place = trip.to
+    if (!trip.over || this.loaded) return
+    this.place = trip.to as Place
     Object.assign(here, { x: trip.end.x, y: trip.end.y, z: trip.end.z })
     here.yaw = trip.end.yaw
     this.feet.stand(here)
@@ -380,14 +425,16 @@ export class Griffin {
     const thump = springs.pull(S.thump, 0, 3.4, 0.55, dt)
     const push = sky ? press(this.#flap) * this.#power : 0
     const high = springs.pull(S.high, push * 0.42, 3, 0.8, dt)
-    const bank = springs.at[S.bank]
-    const slope = springs.at[S.slope]
-    const lift = now[Y] + thump * 0.5 + high * up + air * 0.012 * (1 - up)
-    const pitch = now[PITCH] + slope - push * 0.05 * up
+    const calm = this.loaded ? ease(0, 5, this.trip.left) : 1
+    const bank = springs.at[S.bank] * calm
+    const slope = springs.at[S.slope] * calm
+    const lift = now[Y] + thump * 0.5 + high * up * calm + air * 0.012 * (1 - up)
+    const pitch = now[PITCH] + slope - push * 0.05 * up * calm
     const c = Math.cos(here.yaw)
     const s = Math.sin(here.yaw)
     attitude(here.yaw + this.#wag, pitch, bank, q)
     bones.seat(ids.hips, here.x + HIPS[2] * s, here.y + HIPS[1] + lift, here.z + HIPS[2] * c, q)
+    if (sky) this.#hang(dt, lift, pitch, bank)
     bones.turn(ids.belly, now[2] + air * 0.012)
     bones.hang(ids.belly)
     bones.turn(ids.chest, now[3] + air * 0.014 + push * 0.04 * up)
@@ -401,9 +448,26 @@ export class Griffin {
     wings.fan = sky ? 1 : 0.6
     wings.sweep = sky ? -0.05 - push * 0.08 + this.trip.show * SPREAD : 0
     wings.pose()
-    for (let i = 0; i < 4; i++) this.#leg(i, up)
+    const hold = clamp(springs.pull(S.grip, this.loaded && sky ? this.grip : 0, 3.2, 1, dt), 0, 1)
+    for (let i = 0; i < 4; i++) this.#leg(i, up, hold)
     this.#follow(dt, up)
     bones.write()
+  }
+
+  #hang(dt: number, lift: number, pitch: number, bank: number) {
+    const { cargo, here } = this
+    const springs = this.#springs
+    cargo.yaw = here.yaw
+    cargo.pitch = springs.pull(S.nod, pitch * 0.8, 1.9, 0.6, dt)
+    cargo.roll = springs.pull(S.sway, bank * 0.9, 1.7, 0.6, dt)
+    const calm = ease(0, 4, this.trip.left)
+    cargo.pitch *= calm
+    cargo.roll *= calm
+    attitude(cargo.yaw, cargo.pitch, cargo.roll, box)
+    rotate(box, 0, 0, -HIPS[1] - ROOF, -HIPS[2], p, 0)
+    cargo.x = here.x + HIPS[2] * Math.sin(here.yaw) + p[0]
+    cargo.y = here.y + HIPS[1] + lift + p[1]
+    cargo.z = here.z + HIPS[2] * Math.cos(here.yaw) + p[2]
   }
 
   #head(dt: number, bank: number) {
@@ -450,7 +514,7 @@ export class Griffin {
     bones.hang(ids.browL)
   }
 
-  #leg(i: number, up: number) {
+  #leg(i: number, up: number, hold: number) {
     const { bones, feet, here } = this
     const ids = this.#ids
     const limb = this.limbs[i]
@@ -483,10 +547,19 @@ export class Griffin {
       lifted = lerp(lifted, front ? 0.75 : 1.35, k)
       flex = lerp(flex, front ? 1.1 : 0, k)
     }
+    if (hold > 0.001) {
+      const { cargo } = this
+      rotate(box, 0, GRIP[0] * side, GRIP[1], front ? -GRIP[2] : GRIP[2], p, 0)
+      x += (cargo.x + p[0] - x) * hold
+      y += (cargo.y + p[1] - y) * hold
+      z += (cargo.z + p[2] - z) * hold
+      lifted = lerp(lifted, 0.12, hold)
+      flex = lerp(flex, 0.3, hold)
+    }
     limb.reach(x, y, z, up > 0.5 ? here.yaw : yaw, lifted, flex)
     if (!front) return
     const toes = i ? ids.toesL : ids.toesR
-    bones.turn(toes, -lifted * 0.35 - up * 0.5)
+    bones.turn(toes, -lifted * 0.35 - up * 0.5 - hold * 0.35)
     bones.hang(toes)
   }
 
@@ -516,6 +589,11 @@ export class Griffin {
       bones.turn(bone, pitch - Math.min(1, deep / 0.62), yaw)
       bones.hang(bone)
     }
+  }
+
+  tip(side: number, out: Float32Array) {
+    const at = this.#tips[side]
+    this.bones.spot(at[0], at[1], at[2], at[3], out)
   }
 
   spot(name: string, x: number, y: number, z: number, out: Float32Array, to = 0) {

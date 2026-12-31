@@ -9,6 +9,8 @@ export interface Guest {
 
 const VISTA = [193, 5.4] as const
 const WARD = 34
+const TERRACE = [266, 47, 153, 16] as const
+const LINGER = 9
 const ROOM = 7
 const EAR = 80
 const FREE: ReadonlySet<Act> = new Set<Act>(['stand', 'sit', 'watch'])
@@ -70,6 +72,11 @@ export class Day {
     this.stay = inside ? this.stay + dt : 0
     this.hold -= dt
     if (this.hold > 0 || !FREE.has(griffin.act)) return
+    if ((guest.x - TERRACE[0]) ** 2 + (guest.z - TERRACE[2]) ** 2 < TERRACE[3] ** 2 && Math.abs(guest.y - TERRACE[1]) < 5) {
+      this.rest = Math.max(this.rest, LINGER)
+      if (griffin.place !== 'home') this.fly('home')
+      return
+    }
     if (griffin.place === 'ward') {
       if (this.rest > (inside ? 0 : 30)) return
       this.bored = 150

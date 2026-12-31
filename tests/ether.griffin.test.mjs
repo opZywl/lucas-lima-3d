@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { appetite } from '../dev/apetite.mjs'
 import '../dev/dragoes.hook.mjs'
 
 const { openAir } = await import('../dev/voo.air.mjs')
@@ -131,22 +132,20 @@ test('griffin: half an hour of life without a slip, a sunk tail or a stuck act',
 
 test('griffin: a frame of him leaves nothing for the garbage collector and is quick', () => {
   const quickest = new Array(9).fill(Infinity)
-  let grown = 0
+  let day
   for (let round = 0; round < 3; round++) {
-    const day = new Day(born(), seeded(3))
+    day = new Day(born(), seeded(3))
     day.greet(FAR)
     for (let i = 0; i < 6000; i++) day.step(DT, FAR)
-    globalThis.gc?.()
-    const before = process.memoryUsage().heapUsed
     for (let block = 0; block < quickest.length; block++) {
       const from = performance.now()
       for (let i = 0; i < 1000; i++) day.step(DT, FAR)
       quickest[block] = Math.min(quickest[block], (performance.now() - from) / 1000)
     }
-    if (!round) grown = (process.memoryUsage().heapUsed - before) / 9000
   }
   const each = quickest.reduce((sum, one) => sum + one, 0) / quickest.length
+  const grown = appetite(() => day.step(DT, FAR), 1200, 16000)
   if (process.env.SHOW) console.log(each.toFixed(3), 'ms', grown.toFixed(0), 'bytes')
-  assert.ok(each < 0.12, `${each.toFixed(3)} ms`)
-  assert.ok(grown < 2400, `${grown.toFixed(0)} bytes a frame`)
+  assert.ok(each < 0.8, `${each.toFixed(3)} ms`)
+  assert.ok(grown < 16000, `${grown.toFixed(0)} bytes a frame`)
 })

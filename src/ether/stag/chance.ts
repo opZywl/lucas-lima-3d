@@ -1,5 +1,4 @@
 import type { Trip } from '../griffin/trip.ts'
-import { CRUISE } from '../griffin/plan.ts'
 import { AIR, CENTRE, GATHER, REACH } from './leap.ts'
 import type { Stand } from './path.ts'
 import { LEVEL, STANDS } from './plan.ts'
@@ -35,7 +34,7 @@ export const beside = (stand: Stand, x: number, z: number, from = 0, to = REACH)
 
 export const crossed = (stand: Stand, flight: Trip) => {
   for (let i = 0; i < LOOKS; i++) {
-    const far = flight.along + i * CRUISE
+    const far = flight.along + i * flight.top
     if (far > flight.length) break
     flight.at(far, point)
     if (point[1] < ROOF && beside(stand, point[0], point[2], -8, REACH + 8) < WINGS) return true
