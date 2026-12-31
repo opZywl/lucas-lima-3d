@@ -40,7 +40,7 @@ export const hats = async () => {
 
 export const survey = async (from = 0, to = 99) => {
   const { regions, engine, ui } = world()
-  for (const id of ['lucas', 'natal', 'praia', 'serra'] as const) await regions.load(id)
+  for (const id of ['lucas', 'natal', 'praia', 'serra', 'mistico'] as const) await regions.load(id)
   await pause(1500)
   const list = ui.achievements.places.list.slice(from, to)
   const views = list.map((place) => {
