@@ -36,6 +36,7 @@ export interface Layout {
   pads: { name: string; x: number; z: number; radius: number; y: number }[]
   lake: { x: number; z: number; rx: number; rz: number; level: number }
   meres: Mere[]
+  woods: [number, number][]
   rails: Rail[]
   river: [number, number, number, number][]
   roads: Record<string, Road>

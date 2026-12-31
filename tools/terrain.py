@@ -81,6 +81,7 @@ ROADS = {
     'castle': {'width': 7.0, 'surface': 'stone', 'points': [(250, 9.3, 19.35), (259, 18, 20.0), (266, 30, 21.0), (274, 50, 23.9), (281, 70, 27.0), (286, 86, 29.8), (289, 96, 31), (291, 108, 31)], 'bridges': [(264.5, 286.4)]},
     'row': {'width': 6.4, 'surface': 'stone', 'points': [(208, 5, 17.05), (204, -14, 17.6), (206, -32, 19.0), (216, -48, 20.7), (231, -61, 22.5), (246, -71, 24.1), (260, -78, 25.4), (276, -72, 25.8), (290, -56, 25.4), (298, -36, 24.3), (301, -14, 22.9), (299, 7, 21.9)]},
     'grove': {'width': 4.6, 'surface': 'dirt', 'points': [(258, -80, 25.5), (252, -96, 26.65), (252, -104, 26.9), (252, -112, 28), (264, -122, 30.4), (281, -127, 33.4), (293, -137, 36.2), (290, -152, 38.7), (274, -160, 40.4), (255, -161, 41.4), (240, -168, 41.8), (243, -183, 41.2), (262, -192, 38.4), (282, -198, 34.7), (292, -201, 33.4), (302, -204, 33.1)]},
+    'haven': {'width': 5.4, 'surface': 'stone', 'points': [(378, -57, 27.15), (368, -58.5, 28.0), (357, -63.5, 29.2), (349, -70.5, 30.3), (344, -76, 30.5)]},
     'shore': {'width': 4.6, 'surface': 'dirt', 'points': [(180, 5, 15.6), (176, 20, 16.0), (171, 42, 16.8), (167, 64, 17.6), (162, 84, 18.6), (165, 106, 19.0), (174, 128, 18.6), (189, 149, 18.0), (209, 167, 17.6), (231, 182, 17.4), (256, 193, 17.4), (282, 198, 17.6), (307, 195, 18.2), (328, 187, 19.0), (342, 180, 19.6)]},
     'north': {'width': 9.0, 'surface': 'asphalt', 'points': [(0, -112, 14), (5, -138, 16.0), (8, -164, 18.8), (4, -188, 21.6), (-3, -212, 24.5), (-6, -235, 27.4), (0, -257, 30.4), (7, -276, 33.2), (5, -290, 35.2), (0, -300, 36)], 'tunnels': [(-188.5, -234.5)]},
     'south': {'width': 9.0, 'surface': 'asphalt', 'points': [(0, 112, 14), (-6, 143, 13.4), (-6, 171, 12.2), (1, 196, 10.8), (8, 219, 9.2), (14, 240, 7.2), (20, 258, 5.7), (22, 270, 5.05)], 'tunnels': [(172.5, 218.5)]},
@@ -97,7 +98,12 @@ ROADS = {
 PADS = [
     ('lucas', 0, 0, 119, 14.0, 26), ('natal', 0, -330, 66, 36.0, 24), ('serra', -318, 0, 54, 24.0, 22), ('lighthouse', 240, 342, 15, 16.0, 9), ('summit', -456, -108, 11, 88.0, 9),
     ('lookout', 392, 6, 15, 25.2, 9), ('station', 74, -352, 24, 36.0, 14), ('camp', -300, 66, 20, 23.4, 12), ('falls', -306, -182, 11, 33.2, 7),
+    ('haven', 331, -82, 21, 30.5, 9), ('den', 223, -176, 16, 41.6, 7), ('hut', 271, -143, 7, 44.6, 5),
 ]
+
+TERRACES = [('mages', 180, -14, 12, 16.25, 7), ('mirrors', 254, -40, 14, 22.3, 7)]
+
+WOODS = [(203, -113), (228, -117), (250, -122), (300, -114), (345, -112), (352, -126), (330, -160), (306, -190), (292, -216), (196, -216), (190, -160)]
 
 ANCHORS = {
     'lucas': [(0, 0), (0, -152), (0, 150), (-160, 0), (112, 0), (95, 95), (-95, 95), (95, -95), (-95, -95)],
@@ -378,6 +384,9 @@ log('lago do castelo')
 hamlet = step(-15, 1, within(HAMLET, 2))
 street = 16.55 + (X - 200) * 0.055 + (-Z - 4) * 0.075
 height = height * (1 - hamlet) + (street + detail * 0.12) * hamlet
+for name, px, pz, radius, level_y, blend in TERRACES:
+    w = 1 - step(radius, radius + blend, np.hypot(X - px, Z - pz))
+    height = height * (1 - w) + level_y * w
 isle = within(ISLE['edge'], 1) + detail * 1.3 + noise(X / 5, Z / 5, 57) * 0.9
 mere = within(MERE['shore'], 1.5) + rolls * 1.6 + detail * 0.8
 bay = np.max([1 - step(size * 0.35, size, np.hypot(X - x, Z - z)) for x, z, size in MERE['beaches']], axis=0)
@@ -550,6 +559,7 @@ slope = np.degrees(np.arctan(np.hypot(gx, gz)))
 curve = ndi.gaussian_filter(height, 6) - height
 patch = fbm(48, 4, 61)
 fine = fbm(9, 3, 62)
+woods = step(-4, 6, within(WOODS, 1) + detail * 3)
 moist = np.exp(-((distance - width).clip(0)) / 16) * (distance < 60)
 rock = step(41 - 5 * wn, 54 - 5 * wn, slope + patch * 9 + fine * 7)
 high = step(52 + 50 * ws, 84 + 46 * ws, height + patch * 16)
@@ -557,7 +567,7 @@ snow = (np.clip(wn * 1.35 - 0.12, 0, 1) + high * (1 - wp) * 0.9).clip(0, 1) * (1
 sand = sandy * (1 - step(58, 84, shore + patch * 14 + fine * 5)) * (shore > -90)
 sand = np.maximum(sand, step(0, 1, 1 - np.abs(shore) / 9) * (height < 2.2) * wp)
 wet = sand * (1 - step(0.35, 0.95, height + fine * 0.22))
-forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3 + wl * step(-0.1, 0.35, -patch) * 0.45 + wm * step(0.0, 0.4, patch) * 0.7).clip(0, 1)
+forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3 + wl * step(-0.1, 0.35, -patch) * 0.45 + np.maximum(wm * step(0.0, 0.4, patch) * 0.7, wm * woods * 0.95)).clip(0, 1)
 outer = np.hypot(X, Z) + patch * 20
 gravel = (wl * (1.1 * (1 - step(122, 150, outer)) + 0.8 * step(0.42, 0.7, patch) * step(0.0, 0.5, fine + 0.3)) + (height < -0.5) * 0.4).clip(0, 1)
 yard = step(1.5, 4.0, isle) * (height > ISLE['level'] - 2)
@@ -628,7 +638,8 @@ layout = {
     'size': SIZE, 'samples': N, 'height': {'min': low, 'max': top}, 'sea': 0,
     'biomes': {k: {'center': [CENTER[k][0], LEVEL[k], CENTER[k][1]]} for k in BIOMES},
     'suns': {k: {'elevation': v, 'azimuth': SUN[1]} for k, v in ORBS.items()},
-    'pads': [{'name': n, 'x': x, 'z': z, 'radius': r, 'y': y} for n, x, z, r, y, _ in PADS],
+    'pads': [{'name': n, 'x': x, 'z': z, 'radius': r, 'y': y} for n, x, z, r, y, _ in PADS + TERRACES],
+    'woods': WOODS,
     'lake': LAKE,
     'meres': [{'name': 'vesper', 'level': MERE['level'], 'shore': [[round(float(v), 2) for v in p] for p in spline(MERE['shore'], 6, True)[:-1]]}],
     'rails': [{'name': 'night', 'points': [[round(float(v), 3) for v in (p[0], p[2], p[1])] for p in rail[:-1]], 'stretches': stretches}],
