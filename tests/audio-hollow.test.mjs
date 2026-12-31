@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boresOf, Hollows } from '../src/audio/hollow.ts'
+import { boresOf, hallsOf, Hollows } from '../src/audio/hollow.ts'
 import layout from '../shared/layout.json' with { type: 'json' }
 
 const settle = (hollows, at, asked = 0) => {
@@ -57,4 +57,14 @@ test('the night train carries the visitor through two tunnels, and nobody on the
   for (const { from, to, kind } of layout.rails[0].stretches)
     if (kind !== 'bore') for (let i = from; i <= to; i++) assert.equal(hollows.at(spot(points[i % points.length], 2)), 0)
   for (const { points } of bores) assert.equal(hollows.at(spot(points[points.length >> 1], 6.5)), 0)
+})
+
+test('a great hall comes from one sound point: it echoes and shuts the night half out, without being a tunnel', () => {
+  const hollows = new Hollows(hallsOf([{ kind: 'waterfall', at: [300, 31, 120], radius: 24 }, { kind: 'hall', at: [300, 31, 120], yaw: Math.PI / 2, radius: 20, width: 16, height: 14 }]))
+  assert.equal(settle(hollows, { x: 300, y: 32, z: 120 }), 0)
+  assert.ok(hollows.echo > 0.98 && hollows.shut > 0.5 && hollows.shut < 0.7)
+  assert.ok(hollows.at({ x: 285, y: 32, z: 126 }) > 0.5)
+  for (const [x, y, z] of [[321, 32, 120], [300, 32, 131], [300, 47, 120], [300, 25, 120]]) assert.equal(hollows.at({ x, y, z }), 0)
+  settle(hollows, { x: 340, y: 32, z: 120 })
+  assert.deepEqual([hollows.echo, hollows.shut], [0, 0])
 })

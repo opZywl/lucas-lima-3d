@@ -1,4 +1,5 @@
 import type { Rail } from '../core/layout.ts'
+import type { Place } from './place.ts'
 import type { Point } from './voices.ts'
 
 export interface Hollow {
@@ -6,6 +7,7 @@ export interface Hollow {
   points: [number, number, number][]
   depth?: number
   roof?: number
+  room?: boolean
 }
 
 interface Tube {
@@ -23,9 +25,23 @@ const ROOF = 7
 const BORE = { width: 6.6, roof: 5.2 }
 const EASE = 4
 const FAINT = 0.004
+const INDOORS = 0.6
+const GRAND = { radius: 20, width: 16, height: 14 }
 
 export const boresOf = (rails: Rail[]): Hollow[] =>
   rails.flatMap(({ points, stretches }) => stretches.filter(({ kind }) => kind === 'bore').map(({ from, to }) => ({ width: BORE.width, roof: BORE.roof, points: points.slice(from, to + 1) })))
+
+export const hallsOf = (places: Place[] = []): Hollow[] =>
+  places.flatMap(({ at: [x, y, z], kind, yaw = 0, radius = GRAND.radius, width = GRAND.width, height = GRAND.height }) => {
+    if (kind !== 'hall') return []
+    const [dx, dz] = [Math.sin(yaw) * radius, Math.cos(yaw) * radius]
+    return { width, roof: height, room: true, points: [[x - dx, y, z - dz], [x + dx, y, z + dz]] }
+  })
+
+const ease = (value: number, target: number, dt: number) => {
+  const next = value + (target - value) * (1 - Math.exp(-dt * EASE))
+  return target === 0 && next < FAINT ? 0 : next
+}
 
 const measure = ({ width, points, depth = 1, roof = ROOF }: Hollow): Tube => {
   const reach = width / 2 + 1
@@ -38,26 +54,41 @@ const measure = ({ width, points, depth = 1, roof = ROOF }: Hollow): Tube => {
 
 export class Hollows {
   depth = 0
+  room = 0
   #tubes: Tube[]
+  #rooms: Tube[]
 
   constructor(hollows: Hollow[] = []) {
-    this.#tubes = hollows.filter(({ points }) => points.length > 1).map(measure)
+    const long = hollows.filter(({ points }) => points.length > 1)
+    this.#tubes = long.filter(({ room }) => !room).map(measure)
+    this.#rooms = long.filter(({ room }) => room).map(measure)
   }
 
   get any() {
-    return this.#tubes.length > 0
+    return this.#tubes.length + this.#rooms.length > 0
+  }
+
+  get shut() {
+    return Math.max(this.depth, this.room * INDOORS)
+  }
+
+  get echo() {
+    return Math.max(this.depth, this.room)
   }
 
   update(at: Point, asked: number, dt: number) {
-    const target = Math.max(asked, this.at(at))
-    this.depth += (target - this.depth) * (1 - Math.exp(-dt * EASE))
-    if (target === 0 && this.depth < FAINT) this.depth = 0
+    this.depth = ease(this.depth, Math.max(asked, this.#most(this.#tubes, at)), dt)
+    this.room = ease(this.room, this.#most(this.#rooms, at), dt)
     return this.depth
   }
 
   at(point: Point) {
+    return Math.max(this.#most(this.#tubes, point), this.#most(this.#rooms, point))
+  }
+
+  #most(tubes: Tube[], point: Point) {
     let most = 0
-    for (const tube of this.#tubes) most = Math.max(most, this.#inside(tube, point))
+    for (const tube of tubes) most = Math.max(most, this.#inside(tube, point))
     return most
   }
 

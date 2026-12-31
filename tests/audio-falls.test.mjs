@@ -47,6 +47,8 @@ test('falls: silent and free of cost far away, louder and brighter close by, ove
   assert.equal(near.on, 2)
   assert.ok(context.sources.every((source) => source.loop) && context.sources[0].turn !== context.sources[1].turn)
   assert.ok(near.level > far.level && near.tone > far.tone * 1.8, JSON.stringify({ near, far }))
+  falls.update({ x: 0, y: 17, z: 8 }, 1, 1)
+  assert.ok(context.gains[0].gain.value < near.level * 0.4 && context.tones[0].frequency.value < near.tone * 0.2)
   assert.equal(at(0, 400).level, 0)
   assert.equal(at(0, 8).on, 4)
   falls.dispose()

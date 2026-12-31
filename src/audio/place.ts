@@ -2,7 +2,12 @@ export interface Place {
   at: readonly [number, number, number]
   kind?: unknown
   radius?: number
+  yaw?: number
+  width?: number
+  height?: number
 }
+
+export const WALL = { level: 0.65, tone: 0.85 }
 
 export const createPlace = (context: BaseAudioContext, near: number, out: AudioNode) => {
   const panner = context.createPanner()

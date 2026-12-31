@@ -21,7 +21,7 @@ const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunne
   const life = new Life(meres[0], places)
   for (const dt = 0.1; now < seconds; now += dt) {
     magic.update(ear, ear, weights, tunnel, woods, dt)
-    life.update(weights, tunnel, woods, ear, dt, (name) => others.push(name))
+    life.update(weights, tunnel, tunnel, woods, ear, dt, (name) => others.push(name))
   }
   magic.leave(stage)
   return { heard, others, of: (name) => heard.filter((item) => item.name === name) }

@@ -55,10 +55,10 @@ export class Life {
     this.#places = places
   }
 
-  update(weights: Record<BiomeId, number>, tunnel: number, woods: number, ear: Point, dt: number, play: (name: ClipName, options: PlayOptions) => unknown) {
+  update(weights: Record<BiomeId, number>, tunnel: number, shut: number, woods: number, ear: Point, dt: number, play: (name: ClipName, options: PlayOptions) => unknown) {
     for (let i = 0; i < HABITS.length; i++) {
       const habit = HABITS[i]
-      const presence = habit.biome ? weights[habit.biome] * (1 - tunnel) : tunnel
+      const presence = habit.biome ? weights[habit.biome] * (1 - shut) : tunnel
       if (presence < 0.3) continue
       this.#left[i] -= dt
       if (this.#left[i] > 0) continue
@@ -66,7 +66,7 @@ export class Life {
       this.#around(ear, habit.far, habit.high)
       play(habit.clip, { position: this.#spot, volume: pick(habit.volume) * presence, rate: 1 + (Math.random() - 0.5) * habit.spread, near: 14 })
     }
-    this.#dusk(weights.mistico * (1 - tunnel), dt * (1 - 0.6 * woods), ear)
+    this.#dusk(weights.mistico * (1 - shut), dt * (1 - 0.6 * woods), ear)
   }
 
   #dusk(presence: number, dt: number, ear: Point) {

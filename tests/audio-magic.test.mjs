@@ -148,3 +148,23 @@ test('magic: whatever sounds inside the same tunnel is not muffled', () => {
   assert.deepEqual(inside, open)
   assert.ok(outside.volume < open.volume * 0.5 && outside.tone < open.tone * 0.3)
 })
+
+test('magic: the engine that pulls the visitor along settles to a softer level, one that passes by does not', () => {
+  const { magic, heard, step } = setup()
+  step()
+  const follow = (seconds, place) => {
+    const levels = []
+    for (let t = 0; t < seconds; t += 0.25) {
+      step(0.25)
+      assert.ok(magic.play('chuff', { position: place(t) }))
+      levels.push(heard.at(-1).volume)
+    }
+    return levels
+  }
+  const aboard = follow(25, (t) => spot(207 + Math.sin(t), 5))
+  assert.ok(aboard.at(-1) < aboard[0] * 0.5 && aboard.at(-1) > aboard[0] * 0.4, `${aboard.at(-1) / aboard[0]}`)
+  assert.ok(aboard.every((level, i) => i === 0 || Math.abs(level - aboard[i - 1]) < aboard[0] * 0.04))
+  step(20)
+  const passing = follow(7, (t) => spot(203, 5 + (t - 3.5) * 11.8))
+  assert.ok(Math.min(...passing) > aboard[0] * 0.85, `${Math.min(...passing) / aboard[0]}`)
+})

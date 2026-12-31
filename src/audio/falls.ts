@@ -1,5 +1,5 @@
 import { rest } from '../core/rest.ts'
-import { createPlace, move, type Place } from './place.ts'
+import { createPlace, move, WALL, type Place } from './place.ts'
 import { clamp, Dice, TAU, wave } from './synth/parts.ts'
 import type { Point } from './voices.ts'
 
@@ -121,7 +121,7 @@ export class Falls {
     this.#curtains = this.#falls.map(() => null)
   }
 
-  update({ x, y, z }: Point, dt: number) {
+  update({ x, y, z }: Point, dt: number, tunnel = 0) {
     this.#clock -= dt
     if (this.#clock > 0) return
     this.#clock = LOOK
@@ -138,7 +138,8 @@ export class Falls {
         return
       }
       const curtain = (this.#curtains[i] ??= new Curtain(this.#context, this.#out, at, radius * 0.4))
-      curtain.flow(this.#water, LOUD * (radius / GRAND) ** 0.25 * Math.min(1, left * 2.5), BRIGHT / (1 + (away / (radius * 1.6)) ** 1.3), (i * 0.37) % 1)
+      const level = LOUD * (radius / GRAND) ** 0.25 * Math.min(1, left * 2.5) * (1 - WALL.level * tunnel)
+      curtain.flow(this.#water, level, (BRIGHT / (1 + (away / (radius * 1.6)) ** 1.3)) * (1 - WALL.tone * tunnel), (i * 0.37) % 1)
     }
   }
 

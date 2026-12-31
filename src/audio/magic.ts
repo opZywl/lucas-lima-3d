@@ -1,5 +1,6 @@
 import type { Climate } from '../types.ts'
 import MAGIC from './magic.json' with { type: 'json' }
+import { WALL } from './place.ts'
 import type { ClipName, Sheet } from './shelf.ts'
 import type { PlayOptions, Point } from './voices.ts'
 
@@ -9,6 +10,7 @@ interface Nature {
   volume: number
   many?: number
   gap?: number
+  along?: number
   story?: boolean
 }
 
@@ -18,12 +20,12 @@ export const SOUNDS = {
   owlWings: { near: 7, reach: 40, volume: 0.6, many: 3 },
   letter: { near: 6, reach: 20, volume: 0.8 },
   whistle: { near: 42, reach: 360, volume: 0.8, story: true },
-  chuff: { near: 16, reach: 150, volume: 0.6, many: 4 },
+  chuff: { near: 16, reach: 150, volume: 0.6, many: 4, along: 0.55 },
   brakes: { near: 14, reach: 110, volume: 0.55, many: 1 },
   steam: { near: 11, reach: 70, volume: 0.6 },
   stationBell: { near: 18, reach: 140, volume: 0.7 },
-  crossingBell: { near: 16, reach: 130, volume: 0.6 },
-  railClack: { near: 12, reach: 90, volume: 0.5, many: 3 },
+  crossingBell: { near: 16, reach: 130, volume: 0.6, along: 0.4 },
+  railClack: { near: 12, reach: 90, volume: 0.5, many: 3, along: 0.15 },
   barkTry: { near: 26, reach: 230, volume: 0.9, story: true },
   barkCatch: { near: 26, reach: 230, volume: 0.9, story: true },
   barkFinally: { near: 28, reach: 250, volume: 0.95, story: true },
@@ -41,8 +43,9 @@ export const SOUNDS = {
   aetherStep: { near: 26, reach: 200, volume: 0.8, many: 4 },
   starfall: { near: 18, reach: 120, volume: 0.6 },
   griffinCry: { near: 36, reach: 320, volume: 0.8, story: true },
+  griffinRoar: { near: 34, reach: 300, volume: 0.9, story: true },
   griffinPurr: { near: 10, reach: 45, volume: 0.7, many: 1 },
-  wingBeat: { near: 20, reach: 150, volume: 0.8 },
+  wingBeat: { near: 20, reach: 150, volume: 0.8, along: 0.4 },
   claws: { near: 11, reach: 70, volume: 0.7 },
   cloakOpen: { near: 10, reach: 50, volume: 0.8, story: true },
   cloakClose: { near: 10, reach: 50, volume: 0.8, story: true },
@@ -59,7 +62,7 @@ export const SOUNDS = {
   mageIce: { near: 18, reach: 140, volume: 0.8, story: true },
   mirrorIn: { near: 14, reach: 70, volume: 0.8, story: true },
   mirrorOut: { near: 14, reach: 70, volume: 0.8, story: true },
-  carpetFlap: { near: 9, reach: 50, volume: 0.6 },
+  carpetFlap: { near: 9, reach: 50, volume: 0.6, along: 0.4 },
   broomSwish: { near: 10, reach: 60, volume: 0.6 },
   domeChime: { near: 20, reach: 120, volume: 0.8, story: true },
   sheepBaa: { near: 10, reach: 60, volume: 0.6 },
@@ -101,6 +104,10 @@ const HAZE = 60
 const HUSH = 25
 const EDGE = 0.35
 const HEED = 0.25
+const LULL = 3
+const DRIFT = 5
+const GROW = 5
+const FADE = 3
 
 export class Magic {
   #stage: Stage | null = null
@@ -115,6 +122,8 @@ export class Magic {
   #until = 0
   #told = 0
   #last = new Int8Array(NAMES.length).fill(-1)
+  #gone = new Float32Array(NAMES.length)
+  #used = new Float32Array(NAMES.length)
   #say: PlayOptions = {}
 
   bind(stage: Stage) {
@@ -185,14 +194,23 @@ export class Magic {
     say.take = take
     say.rate = pace
     say.near = nature.near
-    say.volume = nature.volume * volume * Math.min(1, (nature.reach - away) / (nature.reach * EDGE)) * (1 - 0.65 * outside)
-    say.tone = Math.min(tone, (CLEAR / (1 + (away / HAZE) ** 1.25)) * (1 - 0.85 * outside) * (1 - 0.4 * this.#woods))
+    say.volume = nature.volume * volume * Math.min(1, (nature.reach - away) / (nature.reach * EDGE)) * (1 - WALL.level * outside) * this.#habit(id, away, nature)
+    say.tone = Math.min(tone, (CLEAR / (1 + (away / HAZE) ** 1.25)) * (1 - WALL.tone * outside) * (1 - 0.4 * this.#woods))
     if (!this.#stage.play(name as string as ClipName, say)) return false
     this.#said[id] = this.#now
     this.#busy[slot] = id
     this.#ends[slot] = this.#now + takes[take][1] / pace
     if (nature.story) this.#tell(Math.min(1, (1.5 * say.volume * nature.near) / Math.max(nature.near, away)), takes[take][1] / pace)
     return true
+  }
+
+  #habit(id: number, away: number, { along = 0 }: Nature) {
+    const gap = this.#now - this.#said[id]
+    const beside = gap < LULL && Math.abs(away - this.#gone[id]) < DRIFT * gap
+    const used = this.#used[id]
+    this.#gone[id] = away
+    this.#used[id] = beside ? used + (1 - used) * (1 - Math.exp(-gap / GROW)) : used * Math.exp(-gap / FADE)
+    return 1 - along * this.#used[id]
   }
 
   #tell(weight: number, seconds: number) {

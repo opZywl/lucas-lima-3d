@@ -1,6 +1,7 @@
 import { BIOMES, type BiomeId } from '../types.ts'
 import bank from './bank.json' with { type: 'json' }
 import { Loop } from './loop.ts'
+import { WALL } from './place.ts'
 import type { Shelf } from './shelf.ts'
 
 const NEAR = 0.04
@@ -40,7 +41,7 @@ export class Decks {
     this.#air[i].prepare()
   }
 
-  update(weights: Record<BiomeId, number>, tunnel: number, dt: number) {
+  update(weights: Record<BiomeId, number>, tunnel: number, shut: number, dt: number) {
     const share = this.#share
     for (let i = 0; i < BIOMES.length; i++) {
       const weight = weights[BIOMES[i]]
@@ -49,7 +50,7 @@ export class Decks {
     }
     this.#blend(this.#music, 1, dt)
     for (let i = 0; i < BIOMES.length; i++) share[i] = weights[BIOMES[i]] > NEAR ? weights[BIOMES[i]] : 0
-    this.#blend(this.#air, 1 - tunnel * 0.85, dt)
+    this.#blend(this.#air, 1 - shut * WALL.tone, dt)
     this.#tunnel.update(tunnel, dt)
   }
 

@@ -7,7 +7,7 @@ import { Decks } from './decks.ts'
 import { Falls } from './falls.ts'
 import { Life } from './life.ts'
 import { type Channel, Mixer } from './mixer.ts'
-import { type Hollow, Hollows } from './hollow.ts'
+import { hallsOf, type Hollow, Hollows } from './hollow.ts'
 import { magic } from './magic.ts'
 import { face, type Place } from './place.ts'
 import { Reactions } from './reactions.ts'
@@ -97,7 +97,7 @@ export class GameAudio {
 
   constructor(options: GameAudioOptions) {
     this.#options = options
-    this.#hollows = new Hollows(options.hollows)
+    this.#hollows = new Hollows([...(options.hollows ?? []), ...hallsOf(options.sounds)])
     this.#life = new Life(options.mere, options.sounds)
     const self = this
     this.#reactions = new Reactions(options.events, {
@@ -182,20 +182,21 @@ export class GameAudio {
     const { elements } = this.#options.camera.matrixWorld
     face(rig.context.listener, elements)
     const tunnel = this.#hollows.update(car.position, this.tunnel, dt)
+    const { shut, echo } = this.#hollows
     this.#ignite(rig, dt)
     rig.car.resting = this.#reactions.open
     rig.car.update(car, climate)
-    if (this.music) rig.decks.update(climate.weights, tunnel, dt)
-    rig.mixer.tunnel(tunnel)
+    if (this.music) rig.decks.update(climate.weights, tunnel, shut, dt)
+    rig.mixer.tunnel(echo)
     this.#hush(rig, car.position, dt)
     this.#ear.x = elements[12]
     this.#ear.y = elements[13]
     this.#ear.z = elements[14]
-    magic.update(this.#ear, car.position, climate.weights, tunnel, this.#woods, dt)
+    magic.update(this.#ear, car.position, climate.weights, shut, this.#woods, dt)
     rig.mixer.heed(magic.told)
-    rig.falls.update(this.#ear, dt)
+    rig.falls.update(this.#ear, dt, shut)
     this.#reactions.update(car, dt, this.#play)
-    this.#life.update(climate.weights, tunnel, this.#woods, car.position, dt, this.#play)
+    this.#life.update(climate.weights, tunnel, shut, this.#woods, car.position, dt, this.#play)
   }
 
   setVolume(channel: Channel, value: number) {

@@ -11,7 +11,7 @@ from audio_score import ROOT
 from audio_voices import hiss, struck
 
 BOOK = ROOT / 'src' / 'audio' / 'magic.json'
-RECIPE = ['-c:a', 'aac', '-b:a', '24k', '-ar', '22050', '-cutoff', '10000']
+RECIPE = ['-c:a', 'aac', '-b:a', '25500', '-ar', '22050', '-cutoff', '10000']
 
 MOUTH = {
     'w': [(290, 80, 0), (640, 110, -8), (2100, 300, -26)],
@@ -465,6 +465,22 @@ def griffin_cry(rng, index):
     return afar(soften((voice * 0.62 + chest * 0.5) * level, 1.4), seconds + 0.85, [(0.33, -12, 2400), (0.70, -17, 1500)], 2.0, 3000, 0.24, 75)
 
 
+def griffin_roar(rng, _):
+    seconds = 1.55
+    count = frames(seconds)
+    t = clock(count)
+    line = [(0, 96), (0.13, 166), (0.45, 158), (1.0, 122), (seconds, 72)]
+    lion, phase = beast(rng, line, [(0, 0.15), (0.16, 1), (1.05, 0.85), (seconds, 0.25)], count, (0.62, [(0, 34), (0.6, 27), (seconds, 16)]), 0.20, 0.34, 0.35, 2.0)
+    throat = throaty(rng, phase, 700, 3400)
+    beak = turns(curve([(0, 560), (0.13, 996), (0.45, 948), (1.0, 732), (seconds, 430)], count, 0.012), rng, 0.03)
+    edge = even(formant(sum(np.sin(TAU * k * beak + k * k * 0.3) * size for k, size in enumerate((1.0, 0.8, 0.55, 0.3, 0.16), 1)), [(1050, 280, 0), (2100, 420, -3), (3300, 560, -9)]))
+    edge *= np.clip((t - 0.06) / 0.10, 0, 1) * np.clip((1.25 - t) / 0.55, 0, 1) * (0.62 + 0.38 * np.sin(TAU * phase / 3))
+    gust = even(noise(count, rng, -2.6, 240, 3600)) * np.clip((t - 0.2) / 0.5, 0, 1) * np.clip((seconds - t) / 0.7, 0, 1) ** 1.2
+    whole = (lion + throat * 0.45 + edge * 0.46 + gust * 0.12) * np.interp(t, [0, 0.05, 0.2, 0.7, 1.1, seconds], [0, 0.75, 1, 0.8, 0.42, 0])
+    whole = join(seconds, (whole, 0, 1.0), (drum(150, 58, 0.06, 0.14, 0.6), 0.03, 0.8))
+    return afar(soften(whole, 1.5), seconds + 0.75, [(0.36, -13, 2300), (0.74, -18, 1500)], 1.9, 2800, 0.24, 76)
+
+
 def griffin_purr(rng, _):
     seconds = 1.7
     count = frames(seconds)
@@ -794,7 +810,7 @@ VOICE = {
     'barkTry': (bark_try, 2, -12, 1.2), 'barkCatch': (bark_catch, 2, -12, 1.2), 'barkFinally': (bark_finally, 2, -12, 1.4), 'dogSnore': (dog_snore, 1, -18, 1.5), 'dogWhimper': (dog_whimper, 1, -15, 1.25), 'dogGrowl': (dog_growl, 1, -16, 1.5), 'chainClink': (chain_clink, 3, -19, 1.0), 'chainTaut': (chain_taut, 1, -14, 1.0),
     'howl': (howl, 3, -12.5, 1.6), 'howlFar': (howl_far, 1, -16, 2.0), 'wolfGrowl': (wolf_growl, 1, -15, 1.3), 'wolfBreath': (wolf_breath, 1, -20, 1.0), 'wolfSnap': (wolf_snap, 2, -13, 1.0),
     'aetherCall': (aether_call, 2, -13, 1.5), 'aetherStep': (aether_step, 3, -15, 1.25), 'starfall': (starfall, 2, -19, 1.0),
-    'griffinCry': (griffin_cry, 2, -13, 1.2), 'griffinPurr': (griffin_purr, 1, -18, 1.6), 'wingBeat': (wing_beat, 3, -15, 1.4), 'claws': (claws, 2, -17, 1.0),
+    'griffinCry': (griffin_cry, 2, -13, 1.2), 'griffinRoar': (griffin_roar, 1, -12.5, 1.3), 'griffinPurr': (griffin_purr, 1, -18, 1.6), 'wingBeat': (wing_beat, 3, -15, 1.4), 'claws': (claws, 2, -17, 1.0),
     'cloakOpen': (cloak_open, 1, -16, 1.0), 'cloakClose': (cloak_close, 1, -17, 1.0), 'lantern': (lantern, 1, -22, 2.0),
     'spellFloat': (spell_float, 1, -16, 1.0), 'spellClone': (spell_clone, 1, -15, 1.0), 'spellHue': (spell_hue, 1, -16, 1.0), 'spellJump': (spell_jump, 1, -15, 1.0), 'spellFeather': (spell_feather, 1, -16, 1.0), 'spellTurbo': (spell_turbo, 1, -14, 1.0), 'spellStorm': (spell_storm, 1, -12, 1.0),
     'mageVolt': (mage_volt, 1, -14, 1.0), 'mageFire': (mage_fire, 1, -14, 1.0), 'mageIce': (mage_ice, 1, -15, 1.0),
