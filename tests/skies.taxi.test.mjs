@@ -181,10 +181,13 @@ test('the cloth is light and a frame of flight leaves no rubbish', () => {
     taxi.update(1 / 60, scene)
   }
   for (let i = 0; i < 600; i++) frame()
-  globalThis.gc?.()
-  const before = process.memoryUsage().heapUsed
-  for (let i = 0; i < 1200; i++) frame()
-  const each = (process.memoryUsage().heapUsed - before) / 1200
+  const rubbish = Array.from({ length: 5 }, () => {
+    globalThis.gc?.()
+    const before = process.memoryUsage().heapUsed
+    for (let i = 0; i < 300; i++) frame()
+    return (process.memoryUsage().heapUsed - before) / 300
+  })
+  const each = rubbish.sort((a, b) => a - b)[2]
   assert.ok(each < 5000, `${each.toFixed(0)} bytes per frame`)
   vehicle.respawn({ x: 193, y: undefined, z: 5.4, yaw: 0 })
   step()

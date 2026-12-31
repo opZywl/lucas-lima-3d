@@ -21,7 +21,7 @@ const FINE: Record<Tier, number> = { low: 0.5, medium: 0.8, high: 1, ultra: 1.4 
 const HIPS = 0.6
 const KIT = 26
 const HANDS: Hand[] = ['open', 'fist', 'point']
-const HATS = 'hat:'
+const LEFT = /^(hat:|gear:cloak|gear:satchel)/
 const flat: Floor = (foot, body) => {
   foot.toY = body.y
 }
@@ -43,7 +43,7 @@ export class Guest {
   constructor(order: Order, seed: number, bare = true) {
     this.look = makeLook({ pose: 'sitGround', ...order }, seeded(seed * 7919 + 13))
     if (bare) {
-      this.look.parts = this.look.parts.filter((part) => !part.startsWith(HATS))
+      this.look.parts = this.look.parts.filter((part) => !LEFT.test(part))
       this.look.hat = true
     }
     this.names = this.look.parts

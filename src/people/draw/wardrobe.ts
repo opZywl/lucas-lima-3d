@@ -3,8 +3,8 @@ import { blendShape, SHAPES, type Shape, type ShapeId } from '../body/shape.ts'
 import { DYE, HAIR, SKIN, tone, type Dye, type HairTone } from './tone.ts'
 
 export type Age = 'tot' | 'child' | 'teen' | 'adult' | 'elder'
-export type Pattern = 'plain' | 'stripes' | 'band' | 'checks' | 'dots' | 'suit' | 'bib' | 'zigzag' | 'raglan' | 'badge' | 'zip' | 'floral'
-export const PATTERNS: Pattern[] = ['plain', 'stripes', 'band', 'checks', 'dots', 'suit', 'bib', 'zigzag', 'raglan', 'badge', 'zip', 'floral']
+export type Pattern = 'plain' | 'stripes' | 'band' | 'checks' | 'dots' | 'suit' | 'bib' | 'zigzag' | 'raglan' | 'badge' | 'zip' | 'floral' | 'stars'
+export const PATTERNS: Pattern[] = ['plain', 'stripes', 'band', 'checks', 'dots', 'suit', 'bib', 'zigzag', 'raglan', 'badge', 'zip', 'floral', 'stars']
 
 export const ZONES = 16
 const ZONE = { skin: 0, hair: 1, top: 2, trim: 3, bottom: 4, shoe: 5, extra: 6, edge: 7, leg: 8, hand: 9, item: 10, sole: 11, white: 12, ink: 13, metal: 14, plain: 15 } as const
@@ -36,7 +36,7 @@ const pick = <T>(luck: Luck, list: readonly T[]): T => list[Math.min(list.length
 
 interface Suit {
   top: string
-  arms: 'bare' | 'short' | 'long' | 'puff'
+  arms: 'bare' | 'short' | 'long' | 'puff' | 'bell'
   legs: 'trousers' | 'shorts' | 'skirt' | 'dress' | 'none'
   feet: 'sneaker' | 'boot' | 'sandal' | 'barefoot' | 'skate'
   colors: [Dye, Dye, Dye][]
@@ -75,9 +75,10 @@ const SUITS: Record<BiomeId, Suit[]> = {
     { top: 'shirt', arms: 'long', legs: 'trousers', feet: 'boot', colors: [['cream', 'denim', 'denim'], ['red', 'denim', 'denim'], ['lemon', 'cocoa', 'cocoa']], shoes: ['cocoa', 'red'], patterns: ['bib'] }
   ],
   mistico: [
-    { top: 'coat', arms: 'long', legs: 'dress', feet: 'boot', colors: [['navy', 'amber', 'ink'], ['plum', 'lemon', 'ink'], ['teal', 'cream', 'navy'], ['violet', 'amber', 'ink']], shoes: ['cocoa', 'ink'], patterns: ['zip'], tights: true, gear: [['scarf'], ['satchel'], []] },
-    { top: 'dress', arms: 'long', legs: 'dress', feet: 'boot', colors: [['navy', 'lemon', 'ink'], ['plum', 'rose', 'navy'], ['teal', 'lemon', 'ink'], ['violet', 'cream', 'navy']], shoes: ['cocoa', 'ink'], patterns: ['dots', 'plain'], tights: true, gear: [['satchel'], ['scarf'], []] },
-    { top: 'turtleneck', arms: 'long', legs: 'trousers', feet: 'boot', colors: [['amber', 'plum', 'navy'], ['cream', 'teal', 'plum'], ['violet', 'lemon', 'ink'], ['teal', 'cream', 'cocoa']], shoes: ['cocoa', 'ink'], patterns: ['stripes', 'zigzag', 'plain'], gear: [['scarf'], ['satchel'], ['scarf']] }
+    { top: 'robe', arms: 'bell', legs: 'dress', feet: 'boot', colors: [['midnight', 'amber', 'ink'], ['plum', 'lemon', 'ink'], ['teal', 'cream', 'navy'], ['violet', 'amber', 'ink'], ['navy', 'mint', 'ink'], ['amber', 'plum', 'navy']], shoes: ['cocoa', 'ink'], patterns: ['stars', 'stars', 'plain', 'suit', 'band'], tights: true, gear: [['cloak'], ['cloak'], ['scarf'], [], ['satchel']] },
+    { top: 'robe', arms: 'bell', legs: 'dress', feet: 'boot', colors: [['violet', 'cream', 'navy'], ['midnight', 'rose', 'ink'], ['cream', 'plum', 'navy'], ['plum', 'amber', 'ink'], ['teal', 'lemon', 'ink']], shoes: ['cocoa', 'ink'], patterns: ['stars', 'plain', 'dots', 'zigzag'], tights: true, gear: [['cloak'], ['scarf'], ['cloak'], []] },
+    { top: 'coat', arms: 'long', legs: 'dress', feet: 'boot', colors: [['midnight', 'amber', 'ink'], ['plum', 'lemon', 'ink'], ['teal', 'cream', 'navy'], ['violet', 'amber', 'ink']], shoes: ['cocoa', 'ink'], patterns: ['zip'], tights: true, gear: [['scarf'], ['scarf'], ['satchel', 'scarf']] },
+    { top: 'turtleneck', arms: 'long', legs: 'trousers', feet: 'boot', colors: [['amber', 'plum', 'navy'], ['cream', 'teal', 'plum'], ['violet', 'lemon', 'ink'], ['teal', 'cream', 'cocoa'], ['cream', 'midnight', 'violet'], ['amber', 'cream', 'midnight']], shoes: ['cocoa', 'ink'], patterns: ['stripes', 'zigzag', 'plain', 'stars'], gear: [['cloak'], ['cloak'], ['scarf'], ['scarf', 'satchel']] }
   ]
 }
 
@@ -86,7 +87,7 @@ const HATS: Record<BiomeId, (string | null)[]> = {
   natal: ['beanie', 'beanie', 'flaps', 'gorro', 'gorro', 'muffs', 'skullcap', 'beanie'],
   praia: [null, 'straw', 'straw', 'cap', 'bucket', 'flower', null, 'band'],
   serra: ['ranger', 'ranger', 'bucket', 'cap', 'skullcap', null, 'band'],
-  mistico: ['gorro', null, 'beanie', 'skullcap', null, 'flower']
+  mistico: ['pointed', 'pointed', 'pointed', 'pointed', 'slouch', 'slouch', 'tassel', 'hood', 'hood', null, 'flower']
 }
 
 const YOUNG = ['quiff', 'sweep', 'spiky', 'curls', 'afro', 'crest', 'bob', 'long', 'wavy', 'pony', 'buns', 'topbun', 'braid', 'crop'] as const
@@ -95,8 +96,9 @@ const SMALL = ['bowl', 'pigtails', 'spiky', 'curls', 'buns', 'crop', 'bob', 'pon
 const AGED = ['ring', 'ring', 'bob', 'topbun', 'crop', 'curls'] as const
 const BUSHY = new Set(['afro', 'curls', 'long', 'wavy', 'bob', 'pigtails', 'pony', 'braid'])
 const SOFT = new Set(['bob', 'long', 'wavy', 'pony', 'buns', 'topbun', 'braid', 'pigtails'])
-const COVER = new Set(['cap', 'beanie', 'skullcap', 'flaps', 'straw', 'bucket', 'ranger', 'gorro', 'cook'])
+const COVER = new Set(['cap', 'beanie', 'skullcap', 'flaps', 'straw', 'bucket', 'ranger', 'gorro', 'cook', 'pointed', 'slouch', 'tassel', 'hood'])
 const HIGH = new Set(['topbun', 'buns', 'crest', 'quiff', 'spiky'])
+const DYED: [Dye, Dye][] = [['midnight', 'amber'], ['plum', 'lemon'], ['teal', 'cream'], ['violet', 'amber'], ['midnight', 'mint'], ['plum', 'cream'], ['amber', 'plum'], ['violet', 'lemon'], ['teal', 'amber'], ['midnight', 'rose']]
 const BURIED: Record<string, readonly string[]> = { band: ['afro', 'bob', 'bowl', 'curls', 'wavy'], muffs: ['afro', 'curls', 'wavy'], flower: ['wavy'] }
 
 const BUILDS: Record<Age, ShapeId[]> = {
@@ -151,6 +153,8 @@ export function makeLook(order: Order, luck: Luck): Look {
   let hair = suit.top === 'bare' && SOFT.has(rolled) ? 'crop' : gown && rolled === 'ring' ? 'bob' : rolled
   let hat = swims ? null : pick(luck, HATS[biome])
   if (seated && hat && ['straw', 'ranger', 'bucket'].includes(hat)) hat = null
+  if (pose === 'lie' && (hat === 'pointed' || hat === 'slouch')) hat = null
+  if (hat === 'hood') hair = 'crop'
   if (hat && COVER.has(hat) && HIGH.has(hair)) hair = BUSHY.has(hair) ? hair : 'crop'
   if (hat === 'flower' && !SOFT.has(hair)) hat = null
   if (hat === 'flaps' && BUSHY.has(hair)) hair = 'crop'
@@ -158,11 +162,12 @@ export function makeLook(order: Order, luck: Luck): Look {
   parts.push(`hair:${hair}`)
   if (hat) parts.push(`hat:${hat}`)
   const bearded = age !== 'tot' && age !== 'child' && age !== 'teen' && !SOFT.has(rolled) && luck() < (age === 'elder' ? 0.7 : 0.42) && !gown
-  if (bearded) parts.push(`beard:${pick(luck, ['beard', 'goatee', 'moustache', 'moustache'])}`)
+  if (bearded) parts.push(`beard:${pick(luck, biome === 'mistico' && age === 'elder' ? ['flow', 'flow', 'flow', 'beard'] : ['beard', 'goatee', 'moustache', 'moustache'])}`)
   const wearing = luck()
   if (biome === 'praia' ? wearing < 0.34 : wearing < 0.08) parts.push('eyes:shades')
-  else if (wearing > (age === 'elder' ? 0.5 : 0.84)) parts.push('eyes:glasses')
-  for (const piece of pick(luck, suit.gear ?? [[]])) if (!(seated && piece === 'backpack')) parts.push(`gear:${piece}`)
+  else if (wearing > (age === 'elder' ? 0.5 : biome === 'mistico' ? 0.68 : 0.84)) parts.push('eyes:glasses')
+  const carried = pick(luck, suit.gear ?? [[]])
+  for (const piece of hat === 'hood' && suit.top !== 'coat' ? ['cloak'] : carried) if (!(seated && (piece === 'backpack' || piece === 'cloak'))) parts.push(`gear:${piece}`)
   if (swims ? luck() < 0.66 : biome === 'praia' && age === 'tot' && !seated && luck() < 0.6) parts.push('gear:float')
 
   const skin = tone(pick(luck, SKIN))
@@ -171,6 +176,7 @@ export function makeLook(order: Order, luck: Luck): Look {
   let [extra, edge] = pick(luck, pairs)
   if (hat === 'straw') [extra, edge] = ['lemon', pick(luck, ['red', 'navy', 'coral', 'teal'] as Dye[])]
   if (hat === 'ranger') [extra, edge] = [pick(luck, ['tan', 'khaki', 'cocoa'] as Dye[]), pick(luck, ['red', 'pine', 'navy'] as Dye[])]
+  if (biome === 'mistico') [extra, edge] = pick(luck, DYED.filter(([cloth]) => cloth !== top))
   if (hat === 'gorro') [extra, edge] = [pick(luck, ['red', 'red', 'green'] as Dye[]), 'white']
   const gloved = biome === 'natal'
   const tones = new Float32Array(ZONES * 3)
@@ -191,5 +197,5 @@ export function makeLook(order: Order, luck: Luck): Look {
   paint(ZONE.ink, tone('#2f2947'))
   paint(ZONE.metal, tone('#aebfe0'))
   paint(ZONE.plain, [1, 1, 1])
-  return { shape, build, age, parts, tones, pattern: PATTERNS.indexOf(pattern), hat: !!hat && COVER.has(hat), heel: skates ? 0.058 : suit.feet === 'sandal' ? 0.018 : 0, tuft: hair === 'pony' || hair === 'braid' || hair === 'pigtails' || hat === 'gorro' || hat === 'beanie' ? 1 : 0.4, skates, float: parts.includes('gear:float') }
+  return { shape, build, age, parts, tones, pattern: PATTERNS.indexOf(pattern), hat: !!hat && COVER.has(hat), heel: skates ? 0.058 : suit.feet === 'sandal' ? 0.018 : 0, tuft: hair === 'pony' || hair === 'braid' || hair === 'pigtails' || hat === 'gorro' || hat === 'beanie' || hat === 'tassel' ? 1 : hat === 'pointed' || hat === 'hood' ? 0.7 : 0.4, skates, float: parts.includes('gear:float') }
 }

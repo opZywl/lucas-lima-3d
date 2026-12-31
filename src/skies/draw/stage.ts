@@ -151,16 +151,21 @@ export class Stage {
     const level = this.#level(part, away)
     this.#push(part, cast, level)
     const { puppet } = cast
-    if (part.still && !fresh && away > 34 && (this.#tick + part.row) % (away > 80 ? 4 : 2)) return puppet
+    const seem = away * this.#zoom
+    const nap = part.still ? (seem > 80 ? 5 : seem > 34 ? 3 : 1) : seem > 130 ? 3 : seem > 60 ? 2 : 1
+    const dull = !fresh && (this.#tick + part.row) % nap !== 0
+    if (dull && part.still) return puppet
     const { data } = this.board
     const start = this.board.start(part.row)
-    if (part.live) data.set(part.tones, start + TONES_AT * 4)
-    const { q } = puppet
-    for (let i = 0; i < q.length; i++) q[i] = (i & 3) === 3 ? 1 : 0
-    puppet.size.fill(1)
-    pose(puppet)
-    puppet.solve(data, start)
-    if (touch) touch(data, start)
+    if (!dull) {
+      if (part.live) data.set(part.tones, start + TONES_AT * 4)
+      const { q } = puppet
+      for (let i = 0; i < q.length; i++) q[i] = (i & 3) === 3 ? 1 : 0
+      puppet.size.fill(1)
+      pose(puppet)
+      puppet.solve(data, start)
+      if (touch) touch(data, start)
+    }
     let at = start + PLACE_AT * 4
     data[at] = x
     data[at + 1] = y

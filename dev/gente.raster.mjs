@@ -100,6 +100,13 @@ const pattern = (kind, region, u, v, a, b) => {
     const cy = ((v * 7) % 1) - 0.5
     return pick(Math.hypot(cx, cy) < 0.2 + 0.1 * Math.cos(5 * Math.atan2(cy, cx)))
   }
+  if (kind === 12) {
+    const row = Math.floor(v * 5.2)
+    const cx = ((u * (region === 1 ? 6 : 3) + (row % 2) * 0.5) % 1) - 0.5
+    const cy = ((v * 5.2) % 1) - 0.5
+    const turn = Math.abs(((((Math.atan2(cx, cy) / 1.25664 + 0.5) % 1) + 1) % 1) - 0.5) * 1.25664
+    return pick(Math.hypot(cx, cy) * (Math.cos(turn) + Math.sin(turn) * 1.04) < 0.25)
+  }
   return a
 }
 

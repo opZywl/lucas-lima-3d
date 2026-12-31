@@ -28,6 +28,7 @@ const mix = (a: number[], b: number[], out: Quat) => {
 
 export class Flight implements Ride {
   readonly hang = false
+  readonly tour = true
   readonly leave = vec()
   readonly course: Course
   readonly pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0 }

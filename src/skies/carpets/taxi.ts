@@ -22,6 +22,7 @@ const REACH = 380
 const SWAP = 34
 const HOVER = 0.05
 const SAME = 0.45
+const STRAY = 3.5
 const PULL = 0.3
 const POP = 0.42
 const GROW = 0.7
@@ -129,7 +130,7 @@ export class Taxi {
     for (const { at, region, dock } of points as { at: readonly number[]; region: string; dock?: unknown }[]) {
       const spot = plan.docks[String(dock)]
       if (!spot || !this.#world.regions.ready.has(region)) continue
-      if (span(at[0] - spot[0], at[2] - spot[2]) < 1 && Math.abs(at[1] - spot[1]) < SAME) this.#open.add(dock as DockId)
+      if (span(at[0] - spot[0], at[2] - spot[2]) < STRAY && Math.abs(at[1] - spot[1]) < SAME) this.#open.add(dock as DockId)
     }
   }
 
@@ -394,7 +395,7 @@ export class Taxi {
         this.mood = 'empty'
       } else {
         this.#keys(dt)
-        if (flight.phase === 'fly' && flight.course.open(flight.way)) this.#propose(SAYS.jump, SAYS.jumpHint)
+        if (flight.phase === 'fly' && flight.course.open(flight.way)) this.#propose(SAYS.jump, this.#world.ui.device === 'touch' ? undefined : SAYS.jumpHint)
         else this.#propose(null)
         this.#hold(dt, calm)
         this.#trail(dt)

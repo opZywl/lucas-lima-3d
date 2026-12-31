@@ -4,6 +4,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import folk_body as body
+import voo_wear as wear
 from folk_frame import BONES
 from folk_gear import EMOTES, GEAR, ITEMS
 from folk_hair import BEARDS, STYLES
@@ -35,6 +36,11 @@ for name in ('sneaker', 'boot', 'sandal', 'barefoot', 'skate'):
     PARTS[f'foot:{name}'] = (getattr(body, name), ('self', 'trousers'))
 PARTS['bootcuff'] = (body.bootcuff, ('self',))
 for prefix, table, near in (('hair', STYLES, ('head', 'self', 'shirt')), ('beard', BEARDS, ('head', 'self', 'shirt')), ('hat', HATS, ('head', 'self')), ('eyes', FACE, ('head',)), ('gear', GEAR, ('head', 'self', 'shirt', 'sleeves')), ('item', ITEMS, ('self',)), ('emote', EMOTES, ())):
+    for name, make in table.items():
+        PARTS[f'{prefix}:{name}'] = (make, near)
+PARTS['torso:robe'] = (wear.robe, ('head', 'self', 'pelvis', 'trousers', 'sleeves'))
+PARTS['arm:bell'] = (wear.bell, ('shirt', 'head'))
+for prefix, table, near in (('hat', wear.HATS, ('head', 'self')), ('beard', wear.BEARDS, ('head', 'self', 'shirt')), ('gear', wear.GEAR, ('head', 'self', 'shirt', 'sleeves'))):
     for name, make in table.items():
         PARTS[f'{prefix}:{name}'] = (make, near)
 

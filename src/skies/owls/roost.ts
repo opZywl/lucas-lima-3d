@@ -24,7 +24,8 @@ export interface Scene {
   say: (name: MagicName, options: MagicOptions) => unknown
 }
 
-const MOST = 40
+const MOST = 48
+const TOWER = { x: 258.6, z: 119, near: 14 }
 const FULL = 0.8
 const PATROL: readonly (readonly [WayId, Breed, number])[] = [['owlA', 'judge', 0.1], ['owlA', 'post', 0.6], ['owlB', 'post', 0.3]]
 const TRAVELLERS = 4
@@ -86,10 +87,11 @@ export class Roost {
     const bones: Record<Breed, OwlBones> = { post: owlBones(stage, 'post'), judge: owlBones(stage, 'judge'), owlet: owlBones(stage, 'owlet') }
     const open = seats.map((_, i) => i).filter((i) => seats[i].open)
     const front = [...open].sort((a, b) => span(seats[a].x - FIRST.x, seats[a].z - FIRST.z) - span(seats[b].x - FIRST.x, seats[b].z - FIRST.z)).slice(0, 2)
-    const others = open.filter((i) => !front.includes(i)).map((i) => ({ i, luck: this.#random() })).sort((a, b) => a.luck - b.luck).map(({ i }) => i)
+    const home = open.filter((i) => !front.includes(i) && span(seats[i].x - TOWER.x, seats[i].z - TOWER.z) < TOWER.near)
+    const others = open.filter((i) => !front.includes(i) && !home.includes(i)).map((i) => ({ i, luck: this.#random() })).sort((a, b) => a.luck - b.luck).map(({ i }) => i)
     const count = Math.min(MOST - PATROL.length, Math.ceil(open.length * FULL))
     let seed = 11
-    for (const [n, i] of [...front, ...others].slice(0, count).entries()) {
+    for (const [n, i] of [...front, ...home, ...others].slice(0, count).entries()) {
       const luck = this.#random()
       const breed: Breed = n === 0 ? 'post' : n === 1 ? 'judge' : luck < 0.58 ? 'post' : luck < 0.78 ? 'judge' : 'owlet'
       const dweller = new Dweller(new Owl(breed, bones[breed], seed++, n < 2 ? 0 : undefined), n < 2 ? 0 : this.#random())
@@ -324,7 +326,7 @@ export class Roost {
       const { owl } = dweller
       dweller.lag += dt
       const gap = span(owl.x - scene.eye.x, owl.z - scene.eye.z)
-      if (!dweller.route && gap > 60 && (tick + i) % (gap > 150 ? 6 : 3)) continue
+      if (!dweller.route && gap > 42 && (tick + i) % (gap > 150 ? 8 : gap > 80 ? 5 : 3)) continue
       const step = Math.min(dweller.lag, 0.12)
       dweller.lag = 0
       if (dweller.route) this.#fly(dweller, step, scene)

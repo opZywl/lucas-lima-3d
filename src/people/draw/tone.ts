@@ -10,7 +10,7 @@ export type HairTone = keyof typeof HAIR
 
 export const DYE = {
   red: '#f0413f', coral: '#ff7a5c', orange: '#ff9431', amber: '#ffb52e', lemon: '#ffdb4d', lime: '#a8db3f', green: '#37b85f', pine: '#1f8a68',
-  mint: '#7fe3c4', teal: '#18b6b0', sky: '#4cbcf8', blue: '#3d7dfa', navy: '#374a9c', violet: '#8b62f2', plum: '#a5469b', pink: '#ff7eb0', rose: '#ffb3c8',
+  mint: '#7fe3c4', midnight: '#2e3a94', teal: '#18b6b0', sky: '#4cbcf8', blue: '#3d7dfa', navy: '#374a9c', violet: '#8b62f2', plum: '#a5469b', pink: '#ff7eb0', rose: '#ffb3c8',
   cream: '#fff1d8', white: '#ffffff', stone: '#c3cbe4', slate: '#66729c', ink: '#3a325c', tan: '#e6b77e', cocoa: '#8f5638', denim: '#4a7dc7', khaki: '#c5ae6c'
 } as const
 export type Dye = keyof typeof DYE

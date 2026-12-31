@@ -1,7 +1,7 @@
 import type { Puppet } from '../../life/skin/puppet.ts'
 
 export function twist(puppet: Puppet, bone: number, x: number, y: number, z: number) {
-  const angle = Math.hypot(x, y, z)
+  const angle = Math.sqrt(x * x + y * y + z * z)
   if (bone < 0 || angle < 1e-6) return
   const s = Math.sin(angle / 2) / angle
   const ax = x * s

@@ -35,6 +35,17 @@ const back = new Float32Array(4)
 const face = new Float32Array(4)
 const seen = new Float32Array(4)
 const foot = new Float32Array(4)
+const PACES = 6
+const paces = new Float64Array(PACES).fill(-1)
+const gains = Array.from({ length: PACES }, () => new Float32Array(CHANNELS))
+let slot = 0
+const gainsOf = (dt: number) => {
+  for (let i = 0; i < PACES; i++) if (paces[i] === dt) return gains[i]
+  slot = (slot + 1) % PACES
+  paces[slot] = dt
+  for (let i = 0; i < CHANNELS; i++) gains[slot][i] = damp(RATES[i], dt)
+  return gains[slot]
+}
 
 export class Owl extends Bird {
   readonly breed: Breed
@@ -137,7 +148,8 @@ export class Owl extends Bird {
     }
     wish[CH.dip] = 0.012 * Math.sin(this.#breath)
     ACTS[this.act].play(this, this.t, wish)
-    for (let i = 0; i < CHANNELS; i++) now[i] += (wish[i] - now[i]) * damp(RATES[i], dt)
+    const gain = gainsOf(dt)
+    for (let i = 0; i < CHANNELS; i++) now[i] += (wish[i] - now[i]) * gain[i]
     this.bow = perched ? now[CH.dip] : 0
     this.#head(dt, perched)
     this.#lids(dt)

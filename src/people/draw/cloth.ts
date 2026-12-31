@@ -1,4 +1,4 @@
-import { Fn, If, abs, atan, cos, float, floor, fract, length, max, mix, smoothstep, vec2 } from 'three/tsl'
+import { Fn, If, abs, atan, cos, float, floor, fract, length, max, mix, sin, smoothstep, vec2 } from 'three/tsl'
 
 export const paintCloth = (Fn as any)(([cloth, body, trim, blur]: any[]) => {
   const { x: u, y: v, z: region, w: kind } = cloth
@@ -41,6 +41,12 @@ export const paintCloth = (Fn as any)(([cloth, body, trim, blur]: any[]) => {
     const p = vec2(fract(u.mul(7).add(fract(row.mul(0.5))).add(chest.select(float(0), float(0.3)))).sub(0.5), fract(v.mul(6.2)).sub(0.5))
     const petals = cos(atan(p.y, p.x).mul(5).add(row)).mul(0.09).add(0.245)
     share.assign(cover(length(p).sub(petals), near.mul(5)).mul(smoothstep(0.05, 0.09, length(p))))
+  }).ElseIf(is(12), () => {
+    const row = floor(v.mul(5.2))
+    const p = vec2(fract(u.mul(chest.select(float(7), float(3))).add(fract(row.mul(0.5)))).sub(0.5), fract(v.mul(5.2)).sub(0.5))
+    const turn = abs(fract(atan(p.x, p.y).div(1.25664).add(0.5)).sub(0.5)).mul(1.25664)
+    const star = length(p).mul(cos(turn).add(sin(turn).mul(1.04)))
+    share.assign(cover(star.sub(0.25), near.mul(5)))
   })
   return mix(body, trim, share)
 })
