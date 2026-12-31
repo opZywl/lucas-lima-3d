@@ -77,36 +77,36 @@ export class Bird {
   walking = 0
   bow = 0
   #random: () => number
-  #phase: number
-  #power = 0
+  phase: number
+  power = 0
   #turning = 0
   #climbing = 0
-  #fold = 1
-  #tail = 0
-  #cock = 0
-  #legs = 1
+  fold = 1
+  fan = 0
+  cock = 0
+  legs = 1
   #glance = 0
   #burst = 0
   #boost = 0
   #from = new Float32Array(6)
   #long = 1
   #settle = 9
-  #arm = 0
-  #wrist = 0
-  #trail = 0
-  #twist = 0
-  #tilt = 0
+  arm = 0
+  wrist = 0
+  trail = 0
+  warp = 0
+  tilt = 0
   #lids: Lids
   #shut = 0
 
-  constructor(kind: Kind, bones: BirdBones, seed: number, pick = 0, crowned = false) {
+  constructor(kind: Kind, bones: BirdBones, seed: number, pick = 0, crowned = false, habit: Habit = HABITS[kind]) {
     this.kind = kind
-    this.habit = HABITS[kind]
+    this.habit = habit
     this.bones = bones
     this.extra = new Extra(kind, pick, crowned)
     this.#random = seeded(seed * 7919 + 13)
     this.#lids = new Lids(this.#random)
-    this.#phase = this.#random() * TAU
+    this.phase = this.#random() * TAU
     this.size = this.habit.size * (0.92 + this.#random() * 0.16)
     this.#glance = this.#random() * 2
   }
@@ -129,9 +129,9 @@ export class Bird {
     this.roll = this.speed = 0
     this.mode = Mode.Perched
     this.clock = 0
-    this.#fold = 1
-    this.#legs = 1
-    this.#tail = 0
+    this.fold = 1
+    this.legs = 1
+    this.fan = 0
     this.#settle = 9
     this.perch = perch
   }
@@ -144,8 +144,8 @@ export class Bird {
     this.pitch = this.roll = 0
     this.speed = this.habit.cruise
     this.mode = Mode.Flying
-    this.#fold = this.#legs = 0
-    this.#tail = 0.35
+    this.fold = this.legs = 0
+    this.fan = 0.35
   }
 
   leap(yaw: number, force = 1) {
@@ -206,10 +206,10 @@ export class Bird {
     if (this.#burst < -habit.glide * (1.2 + this.#random() * 5)) this.#burst = 0.7 + this.#random() * 1.6
     const effort = Math.max(this.#boost > 0 ? 1.15 : 0, this.#burst > 0 ? 0.85 : 0, clamp((this.pitch + 0.02) * 3.4 + (goal - this.speed) * 0.25, 0, 1.1), 1 - habit.glide * 1.6)
     this.#flap(dt, this.pitch < -0.3 ? 0 : effort, 1 + (this.#boost > 0 ? 0.3 : 0))
-    this.#fold += (clamp(-this.pitch * 0.9 - 0.3, 0, 0.4) - this.#fold) * damp(6, dt)
-    this.#legs += (0 - this.#legs) * damp(3, dt)
-    this.#tail += (clamp(0.25 + Math.abs(this.#turning) * 0.4 + (this.#boost > 0 ? 0.4 : 0), 0, 1) - this.#tail) * damp(4, dt)
-    this.#cock += (-this.#climbing * 0.16 - this.#cock) * damp(6, dt)
+    this.fold += (clamp(-this.pitch * 0.9 - 0.3, 0, 0.4) - this.fold) * damp(6, dt)
+    this.legs += (0 - this.legs) * damp(3, dt)
+    this.fan += (clamp(0.25 + Math.abs(this.#turning) * 0.4 + (this.#boost > 0 ? 0.4 : 0), 0, 1) - this.fan) * damp(4, dt)
+    this.cock += (-this.#climbing * 0.16 - this.cock) * damp(6, dt)
     this.lookYaw = clamp(this.#turning * 0.35, -0.5, 0.5)
     this.lookPitch = -this.pitch * 0.5
     this.lookLean = -this.roll * 0.45
@@ -217,19 +217,19 @@ export class Bird {
 
   #flap(dt: number, power: number, quick: number) {
     const { habit } = this
-    this.#power += (power - this.#power) * damp(power > this.#power ? 9 : 4, dt)
-    const p = this.#power
-    this.#phase += TAU * habit.beat * quick * dt * (0.62 + 0.38 * Math.min(1, p))
-    if (this.#phase > TAU) this.#phase -= TAU
-    const w = this.#phase + 0.32 * Math.sin(this.#phase)
+    this.power += (power - this.power) * damp(power > this.power ? 9 : 4, dt)
+    const p = this.power
+    this.phase += TAU * habit.beat * quick * dt * (0.62 + 0.38 * Math.min(1, p))
+    if (this.phase > TAU) this.phase -= TAU
+    const w = this.phase + 0.32 * Math.sin(this.phase)
     const s = Math.sin(w)
     const c = Math.cos(w)
     const still = 1 - Math.min(1, p)
-    this.#arm = habit.raise * (still * 1 + 0.55 * (1 - still)) + p * habit.reach * s
-    this.#wrist = habit.droop * still + p * (habit.hand * Math.sin(w - 1.15) - 0.1)
-    this.#trail = habit.sweep * still * 0.6 + p * (0.1 + 0.62 * Math.max(0, Math.sin(w + 0.9)) ** 2)
-    this.#twist = p * (c < 0 ? 0.42 * c : 0.34 * c) + still * 0.03
-    this.#tilt = clamp(this.#turning * 0.09, -0.16, 0.16)
+    this.arm = habit.raise * (still * 1 + 0.55 * (1 - still)) + p * habit.reach * s
+    this.wrist = habit.droop * still + p * (habit.hand * Math.sin(w - 1.15) - 0.1)
+    this.trail = habit.sweep * still * 0.6 + p * (0.1 + 0.62 * Math.max(0, Math.sin(w + 0.9)) ** 2)
+    this.warp = p * (c < 0 ? 0.42 * c : 0.34 * c) + still * 0.03
+    this.tilt = clamp(this.#turning * 0.09, -0.16, 0.16)
   }
 
   update(dt: number) {
@@ -252,14 +252,14 @@ export class Bird {
       const t = clock / RISE
       this.pitch = lerp(this.pitch, habit.upright * 0.6 + 0.1, damp(20, dt))
       this.y -= this.stand * 0.3 * dt * (1 - t) * 6
-      this.#fold = 1 - ease(0.3, 1, t)
-      this.#arm = lerp(this.#arm, 1.15, damp(24, dt))
-      this.#wrist = lerp(this.#wrist, 0.25, damp(24, dt))
+      this.fold = 1 - ease(0.3, 1, t)
+      this.arm = lerp(this.arm, 1.15, damp(24, dt))
+      this.wrist = lerp(this.wrist, 0.25, damp(24, dt))
       this.yaw += clamp(wrapAngle(from[3] - this.yaw), -1, 1) * damp(9, dt)
       return
     }
     const t = clock - RISE
-    this.#fold = Math.max(0, this.#fold - dt * 9)
+    this.fold = Math.max(0, this.fold - dt * 9)
     this.yaw += wrapAngle(from[3] - this.yaw) * damp(7, dt)
     const up = 3.6 - t * 3.2
     const out = 1.6 + t * 9
@@ -268,8 +268,8 @@ export class Bird {
     this.z -= Math.cos(this.yaw) * out * dt
     this.y += up * dt
     this.#flap(dt, 1.35, 1.35)
-    this.#legs = lerp(this.#legs, 0.55, damp(5, dt))
-    this.#tail = lerp(this.#tail, 1, damp(10, dt))
+    this.legs = lerp(this.legs, 0.55, damp(5, dt))
+    this.fan = lerp(this.fan, 1, damp(10, dt))
     this.lookPitch = -0.4
     if (t > 0.42) {
       this.mode = Mode.Flying
@@ -317,11 +317,11 @@ export class Bird {
     this.y = y
     this.z = z
     this.#flap(dt, near > 0.02 ? 0.35 + near * 0.95 : clamp(vy * 0.3, 0, 0.8), 1 + near * 0.25)
-    this.#arm += near * 0.25
-    this.#fold = lerp(this.#fold, 0, damp(6, dt))
-    this.#legs = lerp(this.#legs, ease(0.45, 0.8, t), damp(9, dt))
-    this.#tail = lerp(this.#tail, 0.3 + near * 0.7, damp(7, dt))
-    this.#cock = lerp(this.#cock, near * 0.5, damp(6, dt))
+    this.arm += near * 0.25
+    this.fold = lerp(this.fold, 0, damp(6, dt))
+    this.legs = lerp(this.legs, ease(0.45, 0.8, t), damp(9, dt))
+    this.fan = lerp(this.fan, 0.3 + near * 0.7, damp(7, dt))
+    this.cock = lerp(this.cock, near * 0.5, damp(6, dt))
     this.lookPitch = -this.pitch * 0.75
     this.lookYaw = this.lookLean = 0
     if (t >= 1) {
@@ -336,15 +336,15 @@ export class Bird {
     const { habit } = this
     this.#settle += dt
     const s = this.#settle
-    this.#fold = lerp(this.#fold, s > 0.18 ? 1 : 0.1, damp(s > 0.18 ? 9 : 5, dt))
-    this.#arm = lerp(this.#arm, 0.5, damp(5, dt))
-    this.#wrist = lerp(this.#wrist, 0, damp(5, dt))
-    this.#trail = lerp(this.#trail, 0.5, damp(6, dt))
-    this.#twist = lerp(this.#twist, 0, damp(6, dt))
-    this.#tail = lerp(this.#tail, 0, damp(4, dt))
-    this.#legs = 1
+    this.fold = lerp(this.fold, s > 0.18 ? 1 : 0.1, damp(s > 0.18 ? 9 : 5, dt))
+    this.arm = lerp(this.arm, 0.5, damp(5, dt))
+    this.wrist = lerp(this.wrist, 0, damp(5, dt))
+    this.trail = lerp(this.trail, 0.5, damp(6, dt))
+    this.warp = lerp(this.warp, 0, damp(6, dt))
+    this.fan = lerp(this.fan, 0, damp(4, dt))
+    this.legs = 1
     const bounce = s < 1.2 ? Math.sin(s * 15) * Math.exp(-s * 5) : 0
-    this.#cock = lerp(this.#cock, bounce * 0.5, damp(12, dt))
+    this.cock = lerp(this.cock, bounce * 0.5, damp(12, dt))
     const pose = habit.upright - this.bow
     this.pitch += (pose + bounce * 0.22 - this.pitch) * damp(9, dt)
     this.roll += (0 - this.roll) * damp(8, dt)
@@ -395,9 +395,9 @@ export class Bird {
     this.y = y
     this.z = z
     this.speed = Math.hypot(run, vy)
-    this.#fold = clamp(0.35 - power * 0.5, 0, 0.35)
-    this.#legs = 0
-    this.#tail = 0.3
+    this.fold = clamp(0.35 - power * 0.5, 0, 0.35)
+    this.legs = 0
+    this.fan = 0.3
     this.#flap(dt, power, 1)
   }
 
@@ -409,37 +409,37 @@ export class Bird {
   }
 
   show(stage: Stage) {
-    const heave = this.mode === Mode.Perched ? 0 : -this.#power * Math.sin(this.#phase + 0.6) * 0.045 * this.size
+    const heave = this.mode === Mode.Perched ? 0 : -this.power * Math.sin(this.phase + 0.6) * 0.045 * this.size
     this.extra.shut = this.#shut || -0.22 * this.call
-    stage.draw(this.extra, this.x, this.y + heave, this.z, this.size, this.yaw, this.pitch, this.roll, this.#pose)
+    stage.draw(this.extra, this.x, this.y + heave, this.z, this.size, this.yaw, this.pitch, this.roll, this.pose)
   }
 
-  #pose: Pose = (puppet) => {
+  pose: Pose = (puppet) => {
     const { bones: b, headPitch, headYaw, headLean } = this
     const { size } = puppet
-    const fold = this.#fold
+    const fold = this.fold
     const spread = Math.max(0.02, 1 - ease(0.45, 0.95, fold))
     const tucked = Math.max(0.02, ease(0.5, 1, fold))
-    const sweep = this.#trail * 0.55 + Math.min(fold, 0.5) * 1.5
-    const down = lerp(-1.35, -this.pitch, this.#legs)
+    const sweep = this.trail * 0.55 + Math.min(fold, 0.5) * 1.5
+    const down = lerp(-1.35, -this.pitch, this.legs)
     for (const side of SIDES) {
       const right = side > 0
       const arm = right ? b.armR : b.armL
       const hand = right ? b.handR : b.handL
       size[arm] = spread
-      twist(puppet, arm, this.#twist, 0, 0)
+      twist(puppet, arm, this.warp, 0, 0)
       twist(puppet, arm, 0, -side * sweep, 0)
-      twist(puppet, arm, 0, 0, side * this.#arm + this.#tilt)
-      twist(puppet, hand, this.#twist * 0.6, 0, 0)
+      twist(puppet, arm, 0, 0, side * this.arm + this.tilt)
+      twist(puppet, hand, this.warp * 0.6, 0, 0)
       twist(puppet, hand, 0, -side * sweep * 0.7, 0)
-      twist(puppet, hand, 0, 0, side * this.#wrist)
+      twist(puppet, hand, 0, 0, side * this.wrist)
       size[right ? b.foldR : b.foldL] = tucked
       const leg = right ? b.legR : b.legL
       const step = this.walking > 0 ? Math.sin(this.walking * 11) * 0.55 * side : 0
-      twist(puppet, leg, down + step, 0, -this.roll * this.#legs)
-      size[leg] = lerp(0.7, 1, this.#legs)
+      twist(puppet, leg, down + step, 0, -this.roll * this.legs)
+      size[leg] = lerp(0.7, 1, this.legs)
     }
-    twist(puppet, b.tail, this.#cock, 0, this.#tail * this.roll * -0.4)
+    twist(puppet, b.tail, this.cock, 0, this.fan * this.roll * -0.4)
     twist(puppet, b.neck, headPitch * 0.45, headYaw * 0.4, headLean * 0.3)
     twist(puppet, b.head, headPitch * 0.55, headYaw * 0.6, headLean * 0.7)
     if (this.call > 0) twist(puppet, b.jaw, -0.55 * this.call * (0.6 + 0.4 * Math.sin(this.call * 34)), 0, 0)

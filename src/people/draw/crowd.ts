@@ -9,6 +9,7 @@ export class Crowd {
   readonly mesh: Mesh
   readonly cut: Cut
   readonly capacity: number
+  readonly unit: number
   chunks = 0
   triangles = 0
   #threads: DataTexture
@@ -16,19 +17,22 @@ export class Crowd {
   #geometry = new InstancedBufferGeometry()
   #who: InstancedBufferAttribute
   #list: Float32Array
+  #shared: boolean
 
   static async create(folk: Folk, capacity: number, parent: Group, shadows: boolean, rest: () => Promise<void> | null) {
     const cut = await cutFolk(folk, rest)
     await rest()
-    return new Crowd(folk, cut, capacity, parent, shadows)
+    return new Crowd(folk.meta.unit, cut, capacity, parent, shadows)
   }
 
-  private constructor(folk: Folk, cut: Cut, capacity: number, parent: Group, shadows: boolean) {
+  private constructor(unit: number, cut: Cut, capacity: number, parent: Group, shadows: boolean, from: Crowd | null = null) {
+    this.unit = unit
     this.capacity = capacity
     this.board = new Board(capacity)
     this.cut = cut
-    this.#threads = weave(this.cut.threads)
-    this.#seams = weave(this.cut.seams)
+    this.#shared = !!from
+    this.#threads = from ? from.#threads : weave(this.cut.threads)
+    this.#seams = from ? from.#seams : weave(this.cut.seams)
     this.#list = new Float32Array(capacity * 130 * 2)
     this.#who = new InstancedBufferAttribute(this.#list, 2)
     this.#who.setUsage(DynamicDrawUsage)
@@ -40,7 +44,7 @@ export class Crowd {
     geometry.setAttribute('who', this.#who)
     geometry.boundingSphere = new Sphere(new Vector3(), 1e5)
     geometry.instanceCount = 0
-    const mesh = new Mesh(geometry, createPerson(this.board, this.#threads, this.#seams, folk.meta.unit))
+    const mesh = new Mesh(geometry, createPerson(this.board, this.#threads, this.#seams, unit))
     mesh.name = 'people'
     mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
@@ -49,6 +53,10 @@ export class Crowd {
     mesh.visible = false
     parent.add(mesh)
     this.mesh = mesh
+  }
+
+  twin(capacity: number, parent: Group, shadows: boolean) {
+    return new Crowd(this.unit, this.cut, capacity, parent, shadows, this)
   }
 
   warm() {
@@ -92,8 +100,9 @@ export class Crowd {
     this.mesh.removeFromParent()
     this.#geometry.dispose()
     ;(this.mesh.material as any).dispose()
+    this.board.dispose()
+    if (this.#shared) return
     this.#threads.dispose()
     this.#seams.dispose()
-    this.board.dispose()
   }
 }

@@ -9,14 +9,17 @@ PACK = args[0] if args else 'zoo'
 if PACK == 'sky':
     from sky_zoo import ZOO, beast, bones
     extra = lambda name: {}
+elif PACK == 'skies':
+    from voo_zoo import ZOO, beast, bones
+    extra = lambda name: {}
 else:
     from life_rigs import TIPS
     from life_zoo import ZOO, beast, bones, mouth
     extra = lambda name: {**{key: [round(v, 4) for v in at] for key, at in TIPS[name].items()}, 'mouth': [round(float(v), 4) for v in mouth(name)]}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'public', 'assets', 'life')
-UNIT, SHUT, CHUNK = 12000, 560 if PACK == 'sky' else 1500, 32
+OUT, NAME = os.path.join(ROOT, 'public', 'assets', 'skies' if PACK == 'skies' else 'life'), 'flock' if PACK == 'skies' else PACK
+UNIT, SHUT, CHUNK = 12000, 1500 if PACK == 'zoo' else 560, 32
 PARTS = ('body', 'plain', 'crown')
 
 
@@ -63,10 +66,10 @@ def main():
         for level in (0, 1):
             b = beast(name, level)
             reach = 0.3 * max(0.5, float(np.ptp(np.concatenate([p.points for p in b.pieces])[:, 2])))
-            shaded([p for p in b.pieces if p.part != 'crown'], reach)
-            crown = [p for p in b.pieces if p.part == 'crown']
-            if crown:
-                shaded(crown, reach)
+            for group in (('body',), ('plain',), ('crown',)) if PACK == 'skies' else (('body', 'plain'), ('crown',)):
+                own = [p for p in b.pieces if p.part in group]
+                if own:
+                    shaded(own, reach)
             for part in PARTS:
                 faces = []
                 for piece in (p for p in b.pieces if p.part == part):
@@ -93,13 +96,13 @@ def main():
     vertices, triangles = np.concatenate(vertices).astype('<u4'), np.concatenate(triangles)
     assert len(vertices) < 65536
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, f'{PACK}.bin'), 'wb') as f:
+    with open(os.path.join(OUT, f'{NAME}.bin'), 'wb') as f:
         f.write(vertices.tobytes())
         f.write(triangles.astype('<u2').tobytes())
     meta = {'unit': UNIT, 'shut': SHUT, 'zones': ZONES, 'vertices': len(vertices), 'triangles': len(triangles), 'species': species}
-    with open(os.path.join(OUT, f'{PACK}.json'), 'w') as f:
+    with open(os.path.join(OUT, f'{NAME}.json'), 'w') as f:
         json.dump(meta, f, separators=(',', ':'))
-    print('vertices', len(vertices), 'triangulos', len(triangles), 'KB', os.path.getsize(os.path.join(OUT, f'{PACK}.bin')) // 1024)
+    print('vertices', len(vertices), 'triangulos', len(triangles), 'KB', os.path.getsize(os.path.join(OUT, f'{NAME}.bin')) // 1024)
 
 
 main()

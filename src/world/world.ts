@@ -26,6 +26,7 @@ import { Opening } from '../opening/opening'
 import { Physics } from '../physics/world'
 import type { Progress } from '../progress/progress'
 import { CLEARINGS as GLADE, LAWNS as YARD } from '../hunt/camp/site'
+import type { Skies } from '../skies/skies'
 import type { Hunt } from '../hunt/hunt'
 import type { Lair } from '../lair/lair'
 import { clearPeak } from '../lair/woods'
@@ -133,6 +134,7 @@ export class World {
   hunt: Hunt | null = null
   sanctuary: Sanctuary | null = null
   lair: Lair | null = null
+  skies: Skies | null = null
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
@@ -351,13 +353,18 @@ export class World {
     this.sanctuary = await this.#join(Sanctuary.create(this))
   }
 
+  async #flock() {
+    const { Skies } = await again(() => import('../skies/skies'))
+    this.skies = await this.#join(Skies.create(this))
+  }
+
   async #loom() {
     const { Lair } = await again(() => import('../lair/lair'))
     this.lair = await this.#join(Lair.create(this), 0)
   }
 
   async #voyage() {
-    for (const run of [async () => this.lair?.open(), () => this.#sail(), () => this.#shelter()]) {
+    for (const run of [async () => this.lair?.open(), () => this.#sail(), () => this.#shelter(), () => this.#flock()]) {
       if (this.started) await this.#calm
       await run().catch((error) => console.warn('sea', error))
     }

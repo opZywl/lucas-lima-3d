@@ -29,8 +29,8 @@ export interface Zoo<Id extends string = SpeciesId> {
 
 const room = (count: number) => Math.ceil(count / WIDE) * WIDE * 4
 
-export async function openZoo<Id extends string = SpeciesId>(assets: Assets, pack = 'zoo'): Promise<Zoo<Id>> {
-  const [meta, bytes] = await Promise.all([assets.json<ZooMeta<Id>>(`life/${pack}.json`), assets.binary(`life/${pack}.bin`)])
+export async function openZoo<Id extends string = SpeciesId>(assets: Assets, pack = 'zoo', shelf = 'life'): Promise<Zoo<Id>> {
+  const [meta, bytes] = await Promise.all([assets.json<ZooMeta<Id>>(`${shelf}/${pack}.json`), assets.binary(`${shelf}/${pack}.bin`)])
   await rest()
   const threads = new Uint32Array(room(meta.vertices))
   threads.set(new Uint32Array(bytes, 0, meta.vertices * 4))
