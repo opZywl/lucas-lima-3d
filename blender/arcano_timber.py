@@ -74,6 +74,10 @@ def inland(piece):
     return np.where(free[weld.ravel()], -0.15, 1.0)
 
 
+def unburied(b, test=None):
+    return lambda p: p[1] > float(b.ground(p[0], p[2])) + 0.05 and (test is None or test(p))
+
+
 def perches(piece, count, seed, test=None, up=0.86, apart=1.4):
     dice = np.random.default_rng(seed)
     some = np.nonzero(piece.normals[:, 1] > up)[0]
@@ -88,23 +92,62 @@ def perches(piece, count, seed, test=None, up=0.86, apart=1.4):
     return out
 
 
+def fronts(p, tris):
+    n = np.cross(p[tris[:, 1]] - p[tris[:, 0]], p[tris[:, 2]] - p[tris[:, 0]])
+    size = np.linalg.norm(n, axis=1)
+    return n / np.maximum(size, 1e-9)[:, None], size / 2
+
+
+def part_by(piece, f, near=0.36):
+    f = np.where(np.abs(f) < 1e-6, 1e-6, f)
+    t = piece.tris
+    edges = np.sort(np.concatenate([t[:, (0, 1)], t[:, (1, 2)], t[:, (2, 0)]]), 1)
+    edges, count = np.unique(edges, axis=0, return_counts=True)
+    fixed = np.zeros(len(f), bool)
+    fixed[edges[count == 1].ravel()] = True
+    cut = edges[f[edges[:, 0]] * f[edges[:, 1]] < 0]
+    both = np.vstack([cut, cut[:, ::-1]])
+    gap = f[both[:, 0]] / (f[both[:, 0]] - f[both[:, 1]])
+    keep = (gap < near) & ~fixed[both[:, 0]]
+    both, gap = both[keep], gap[keep]
+    order = np.argsort(gap)
+    own, first = np.unique(both[order, 0], return_index=True)
+    pick = order[first]
+    old = fronts(piece.points, t)[0]
+    stay = np.zeros(len(f), bool)
+    for _ in range(4):
+        go = ~stay[own]
+        points, normals = piece.points.copy(), piece.normals.copy()
+        a, to, k = own[go], both[pick, 1][go], gap[pick][go][:, None]
+        points[a] = points[a] * (1 - k) + piece.points[to] * k
+        normals[a] = unit(normals[a] * (1 - k) + piece.normals[to] * k)
+        bad = (fronts(points, t)[0] * old).sum(1) < 0.5
+        if not bad.any():
+            break
+        stay[t[bad].ravel()] = True
+    f = f.copy()
+    f[a] = 1e-6
+    out = divide(Piece(points, t, normals), f)
+    return [q.take(fronts(q.points, q.tris)[1] > 1e-5) if len(q.tris) else q for q in out]
+
+
 def sprout(heap, soft, target, seed, error=0.07, h=0.3, chill=None, moss='hedge', bark='bark', edge=0.6, glow=None):
     piece = soft.mesh(h, target, error)
     q = piece.points
     wave = np.sin(q[:, 0] * 1.7 + seed) * np.sin(q[:, 2] * 1.3 + seed * 2.1) + 0.6 * np.sin(q[:, 0] * 3.9 + q[:, 2] * 3.1 + seed)
     if soft.pits:
-        dark, piece = divide(piece, soft.pit(piece.points))
+        dark, piece = part_by(piece, soft.pit(piece.points), 0.2)
         if len(dark.tris):
             heap.put(dark, 'matte_black')
         q = piece.points
         wave = np.sin(q[:, 0] * 1.7 + seed) * np.sin(q[:, 2] * 1.3 + seed * 2.1) + 0.6 * np.sin(q[:, 0] * 3.9 + q[:, 2] * 3.1 + seed)
-    top, rest = divide(piece, edge + 0.15 * wave - piece.normals[:, 1])
+    top, rest = part_by(piece, edge + 0.15 * wave - piece.normals[:, 1])
     for part, m, cold_m in ((top, moss, 'snow_fresh'), (rest, bark, 'ice')):
         if not len(part.tris):
             continue
         if m == moss:
             part.points = part.points + part.normals * (0.09 * inland(part))[:, None]
-        cold, warm = divide(part, chill(part.points)) if chill else (None, part)
+        cold, warm = part_by(part, chill(part.points)) if chill else (None, part)
         for some, tone in ((cold, cold_m), (warm, m)):
             if some is not None and len(some.tris):
                 heap.put(some, tone, None if m == moss else soft.grain(some), glow=None if glow is None else glow(some.points))

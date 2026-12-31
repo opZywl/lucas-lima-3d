@@ -384,6 +384,13 @@ class Arcane(Biome):
     def ground_at(self, x, z):
         return self.terrain.height(np.asarray(x, float), np.asarray(z, float))
 
+    def _light_scene(self, glow):
+        for m in bpy.data.materials:
+            for node in m.node_tree.nodes if m.use_nodes else ():
+                if node.type == 'BSDF_PRINCIPLED':
+                    node.inputs['Metallic'].default_value = 0
+        super()._light_scene(glow)
+
     def shed(self, *things, shadow=True, detail=False, floor=False):
         for thing in things:
             if isinstance(thing, Heap):

@@ -54,7 +54,13 @@ def lifted(p, frame, flat, z=0.0):
     return [np.asarray(p) + frame[:, 0] * x + frame[:, 1] * y + frame[:, 2] * z for x, y in flat]
 
 
-def window(clay, spot, w=1.2, h=2.0, pane='window_warm', frame_m='planks_dark', sill='stone_wall', kind='arch', bars=True, thick=0.2, deep=0.4, n=5):
+def pane(clay, p, frame, flat, m, z=0.15):
+    x, y = np.array(flat).T
+    whole = lifted(p, frame, flat if (x * np.roll(y, -1) - np.roll(x, -1) * y).sum() > 0 else flat[::-1], z)
+    clay.raw(whole, [tuple(range(len(whole)))], m)
+
+
+def window(clay, spot, w=1.2, h=2.0, light_m='window_warm', frame_m='planks_dark', sill='stone_wall', kind='arch', bars=True, thick=0.2, deep=0.4, n=5):
     p, frame = spot
     if kind == 'arch':
         flat = [(x, y - h / 2) for x, y in arch(w, h, n)]
@@ -62,12 +68,12 @@ def window(clay, spot, w=1.2, h=2.0, pane='window_warm', frame_m='planks_dark', 
     else:
         flat = {'round': circle, 'heart': heart, 'moon': moon}[kind](w / 2)
         run = flat + flat[:1]
-    clay.slab(flat, 0.1, pane, 0.02, frame, np.asarray(p) + frame[:, 2] * 0.1, back=False)
+    pane(clay, p, frame, flat, light_m)
     size = np.array(flat)
     grown = [(x * (1 + thick / w), y * (1 + thick / h)) for x, y in run]
     clay.path_beam(lifted(p, frame, grown, 0.12), thick, deep, frame_m, 0.05 if thick > 0.2 else 0, up=frame[:, 2], closed_ends=kind == 'arch')
     if kind == 'arch':
-        clay.block((w + thick * 2.6, 0.26, deep + 0.34), sill, 0.07, 0.0, np.asarray(p) + frame[:, 1] * (-h / 2 - 0.12) + frame[:, 2] * 0.2, frame)
+        clay.block((w + thick * 2.6, 0.26, deep + 0.34), sill, 0, 0.0, np.asarray(p) + frame[:, 1] * (-h / 2 - 0.12) + frame[:, 2] * 0.2, frame)
     if bars:
         clay.block((0.1, float(np.ptp(size[:, 1])), 0.1), frame_m, 0, 0.0, np.asarray(p) + frame[:, 2] * 0.18, frame)
         clay.block((float(np.ptp(size[:, 0])), 0.1, 0.1), frame_m, 0, 0.0, np.asarray(p) + frame[:, 2] * 0.18 + frame[:, 1] * (h * 0.06 if kind == 'arch' else 0), frame)
@@ -98,7 +104,7 @@ def board(clay, at, frame, w, h, m='planks_brown', trim='planks_dark', thick=0.1
     for x in (-w * 0.38, w * 0.38):
         clay.block((0.2, h * 1.08, 0.12), trim, 0.03, 0.0, np.asarray(at) + frame @ (x, 0, -thick - 0.05), frame)
         for y in (-h * 0.3, h * 0.3):
-            clay.block((0.1, 0.1, 0.06), nails, 0.02, 0.0, np.asarray(at) + frame @ (x, y, 0.02), frame)
+            clay.block((0.1, 0.1, 0.06), nails, 0, 0.0, np.asarray(at) + frame @ (x, y, 0.02), frame)
 
 
 def letters(b, body, at, yaw, size, m, depth=0.16, tilt=0.0, wave=0.0, font='Bold'):
@@ -146,10 +152,10 @@ def books(b):
             w, d, h = dice.uniform(0.78, 1.05), dice.uniform(0.56, 0.72), dice.uniform(0.17, 0.27)
             cover = COVERS[(k * 2 + kind) % len(COVERS)]
             with c.at((dice.uniform(-0.09, 0.09), y, dice.uniform(-0.07, 0.07)), dice.uniform(-0.5, 0.5)):
-                c.block((w, 0.045, d), cover, 0.012, 0, (0, 0.022, 0))
-                c.block((w, 0.045, d), cover, 0.012, 0, (0, h - 0.022, 0))
-                c.block((0.06, h - 0.02, d), cover, 0.012, 0, (-w / 2 + 0.03, h / 2, 0))
-                c.block((w - 0.12, h - 0.08, d - 0.09), 'cloth_white', 0.012, 0, (0.02, h / 2, 0))
+                c.block((w, 0.045, d), cover, 0, 0, (0, 0.022, 0))
+                c.block((w, 0.045, d), cover, 0, 0, (0, h - 0.022, 0))
+                c.block((0.06, h - 0.02, d), cover, 0, 0, (-w / 2 + 0.03, h / 2, 0))
+                c.block((w - 0.12, h - 0.08, d - 0.09), 'cloth_white', 0, 0, (0.02, h / 2, 0))
             y += h
         b.model(f'livros_{kind}', c, reach=75)
         names.append((f'livros_{kind}', y))

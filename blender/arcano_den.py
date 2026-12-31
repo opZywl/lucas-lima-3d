@@ -111,7 +111,13 @@ def glow_clay(b, clay, tone, shadow=False):
     o = clay.object()
     me = o.data
     layer = me.color_attributes.new(name=EMBER, type='FLOAT_COLOR', domain='CORNER')
-    layer.data.foreach_set('color', np.tile(np.r_[tone, 1.0], len(me.loops)).astype('f4'))
+    if callable(tone):
+        at, own = np.empty(len(me.vertices) * 3, 'f4'), np.empty(len(me.loops), 'i4')
+        me.vertices.foreach_get('co', at)
+        me.loops.foreach_get('vertex_index', own)
+        at = at.reshape(-1, 3)[own]
+        tone = tone(np.stack([at[:, 0], at[:, 2], -at[:, 1]], 1))
+    layer.data.foreach_set('color', np.c_[np.broadcast_to(tone, (len(me.loops), 3)), np.ones(len(me.loops))].astype('f4').ravel())
     b.count[clay.name] = b.count.get(clay.name, 0) + clay.triangles()
     b.add(o, shadow=shadow, slice=0)
 
@@ -162,7 +168,7 @@ def den(b):
     )
     for k, (path, radii) in enumerate(ribs):
         cave.path(path, radii, 1.0, knots=0.1, seed=k + 60)
-    _, top = sprout(heap, cave, 3800, 5.0, 0.08, 0.36)
+    _, top = sprout(heap, cave, 3100, 5.0, 0.08, 0.36)
 
     old = Soft(0.5)
     trunk = ((217.4, 45.5, -200.6), (217.3, 50.0, -200.2), (216.8, 55.0, -199.6), (215.8, 60.0, -199.0), (215.2, 63.4, -198.6))
@@ -186,7 +192,7 @@ def den(b):
         c, s = math.cos(roll), math.sin(roll)
         frame = look @ np.array(((c, -s, 0), (s, c, 0), (0, 0, 1.0)))
         old.dig(face + look @ (dx, dy, 2.12), (w, h, 1.0), frame)
-    _, crown = sprout(heap, old, 2700, 7.0, 0.08, 0.34)
+    _, crown = sprout(heap, old, 2100, 7.0, 0.08, 0.34)
     eyes = Clay('olhos_velho', 3)
     for dx, dy in ((-0.86, 0.5), (0.84, 0.42)):
         eyes.lathe([(0.0, -0.2), (0.15, -0.1), (0.19, 0.03), (0.1, 0.18), (0.0, 0.22)], 'glow_star', 8, face + look @ (dx + 0.08, dy, 1.72))
@@ -228,12 +234,12 @@ def den(b):
 
     for tone, name in (('paint_red', 'try'), ('paint_blue', 'catch'), ('paint_yellow', 'finally')):
         c = Clay(f'tigela_{name}', 3)
-        c.lathe([(1.22, 0.0), (1.3, 0.08), (1.06, 0.38), (0.96, 0.39), (0.92, 0.3), (0.84, 0.2)], tone, 18)
+        c.lathe([(1.22, 0.0), (1.3, 0.08), (1.06, 0.38), (0.96, 0.39), (0.92, 0.3), (0.84, 0.2)], tone, 16)
         c.lathe([(0.9, 0.24), (0.5, 0.27), (0.02, 0.27)], {'try': 'mud', 'catch': 'paint_blue', 'finally': 'thatch'}[name], 14)
         if name != 'catch':
             for k in range(14):
                 q, r = k * 2.4, 0.18 + 0.045 * k
-                c.block((0.16, 0.12, 0.16), 'planks_brown' if name == 'try' else 'roof_clay', 0.04, 0.02, (math.cos(q) * r, 0.31, math.sin(q) * r), stand(q))
+                c.block((0.16, 0.12, 0.16), 'planks_brown' if name == 'try' else 'roof_clay', 0, 0.02, (math.cos(q) * r, 0.31, math.sin(q) * r), stand(q))
         b.model(f'tigela_{name}', c, reach=170)
     plate = Clay('placas', 6)
     for (x, z), name, tone in (((220.4, -168.4), 'try', '#fff3e6'), ((224.2, -171.2), 'catch', '#fff3e6'), ((226.6, -175.4), 'finally', '#fff3e6')):
@@ -273,7 +279,7 @@ def den(b):
     b.shed(heap, stone, straw)
     b.shed(trim, plate, eyes)
     dice = random.Random(6)
-    for k, q in enumerate(perches(top, 9, 21, lambda q: q[1] > 50, 0.86, 2.2)):
+    for k, q in enumerate(perches(top, 9, 21, unburied(b, lambda q: q[1] > 50), 0.86, 2.2)):
         b.place('ramo' if k % 2 else 'ramo_claro', rounded(q), dice.uniform(0, TAU), dice.uniform(0.9, 1.4))
     for x, z, s, kind in ((204.0, -178.6, 1.7, 'menta'), (204.6, -180.8, 1.0, 'menta'), (203.4, -176.4, 1.2, 'rosa'), (232.6, -188.4, 1.8, 'menta'), (233.8, -189.6, 1.1, 'rosa'), (234.0, -187.2, 0.8, 'menta'), (203.6, -169.0, 1.4, 'rosa'), (202.9, -167.2, 0.9, 'menta'), (236.6, -190.4, 1.3, 'menta'), (221.6, -161.6, 1.3, 'menta'), (223.2, -160.8, 0.9, 'rosa')):
         b.place(f'cogu_{kind}', rounded((x, float(b.ground(x, z)) - 0.06, z)), dice.uniform(0, TAU), s)

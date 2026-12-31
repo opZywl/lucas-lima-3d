@@ -135,7 +135,7 @@ def ice(b):
         p, frame = d * out + UP * up_, stand(yaw_of(d[0], d[2]), 0.2 * (-1) ** k, 0.3 * k)
         flake(big, p, frame, size)
     b.model('flocos', big, reach=900, shadow=False)
-    b.mover('flocos', ['flocos'], 'spin', at=rounded(AT), axis='y', speed=0.16, steady=True)
+    b.mover('flocos', ['flocos'], 'spin', at=rounded(AT + UP * 0.22), axis='y', speed=0.16, steady=True)
 
     floor = y + 2.25
     seat = podium(b, trim, t, FACE, floor, m='concrete_light', top='snow_packed')
@@ -208,6 +208,6 @@ def flake(clay, at, frame, r, m='glow_ice'):
         d = frame[:, 0] * math.cos(a) + frame[:, 1] * math.sin(a)
         side = frame[:, 1] * math.cos(a) - frame[:, 0] * math.sin(a)
         clay.beam(at, at + d * r, r * 0.13, r * 0.1, m, 0, up=frame[:, 2])
-        for t, w in ((0.48, 0.3), (0.74, 0.22)):
+        for t, w in ((0.48, 0.3), (0.74, 0.22)) if r > 1.1 else ((0.58, 0.32),):
             for s in (-1, 1):
                 clay.beam(at + d * r * t, at + d * r * (t + w * 0.75) + side * s * r * w, r * 0.1, r * 0.08, m, 0, up=frame[:, 2])

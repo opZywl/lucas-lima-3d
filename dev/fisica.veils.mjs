@@ -9,8 +9,8 @@ const args = process.argv.slice(2)
 const write = args.includes('--write')
 const out = args.find((word) => word.startsWith('--out='))?.slice(6) ?? 'src/camera/veils.json'
 const only = args.find((word) => !word.startsWith('--'))?.split(',') ?? REGIONS
-const SHEER = /rope|bulb|led_|glass|window|glow|light|water|foam|net|wire|decal|petal|floor|asphalt|gravel|sand|cobble|mud|^dirt|^ice$/
-const THIN = /rope|bulb|led_|glass|glow|water|foam|net|wire|decal|petal|floor|asphalt|gravel|sand|cobble|mud|^dirt|^ice$/
+const SHEER = /rope|bulb|led_|glass|window|glow|light|water|foam|net|wire|decal|petal|floor|asphalt|gravel|sand|cobble|mud|moonbeam|^dirt|^ice$/
+const THIN = /rope|bulb|led_|glass|glow|water|foam|net|wire|decal|petal|floor|asphalt|gravel|sand|cobble|mud|moonbeam|^dirt|^ice$/
 const ROCKY = /cliff|rock|turf|stone_wall|snow/
 const COVER = 0.05
 const DEEP = -1.2

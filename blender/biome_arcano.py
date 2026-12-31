@@ -29,9 +29,9 @@ VIEWS = {
 }
 GROUPS = {'mages': ('volt', 'fire', 'ice', 'roots', 'yard'), 'den': ('den',), 'hut': ('hut',), 'grove': ('grove',), 'alva': ('alva', 'meadow')}
 
-b = Arcane('arcano', center=(262, -96), half=112, chunk=44, lit=True, mood='mistico')
+b = Arcane('arcano', center=(262, -96), half=112, chunk=4096, lit=True, mood='mistico')
 start = time.time()
-wanted = [g for g in GROUPS if g in ONLY or not ONLY and g != 'alva']
+wanted = [g for g in GROUPS if g in ONLY or not ONLY]
 
 
 def part(name, *more):
@@ -57,6 +57,8 @@ if 'grove' in wanted:
     from arcano_grove import dark_lantern
     dark_lantern(b)
     part('grove')
+    part('wire')
+    part('beams')
 if 'alva' in wanted:
     part('alva')
     part('meadow')

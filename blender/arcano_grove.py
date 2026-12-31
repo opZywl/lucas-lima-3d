@@ -26,9 +26,10 @@ def near(x, z):
     return ROAD[i], unit(np.array((ROAD[i][0] - x, 0.0, ROAD[i][2] - z)))
 
 
-def seat(b, x, z, r, lift=0.0):
+def seat(b, x, z, r, deep):
+    here = float(b.ground(x, z))
     low = min(float(b.ground(x + math.cos(a) * r, z + math.sin(a) * r)) for a in np.linspace(0, TAU, 8, endpoint=False))
-    return np.array((x, min(low, float(b.ground(x, z))) + lift, z))
+    return np.array((x, max(min(low, here), here - deep), z))
 
 
 def sky_rock(heap, b, x, z, tall, face, seed, moss='hedge'):
@@ -80,7 +81,7 @@ def stump(name, seed, tall, r, eyes):
         soft.path([(d * r * 0.5) + UP * 0.45, d * r * 1.35 + UP * 0.12, d * r * 2.1 - UP * 0.25], (r * 0.5, r * 0.32, r * 0.12), 0.4, seed=k)
     soft.dig((0, tall * 0.52, -r * 0.95), (r * 0.52, r * 0.46, r * 0.5))
     heap = Heap(name)
-    sprout(heap, soft, 420, seed, 0.03, 0.14, edge=0.7)
+    sprout(heap, soft, 360, seed, 0.03, 0.14, edge=0.7)
     look = Clay(name + '_olhos', 2)
     for s in (-1, 1):
         look.lathe([(0.0, -0.1), (0.075, -0.02), (0.06, 0.06), (0.0, 0.1)], eyes, 6, (s * r * 0.19, tall * 0.53, -r * 0.62))
@@ -132,14 +133,14 @@ def gate(b, heap, trim):
             a = centre + look @ (s * 0.98, 0.78, r - 0.32)
             trees.path([a, centre + look @ (s * 0.52, 1.06, r + 0.04), centre + look @ (s * 0.12, 0.72, r + 0.06)], (0.12, 0.2, 0.13), 0.3, blend=0.16, seed=3)
         trees.path([centre + look @ (0, 0.1, r - 0.2), centre + look @ (0.03, -0.22, r + 0.34), centre + look @ (0, -0.46, r + 0.1)], (0.18, 0.24, 0.12), 0.3, blend=0.18, seed=4)
-    _, top = sprout(heap, trees, 4700, 9.0, 0.07, 0.28)
+    _, top = sprout(heap, trees, 4200, 9.0, 0.07, 0.28)
     dice = random.Random(3)
     tips = [p for path, _ in limbs[:7] for p in (path[-1], (np.asarray(path[-1]) + path[-2]) / 2, path[-2])]
     for k, p in enumerate(tips):
         for j in range(2):
             q = np.asarray(p, float) + (dice.uniform(-0.7, 0.7), dice.uniform(-0.3, 0.6), dice.uniform(-0.7, 0.7))
             b.place('ramo' if (k + j) % 3 else 'ramo_claro', rounded(q), dice.uniform(0, TAU), dice.uniform(1.3, 2.1))
-    for p in perches(top, 10, 8, lambda q: q[1] > 34, 0.82, 1.6):
+    for p in perches(top, 10, 8, unburied(b, lambda q: q[1] > 34), 0.82, 1.6):
         b.place('ramo', rounded(p), dice.uniform(0, TAU), dice.uniform(0.8, 1.3))
     for k, (px, pz, y0, s) in enumerate(((247.2, -107.6, 36.0, 0.9), (249.8, -107.8, 37.6, 0.7), (254.0, -108.0, 37.2, 0.8), (256.4, -107.6, 35.4, 1.0))):
         b.place('cipo', rounded((px, y0, pz)), k * 1.3, s)
@@ -197,7 +198,7 @@ def shrine(b, stone, trim):
         trim.block((3.0, 0.86, 2.3), 'stone_wall', 0.14, 0.08, (0.05, -0.98, 0.1))
         trim.block((2.7, 0.72, 2.2), 'stone_wall', 0.12, 0.06, (0, -0.24, 0.04))
         for k, (dx, dz, r) in enumerate(((-1.75, -0.95, 0.42), (1.8, -0.8, 0.5), (1.45, -1.35, 0.26))):
-            stone.put(orb(np.array((x, y, z)) + frame @ (-dx, -1.65 + 0.3 * r, -dz), (r, r * 0.75, r), 9, 6), 'rock_moss')
+            rock(stone, np.array((x, y, z)) + frame @ (-dx, -1.72 + 0.3 * r, -dz), (r * 1.25, r * 0.85, r), 'granite_rough', k + 21, 9, 'hedge')
         for dx, dz, w, d in ((-1.1, -0.9, 0.8, 0.5), (0.9, -1.02, 1.0, 0.32), (1.25, 0.4, 0.4, 1.1)):
             trim.block((w, 0.12, d), 'hedge', 0.05, 0.03, (dx, 0.14, dz))
         trim.block((2.1, 0.34, 1.8), 'stone_wall', 0.08, 0.05, (0, 0.24, 0.05))
@@ -289,9 +290,9 @@ def grove(b):
             (((249.6, 41.6, -127.2), (254.2, 39.2, -123.0), (259.2, 36.7, -119.0), (264.0, 33.6, -114.8), (268.2, 30.6, -111.2)), (1.35, 1.12, 1.0, 0.86, 0.72), 51, ((0.3, 1.2, 2.2, 0.36), (0.55, 2.2, 1.8, 0.3), (0.72, 0.9, 1.6, 0.26))),
             (((261.0, 46.2, -149.6), (261.8, 47.4, -155.0), (262.8, 47.7, -161.0), (263.8, 47.0, -167.0), (264.8, 45.4, -173.0)), (1.2, 1.0, 0.92, 0.8, 0.62), 52, ((0.24, 2.0, 2.4, 0.36), (0.7, 1.1, 2.0, 0.3)))):
         log = fallen(heap, b, path, radii, seed, stubs)
-        _, top = sprout(heap, log, 1100, seed, 0.06, 0.28)
+        _, top = sprout(heap, log, 1000, seed, 0.06, 0.28)
         dice = random.Random(seed)
-        for k, p in enumerate(perches(top, 12, seed, None, 0.85, 1.1)):
+        for k, p in enumerate(perches(top, 12, seed, unburied(b), 0.85, 1.1)):
             if k < 7:
                 b.place('cogu_menta' if k % 3 else 'cogu_rosa', rounded(p - UP * 0.04), dice.uniform(0, TAU), dice.uniform(0.5, 1.1))
             else:
@@ -345,7 +346,7 @@ def grove(b):
         (287.6, -204.6, 'menta', ((0, 0, 2.2), (1.9, -0.6, 1.3), (-1.6, -1.0, 0.9))))
     for x, z, kind, some in clusters:
         for dx, dz, s in some:
-            q = seat(b, x + dx, z + dz, 0.2 * s + 0.05)
+            q = seat(b, x + dx, z + dz, 0.2 * s + 0.05, 0.2 * s)
             if gap(q[0], q[2]) < 2.9 + s * 0.6:
                 print('COGUMELO na rua', rounded(q), s)
                 continue
@@ -363,7 +364,7 @@ def grove(b):
         road, way = near(x, z)
         size = 1.0 + 0.25 * (k % 3)
         spot = road * (1, 0, 1) - way * (3.9 + 0.75 * size)
-        q = spot + UP * (float(b.ground(*(spot + way * 0.95 * size)[[0, 2]])) - 0.1)
+        q = spot + UP * max(float(b.ground(*(spot + way * 0.95 * size)[[0, 2]])) - 0.1, float(b.ground(spot[0], spot[2])) - 0.55 * size)
         b.place(f'toco_{k % 2}', rounded(q), yaw_of(way[0], way[2]), size)
         b.collider('cylinder', rounded(q + UP * 0.8), radius=0.8, height=1.8)
         b.data['clear'].append([round(float(q[0]), 1), round(float(q[2]), 1), 2.2])
@@ -374,7 +375,7 @@ def grove(b):
         f = stand(yaw_of(way[0], way[2]), 0, 0.05 * (-1) ** k)
         for side in (-1, 1):
             tilt = f @ np.array(((math.cos(side * 0.32), -math.sin(side * 0.32), 0), (math.sin(side * 0.32), math.cos(side * 0.32), 0), (0, 0, 1.0)))
-            eyes.slab([(-0.15 * s, 0), (-0.05 * s, -0.075 * s), (0.08 * s, -0.06 * s), (0.15 * s, 0.02), (0.05 * s, 0.075 * s), (-0.07 * s, 0.06 * s)], 0.04, tone, 0.01, tilt, q + f @ (side * 0.24 * s, 0, 0))
+            eyes.slab([(-0.15 * s, 0), (-0.05 * s, -0.075 * s), (0.08 * s, -0.06 * s), (0.15 * s, 0.02), (0.05 * s, 0.075 * s), (-0.07 * s, 0.06 * s)], 0.04, tone, 0, tilt, q + f @ (side * 0.24 * s, 0, 0))
     b.shed(heap, stone, trim)
     b.shed(eyes, shadow=False)
     for p, yaw in (((262.4, 48.62, -158.6), 0.4), ((283.0, 47.0, -146.0), -1.0)):

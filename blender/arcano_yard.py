@@ -164,7 +164,9 @@ def yard(b):
             top = y0 + (module.AT[1] + 2.25 - y0) * (k + 1) / count
             seats.append((np.array((centre[0] + math.cos(q) * (r + wide), top, centre[2] + math.sin(q) * (r + wide))), 0.42 if k % 2 else 0.55))
     for p, size in seats:
-        b.place(dice.choice(piles), rounded(p), dice.uniform(0, TAU), size * dice.uniform(0.9, 1.15))
+        pile = dice.choice(piles), rounded(p), dice.uniform(0, TAU), size * dice.uniform(0.9, 1.15)
+        if float(b.ground(p[0], p[2])) < p[1] + 0.12:
+            b.place(*pile)
     for px, pz, size in ((176.4, -24.9, 1.5), (175.2, -25.5, 1.1), (184.6, -25.2, 1.4), (166.9, -11.0, 1.2), (192.9, -12.0, 1.2), (170.4, -5.1, 1.35), (189.5, -5.3, 1.1)):
         b.place(dice.choice(piles[:2]), rounded((px, float(b.ground(px, pz)) - 0.02, pz)), dice.uniform(0, TAU), size)
 
@@ -184,6 +186,7 @@ def yard(b):
     b.collider('cylinder', rounded(np.array(spot) + UP * 0.9), radius=1.15, height=1.8)
     b.lamp(np.array(spot) + UP * 2.6, '#7dffd0', 40, 0.4)
     b.point('smoke', np.array(spot) + UP * 2.0, 0.0, size=0.5)
+    b.point('sound', np.array(spot) + UP * 1.6, 0.0, kind='cauldron')
 
     b.point('spark', rounded((175.4, float(ground(175.4, -18.9)), -18.9)), 0.0)
     b.data['mown'].append([180, -13, 13.5, 13, 0])

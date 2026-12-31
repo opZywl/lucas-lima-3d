@@ -35,14 +35,14 @@ def volt(b):
     t.belt(stone, 'stone_wall', 2.15, 0.26, 28, 6, 0.2, 0.3)
     t.skin(stone, 'metal_black', 24.2, top, 16, 0.8, 4.0, caps=(False, True))
     for s, size, m in ((6.3, 0.2, 'metal_rust'), (10.7, 0.42, 'metal_rust'), (11.4, 0.2, 'metal_gold'), (15.4, 0.2, 'metal_rust'), (19.9, 0.4, 'metal_rust'), (20.55, 0.18, 'metal_gold'), (23.2, 0.2, 'metal_rust')):
-        t.belt(stone, m, s, size, 22, 5, 0.08)
+        t.belt(stone, m, s, size, 20, 4, 0.08)
     for k in range(8):
-        t.belt(stone, 'metal_rust' if k % 2 else 'metal_gold', 24.5 + k * 0.44, 0.24, 15, 5, 0.24 - k * 0.012)
+        t.belt(stone, 'metal_rust' if k % 2 else 'metal_gold', 24.5 + k * 0.44, 0.24, 14, 4, 0.24 - k * 0.012)
     for k in range(5):
         a = TAU * k / 5 + 0.35
         d = np.array((math.cos(a), 0, math.sin(a)))
         ring = [crown + d * r + UP * h for r, h in ((1.3, -3.5), (2.5, -2.9), (3.35, -1.4), (3.5, 0.2), (3.1, 1.7), (2.1, 2.9), (0.9, 3.55))]
-        trim.tube(flow(ring, 0.8), lambda q: 0.25 - 0.13 * q, 'metal_rust', 6)
+        trim.tube(flow(ring, 0.8), lambda q: 0.25 - 0.13 * q, 'metal_rust', 5)
         trim.lathe([(0.0, -0.3), (0.24, -0.16), (0.3, 0.06), (0.2, 0.24), (0.0, 0.32)], 'glow_volt', 7, ring[3] + d * 0.32)
     trim.lathe([(1.05, 0.0), (1.12, 0.2), (0.75, 0.42), (0.3, 0.6), (0.16, 1.3), (0.1, 1.5)], 'metal_gold', 10, crown + UP * 3.35)
     core = Heap('nucleo')

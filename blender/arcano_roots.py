@@ -31,10 +31,11 @@ def roots(b, volt, fire, ice):
     grow = lambda soft, target, seed, error=0.07, h=0.3: sprout(heap, soft, target, seed, error, h, chill)
 
 
-    gate = Soft(0.16)
+    gate = Soft(0.28)
     wide = (1.05, 0.98, 0.86, 0.78, 0.86, 0.98, 1.05)
     for k, thick in enumerate((1.0, 0.82, 0.66)):
         gate.path(braid(GATE, np.array(wide) * (1.0 + 0.16 * (1 - thick)), TAU * k / 3 + 0.4, 1.9), np.array((1.08, 0.94, 0.8, 0.7, 0.8, 0.94, 1.08)) * thick, 0.8, knots=0.1, seed=k)
+    gate.path(GATE, np.array(wide) * 0.72, 0.8, seed=90)
     gate.path(braid(GATE, np.array(wide) * 1.75, 2.9, -2.6), (0.3, 0.26, 0.22, 0.2, 0.22, 0.26, 0.3), 0.7, knots=0.15, seed=77)
     for foot, ways in (((166.4, 15.2, -4.0), ((-150, 4.6), (165, 4.0), (110, 3.4), (-95, 3.2))), ((192.7, 15.6, -4.5), ((-20, 3.6), (40, 3.6), (85, 3.0), (-85, 3.4)))):
         for turn, far in ways:
@@ -48,7 +49,7 @@ def roots(b, volt, fire, ice):
     gate.path([(162.6, 14.0, -13.2), (161.0, 18.4, -11.0), (162.2, 23.0, -8.0), (165.6, 25.0, -6.2), (169.4, 25.0, -5.7)], (0.95, 0.72, 0.6, 0.55, 0.5), 1.0, knots=0.12, seed=9, blend=0.4)
     gate.path([(189.6, 25.2, -5.4), (193.6, 26.2, -7.6), (196.0, 26.4, -11.6), (196.6, 26.0, -15.2), (196.4, 25.0, -18.0)], (0.55, 0.6, 0.56, 0.42, 0.2), 1.0, knots=0.12, seed=10, blend=0.4)
     gate.path([(198.4, 14.9, -8.2), (198.9, 19.2, -9.4), (197.6, 23.6, -11.0), (195.8, 26.2, -11.4)], (0.92, 0.66, 0.5, 0.4), 1.0, knots=0.12, seed=11, blend=0.4)
-    whole, top = grow(gate, 6400, 1.0, 0.07, 0.26)
+    whole, top = grow(gate, 5600, 1.0, 0.07, 0.26)
 
     west = Soft(0.4)
     ways = [(157.4, 14.2, -12.6)] + [volt.surface(s, math.radians(a), lift) for s, a, lift in ((2.4, 168, 1.0), (5.0, 205, 0.7), (8.0, 250, 0.6), (11.2, 296, 0.75), (13.6, 338, 0.55), (15.0, 378, 0.5), (15.7, 412, 0.48), (16.1, 440, 0.46), (17.0, 476, 0.42), (19.0, 525, 0.4), (20.9, 568, 0.5), (22.0, 604, 1.0), (23.4, 628, 1.7))]
@@ -56,7 +57,7 @@ def roots(b, volt, fire, ice):
     ways = [(171.4, 14.6, -25.2)] + [volt.surface(s, math.radians(a), lift) for s, a, lift in ((2.2, -40, 0.8), (4.6, -48, 0.5), (7.4, -36, 0.4), (9.2, -52, 0.45), (10.4, -80, 0.4), (11.2, -108, 0.4))]
     west.path(ways, (0.95, 0.8, 0.66, 0.56, 0.42, 0.2), 0.9, knots=0.1, seed=22)
     west.path([(155.9, 14.8, -17.0), (157.6, 17.4, -16.4), (158.2, 20.6, -14.8), volt.surface(8.8, math.radians(118), 0.5), volt.surface(9.4, math.radians(88), 0.42), volt.surface(9.6, math.radians(66), 0.36)], (0.7, 0.6, 0.5, 0.4, 0.26, 0.1), 0.9, knots=0.1, seed=23)
-    _, west_top = grow(west, 3000, 2.0, 0.08)
+    _, west_top = grow(west, 2600, 2.0, 0.08)
 
     mid = Soft(0.4)
     ways = [(168.8, 14.2, -26.4), (171.0, 17.4, -28.6)] + [fire.surface(s, math.radians(a), lift) for s, a, lift in ((5.4, 160, 0.75), (8.6, 170, 0.65), (11.6, 176, 0.75), (13.2, 180, 2.55), (15.2, 188, 1.5), (16.8, 204, 0.6), (18.2, 240, 0.5), (19.2, 290, 0.4), (19.7, 340, 0.4), (19.7, 372, 0.42), (20.6, 392, 0.9), (22.2, 402, 1.3))]
@@ -64,16 +65,16 @@ def roots(b, volt, fire, ice):
     ways = [(189.4, 14.8, -25.6), (188.0, 17.2, -28.6)] + [fire.surface(s, math.radians(a), lift) for s, a, lift in ((4.8, 14, 0.7), (7.6, 6, 0.6), (10.6, -2, 0.7), (12.9, -8, 2.5))] + [(189.4, 32.6, -34.6), (192.2, 33.6, -31.4), (194.8, 31.6, -27.4), (196.0, 28.2, -24.8), ice.surface(9.6, math.radians(-78), 0.4)]
     mid.path(ways, (1.2, 1.0, 0.84, 0.74, 0.66, 0.56, 0.42, 0.2), 0.9, knots=0.1, seed=32)
     mid.path([volt.surface(12.4, math.radians(-64), 0.3), (165.8, 31.6, -26.8), (169.2, 33.6, -31.0), (172.4, 33.2, -34.0), fire.surface(17.4, math.radians(196), 0.3)], (0.3, 0.5, 0.52, 0.48, 0.34), 0.9, knots=0.12, seed=33)
-    _, mid_top = grow(mid, 3300, 3.0, 0.08)
+    _, mid_top = grow(mid, 2900, 3.0, 0.08)
 
     east = Soft(0.4)
     ways = [(188.2, 14.9, -24.4), (190.4, 17.0, -24.0)] + [ice.surface(s, math.radians(a), lift) for s, a, lift in ((4.0, 212, 0.55), (6.0, 246, 0.42), (7.6, 290, 0.36), (8.8, 330, 0.34), (9.5, 368, 0.28))]
     east.path(ways, (0.95, 0.78, 0.6, 0.46, 0.34, 0.14), 0.9, knots=0.1, seed=41)
-    grow(east, 1000, 4.0)
+    grow(east, 900, 4.0)
 
     b.shed(heap)
     dice = random.Random(12)
-    clear = lambda p: p[1] > 17.5
+    clear = unburied(b, lambda p: p[1] > 17.5)
     for x, turn in ((174.6, 2.6), (187.4, -2.7)):
         p = top.points[np.argmax(top.points[:, 1] - 1.2 * np.abs(top.points[:, 0] - x) - 0.4 * np.abs(top.points[:, 2] + 5))]
         b.point('perch', rounded(p + UP * 0.05), turn, kind='owl')
@@ -81,7 +82,7 @@ def roots(b, volt, fire, ice):
         b.place('ramo' if k % 3 else 'ramo_claro', rounded(p), dice.uniform(0, TAU), dice.uniform(0.75, 1.35))
     for k, p in enumerate(perches(west_top, 9, 6, clear, 0.75, 1.8) + perches(mid_top, 12, 7, clear, 0.75, 1.9)):
         b.place('ramo' if k % 3 else 'ramo_claro', rounded(p), dice.uniform(0, TAU), dice.uniform(0.7, 1.2))
-    caps = perches(top, 15, 15, lambda p: p[1] < 27.5 and p[2] > -9, 0.86, 1.3) + perches(west_top, 6, 16, None, 0.82, 1.5) + perches(mid_top, 6, 17, lambda p: p[1] < 30, 0.82, 1.5)
+    caps = perches(top, 15, 15, unburied(b, lambda p: p[1] < 27.5 and p[2] > -9), 0.86, 1.3) + perches(west_top, 6, 16, unburied(b), 0.82, 1.5) + perches(mid_top, 6, 17, unburied(b, lambda p: p[1] < 30), 0.82, 1.5)
     for k, p in enumerate(caps):
         b.place('cogu_menta' if k % 5 < 3 else 'cogu_rosa', rounded(p - UP * 0.04), dice.uniform(0, TAU), dice.uniform(0.55, 1.35))
 
