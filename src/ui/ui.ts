@@ -81,7 +81,7 @@ export class Ui implements Shell {
     this.#loader = new Loader(this.locale, this.device)
     this.#loader.onStart = () => this.start()
     this.#loader.onLang = (next) => this.setLang(next)
-    this.#hud = new Hud(this.locale, this.device, { map: () => this.open({ kind: 'map' }), menu: () => this.open({ kind: 'menu' }), camera: () => this.#input?.fire('camera'), mute: () => this.settings.set('muted', !this.settings.values.muted), interact: () => this.#input?.fire('interact') }, reduced)
+    this.#hud = new Hud(this.locale, this.device, { map: () => this.open({ kind: 'map' }), menu: () => this.open({ kind: 'menu' }), camera: () => this.#input?.fire('camera'), mute: () => this.settings.set('muted', !this.settings.values.muted), interact: () => this.#input?.fire('interact'), respawn: () => this.respawn(), tell: ({ text, detail, icon }) => this.toast(text, detail, icon) }, reduced)
     this.#panel = new Panel(this, reduced)
     this.#panel.onChange = (request) => this.#changed(request)
     this.#photo = new PhotoBar(this.locale, this.device)
@@ -260,6 +260,7 @@ export class Ui implements Shell {
     this.#loader?.write()
     this.#hud.write()
     this.#photo.write()
+    this.#toasts.write()
     this.#input?.setLang(lang)
     this.#panel.refresh()
     this.#events.emit('language', { lang })
@@ -312,7 +313,8 @@ export class Ui implements Shell {
     this.achievements.onUnlock = (item) => this.#toasts.show({ text: item.title, detail: { en: `${L.unlocked.en}: ${item.hint.en}`, pt: `${L.unlocked.pt}: ${item.hint.pt}` }, icon: 'trophy' })
     this.#toasts.watch(this.achievements)
     this.#toasts.onOpen = (request) => this.started && !this.modal && this.open(request)
-    this.#toasts.covered = () => this.modal
+    this.#toasts.covered = () => !this.started || this.modal || this.#shooting || !!this.#hud.element.hidden || (this.device === 'touch' && this.#hud.arriving)
+    this.#toasts.single = () => this.device === 'touch'
     this.#offs.push(
       this.settings.on((values, changed) => {
         if (changed === 'muted') this.#hud.setMuted(values.muted)
@@ -363,6 +365,10 @@ export class Ui implements Shell {
     this.onPhotoMode(false)
   }
 
+  #tell(text: Text, icon: IconName) {
+    this.#toasts.show({ text, icon, key: 'photo', over: true })
+  }
+
   async #shoot() {
     this.#photo.busy(true)
     try {
@@ -370,9 +376,9 @@ export class Ui implements Shell {
       if (!blob) throw new Error('no picture')
       savePicture(blob)
       this.achievements.photo()
-      this.#toasts.show({ text: L.saved, icon: 'photo' })
+      this.#tell(L.saved, 'photo')
     } catch {
-      this.#toasts.show({ text: L.notSaved, icon: 'info' })
+      this.#tell(L.notSaved, 'info')
     } finally {
       this.#photo.busy(false)
     }

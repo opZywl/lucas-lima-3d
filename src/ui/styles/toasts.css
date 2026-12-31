@@ -23,7 +23,8 @@
 .shelf .note.is-unlock .note-text b { font-size: 16px; line-height: 20px; letter-spacing: 0; }
 .shelf .note-text > span { font-size: 13px; line-height: 17px; }
 
-.ui[data-screen='panel'] :is(.toasts, .shelf) { visibility: hidden; }
+.ui:not([data-screen='drive']) :is(.toasts, .shelf) { visibility: hidden; }
+.ui[data-screen='photo'] .note.is-over { visibility: visible; }
 
 @media (max-height: 480px) {
   .ui[data-device='touch'] .note { min-width: 0; gap: 0 10px; padding: 7px 14px 10px 10px; }

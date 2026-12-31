@@ -1,5 +1,5 @@
 import './styles/hud.css'
-import { controls, hints, sailing, stuckHint, tricks, type Hint } from '../input/guide'
+import { controls, hints, sailing, stuckHint, tricks, type Lesson, type Tip, type Written } from '../input/guide'
 import type { Device } from '../input/mapping'
 import type { BiomeId, CarState, Prompt, Text } from '../types'
 import { amount, clock } from './amounts'
@@ -25,12 +25,16 @@ const PATIENCE = 1500
 
 const INTERACT = controls.find((control) => control.id === 'interact')!
 
+const RESCUE: Prompt = { id: 'stuck', label: L.respawn, hint: L.stuck }
+
 export interface HudActions {
   map(): void
   menu(): void
   camera(): void
   mute(): void
   interact(): void
+  respawn(): void
+  tell(tip: Tip): void
 }
 
 export class Hud {
@@ -39,6 +43,7 @@ export class Hud {
   #locale: Locale
   #device: Device
   #reduced: () => boolean
+  #tell: (tip: Tip) => void
   #biome: BiomeId | null = null
   #place = h('span', { class: 'caps' })
   #placeIcon = h('span', { class: 'icon' })
@@ -56,7 +61,7 @@ export class Hud {
   #hintTime = HINT_SECONDS
   #hintMoved = 0
   #tricksIn = TRICKS_AFTER
-  #lesson = hints
+  #lesson: Written = hints
   #sailed = false
   #stuck = 0
   #stuckShown = 0
@@ -76,8 +81,14 @@ export class Hud {
     this.#locale = locale
     this.#device = device
     this.#reduced = reduced
+    this.#tell = actions.tell
     this.#mute = this.#tile('sound', L.mute, actions.mute)
-    this.#prompt.addEventListener('click', () => actions.interact())
+    this.#prompt.addEventListener('click', () => {
+      if (this.#shown) return actions.interact()
+      this.#stuck = this.#stuckShown = 0
+      this.#writePrompt()
+      actions.respawn()
+    })
     this.#dash.style.transition = 'none'
     this.minimap.element.addEventListener('click', () => actions.map())
     locale.bind(this.minimap.element, sections.map, 'aria-label')
@@ -142,14 +153,12 @@ export class Hud {
   setDevice(device: Device) {
     this.#device = device
     this.#writePrompt()
-    this.#writeHints()
   }
 
   write() {
     this.minimap.setLang(this.#locale.lang)
-    if (this.#biome) setText(this.#place, `${this.#locale.t(placeName(this.#biome))}.`)
+    this.#greet()
     this.#writePrompt()
-    this.#writeHints()
     if (this.#lapSeconds !== null) this.#lapNote.textContent = this.#bestLine()
   }
 
@@ -167,11 +176,22 @@ export class Hud {
   setBiome(id: BiomeId) {
     if (this.#biome === id) return
     this.#biome = id
-    const name = `${this.#locale.t(placeName(id))}.`
-    setText(this.#place, name)
     this.#placeIcon.innerHTML = icon(biomeIcons[id], { size: 18 })
-    this.#card.replaceChildren(h('b', { class: 'title', text: name }), h('span', { class: 'mono', text: this.#locale.t(biomes[id].line) }))
+    this.#greet()
     void this.#arrive()
+  }
+
+  get arriving() {
+    return !this.#arrival.hidden
+  }
+
+  #greet() {
+    const { t } = this.#locale
+    const id = this.#biome
+    if (!id) return
+    const name = `${t(placeName(id))}.`
+    setText(this.#place, name)
+    this.#card.replaceChildren(h('b', { class: 'title', text: name }), h('span', { class: 'mono', text: t(biomes[id].line) }))
   }
 
   setCounter(found: number, total: number, pulse = true) {
@@ -252,9 +272,7 @@ export class Hud {
       }
     } else if (this.#tricksIn > 0 && kmh > 20) {
       this.#tricksIn -= dt
-      if (this.#tricksIn <= 0) {
-        this.#teach(tricks)
-      }
+      if (this.#tricksIn <= 0) this.#teach(tricks)
     }
     if (car.afloat && !this.#sailed) {
       this.#sailed = true
@@ -267,7 +285,8 @@ export class Hud {
     }
   }
 
-  #teach(lesson: typeof hints) {
+  #teach(lesson: Lesson) {
+    if (this.#device === 'touch') return this.#tell(lesson.touch)
     this.#lesson = lesson
     this.#hintTime = TRICK_SECONDS
     this.#hintMoved = 0
@@ -276,14 +295,9 @@ export class Hud {
 
   #watch(dt: number, kmh: number, car: CarState) {
     this.#stuck = kmh < 4 && car.throttle > 0.5 ? this.#stuck + dt : 0
-    if (this.#stuck > STUCK_SECONDS && this.#stuckShown <= 0) {
-      this.#stuckShown = STUCK_SHOWS
-      this.#writeHints()
-    } else if (this.#stuckShown > 0) {
-      this.#stuckShown -= dt
-      if (kmh > 25) this.#stuckShown = 0
-      if (this.#stuckShown <= 0) this.#writeHints()
-    }
+    const before = this.#stuckShown
+    this.#stuckShown = this.#stuck > STUCK_SECONDS ? STUCK_SHOWS : kmh > 25 ? 0 : Math.max(0, before - dt)
+    if (!this.#shown && before > 0 !== this.#stuckShown > 0) this.#writePrompt()
   }
 
   #bestLine() {
@@ -300,18 +314,22 @@ export class Hud {
     return this.#locale.bind(button, label, 'aria-label')
   }
 
+  get #offer() {
+    return this.#shown ?? (this.#device === 'touch' && this.#stuckShown > 0 ? RESCUE : null)
+  }
+
   #writeHints() {
     const { t } = this.#locale
+    const device = this.#device
     const stuck = this.#stuckShown > 0
-    const show = !this.#shown && (stuck || (this.#hintTime > 0 && (this.#device !== 'touch' || this.#lesson === sailing)))
+    const show = device !== 'touch' && !this.#shown && (stuck || this.#hintTime > 0)
     this.#hints.hidden = !show
     if (!show) return
-    const list: Hint[] = stuck ? [stuckHint[this.#device]] : this.#lesson[this.#device]
-    this.#hints.replaceChildren(...list.map(({ keys, label }) => h('li', null, h('span', { class: 'keys' }, ...keys.map((glyph) => drawGlyph(glyph, t))), h('span', { text: t(label) }))))
+    this.#hints.replaceChildren(...(stuck ? stuckHint : this.#lesson)[device].map(({ keys, label }) => h('li', null, h('span', { class: 'keys' }, ...keys.map((glyph) => drawGlyph(glyph, t))), h('span', { text: t(label) }))))
   }
 
   #writePrompt() {
-    const prompt = this.#shown
+    const prompt = this.#offer
     this.#prompt.hidden = !prompt
     this.#prompt.inert = false
     this.#writeHints()

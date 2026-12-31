@@ -43,7 +43,19 @@ export interface Hint {
   label: Text
 }
 
-export const hints: Record<Device, Hint[]> = {
+export interface Tip {
+  icon: IconName
+  text: Text
+  detail: Text
+}
+
+export type Written = Record<Exclude<Device, 'touch'>, Hint[]>
+
+export interface Lesson extends Written {
+  touch: Tip
+}
+
+export const hints: Written & { touch: Hint[] } = {
   keyboard: [
     { keys: keys('W', 'A', 'S', 'D'), label: L.hintDrive },
     { keys: said('space', 'espaço'), label: L.hintHop },
@@ -64,7 +76,7 @@ export const hints: Record<Device, Hint[]> = {
   ]
 }
 
-export const tricks: Record<Device, Hint[]> = {
+export const tricks: Lesson = {
   keyboard: [
     { keys: keys('1', '2', '3', '4'), label: L.hintLowrider },
     { keys: [...said('space', 'espaço'), ...keys('S')], label: L.hintFlips },
@@ -77,10 +89,10 @@ export const tricks: Record<Device, Hint[]> = {
     { keys: keys('R3'), label: L.hintCamera },
     { keys: keys('L3'), label: L.hintHorn }
   ],
-  touch: [{ keys: said('hop button', 'botão de pular'), label: { en: 'pulled to a side raises the car', pt: 'puxado para um lado levanta o carro' } }]
+  touch: { icon: 'touch', text: { en: 'HOP BUTTON.', pt: 'BOTÃO DE PULAR.' }, detail: { en: 'pulled to a side, it raises the car', pt: 'puxado para um lado, levanta o carro' } }
 }
 
-export const sailing: Record<Device, Hint[]> = {
+export const sailing: Lesson = {
   keyboard: [
     { keys: keys('W', 'A', 'S', 'D'), label: L.hintSail },
     { keys: said('space', 'espaço'), label: L.hintHop },
@@ -93,11 +105,10 @@ export const sailing: Record<Device, Hint[]> = {
     { keys: keys('X'), label: L.hintSwing },
     { keys: drawn('flag'), label: L.hintShore }
   ],
-  touch: [{ keys: drawn('flag'), label: L.hintShore }]
+  touch: { icon: 'flag', text: { en: 'AT SEA.', pt: 'NO MAR.' }, detail: L.hintShore }
 }
 
-export const stuckHint: Record<Device, Hint> = {
-  keyboard: { keys: keys('R'), label: L.hintRespawn },
-  gamepad: { keys: keys('VIEW'), label: L.hintRespawn },
-  touch: { keys: said('menu', 'menu'), label: L.hintRespawn }
+export const stuckHint: Written = {
+  keyboard: [{ keys: keys('R'), label: L.hintRespawn }],
+  gamepad: [{ keys: keys('VIEW'), label: L.hintRespawn }]
 }

@@ -161,6 +161,7 @@ export const L = {
   hintHop: { en: 'hop', pt: 'pular' },
   hintHandbrake: { en: 'drift', pt: 'derrapar' },
   hintRespawn: { en: 'stuck? back to the road', pt: 'preso? voltar para a estrada' },
+  stuck: { en: 'stuck?', pt: 'ficou preso?' },
   hintBoost: { en: 'boost', pt: 'turbo' },
   hintMenu: { en: 'menu', pt: 'menu' },
   hintMap: { en: 'map', pt: 'mapa' },

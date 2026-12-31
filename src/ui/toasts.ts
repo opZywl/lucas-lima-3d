@@ -24,6 +24,7 @@ export interface Entry {
   unit?: string
   key?: string
   open?: Request
+  over?: boolean
 }
 
 const VISIBLE = 2
@@ -78,6 +79,7 @@ export class Toasts {
   onOpen: (request: Request) => void = () => {}
   onPrize: () => void = () => {}
   covered: () => boolean = () => false
+  single: () => boolean = () => false
   #locale: Locale
   #reduced: () => boolean
   #queue: Entry[] = []
@@ -101,6 +103,7 @@ export class Toasts {
   show(entry: Entry) {
     const same = entry.key && this.#shown.find((item) => item.entry.key === entry.key && item.left !== Infinity)
     if (same && same.entry.kind === entry.kind) return this.#renew(same, entry)
+    if (entry.over) return this.#put(entry, false)
     if ((entry.kind ?? 'plain') !== 'plain') this.#shelf.push(entry, seconds())
     else {
       const waiting = entry.key ? this.#queue.findIndex((item) => item.key === entry.key) : -1
@@ -108,6 +111,10 @@ export class Toasts {
       else if (this.#queue.length < WAITING) this.#queue.push(entry)
     }
     this.#next()
+  }
+
+  write() {
+    for (const item of this.#shown) this.#redraw(item, item.entry)
   }
 
   hold(on: boolean) {
@@ -120,19 +127,20 @@ export class Toasts {
     this.#shelf.rest(this.#quiet)
   }
 
-  #count(side: boolean) {
+  #full(side: boolean) {
+    if (this.single()) return this.#shown.length > 0
     let count = 0
     for (const item of this.#shown) if (item.side === side) count++
-    return count
+    return count >= (side ? 1 : VISIBLE)
   }
 
   #next() {
     if (!this.#queue.length && !this.#shelf.length) return
-    this.#timer ??= setInterval(() => this.#tick(), 100)
+    this.#run()
     const now = seconds()
     if (now < this.#quiet || this.covered()) return
-    while (this.#queue.length && this.#count(false) < VISIBLE) this.#put(this.#queue.shift()!, false)
-    if (this.#count(true)) return
+    while (this.#queue.length && !this.#full(false)) this.#put(this.#queue.shift()!, false)
+    if (this.#full(true)) return
     const prize = this.#shelf.take(now)
     if (!prize) return
     const entry = 'list' in prize ? bundleNote(prize) : prize
@@ -140,7 +148,12 @@ export class Toasts {
     if (entry.kind === 'unlock') this.onPrize()
   }
 
+  #run() {
+    this.#timer ??= setInterval(() => this.#tick(), 100)
+  }
+
   #put(entry: Entry, side: boolean) {
+    this.#run()
     const node = this.#draw(entry)
     this.#shown.push({ entry, node, left: this.#stay(entry), held: false, side })
     ;(side ? this.side : this.element).append(node)
@@ -152,9 +165,9 @@ export class Toasts {
   }
 
   #tick() {
-    if (this.covered()) return
+    const covered = this.covered()
     for (const item of [...this.#shown]) {
-      if (item.held || document.hidden) continue
+      if (item.held || document.hidden || (covered && !item.entry.over)) continue
       item.left -= 100
       if (item.left <= 0) void this.#leave(item)
     }
@@ -170,7 +183,7 @@ export class Toasts {
     const spoken = SPOKEN[kind]
     const node = h(
       'div',
-      { class: `note frame is-${kind}${full ? ' is-full' : ''}` },
+      { class: `note frame is-${kind}${full ? ' is-full' : ''}${entry.over ? ' is-over' : ''}` },
       drawing(icon(entry.icon, { size: kind === 'unlock' ? 22 : 20 }), 'note-icon'),
       h('div', { class: 'note-text' }, h('b', null, spoken && h('span', { class: 'sr', text: `${t(spoken)}: ` }), t(entry.text)), entry.detail && h('span', { text: t(entry.detail) })),
       counted && h('span', { class: 'note-count mono' }, full && kind === 'unlock' && drawing(icon('check', { size: 13, stroke: 3.4 })), amount(value, total, lang, entry.unit)),
@@ -191,13 +204,17 @@ export class Toasts {
     if (item) item.held = held
   }
 
-  #renew(item: Shown, entry: Entry) {
+  #redraw(item: Shown, entry: Entry) {
     const node = this.#draw(entry)
     item.node.replaceWith(node)
     item.node = node
     item.entry = entry
+  }
+
+  #renew(item: Shown, entry: Entry) {
+    this.#redraw(item, entry)
     item.left = this.#stay(entry)
-    if (!this.#reduced()) node.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
+    if (!this.#reduced()) item.node.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0, 0, 0.2, 1)' })
   }
 
   #enter(node: HTMLElement, entry: Entry, side: boolean) {

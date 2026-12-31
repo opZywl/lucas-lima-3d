@@ -134,7 +134,7 @@
   width: min(330px, calc(100% - 2 * var(--edge)));
   pointer-events: none;
 }
-.hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + clamp(44px, min(8.4vw, 15vh), 112px) * 0.86 + 84px); }
+.ui:not([data-device='touch']) .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + clamp(44px, min(8.4vw, 15vh), 112px) * 0.86 + 84px); }
 .toast { display: flex; align-items: center; gap: 14px; min-width: 260px; max-width: 100%; min-height: 56px; padding: 10px 20px 10px 16px; }
 .toast-text { display: grid; gap: 1px; min-width: 0; }
 .toast-text b { font-size: 16px; line-height: 20px; font-weight: 700; letter-spacing: 0.01em; }
@@ -164,6 +164,7 @@
 .ui[data-device='touch'] .hud-tiles .tile:nth-child(2), .ui[data-device='touch'] .hud-tiles .tile:nth-child(3) { display: none; }
 .ui[data-device='touch'] .tip { display: none; }
 .ui[data-device='touch'] :is(.minimap, .hud-bottom) { z-index: 1; }
+.ui[data-device='touch'] .hud-place { z-index: 2; }
 .ui[data-device='touch'] .minimap { top: calc(var(--edge) + var(--safe-top) + 52px); bottom: auto; width: 116px; height: 116px; }
 .ui[data-device='touch'] .speed {
   top: calc(var(--edge) + var(--safe-top) + 52px);
@@ -183,17 +184,19 @@
 .ui[data-device='touch'] .prompt { gap: 10px; padding: 8px 14px 8px 12px; }
 .ui[data-device='touch'] .prompt-text b { overflow-wrap: anywhere; }
 .ui[data-device='touch'] .prompt-text .mono { white-space: normal; }
-.ui[data-device='touch'] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px); }
+.ui[data-device='touch'] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px); transition: opacity 150ms var(--ease); }
 .ui[data-device='touch'] .arrival { top: 168px; width: calc(100vw - 2 * var(--edge) - var(--safe-left) - var(--safe-right)); display: grid; justify-items: center; }
-.ui[data-device='touch'] .hud { --name: clamp(40px, 13.4vw, 84px); }
-.ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px + clamp(40px, 13.4vw, 84px) * 0.86 + 80px); }
-.ui[data-device='touch'] .toasts:not(:empty) ~ .shelf { margin-top: 72px; }
-.ui[data-device='touch'] .toasts:has(> :nth-child(2)) ~ .shelf { margin-top: 144px; }
+.ui[data-device='touch'] .hud { --name: clamp(36px, 11vw, 84px); }
+.ui[data-device='touch'] .arrival-card { max-width: 100%; padding: 14px 22px 15px 18px; gap: 7px; }
+.ui[data-device='touch'][data-screen='drive'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { opacity: 0; visibility: hidden; transition: opacity 150ms var(--ease), visibility 150ms; }
 
 @media (max-width: 640px) {
   .badge, .gems { height: 44px; }
   .lap { top: calc(var(--edge) + var(--safe-top) + 52px); padding: 0 14px; flex-direction: column; gap: 0; height: auto; padding-block: 8px; }
   .photo-bar .mono { display: none; }
+}
+@media (max-width: 640px) and (min-height: 481px) {
+  .arrival-card .mono { max-width: 36ch; white-space: normal; }
 }
 @media (max-width: 379px) and (min-height: 481px) {
   .ui[data-device='touch'] .lap { top: calc(var(--edge) + var(--safe-top) + 176px); flex-direction: row; gap: 12px; height: 40px; padding-block: 0; }
@@ -213,6 +216,4 @@
   .hud:has(.lap:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 52px); }
   .ui[data-device='touch'] .hud { --name: 46px; }
   .ui[data-device='touch'] .arrival { top: 0; }
-  .ui[data-device='touch'] .arrival-card { padding: 14px 22px 15px 18px; gap: 7px; }
-  .ui[data-device='touch'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 104px); }
 }

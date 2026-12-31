@@ -15,8 +15,10 @@ const SCREENS = {
   laptop: { size: [1366, 768] },
   desk: { size: [1920, 1080] }
 }
-const PARTS = ['.badge', '.gems', '.lap', '.hud-tiles .tile', '.minimap', '.speed', '.prompt', '.toasts > *', '.shelf > *', '.touch-base', '.touch-pedal', '.touch-button']
-const only = process.argv.slice(2)
+const PARTS = ['.badge', '.gems', '.lap', '.hud-tiles .tile', '.minimap', '.speed', '.prompt', '.hints', '.toasts > *', '.shelf > *', '.touch-base', '.touch-pedal', '.touch-button']
+const words = process.argv.slice(2)
+const only = words.filter((word) => word in SCREENS)
+const asked = words.filter((word) => !(word in SCREENS))
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 
 const show = async (browser, touch, query) => {
@@ -82,11 +84,137 @@ const seen = async ({ page }) =>
     return out
   })
 
+const calm = async ({ page }) =>
+  page.evaluate(async () => {
+    const ui = window.__ui
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+    const shows = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible' && Number(getComputedStyle(node.parentElement).opacity) > 0.9
+    const notes = () => [...document.querySelectorAll('.note')].filter(shows)
+    const card = () => !document.querySelector('.arrival').hidden
+    const out = new Set()
+    const say = (n) => ui.toast({ en: `NOTICE ${n}.`, pt: `AVISO ${n}.` }, { en: 'one at a time', pt: 'um de cada vez' }, 'trophy')
+    let seen = 0
+    const watch = async (ms) => {
+      for (const end = performance.now() + ms; performance.now() < end; await wait(60)) {
+        const many = notes().length
+        seen = Math.max(seen, many)
+        if (many > 1) out.add(`${many} avisos ao mesmo tempo`)
+        if (many && card() && document.querySelector('.arrival').checkVisibility()) out.add('aviso junto com o cartao da regiao')
+      }
+    }
+    say(1)
+    say(2)
+    window.__events.emit('biome', { id: 'serra' })
+    await wait(200)
+    await watch(3800)
+    if (!seen) out.add('o aviso nao veio depois do cartao')
+    window.__events.emit('biome', { id: 'praia' })
+    await wait(200)
+    await watch(400)
+    ui.photo()
+    await wait(200)
+    if (notes().length) out.add('aviso por cima da foto')
+    ui.onCapture = () => new Blob(['x'])
+    document.querySelector('.photo-bar button').click()
+    await wait(500)
+    if (notes().length !== 1) out.add(`${notes().length} avisos ao salvar a foto`)
+    return [...out]
+  })
+
+const early = async ({ page }) =>
+  page.evaluate(async () => {
+    const ui = window.__ui
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+    const notes = () => [...document.querySelectorAll('.note')].filter((node) => getComputedStyle(node).visibility === 'visible').length
+    const out = []
+    ui.toast({ en: 'EARLY.', pt: 'CEDO.' })
+    await wait(400)
+    if (notes()) out.push('aviso na abertura')
+    ui.ready()
+    ui.start()
+    await wait(3600)
+    if (!notes()) out.push('o aviso que esperou nao apareceu dirigindo')
+    const before = document.querySelector('.note b')?.textContent
+    ui.setLang('en')
+    if (document.querySelector('.note b')?.textContent !== 'EARLY.') out.push(`em ingles o aviso continua ${before}`)
+    ui.setLang('pt')
+    return out
+  })
+
+const lands = async ({ page }) =>
+  page.evaluate(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+    await wait(900)
+    const out = []
+    const names = [...document.querySelectorAll('.map-name.is-biome')]
+    const frame = document.querySelector('.map-frame').getBoundingClientRect()
+    for (const node of names) {
+      const { left, right, top, bottom } = node.getBoundingClientRect()
+      const name = node.textContent
+      if (node.hidden) {
+        out.push(`${name} nao aparece`)
+        continue
+      }
+      const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+      if (x < frame.left || x > frame.right || y < frame.top || y > frame.bottom) out.push(`${name} fora do mapa`)
+      const hit = document.elementFromPoint(x, y)
+      if (hit !== node) out.push(`${name} coberto por ${hit?.className}`)
+      hit?.click()
+      await wait(120)
+      const said = document.querySelector('.map-card:not([hidden]) b')?.textContent
+      if (`${said}.` !== name) out.push(`tocar em ${name} abre ${said}`)
+      if (!document.querySelector('.map-card .button.solid')) out.push(`${name} sem botao para ir`)
+      document.querySelector('.map-card-close')?.click()
+      await wait(120)
+    }
+    return out
+  })
+
+const alive = async ({ page }) =>
+  page.evaluate(async () => {
+    if (!document.querySelector('.life')) {
+      const bare = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html')
+      document.body.append(bare.querySelector('style'), bare.querySelector('.life'))
+    }
+    const [sign, title] = ['.life', '.loader-title'].map((part) => document.querySelector(part).getBoundingClientRect())
+    return ['left', 'top', 'height'].filter((side) => Math.abs(sign[side] - title[side]) > 1).map((side) => `${side} ${sign[side].toFixed(0)}, no titulo ${title[side].toFixed(0)}`)
+  })
+
+const above = async ({ page }) =>
+  page.evaluate(() => {
+    const card = document.querySelector('.arrival-card')
+    if (!card.checkVisibility()) return ['o cartao nao apareceu']
+    const { left, top, right, bottom } = card.getBoundingClientRect()
+    const out = new Set(left < 0 || top < 0 || right > innerWidth || bottom > innerHeight ? ['o cartao sai da tela'] : [])
+    const parts = [...document.querySelectorAll('.hud *')]
+    for (const node of parts) node.style.pointerEvents = 'auto'
+    for (const x of [left + 10, (left + right) / 2, right - 10]) {
+      for (const y of [top + 10, (top + bottom) / 2, bottom - 10]) {
+        const first = document.elementsFromPoint(x, y).find((node) => parts.includes(node))
+        if (first && !card.contains(first)) out.add(`coberto por ${first.className}`)
+      }
+    }
+    for (const node of parts) node.style.pointerEvents = ''
+    return [...out]
+  })
+
+const arrive = () => {
+  for (const id of ['serra', 'mistico']) window.__events.emit('biome', { id })
+}
 const notice = () => {
   window.__ui.prompt({ id: 'x', label: { en: 'View project', pt: 'Ver projeto' }, hint: { en: 'lucas-lima.xyz', pt: 'lucas-lima.xyz' } })
   window.__ui.toast({ en: 'UNWRAPPED.', pt: 'DESEMBRULHADO.' }, { en: 'achievement: Open a gift in the village.', pt: 'conquista: Abra um presente na vila.' }, 'trophy')
 }
 const lap = () => window.__ui.lap(41.2, 68.112)
+const FAKE = { position: { x: 34, y: 14, z: 42 }, forward: { x: 0, y: 0, z: -1 }, speed: 0 }
+const sea = (car) => window.__ui.update({ dt: 0.02, time: 1 }, { ...car, afloat: true })
+const held = (car) => {
+  for (let i = 0; i < 9; i++) window.__ui.update({ dt: 0.4, time: 1 }, { ...car, throttle: 1 })
+}
+const ride = (car) => {
+  for (let i = 0; i < 90; i++) window.__ui.update({ dt: 0.4, time: 1 }, { ...car, speed: 12 })
+}
+const shown = (part, word) => async (one) => ((await one.page.evaluate(([part, word]) => [...document.querySelectorAll(part)].some((node) => node.getClientRects().length && node.textContent.includes(word)), [part, word])) ? apart(one) : [`${part} com ${word} nao apareceu`])
 
 const ALL = Object.keys(SCREENS)
 const FINGERS = ALL.filter((name) => SCREENS[name].touch)
@@ -96,22 +224,35 @@ const CHECKS = [
   { name: 'o carro inteiro aparece ao lado do guarda-roupa', on: ALL, query: { screen: 'wardrobe' }, run: seen },
   { name: 'nada fica por cima de nada dirigindo', on: FINGERS, query: DRIVE, run: apart },
   { name: 'nada fica por cima de nada na volta cronometrada', on: FINGERS, query: DRIVE, act: lap, run: apart },
-  { name: 'nada fica por cima de nada com aviso', on: FINGERS, query: DRIVE, act: notice, run: apart }
+  { name: 'nada fica por cima de nada com aviso', on: FINGERS, query: DRIVE, act: notice, run: apart },
+  { name: 'a ajuda do mar aparece inteira', on: ['pixel', 'iphoneSide'], query: DRIVE, act: sea, run: shown('.note', 'bandeiras'), fresh: true },
+  { name: 'a ajuda do botao de pular aparece inteira', on: ['pixel', 'iphoneSide'], query: DRIVE, act: ride, run: shown('.note', 'levanta'), fresh: true },
+  { name: 'carro preso oferece a volta para a estrada', on: FINGERS, query: { ...DRIVE, speed: '0' }, act: held, run: shown('.prompt', 'estrada') },
+  { name: 'o cartao de chegada fica inteiro por cima de tudo', on: FINGERS, query: DRIVE, act: arrive, run: above },
+  { name: 'um aviso por vez, nunca com o cartao da regiao nem na foto', on: ['pixel', 'iphoneSide'], query: DRIVE, run: calm, fresh: true },
+  { name: 'na abertura o aviso espera, e ele troca de lingua na tela', on: ['pixel', 'laptop'], query: { screen: 'loader' }, run: early, fresh: true },
+  { name: 'tocar no nome de uma regiao no mapa oferece ir para la', on: ALL, query: { screen: 'map' }, run: lands },
+  { name: 'o sinal de vida da pagina nua fica no lugar do titulo da abertura', on: ALL, query: { screen: 'loader' }, run: alive }
 ]
 
-const free = await slot('chrome', 2)
+const free = await slot('chrome', 2, 1800000)
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu', '--mute-audio'] })
 let wrong = 0
 try {
-  for (const { name, on, query, act, run } of CHECKS) {
+  for (const { name, on, query, act, run, fresh } of CHECKS) {
+    if (asked.length && !asked.some((word) => name.includes(word))) continue
     for (const touch of [true, false]) {
       const screens = on.filter((id) => (!only.length || only.includes(id)) && !!SCREENS[id].touch === touch)
       if (!screens.length) continue
-      const shown = await show(browser, touch, query)
+      let shown = await show(browser, touch, query)
       for (const screen of screens) {
+        if (fresh && screen !== screens[0]) {
+          await shown.close()
+          shown = await show(browser, touch, query)
+        }
         await shown.fit(screen)
         if (act) {
-          await shown.page.evaluate(act)
+          await shown.page.evaluate(act, FAKE)
           await wait(450)
         }
         const said = await run(shown).catch((error) => [error.message.slice(0, 200)])

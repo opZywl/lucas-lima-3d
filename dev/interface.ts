@@ -195,7 +195,9 @@ async function page() {
   } else if (screen === 'arrival') {
     if (query.has('lap')) ui.lap((lap = 41.2), 68.112)
     await drive()
-    if (query.has('toast')) ui.toast({ en: 'FOUR CORNERS.', pt: 'QUATRO CANTOS.' }, { en: 'achievement: Drive into all four biomes.', pt: 'conquista: Passe pelos quatro biomas.' }, 'trophy')
+    await wait(2200)
+    events.emit('biome', { id: get('to', 'natal') as BiomeId })
+    if (query.has('toast')) ui.toast({ en: 'FIVE POINTS.', pt: 'CINCO PONTAS.' }, { en: 'achievement: Drive into all five biomes.', pt: 'conquista: Passe pelos cinco biomas.' }, 'trophy')
   }
   else if (['drive', 'prompt', 'lap', 'lapdone', 'toast', 'photo'].includes(screen)) {
     await drive()
