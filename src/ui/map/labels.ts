@@ -9,6 +9,7 @@ export interface Tag {
   foot?: number
   firm?: boolean
   loose?: boolean
+  hearts?: readonly Heart[]
 }
 
 export interface Frame {
@@ -31,6 +32,10 @@ export interface Place {
   y: number
 }
 
+export interface Heart extends Place {
+  id: string
+}
+
 export interface Icon extends Box {
   id: string
   rank: number
@@ -46,6 +51,7 @@ const RINGS = 7
 const FAR = 0.62
 const LEANS = [0.2, 0.4, 0.62, 1]
 const DRIFT = 0.014
+const STRAY = 0.9
 
 export const overlap = (a: Box, b: Box, air = 0, breath = 0) => {
   const x = Math.min(a.x + a.wide / 2, b.x + b.wide / 2) - Math.max(a.x - a.wide / 2, b.x - b.wide / 2) + breath
@@ -68,6 +74,13 @@ const seats = ({ wide, high, gap = 0, foot = 0 }: Tag, ring: number): readonly S
   return [...above, ...below].map(([x, y, cost]): Seat => [x, y, ring * FAR + cost * ORDER])
 }
 
+const strays = ({ id, hearts }: Tag, { x, y }: Box) => {
+  if (!hearts) return false
+  const own = hearts.find((heart) => heart.id === id)!
+  const reach = Math.hypot(own.x - x, own.y - y) * STRAY
+  return hearts.some((heart) => heart !== own && Math.hypot(heart.x - x, heart.y - y) < reach)
+}
+
 export function settle(tags: readonly Tag[], blocks: readonly Box[] = [], frame?: Frame): Map<string, Place> {
   const placed: Box[] = []
   const out = new Map<string, Place>()
@@ -79,7 +92,7 @@ export function settle(tags: readonly Tag[], blocks: readonly Box[] = [], frame?
       if (ring * FAR >= lowest) break
       for (const [dx, dy, away] of seats(tag, ring)) {
         const box = { x: tag.x + dx, y: tag.y + dy, wide: tag.wide, high: tag.high }
-        if (placed.some((other) => overlap(box, other, AIR, BREATH) > 0) || !(tag.loose || inside(box))) continue
+        if (placed.some((other) => overlap(box, other, AIR, BREATH) > 0) || !(tag.loose || inside(box)) || strays(tag, box)) continue
         let hidden = 0
         let price = 0
         for (const block of blocks) {

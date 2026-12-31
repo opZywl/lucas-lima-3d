@@ -12,7 +12,7 @@ import { Cross, type Aim } from './cross'
 import type { Box } from './labels'
 import { ARROW, arrange, growOf, isFar, isSmall, mannerOf, type Badge, type Naming } from './layout'
 import { Livings } from './livings'
-import { KINDS, kindOf, legend, type Kind, type Mark } from './marks'
+import { KINDS, kindOf, legend, regionMark, type Kind, type Mark } from './marks'
 import type { Fine } from './pictures'
 import { TEMPLE, liftOf, riseOf, sideOf, tailed } from './pose'
 import type { Route } from './search'
@@ -30,6 +30,8 @@ const DOUBLE = 320
 const BAR = 46
 const MARCH = 14
 const SHEET = 0.55
+const FINGER = 12
+const VEILED = 0.15
 const SHADE = 20
 const CLEAR = 30
 const CROWN = 30
@@ -64,6 +66,11 @@ interface Name extends Naming, Piece {
 
 const brief = (name: string) => (name.length > LONG ? name.split(/ \(|, /)[0] : name)
 
+const under = ({ node, shown }: Piece, { clientX: x, clientY: y }: PointerEvent) => {
+  const { left, right, top, bottom } = node.getBoundingClientRect()
+  return shown && x > left - FINGER && x < right + FINGER && y > top - FINGER && y < bottom + FINGER
+}
+
 const show = (piece: Piece, on: boolean) => {
   if (piece.shown === on) return
   piece.shown = on
@@ -91,6 +98,7 @@ export class Atlas {
   #pins: Pin[] = []
   #held = new Map<string, Pin>()
   #areas: Name[]
+  #regions: Pin[]
   #names: Name[] = []
   #marks: readonly Mark[] = []
   #found = 0
@@ -170,13 +178,14 @@ export class Atlas {
       this.#card
     )
     this.#livings = new Livings(this.#layer, this.#chart, shell.locale, { place: (u, v) => this.#onto(u, v), names: () => this.#boxes, heads: () => this.#heads, still: () => shell.settings.reduced })
-    this.#livings.onPick = (id) => {
-      if (this.#moved) return
-      const pin = this.#pinOf(id)
-      this.pick(pin && this.#picked?.mark.id !== pin.mark.id ? pin.mark : null)
-    }
-    const { view } = this.#chart
-    this.#areas = BIOMES.map((id) => this.#title(`biome:${id}`, `${t(biomes[id].name)}.`, 'is-biome', { badge: null, u: view.u(NAMES[id].x), v: view.v(NAMES[id].top, NAMES[id].z), from: 0, until: CLOSE, tag: { rank: 1, firm: true } }))
+    this.#livings.onPick = (id) => this.#tap(id)
+    const { view, world } = this.#chart
+    const lands = BIOMES.map((id) => regionMark(id, world.biomes[id], biomes[id]))
+    this.#areas = lands.map(({ id, name, biome, x, z }) => {
+      const spot = NAMES[biome]
+      return this.#title(id, `${t(name)}.`, 'is-biome', { badge: null, u: view.u(spot.x), v: view.v(spot.top, spot.z), heart: { u: view.u(x), v: view.v(0, z) }, from: 0, until: CLOSE, tag: { rank: 1, firm: true } })
+    })
+    this.#regions = this.#areas.map((name, i) => ({ id: name.tag.id, look: '', mark: lands[i], kind: 'region', rank: 0, name, node: name.node, u: name.u, v: name.v, shown: true }))
     this.#cross = new Cross(t(M.cross), {
       size: () => ({ wide: this.#wide, high: this.#high, unit: this.#base * this.#zoom, aspect: view.aspect }),
       place: (u, v) => this.#onto(u, v),
@@ -226,6 +235,7 @@ export class Atlas {
     this.#sync()
     this.#fit()
     this.#room(true)
+    if (!again && this.#bar > this.#high * VEILED) this.#go(1, 0.5, 0.5 + (this.#bar * this.#chart.view.aspect) / (2 * this.#base), true)
     if (this.#picked) this.#write(this.#picked.mark)
     this.#phase = again ? PINS : 0
     this.#layer.hidden = !again
@@ -302,6 +312,12 @@ export class Atlas {
     if (focus) this.#card.querySelector<HTMLElement>('.button')?.focus({ preventScroll: true })
   }
 
+  #tap(id: string) {
+    if (this.#moved) return
+    const pin = this.#pinOf(id)
+    this.pick(pin && this.#picked?.mark.id !== pin.mark.id ? pin.mark : null)
+  }
+
   fold() {
     if (!this.#picked) return false
     this.pick(null)
@@ -310,7 +326,8 @@ export class Atlas {
 
   #pinOf(id: string): Pin | null {
     const { view, height } = this.#chart
-    const pin = this.#pins.find(({ mark }) => mark.id === id)
+    const same = ({ mark }: Pin) => mark.id === id
+    const pin = this.#pins.find(same) ?? this.#regions.find(same)
     if (pin) return pin
     const soul = this.#chart.soulOf(id)
     if (!soul) return null
@@ -382,9 +399,10 @@ export class Atlas {
     const { places, goal } = chart
     const kind = kindOf(mark, places)
     const place = mark.place ? places?.get(mark.place) : null
+    const region = kind === 'region'
     const followed = goal?.id === mark.id
     const line = kind === 'unknown' ? place!.hint : mark.id === 'clash' && chart.duel ? M.duel : (mark.line ?? tally(mark.request, this.#shell.portfolio))
-    const arrival = kind === 'alive' ? null : chart.arrivalOf(mark)
+    const arrival = kind === 'alive' || region ? null : chart.arrivalOf(mark)
     const button = (text: Text, run: () => void, look = '', ...inside: Element[]) => h('button', { type: 'button', class: `button${look}`, onclick: run }, ...inside, h('span', { text: t(text) }))
     const aim = (on: boolean) => () => {
       this.#asked = on
@@ -403,14 +421,16 @@ export class Atlas {
       h(
         'div',
         { class: 'map-card-do' },
-        ...(followed
+        ...(region
+          ? []
+          : followed
           ? [button(M.drive, () => this.#shell.close(), ' solid'), button(M.stop, aim(false))]
           : [button(M.route, aim(true), ' solid', drawing(icon('route', { size: 16, stroke: 2.4 })))]),
-        arrival &&
+        (region || arrival) &&
           button(M.go, () => {
             this.onGo(mark)
-            this.#shell.travel(mark.biome, arrival.id)
-          }),
+            this.#shell.travel(mark.biome, arrival?.id)
+          }, region ? ' solid' : ''),
         mark.request && !followed ? button(M.open, () => this.#shell.open(mark.request!)) : null
       )
     )
@@ -499,7 +519,7 @@ export class Atlas {
       h('i', null, drawing(icon(kind === 'found' ? 'pin' : mark.icon, { size: Math.round(sideOf({ id, kind }) * 0.62), stroke: 2.5 })))
     )
     const pin: Pin = { id, look, node, shown: false, name: null, ...own }
-    node.addEventListener('click', () => !this.#moved && this.pick(this.#picked?.id === id ? null : pin.mark))
+    node.addEventListener('click', () => this.#tap(id))
     node.addEventListener('pointerenter', () => node.append(h('span', { class: 'tip' }, h('b', { text: label }))), { once: true })
     this.#layer.append(node)
     if (kind !== 'unknown' && kind !== 'ramp') pin.name = this.#title(id, brief(label), `is-${kind}${great}`, { badge: pin, u: pin.u, v: pin.v, ...mannerOf(pin) })
@@ -514,7 +534,7 @@ export class Atlas {
   }
 
   #title(id: string, text: string, look: string, own: Omit<Naming, 'tag'> & { tag: Pick<Naming['tag'], 'rank' | 'gap' | 'foot' | 'firm'> }): Name {
-    const node = h('span', { class: `map-name ${look}`, 'aria-hidden': 'true', hidden: true, text })
+    const node = h('span', { class: `map-name ${look}`, 'aria-hidden': 'true', hidden: true, text, onclick: () => this.#tap(id) })
     this.#layer.append(node)
     return { ...own, tag: { id, x: 0, y: 0, wide: 0, high: 0, ...own.tag }, node, shown: false, dx: 0, dy: 0, sizes: [] }
   }
@@ -586,7 +606,7 @@ export class Atlas {
     const low = this.#over
     const high = this.#high - this.#under
     const spareU = Math.max(0, 0.5 - this.#wide / (2 * this.#base * this.#nextZoom))
-    const middle = tall < high - low ? (low + high) / 2 : clamp(this.#high / 2 - (v - 0.5) * tall, high - tall / 2, low + tall / 2)
+    const middle = tall < high - low ? (low + high) / 2 : clamp(this.#high / 2 - (v - 0.5) * tall, Math.min(high, this.#high - this.#bar) - tall / 2, low + tall / 2)
     this.#nextU = clamp(u, 0.5 - spareU, 0.5 + spareU)
     this.#nextV = 0.5 + (this.#high / 2 - middle) / tall
     if (!now && !this.#shell.settings.reduced) return
@@ -650,7 +670,9 @@ export class Atlas {
     })
     const leave = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId) || event.type === 'pointercancel' || this.#moved) return
-      if (event.target instanceof Element && event.target.closest('.map-pin, .map-soul')) return
+      if (event.target instanceof Element && event.target.closest('.map-pin, .map-soul, .map-name')) return
+      const name = event.pointerType === 'touch' && this.#areas.find((area) => under(area, event))
+      if (name) return this.#tap(name.tag.id)
       const near = Math.hypot(event.clientX - lastX, event.clientY - lastY) < 28
       if (near && event.timeStamp - last < DOUBLE) {
         last = 0

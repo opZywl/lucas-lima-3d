@@ -162,6 +162,7 @@ export function placeList(shell: Shell, see: (id: string) => void) {
       const shown = own.find(({ area }) => !areas.get(area)!.list.hidden) ?? own[0]
       if (shown) expand(shown.area)
       else if (mark?.kind === 'project') expand('projects')
+      else if (mark?.kind === 'region') expand(mark.biome)
       for (const row of rows) row.node?.classList.toggle('is-picked', own.includes(row))
       if (!shown) return
       const side = node.parentElement

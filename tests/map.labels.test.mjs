@@ -7,10 +7,13 @@ import { liftOf, riseOf, sideOf, tailed } from '../src/ui/map/pose.ts'
 import { Projection, VIEW } from '../src/ui/map/projection.ts'
 import { CRESTS, NAMES } from '../src/ui/map/sites.ts'
 
-const marks = JSON.parse(readFileSync(new URL('./map.marks.json', import.meta.url), 'utf8'))
+const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+const marks = read('./map.marks.json')
+const HEARTS = Object.fromEntries(Object.entries(read('../shared/layout.json').biomes).map(([id, { center: [x, , z] }]) => [id, { x, z }]))
 const view = new Projection(VIEW)
 const TITLES = { en: { lucas: 'LUCAS LIMA.', natal: 'CHRISTMAS.', praia: 'BEACH.', serra: 'HIGHLANDS.', mistico: 'MYSTIC.' }, pt: { lucas: 'LUCAS LIMA.', natal: 'NATAL.', praia: 'PRAIA.', serra: 'SERRA.', mistico: 'MÍSTICO.' } }
 const STAGES = { desktop: [794, 648, 46], full: [1218, 934, 46], landscape: [504, 364, 49], portrait: [374, 361, 0] }
+const SIDEWAYS = { small: [262, 265, 61], iphoneSe: [289, 266, 61], iphoneX: [402, 239, 61], iphone: [466, 275, 61], pixel: [485, 295, 61], pixelPro: [509, 347, 61], iphoneMax: [526, 315, 61] }
 const CAR = { u: view.u(0), v: view.v(14, 62) }
 const LETTER = 0.62
 
@@ -20,7 +23,7 @@ const scene = (lang, [wide, high, bar], zoom, { u = 0.5, v = 0.5, chosen = [], h
   const size = (text, letter) => ({ wide: text.length * letter * LETTER * small, high: (letter + 3) * small })
   const badges = marks.map(([id, kind, x, y, z, pt, en, rank, from, until, tip]) => ({ id, kind, u: view.u(x), v: view.v(y, z), rank, from, until, tip, name: lang === 'pt' ? pt : en }))
   const names = [
-    ...Object.entries(NAMES).map(([id, { x, z, top }]) => ({ tag: { id, x: 0, y: 0, ...size(TITLES[lang][id], 21), rank: 1, firm: true }, badge: null, u: view.u(x), v: view.v(top, z), from: 0, until: 2.6 })),
+    ...Object.entries(NAMES).map(([id, { x, z, top }]) => ({ tag: { id, x: 0, y: 0, ...size(TITLES[lang][id], 21), rank: 1, firm: true }, badge: null, u: view.u(x), v: view.v(top, z), heart: { u: view.u(HEARTS[id].x), v: view.v(0, HEARTS[id].z) }, from: 0, until: 2.6 })),
     ...badges
       .filter(({ kind }) => kind !== 'unknown' && kind !== 'ramp')
       .map((badge) => {
@@ -39,7 +42,7 @@ const scene = (lang, [wide, high, bar], zoom, { u = 0.5, v = 0.5, chosen = [], h
     return { id: tag.id, x: home.x + dx, y: home.y + dy, wide: tag.wide, high: tag.high, away: Math.hypot(dx, dy) }
   })
   const pins = badges.filter(({ id }) => kept.has(id)).map((badge) => ({ id: badge.id, ...at(badge.u, badge.v, lift(badge)), wide: sideOf(badge) * growOf(wide), high: sideOf(badge) * growOf(wide) }))
-  return { boxes, pins, kept, find: (id) => boxes.find((box) => box.id === id) }
+  return { boxes, pins, kept, find: (id) => boxes.find((box) => box.id === id), heart: (id) => at(view.u(HEARTS[id].x), view.v(0, HEARTS[id].z)) }
 }
 
 const span = (a, b, axis, size) => Math.max(0, Math.min(a[axis] + a[size] / 2, b[axis] + b[size] / 2) - Math.max(a[axis] - a[size] / 2, b[axis] - b[size] / 2))
@@ -66,6 +69,23 @@ for (const lang of ['pt', 'en']) for (const [name, stage] of Object.entries(STAG
         if (zoom === 1) assert.ok(box, `${id} is missing`)
         if (!box || !seen(box, stage)) continue
         assert.ok(box.x - box.wide / 2 >= 0 && box.x + box.wide / 2 <= wide && box.y - box.high / 2 >= 0 && box.y + box.high / 2 <= high - bar, `${id} is cut at ${zoom}`)
+      }
+    }
+  })
+}
+
+for (const [name, stage] of Object.entries(SIDEWAYS)) {
+  test(`on a phone lying down no region writes its name beside another one: ${name}`, () => {
+    const [wide, high, bar] = stage
+    const opened = 0.5 + (bar * view.aspect) / (2 * Math.min(wide, high * view.aspect))
+    for (const lang of ['pt', 'en']) for (const v of [opened, 0.5]) {
+      const { find, heart } = scene(lang, stage, 1, { v })
+      for (const id of Object.keys(NAMES)) {
+        const box = find(id)
+        assert.ok(box || v !== opened, `${id} has no name, ${lang}`)
+        if (!box) continue
+        const away = (other) => Math.hypot(box.x - heart(other).x, box.y - heart(other).y)
+        for (const other of Object.keys(NAMES)) if (other !== id) assert.ok(away(id) * 0.9 <= away(other), `${id} reads as ${other}, ${away(id).toFixed(0)} px from its own and ${away(other).toFixed(0)} px from that one, ${lang}`)
       }
     }
   })

@@ -1,11 +1,11 @@
-import type { Kind } from './marks'
+import type { Mark } from './marks'
 
-type Any = Kind | 'crest'
+type Any = Mark['kind']
 
 export const TEMPLE = 'sanctuary'
 export const AIR = 3
 
-const SIZES: Record<Any, number> = { crest: 28, project: 24, contact: 24, found: 20, unknown: 16, balloon: 21, ramp: 18, alive: 40 }
+const SIZES: Record<Any, number> = { crest: 28, project: 24, contact: 24, found: 20, unknown: 16, balloon: 21, ramp: 18, alive: 40, region: 0 }
 const GREAT = 46
 const DROP = 0.7
 const TALL = 0.2

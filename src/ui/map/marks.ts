@@ -10,7 +10,7 @@ export type Kind = (typeof KINDS)[number]
 
 export interface Mark {
   id: string
-  kind: Kind | 'crest'
+  kind: Kind | 'crest' | 'region'
   x: number
   y: number
   z: number
@@ -53,6 +53,8 @@ const biomeAt = (world: WorldMap, x: number, z: number) => {
   }
   return best
 }
+
+export const regionMark = (id: BiomeId, { x, z }: { x: number; z: number }, { name, line }: { name: Text; line: Text }): Mark => ({ id: `biome:${id}`, kind: 'region', x, y: 0, z, icon: 'pin', name, line, rank: 0, tone: TONES[id], biome: id, reach: 60 })
 
 export const isStand = (id: string, kind: Mark['kind']) => kind === 'project' && id.startsWith('stop:')
 

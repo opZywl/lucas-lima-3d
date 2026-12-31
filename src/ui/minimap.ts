@@ -143,7 +143,7 @@ export class Minimap {
     this.#pins = []
     for (const mark of chart.marks) {
       const kind = kindOf(mark, places)
-      if (kind === 'crest' || hidden.has(kind) || goal?.id === mark.id) continue
+      if (kind === 'crest' || kind === 'region' || hidden.has(kind) || goal?.id === mark.id) continue
       const single = mark.id.startsWith('stop:')
       const look = lookOf(kind, mark.icon, mark.tone)
       this.#pins.push({ x: mark.x, z: mark.z, image: this.#sprites.get(single ? { ...look, size: 9, blank: true } : look), rank: single ? 9 : mark.rank })

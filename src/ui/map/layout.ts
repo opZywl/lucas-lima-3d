@@ -29,6 +29,7 @@ export interface Naming {
   v: number
   from: number
   until: number
+  heart?: { u: number; v: number }
 }
 
 export interface Wish {
@@ -70,7 +71,7 @@ export function arrange(view: Projection, { base, zoom, u, v, wide, high, bar }:
   const tight = isSmall(wide) && isFar(zoom)
   const at = (x: number, y: number, lift = 0) => ({ x: x * across, y: (y * across) / view.aspect - lift })
   const lift = (badge: Badge) => liftOf(badge, unit, high, grow)
-  const off = (kind: Badge['kind']) => kind !== 'crest' && hidden.has(kind)
+  const off = (kind: Badge['kind']) => kind !== 'crest' && kind !== 'region' && hidden.has(kind)
 
   const open = badges.filter(({ id, kind, from = 0, until = Infinity }) => chosen.includes(id) || kind === 'crest' || (!off(kind) && zoom >= from && zoom < until))
   const icons = open.map((badge): Icon => {
@@ -88,15 +89,16 @@ export function arrange(view: Projection, { base, zoom, u, v, wide, high, bar }:
   const blocks: Box[] = [...icons.filter(({ id }) => kept.has(id)), { ...at(car.u, car.v), wide: ARROW, high: ARROW }, { x: right - TOOLS.wide / 2, y: bottom - TOOLS.high / 2, ...TOOLS }, ...things]
 
   const tags: Tag[] = []
-  for (const { tag, badge, u, v, from, until } of names) {
+  const hearts = names.flatMap(({ tag, heart }) => (heart ? { id: tag.id, ...at(heart.u, heart.v) } : []))
+  for (const { tag, badge, u, v, from, until, heart } of names) {
     const asked = chosen.includes(tag.id)
     if (badge) {
       if (!kept.has(tag.id) || (tight && badge.kind === 'crest' && tag.id !== TEMPLE && !asked)) continue
       if (!asked && (zoom < from || off(badge.kind))) continue
-    } else if (zoom >= until) continue
+    } else if (!asked && zoom >= until) continue
     const spot = at(u, v, badge ? lift(badge) : 0)
     if (Math.abs(spot.x - middle.x) > wide * (0.5 + MARGIN) || Math.abs(spot.y - middle.y) > high * (0.5 + MARGIN)) continue
-    tags.push({ ...tag, ...spot, rank: asked ? 0.5 : tag.rank, loose: spot.x < left || spot.x > right || spot.y < top || spot.y > bottom })
+    tags.push({ ...tag, ...spot, rank: asked ? 0.5 : tag.rank, hearts: heart && hearts, loose: spot.x < left || spot.x > right || spot.y < top || spot.y > bottom })
   }
   const spots = settle(tags, blocks, { left, top, right, bottom: bottom - bar })
   const shifts = new Map<string, Shift>()
