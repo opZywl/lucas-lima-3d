@@ -81,7 +81,7 @@ function dressed(dials: Dials, noise: THREE.Texture, plain: boolean) {
     }
     const rim = smoothstep(0.42, 0.98, edge).toVar()
     const cream = tint('#ffe9bd').mul(rim.mul(rim)).mul(smoothstep(-0.55, 0.7, moonward).mul(1.15).add(0.12))
-    const halo = mix(tint('#3f7dff'), tint('#8f6bff'), tall).mul(edge.pow(2.2)).mul(0.42)
+    const halo = mix(tint('#3f7dff'), tint('#8f6bff'), tall).mul(edge.max(0).pow(2.2)).mul(0.42)
     night.addAssign(cream.add(halo))
     night.addAssign(tint('#ffe9bd').mul(smoothstep(0.25, 1, moonward)).mul(0.1))
 

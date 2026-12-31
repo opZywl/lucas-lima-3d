@@ -162,7 +162,7 @@ export function starLight(dials: Dials, noise: THREE.Texture, glass = false) {
         const turn = to.x.mul(6.283)
         const out = to.y.mul(3.4).add(1.1).add(k.mul(2.2)).toVar()
         const at = vec3(ring.x.add(cos(turn).mul(out)), k.mul(to.z.mul(4).add(2.4)).add(LEVEL + 0.15), ring.y.add(sin(turn).mul(out))).toVar()
-        const size = max(float(0.34).add(to.y.mul(0.3)), length(at.sub(eye)).mul(0.0045)).mul(sin(k.mul(3.1416)).pow(0.6)).mul(live)
+        const size = max(float(0.34).add(to.y.mul(0.3)), length(at.sub(eye)).mul(0.0045)).mul(sin(k.mul(3.1416)).max(0).pow(0.6)).mul(live)
         bill(at, size)
         seen.assign(vec4(k, ring.w, to.y, 0))
       })
@@ -178,7 +178,7 @@ export function starLight(dials: Dials, noise: THREE.Texture, glass = false) {
         const k = age.div(2.6).clamp(0, 1).toVar()
         const live = step(0, age).mul(step(age, 2.6))
         const spread = vec3(to.x.sub(0.5), to.y.sub(0.35), to.z.sub(0.5)).mul(k.mul(3.4))
-        const at = mouth.xyz.add(gust.mul(k.oneMinus().pow(2).oneMinus().mul(3.6))).add(spread).toVar()
+        const at = mouth.xyz.add(gust.mul(k.oneMinus().max(0).pow(2).oneMinus().mul(3.6))).add(spread).toVar()
         bill(at, k.mul(1.5).add(0.45).mul(live))
         seen.assign(vec4(k, 1, to.x, 0))
       })
@@ -209,7 +209,7 @@ export function starLight(dials: Dials, noise: THREE.Texture, glass = false) {
       .ElseIf(kind.lessThan(RING + 0.5), () => {
         const k = seen.x.toVar()
         const out = r.mul(RING_REACH).toVar()
-        const ease = k.oneMinus().pow(2).oneMinus()
+        const ease = k.oneMinus().max(0).pow(2).oneMinus()
         const turn = atan(at.y, at.x).div(6.283).toVar()
         const torn = texture(noise, vec2(turn.mul(3), out.mul(0.045).sub(uTime.mul(0.04)))).level(0).r
         const wave = (reach: any, wide: any) => {
@@ -219,8 +219,8 @@ export function starLight(dials: Dials, noise: THREE.Texture, glass = false) {
         const first = wave(ease.mul(14).add(0.4), k.mul(0.5).add(0.26))
         const second = wave(ease.mul(9.4), k.mul(0.42).add(0.2)).mul(0.55)
         const third = wave(ease.mul(5.4), k.mul(0.3).add(0.16)).mul(0.35)
-        const bloom = exp(out.mul(-0.55)).mul(k.oneMinus().pow(5)).mul(1.5)
-        const fade = k.oneMinus().pow(1.25).mul(smoothstep(1, 0.93, r))
+        const bloom = exp(out.mul(-0.55)).mul(k.oneMinus().max(0).pow(5)).mul(1.5)
+        const fade = k.oneMinus().max(0).pow(1.25).mul(smoothstep(1, 0.93, r))
         tone.assign(mix(tint('#fff1c9'), tint('#5fe9ff'), smoothstep(0.05, 0.6, k)).mul(first.add(second).add(third).mul(torn.mul(1.2).add(0.45)).add(bloom)).mul(fade).mul(seen.y).mul(1.35))
       })
       .ElseIf(kind.lessThan(RISE + 0.5), () => {
@@ -237,7 +237,7 @@ export function starLight(dials: Dials, noise: THREE.Texture, glass = false) {
       .Else(() => {
         const puff = exp(r.mul(r).mul(-3.4)).sub(0.035).max(0)
         const wisp = texture(noise, at.mul(0.16).add(vec2(seen.z, uTime.mul(0.03)))).level(0).g
-        tone.assign(mix(tint('#dff4ff'), tint('#a58cff'), seen.x).mul(puff).mul(smoothstep(0.3, 0.7, wisp)).mul(seen.x.oneMinus().pow(1.2)).mul(0.95))
+        tone.assign(mix(tint('#dff4ff'), tint('#a58cff'), seen.x).mul(puff).mul(smoothstep(0.3, 0.7, wisp)).mul(seen.x.oneMinus().max(0).pow(1.2)).mul(0.95))
       })
     return lit(tone.mul(dials.shine).toVar())
   })() as any
