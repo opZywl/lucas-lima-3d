@@ -5,9 +5,9 @@ import { growing } from '../core/grow'
 import { GROUND, SOIL, chalkOf, inkOf } from '../core/palette'
 import { strokeOf } from '../core/strokes'
 import { shared, uWet } from '../core/uniforms'
-import { BIOMES } from '../types'
+import { BIOMES, type BiomeId } from '../types'
 import { belts } from './belts'
-import { PAINT, climateOf, type WorldMaps } from './maps'
+import { PAINT, blendOf, climateOf, type WorldMaps } from './maps'
 
 const LAYERS = 8
 const GRASS = 0
@@ -19,10 +19,8 @@ type Hue = 'paint' | 'ink' | 'chalk'
 
 const HUES: Record<Hue, (tint: THREE.Color) => THREE.Color> = { paint: (tint) => tint, ink: inkOf, chalk: chalkOf }
 
-export const paintOf = (layer: number, place: any, hue: Hue = 'paint'): any => {
-  const [lucas, natal, praia, serra] = BIOMES.map((id) => vec3(...HUES[hue](new THREE.Color(GROUND[id][layer])).toArray()))
-  return lucas.mul(place.x).add(natal.mul(place.y)).add(praia.mul(place.z)).add(serra.mul(place.w))
-}
+export const paintOf = (layer: number, place: any, hue: Hue = 'paint'): any =>
+  blendOf(Object.fromEntries(BIOMES.map((id) => [id, HUES[hue](new THREE.Color(GROUND[id][layer])).toArray()])) as unknown as Record<BiomeId, number[]>, place)
 
 type Coat = 'terrain' | 'cliff' | 'turf'
 
@@ -107,7 +105,7 @@ export class Terrain {
       const a = maps.paint(xz, PAINT.a).toVar()
       const b = maps.paint(xz, PAINT.b).toVar()
       const c = maps.paint(xz, PAINT.c).toVar()
-      const place = climateOf(a.a, b.a, c.a).toVar()
+      const place = climateOf(a.a, b.a, c.a, maps.paint(xz, PAINT.light).a).toVar()
       const smooth: any = (native ? maps.normalAt(xz) : normalize(normalWorldGeometry)).toVar()
       bump.assign(smooth)
       const weights = native ? [a.r, a.g, a.b, b.r, b.g, b.b, c.r, c.g] : [float(1), float(0), float(0), float(0), float(0), float(0), float(0), float(0)]
@@ -164,7 +162,7 @@ export class Terrain {
         })
       }
       const tone = sum.div(total).toVar()
-      const tide = native ? smoothstep(0.75, 0.1, positionWorld.y).mul(b.g.add(b.b)).mul(place.z) : smoothstep(3.4, 0.6, positionWorld.y.add(ragged.mul(2.4)))
+      const tide = native ? smoothstep(0.75, 0.1, positionWorld.y).mul(b.g.add(b.b)).mul(place.y) : smoothstep(3.4, 0.6, positionWorld.y.add(ragged.mul(2.4)))
       if (!native) tone.assign(mix(tone, tone.mul(vec3(0.68, 0.86, 0.72)), smoothstep(6.5, 2.5, positionWorld.y.add(ragged.mul(4)))))
       const damp = max(uWet.mul(0.4).mul(icy.div(total).oneMinus()), tide)
       return tone.mul(mix(vec3(1), vec3(0.72, 0.68, 0.76), damp))

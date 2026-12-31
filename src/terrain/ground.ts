@@ -4,6 +4,7 @@ import { readPlanes, type Pixels } from '../core/pixels.ts'
 import { assetUrl } from '../core/url.ts'
 import type { Ground as GroundApi, Surface } from '../types'
 import { riverLevel } from '../water/flow.ts'
+import { flooded } from '../water/meres.ts'
 import { decodeHeights } from './heights.ts'
 
 const LAYER_SURFACE: Surface[] = ['grass', 'dirt', 'stone', 'snow', 'sand', 'wetsand', 'dirt', 'stone']
@@ -11,6 +12,7 @@ const DRY = -Infinity
 const SINK = 0.14
 const VERGE = 0.8
 const LAWN = 2
+const PAVING: Surface[] = ['grass', 'asphalt', 'dirt', 'stone']
 
 async function inflate(path: string): Promise<Uint8Array> {
   const response = await fetch(assetUrl(path))
@@ -158,11 +160,14 @@ export class Ground implements GroundApi {
         this.#water[at] = Math.max(this.#water[at], y)
       })
     }
+    flooded(this.layout.meres, this.size / this.#cells, (x, z, level) => {
+      this.#water[this.#cell(x, z)] = level
+    })
   }
 
   #pave() {
     for (const road of Object.values(this.layout.roads)) {
-      const code = road.surface === 'asphalt' ? 1 : 2
+      const code = PAVING.indexOf(road.surface)
       for (const [x, , z] of road.points) {
         this.#stamp(x, z, road.width / 2 + 0.2, (at) => {
           if (this.#roads[at] !== 1) this.#roads[at] = code
@@ -201,7 +206,10 @@ export class Ground implements GroundApi {
   water(x: number, z: number) {
     const at = this.#cell(x, z)
     if (at < 0) return this.layout.sea
-    if (this.#water[at] > DRY) return this.#river(x, z)
+    if (this.#water[at] > DRY) {
+      const flow = this.#river(x, z)
+      return flow > DRY ? flow : this.#water[at]
+    }
     return this.height(x, z) < this.layout.sea + 0.35 ? this.layout.sea : DRY
   }
 
@@ -210,7 +218,7 @@ export class Ground implements GroundApi {
     if (Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 0.96) return 'ice'
     const at = this.#cell(x, z)
     if (at >= 0 && this.#roads[at] === 1) return this.snow(x, z) > 0.6 ? 'snow' : 'asphalt'
-    if (at >= 0 && this.#roads[at] === 2) return 'dirt'
+    if (at >= 0 && this.#roads[at]) return PAVING[this.#roads[at]]
     const image = this.layers[0]
     const i = Math.min(image.width - 1, Math.max(0, Math.floor((x / this.size + 0.5) * image.width)))
     const j = Math.min(image.height - 1, Math.max(0, Math.floor((z / this.size + 0.5) * image.height)))

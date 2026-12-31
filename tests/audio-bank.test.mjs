@@ -8,7 +8,7 @@ const bank = JSON.parse(fs.readFileSync(new URL('../src/audio/bank.json', import
 const RATE = 48000
 
 test('bank: every file exists, is an m4a and the whole set stays under 6 MB', () => {
-  const files = [...Object.values(bank.music), ...Object.values(bank.air), ...Object.values(bank.clips)].map(({ file }) => file)
+  const files = [...new Set([...Object.values(bank.music), ...Object.values(bank.air), ...Object.values(bank.clips)].map(({ file }) => file))]
   assert.deepEqual(files.toSorted(), fs.readdirSync(folder).toSorted())
   let total = 0
   for (const file of files) {
@@ -20,7 +20,7 @@ test('bank: every file exists, is an m4a and the whole set stays under 6 MB', ()
 })
 
 test('bank: loops have the asked lengths and whole samples at 44.1 and 48 kHz', () => {
-  assert.deepEqual(Object.keys(bank.music), ['lucas', 'natal', 'praia', 'serra'])
+  assert.deepEqual(Object.keys(bank.music), ['lucas', 'natal', 'praia', 'serra', 'mistico'])
   for (const { file, seconds } of Object.values(bank.music)) assert.ok(seconds >= 70 && seconds <= 110, file)
   for (const { file, seconds } of Object.values(bank.air)) assert.ok(seconds >= 20 && seconds <= 30, file)
   for (const { file, seconds } of [...Object.values(bank.music), ...Object.values(bank.air)])

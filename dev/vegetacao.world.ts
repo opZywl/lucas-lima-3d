@@ -25,7 +25,7 @@ export async function world(query: URLSearchParams) {
   await Promise.all((['lucas', 'natal', 'praia', 'serra'] as BiomeId[]).map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
   engine.focus.set(fx, base, fz)
   car.position.copy(engine.focus).setY(500)
-  const weights = { lucas: 0, natal: 0, praia: 0, serra: 0 }
+  const weights = { lucas: 0, natal: 0, praia: 0, serra: 0, mistico: 0 }
   const frost = (x: number, z: number) => {
     climate.sample(x, z, weights)
     return Math.max(weights.natal, ground.surface(x, z) === 'snow' ? 0.8 : 0)

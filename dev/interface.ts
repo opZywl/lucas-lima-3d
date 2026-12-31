@@ -12,7 +12,8 @@ const skies: Record<BiomeId, [string, string, string, string]> = {
   lucas: ['#0b0b0d', '#17171a', '#1d1d20', '#2b2b2f'],
   natal: ['#33476b', '#6d7f9f', '#a9b8cf', '#c9d5e6'],
   praia: ['#7fbce8', '#bfe0f2', '#2f8fae', '#e8d7ad'],
-  serra: ['#e6cd9b', '#cdb98f', '#5d6b3d', '#48532c']
+  serra: ['#e6cd9b', '#cdb98f', '#5d6b3d', '#48532c'],
+  mistico: ['#0f1f58', '#23728f', '#3a4f9a', '#c79ad8']
 }
 
 function paintWorld(canvas: HTMLCanvasElement, biome: BiomeId) {
@@ -127,7 +128,7 @@ async function page() {
   addEventListener('resize', () => paintWorld(canvas, biome))
 
   const roads = [...layout.roads.ring_nw.points, ...layout.roads.ring_sw.points, ...layout.roads.beach.points, ...layout.roads.ring_e.points]
-  const start: Record<BiomeId, number> = { lucas: 180, natal: 4, praia: 470, serra: 228 }
+  const start: Record<BiomeId, number> = { lucas: 180, natal: 4, praia: 470, serra: 228, mistico: 300 }
   let at = Number(get('at', String(start[biome])))
   const car = { position: vector(0, 0, 0), forward: vector(0, 0, -1), speed: 0 } as unknown as CarState
   if (biome === 'lucas') Object.assign(car.position, { x: 34, y: 14, z: 42 })

@@ -226,7 +226,7 @@ const look = (eye: Triple | null, at?: Triple, fov = 45) => {
   pose.fov = fov
 }
 const go = async (x: number, z: number, yaw = 0) => {
-  const share = engine.climate.sample(x, z, { lucas: 0, natal: 0, praia: 0, serra: 0 })
+  const share = engine.climate.sample(x, z, { lucas: 0, natal: 0, praia: 0, serra: 0, mistico: 0 })
   for (const id of Object.keys(share) as BiomeId[]) if (share[id] > 0.001) await engine.sky.load(id)
   world.vehicle.respawn({ x, z, yaw: (yaw * Math.PI) / 180 })
   world.physics.update(1 / 60)

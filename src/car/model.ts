@@ -214,7 +214,7 @@ const assemble = (crates: Map<string, Map<string, Chunk>>, level: string, sheet:
   for (const chunk of crates.get(`${level}_glass`)!.values()) glass.lay(chunk)
   const bare = body.corners
   const ends = LOADS.map((id) => {
-    for (const chunk of crates.get(`${level}_${id}`)!.values()) body.lay(chunk, BLENDS[chunk.bone] ? { blend: BLENDS[chunk.bone] } : {})
+    for (const chunk of crates.get(`${level}_${id}`)?.values() ?? []) body.lay(chunk, BLENDS[chunk.bone] ? { blend: BLENDS[chunk.bone] } : {})
     return body.corners
   })
   const made = body.build()

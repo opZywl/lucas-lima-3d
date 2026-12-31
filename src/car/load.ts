@@ -1,7 +1,7 @@
 import type { BiomeId } from '../types.ts'
 import { overshoot, unit } from './springs.ts'
 
-export const LOADS: BiomeId[] = ['lucas', 'natal', 'praia', 'serra']
+export const LOADS: BiomeId[] = ['lucas', 'natal', 'praia', 'serra', 'mistico']
 const LEAVE = 0.16
 const GAP = 0.09
 const SETTLE = 1.1

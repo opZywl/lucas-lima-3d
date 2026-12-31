@@ -25,10 +25,11 @@ export const LOCALS: Record<BiomeId, Troupe[]> = {
   lucas: [duo, portrait, jammers, trio, readers, family, duo, dancers, loner('call'), trio],
   natal: [duo, family, singers, trio, portrait, duo, loner('watch'), readers],
   praia: [duo, resters, trio, portrait, catchers, family, gym, resters],
-  serra: [duo, readers, trio, portrait, resters, gym, family, loner('photo'), catchers]
+  serra: [duo, readers, trio, portrait, resters, gym, family, loner('photo'), catchers],
+  mistico: [readers, duo, trio, singers, portrait, readers, family, loner('photo'), jammers]
 }
 
-const HUBS: Record<BiomeId, number> = { lucas: 6, natal: 4, praia: 5, serra: 5 }
+const HUBS: Record<BiomeId, number> = { lucas: 6, natal: 4, praia: 5, serra: 5, mistico: 5 }
 
 export const anchorsOf = ({ points, spots }: BiomeData): Flat[] => [...points.filter(({ name, kind }) => DRAWS.has(name) || (name === 'sound' && kind !== 'wind' && kind !== 'waterfall')), ...spots].map(({ at }) => [at[0], at[2]])
 

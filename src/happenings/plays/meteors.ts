@@ -18,7 +18,7 @@ import { semitone } from '../voice'
 const ROOM = 14
 const UP = new Vector3(0, 1, 0)
 const STAR: Tone = tone('#ffcf3a')
-const GROUND: Record<BiomeId, Tone> = { lucas: tone('#9a86d8'), natal: tone('#e8f2ff'), praia: tone('#ffd98f'), serra: tone('#cf9058') }
+const GROUND: Record<BiomeId, Tone> = { lucas: tone('#9a86d8'), natal: tone('#e8f2ff'), praia: tone('#ffd98f'), serra: tone('#cf9058'), mistico: tone('#7a9ad8') }
 
 interface Star extends Fall {
   x: number

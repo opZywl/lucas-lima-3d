@@ -32,7 +32,7 @@ const pack = (channels: Float32Array[]) => {
 const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i))
 
 export const createClimate = (biome: BiomeId = 'lucas'): Climate => {
-  const weights: Record<BiomeId, number> = { lucas: 0, natal: 0, praia: 0, serra: 0 }
+  const weights: Record<BiomeId, number> = { lucas: 0, natal: 0, praia: 0, serra: 0, mistico: 0 }
   weights[biome] = 1
   return { weights, biome, night: 1, wind: new Vector3(0.8, 0, 0.3), wet: 0.35 }
 }

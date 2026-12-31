@@ -9,8 +9,11 @@ const MOOD: Record<BiomeId, { night: number; wind: number; wet: number }> = {
   lucas: { night: 1, wind: 0.6, wet: 0 },
   natal: { night: 0.85, wind: 0.8, wet: 0 },
   praia: { night: 0, wind: 1.5, wet: 0 },
-  serra: { night: 0.08, wind: 0.8, wet: 0 }
+  serra: { night: 0.08, wind: 0.8, wet: 0 },
+  mistico: { night: 0.92, wind: 0.6, wet: 0 }
 }
+
+const hub = (lucas: number): Record<BiomeId, number> => ({ lucas, natal: 0, praia: 0, serra: 0, mistico: 0 })
 
 export function strongestTwo(weights: Record<BiomeId, number>) {
   let first = 0
@@ -33,14 +36,14 @@ export function strongestTwo(weights: Record<BiomeId, number>) {
 }
 
 export class Climate implements ClimateState {
-  weights: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
+  weights = hub(1)
   biome: BiomeId = 'lucas'
   night = 1
   wet = 0
   wind = new Vector3(0.8, 0, 0.35)
   squall = 0
-  #target: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
-  #raw: Record<BiomeId, number> = { lucas: 1, natal: 0, praia: 0, serra: 0 }
+  #target = hub(1)
+  #raw = hub(1)
   #map: Pixels
   #size: number
   #events: Events
@@ -61,12 +64,13 @@ export class Climate implements ClimateState {
     out.natal = sampleChannel(this.#map, u, v, 0)
     out.praia = sampleChannel(this.#map, u, v, 1)
     out.serra = sampleChannel(this.#map, u, v, 2)
-    out.lucas = Math.max(0, 1 - out.natal - out.praia - out.serra)
+    out.mistico = 1 - sampleChannel(this.#map, u, v, 3)
+    out.lucas = Math.max(0, 1 - out.natal - out.praia - out.serra - out.mistico)
     return strongestTwo(out)
   }
 
   lean(x: number, z: number, dice: number): BiomeId {
-    const shares = this.sample(x, z, { lucas: 0, natal: 0, praia: 0, serra: 0 })
+    const shares = this.sample(x, z, hub(0))
     let left = dice
     for (const id of BIOMES) if ((left -= shares[id]) <= 0) return id
     return this.biome

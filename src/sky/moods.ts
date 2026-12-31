@@ -14,6 +14,7 @@ export interface Mood {
   skyline: Tone
   halo: Tone
   below: Tone
+  spread: number
   cloudTop: Tone
   cloudLow: Tone
   orb: Tone
@@ -59,6 +60,7 @@ export const MOODS: Record<BiomeId, Mood> = {
     skyline: tone('#ff8f98', 1),
     halo: tone('#ffb45e', 1.1),
     below: tone('#3a2468', 1),
+    spread: 3,
     cloudTop: tone('#ffb6cf', 1),
     cloudLow: tone('#6a46c4', 1),
     orb: tone('#fff0dc', 2.2),
@@ -95,6 +97,7 @@ export const MOODS: Record<BiomeId, Mood> = {
     skyline: tone('#6cc4e6', 0.9),
     halo: tone('#bdf0ff', 1),
     below: tone('#5f86c8', 1),
+    spread: 3,
     cloudTop: tone('#bfe0ff', 0.9),
     cloudLow: tone('#3f62c0', 1),
     orb: tone('#f4fbff', 2.4),
@@ -131,6 +134,7 @@ export const MOODS: Record<BiomeId, Mood> = {
     skyline: tone('#c4f0ff', 1),
     halo: tone('#fff2c0', 1.1),
     below: tone('#e8d8a8', 0.8),
+    spread: 3,
     cloudTop: tone('#ffffff', 1.12),
     cloudLow: tone('#9fc6f4', 1),
     orb: tone('#fff6cf', 6),
@@ -167,6 +171,7 @@ export const MOODS: Record<BiomeId, Mood> = {
     skyline: tone('#ffdc98', 1.02),
     halo: tone('#fff09f', 1.15),
     below: tone('#a87848', 0.8),
+    spread: 3,
     cloudTop: tone('#ffe6b0', 1.08),
     cloudLow: tone('#d07fa8', 1),
     orb: tone('#fff0b0', 6),
@@ -191,5 +196,42 @@ export const MOODS: Record<BiomeId, Mood> = {
     bloom: 0.16,
     glare: 6,
     shafts: 0.45
+  },
+  mistico: {
+    sun: tone('#ffe2ae', 2.5),
+    shadeLow: tone('#1f3fb0', 0.6),
+    shadeHigh: tone('#5f9ce0', 0.62),
+    crease: tone('#3a3ac0'),
+    rim: tone('#ffd590', 0.42),
+    zenith: tone('#0a1650', 1),
+    middle: tone('#17568a', 1),
+    skyline: tone('#3fa9b4', 0.66),
+    halo: tone('#ffe6bc', 0.94),
+    below: tone('#1f5f78', 1),
+    spread: 22,
+    cloudTop: tone('#d8f0dc', 0.96),
+    cloudLow: tone('#2f4fa6', 0.86),
+    orb: tone('#fff2d0', 2.4),
+    vivid: 1.22,
+    lift: 0.82,
+    lamp: 0.95,
+    veil: 0.32,
+    orbSize: 4.6,
+    moon: 1,
+    stars: 1,
+    aurora: 0,
+    gloss: 1,
+    exposure: 1,
+    haze: 0.0011,
+    hazeHeight: 34,
+    hazeTint: tone('#ffffff'),
+    glow: 0.34,
+    saturation: 1.06,
+    contrast: 1.04,
+    tint: [1, 1, 1],
+    vignette: 0.2,
+    bloom: 0.24,
+    glare: 4,
+    shafts: 0.3
   }
 }

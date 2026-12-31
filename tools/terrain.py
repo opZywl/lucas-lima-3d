@@ -29,8 +29,9 @@ def log(message):
     print(f'{time.time() - start:6.1f}s {message}', flush=True)
 
 
-LEVEL = {'lucas': 14.0, 'natal': 36.0, 'serra': 24.0, 'praia': 5.0}
-CENTER = {'lucas': (0, 0), 'natal': (0, -330), 'praia': (20, 310), 'serra': (-318, 0)}
+LEVEL = {'lucas': 14.0, 'natal': 36.0, 'serra': 24.0, 'praia': 5.0, 'mistico': 17.6}
+CENTER = {'lucas': (0, 0), 'natal': (0, -330), 'praia': (20, 310), 'serra': (-318, 0), 'mistico': (262, 36)}
+BIOMES = ('lucas', 'natal', 'praia', 'serra', 'mistico')
 
 COAST = [(0, -492), (130, -486), (260, -456), (370, -384), (430, -272), (452, -150), (448, -30), (438, 80), (402, 180), (344, 264), (296, 318), (262, 366), (232, 372), (206, 352), (150, 342), (90, 350), (30, 360), (-40, 364), (-105, 358), (-160, 352), (-196, 372), (-238, 392), (-300, 372), (-370, 312), (-425, 222), (-462, 112), (-480, 0), (-484, -120), (-470, -240), (-420, -352), (-330, -436), (-200, -482)]
 
@@ -60,7 +61,27 @@ LAKE = {'x': -92.0, 'z': -372.0, 'rx': 36.0, 'rz': 21.0, 'level': 35.35}
 
 RIVER = [(-122, -360, 35.3, 3.0), (-150, -338, 35.1, 3.4), (-190, -312, 34.8, 4.0), (-236, -278, 34.3, 4.5), (-262, -238, 33.7, 5.0), (-271, -200, 33.0, 5.5), (-273, -193, 32.6, 5.6), (-274, -188, 19.7, 9.0), (-272, -170, 19.6, 14.0), (-256, -132, 19.3, 7.0), (-234, -82, 19.0, 6.4), (-225, -32, 18.7, 6.6), (-223, 10, 18.4, 7.0), (-230, 60, 17.0, 7.0), (-237, 110, 14.4, 7.0), (-228, 165, 10.6, 7.5), (-208, 222, 6.4, 8.0), (-197, 272, 3.0, 9.5), (-191, 322, 0.8, 13.0), (-194, 366, 0.0, 19.0), (-198, 402, -0.2, 26.0)]
 
+MERE = {
+    'level': 15.0, 'depth': 3.6,
+    'shore': [(190, 34), (212, 27), (240, 24), (268, 26), (296, 30), (322, 38), (342, 54), (350, 78), (351, 104), (349, 130), (342, 152), (326, 172), (304, 184), (280, 187), (256, 182), (236, 172), (216, 158), (198, 140), (184, 118), (176, 94), (175, 70), (180, 50)],
+    'beaches': [(204, 30, 15), (240, 176, 16), (322, 40, 13)],
+}
+
+ISLE = {
+    'level': 31.0,
+    'edge': [(268, 96), (284, 90), (302, 90), (318, 95), (330, 106), (335, 122), (334, 140), (326, 156), (310, 166), (292, 168), (274, 162), (262, 150), (257, 134), (259, 112)],
+}
+
+HAMLET = [(196, 6), (192, -20), (192, -48), (200, -76), (214, -98), (236, -106), (268, -106), (292, -96), (306, -70), (312, -40), (312, 6)]
+
+RAIL = [(150, 4, 24.4), (152, 30, 24.6), (161, 56, 24.8), (182, 82, 24.9), (212, 108, 25.0), (242, 126, 25.0), (262, 133, 25.0), (296, 136, 25.0), (330, 132, 25.2), (348, 119, 25.9), (357, 96, 27.0), (358, 66, 28.6), (353, 38, 30.0), (346, 13, 30.9), (338, -14, 31.0), (326, -42, 30.4), (308, -68, 29.0), (286, -88, 27.4), (262, -96.5, 26.7), (238, -98, 26.6), (212, -95, 26.5), (190, -86, 26.2), (170, -70, 25.8), (156, -46, 25.2), (150, -20, 24.7)]
+BORES = [((168, 216), (-100, -66)), ((256, 336), (120, 142))]
+
 ROADS = {
+    'castle': {'width': 7.0, 'surface': 'stone', 'points': [(250, 9.3, 19.35), (259, 18, 20.0), (266, 30, 21.0), (274, 50, 23.9), (281, 70, 27.0), (286, 86, 29.8), (289, 96, 31), (291, 108, 31)], 'bridges': [(264.5, 286.4)]},
+    'row': {'width': 6.4, 'surface': 'stone', 'points': [(208, 5, 17.05), (204, -14, 17.6), (206, -32, 19.0), (216, -48, 20.7), (231, -61, 22.5), (246, -71, 24.1), (260, -78, 25.4), (276, -72, 25.8), (290, -56, 25.4), (298, -36, 24.3), (301, -14, 22.9), (299, 7, 21.9)]},
+    'grove': {'width': 4.6, 'surface': 'dirt', 'points': [(258, -80, 25.5), (252, -96, 26.65), (252, -104, 26.9), (252, -112, 28), (264, -122, 30.4), (281, -127, 33.4), (293, -137, 36.2), (290, -152, 38.7), (274, -160, 40.4), (255, -161, 41.4), (240, -168, 41.8), (243, -183, 41.2), (262, -192, 38.4), (282, -198, 34.7), (292, -201, 33.4), (302, -204, 33.1)]},
+    'shore': {'width': 4.6, 'surface': 'dirt', 'points': [(180, 5, 15.6), (176, 20, 16.0), (171, 42, 16.8), (167, 64, 17.6), (162, 84, 18.6), (165, 106, 19.0), (174, 128, 18.6), (189, 149, 18.0), (209, 167, 17.6), (231, 182, 17.4), (256, 193, 17.4), (282, 198, 17.6), (307, 195, 18.2), (328, 187, 19.0), (342, 180, 19.6)]},
     'north': {'width': 9.0, 'surface': 'asphalt', 'points': [(0, -112, 14), (5, -138, 16.0), (8, -164, 18.8), (4, -188, 21.6), (-3, -212, 24.5), (-6, -235, 27.4), (0, -257, 30.4), (7, -276, 33.2), (5, -290, 35.2), (0, -300, 36)], 'tunnels': [(-188.5, -234.5)]},
     'south': {'width': 9.0, 'surface': 'asphalt', 'points': [(0, 112, 14), (-6, 143, 13.4), (-6, 171, 12.2), (1, 196, 10.8), (8, 219, 9.2), (14, 240, 7.2), (20, 258, 5.7), (22, 270, 5.05)], 'tunnels': [(172.5, 218.5)]},
     'west': {'width': 8.0, 'surface': 'asphalt', 'points': [(-112, 0, 14), (-142, -3, 16.4), (-172, -4, 20.0), (-200, -2, 23.0), (-223, 0, 23.6), (-246, 0, 23.9), (-262, 0, 24)], 'bridges': [(-204, -242)]},
@@ -79,9 +100,10 @@ PADS = [
 ]
 
 ANCHORS = {
-    'lucas': [(0, 0), (0, -152), (0, 150), (-160, 0), (150, 0), (95, 95), (-95, 95), (95, -95), (-95, -95)],
+    'lucas': [(0, 0), (0, -152), (0, 150), (-160, 0), (112, 0), (95, 95), (-95, 95), (95, -95), (-95, -95)],
     'natal': [(0, -330), (-3, -270), (-190, -318), (200, -312), (0, -450), (-330, -420), (330, -350), (110, -262), (-110, -262), (-270, -300)],
-    'praia': [(20, 330), (11, 241), (-140, 285), (95, 245), (-80, 245), (250, 262), (355, 110), (372, 0), (366, -70), (0, 480), (300, 330), (-150, 420), (460, 0)],
+    'praia': [(20, 330), (11, 241), (-140, 285), (95, 245), (-80, 245), (250, 262), (0, 480), (300, 330), (-150, 420), (446, 0), (446, -110), (438, 100), (400, 200)],
+    'mistico': [(190, 0), (190, -90), (176, 60), (190, 130), (262, 40), (340, 60), (340, -60), (232, -160), (310, -140), (296, 128), (230, 170), (300, 180)],
     'serra': [(-318, 0), (-286, 0), (-330, -165), (-300, 130), (-262, 190), (-440, -80), (-430, 120), (-262, -110), (-262, 90), (-360, 260)],
 }
 
@@ -201,10 +223,21 @@ def nearest(points, reach):
     return best, t
 
 
+def within(outline, soft=0.0):
+    mask = np.zeros((N, N), np.uint8)
+    cv2.fillPoly(mask, [pixels(spline(outline, 1, True))], 1, lineType=cv2.LINE_8, shift=4)
+    depth = (cv2.distanceTransform(mask, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - mask, cv2.DIST_L2, 5)).astype(np.float32)
+    return ndi.gaussian_filter(depth, soft) if soft else depth
+
+
 def along(points, t, column):
     i = np.floor(t).astype(int).clip(0, len(points) - 2)
     f = t - i
     return points[i, column] * (1 - f) + points[i + 1, column] * f
+
+
+def sample_at(field, line):
+    return ndi.map_coordinates(field, [line[:, 1] + SIZE / 2, line[:, 0] + SIZE / 2], order=1, mode='nearest')
 
 
 log('costa')
@@ -341,6 +374,25 @@ water = np.where((distance < width + 2.5) & (height < level + 0.05), level, wate
 water = np.where((shore < 30) & (height < 0.6), np.maximum(water, 0), water)
 water = np.where(shore < 0, 0, water)
 
+log('lago do castelo')
+hamlet = step(-15, 1, within(HAMLET, 2))
+street = 16.55 + (X - 200) * 0.055 + (-Z - 4) * 0.075
+height = height * (1 - hamlet) + (street + detail * 0.12) * hamlet
+isle = within(ISLE['edge'], 1) + detail * 1.3 + noise(X / 5, Z / 5, 57) * 0.9
+mere = within(MERE['shore'], 1.5) + rolls * 1.6 + detail * 0.8
+bay = np.max([1 - step(size * 0.35, size, np.hypot(X - x, Z - z)) for x, z, size in MERE['beaches']], axis=0)
+rise = 0.42 - 0.27 * bay
+off = (-mere).clip(0)
+bankside = MERE['level'] + 0.3 + off * rise + (off - 12).clip(0) * 0.55 + (off - 26).clip(0) * 1.5
+height = np.where(mere < 0, np.minimum(height, bankside), height)
+height = np.where((mere < 0) & (mere > -9), np.maximum(height, MERE['level'] + 0.25 + off * 0.12), height)
+floor_ = MERE['level'] + 0.3 - (mere * (0.34 - 0.16 * bay) + 0.25).clip(0, MERE['depth'] + 0.3) - 0.25 * noise(X / 9, Z / 9, 58)
+height = np.where(mere >= 0, floor_, height)
+height = height + 8 * np.exp(-((X - 186) ** 2 + (Z + 84) ** 2) / 420) * (1 - hamlet)
+crown = step(-3.6, 2.2, isle)
+height = height * (1 - crown) + (ISLE['level'] + detail.clip(-1, 1) * 0.05) * crown
+water = np.where((mere > -2) & (height < MERE['level'] + 0.02), MERE['level'], water)
+
 log('estradas')
 uncut = height.copy()
 roads, bridges, tunnels = {}, [], []
@@ -380,20 +432,55 @@ for name, road in sorted(ROADS.items(), key=lambda item: item[1]['surface'] == '
         paved += core * y
         paving += core
     else:
-        core = 1 - step(road['width'] / 2 + 0.4, road['width'] / 2 + 3.4, dist)
+        core = np.where(span, 0, 1 - step(road['width'] / 2 + 0.4, road['width'] / 2 + 3.4, dist))
         trodden += core * y
         treading += core
     drop = np.where(span, 0, 1 - step(road['width'] / 2 - 0.4, road['width'] / 2 + 0.2, dist))
     if road['surface'] == 'asphalt':
         road_mask = np.maximum(road_mask, drop)
     else:
-        dirt_mask = np.maximum(dirt_mask, np.where(span, 0, 1 - step(road['width'] / 2 - 1, road['width'] / 2 + 1.2, dist + detail * 1.6)))
+        if road['surface'] == 'dirt':
+            dirt_mask = np.maximum(dirt_mask, np.where(span, 0, 1 - step(road['width'] / 2 - 1, road['width'] / 2 + 1.2, dist + detail * 1.6)))
     roads[name] = {'width': road['width'], 'surface': road['surface'], 'points': [[round(float(v), 3) for v in (p[0], p[2], p[1])] for p in line]}
 roads = {name: roads[name] for name in ROADS}
+stone_mask = np.zeros((N, N), np.float32)
+for name, road in ROADS.items():
+    if road['surface'] == 'stone':
+        line = np.array([(q[0], q[2]) for q in roads[name]['points']])
+        dist, t = nearest(line, 12)
+        coord = along(line, t, 0)
+        lane = 1 - step(road['width'] / 2 - 0.3, road['width'] / 2 + 0.7, dist + detail * 0.5)
+        for a, b in road.get('bridges', []):
+            lane = np.where((coord > min(a, b)) & (coord < max(a, b)), 0, lane)
+        stone_mask = np.maximum(stone_mask, lane)
 joint = step(0.0, 1.0, treading) * (1 - step(0.0, 0.3, paving))
 height = height * (1 - joint) + trodden / np.maximum(treading, 1e-4) * joint
 joint = step(0.0, 0.3, paving)
 height = height * (1 - joint) + paved / np.maximum(paving, 1e-4) * joint
+
+log('trilhos')
+rail = spline([(x, z, y) for x, z, y in RAIL], 1.5, True)
+rail[:, 2] = ndi.gaussian_filter1d(rail[:, 2], 5, mode='wrap')
+away, t = nearest(rail, 30)
+deck = along(rail, t, 2)
+under = sample_at(uncut, rail)
+gap = rail[:, 2] - sample_at(height, rail)
+bored = np.zeros(len(rail), bool)
+for (x0, x1), (z0, z1) in BORES:
+    bored |= (rail[:, 0] > x0) & (rail[:, 0] < x1) & (rail[:, 1] > z0) & (rail[:, 1] < z1)
+kind = np.where(bored & (gap < -4.6), 2, np.where(gap > 2.0, 1, 0))
+for _ in range(2):
+    for value in (1, 2, 0):
+        run = ndi.binary_opening(ndi.binary_closing(np.tile(kind == value, 3), iterations=4), iterations=3)[len(rail):2 * len(rail)]
+        kind = np.where(run, value, np.where(kind == value, 0, kind))
+kinds = kind[np.floor(t).astype(int).clip(0, len(rail) - 1)]
+ballast = 1 - step(3.0, 3.0 + np.where(kinds == 2, 1.4, 5.5), away)
+height = np.where(kinds == 1, np.minimum(height, deck - 2.2 + (away - 3.6).clip(0) * 1.4), height * (1 - ballast) + (deck - 0.22) * ballast)
+track_mask = np.where(kinds == 1, 0, 1 - step(2.3, 3.1, away + detail * 0.3))
+stretches = []
+edges = np.flatnonzero(np.diff(kind)) + 1
+for a, b in zip([0, *edges], [*edges, len(rail)]):
+    stretches.append({'kind': ('land', 'air', 'bore')[kind[a]], 'from': int(a), 'to': int(b - 1)})
 for name, px, pz, radius, level_y, blend in PADS[:3]:
     if name == 'lucas':
         d = np.hypot(X - px, Z - pz)
@@ -436,7 +523,7 @@ def shadow(elevation, azimuth, softness=0.05):
 
 
 SUN = (38, 140)
-ORBS = {'lucas': 38, 'natal': 14, 'praia': 50, 'serra': 16}
+ORBS = {'lucas': 38, 'natal': 14, 'praia': 50, 'serra': 16, 'mistico': 20}
 
 
 def horizon(a):
@@ -454,10 +541,10 @@ with ThreadPoolExecutor(6) as pool:
     sky = (sum(v.result() for v in around) / 12).clip(0, 1)
 
 log('clima e camadas')
-score = np.stack([np.min([np.hypot(X - ax, Z - az) for ax, az in ANCHORS[b]], axis=0) for b in ('lucas', 'natal', 'praia', 'serra')])
+score = np.stack([np.min([np.hypot(X - ax, Z - az) for ax, az in ANCHORS[b]], axis=0) for b in BIOMES])
 weights = np.exp(-(score - score.min(0)) / 16)
 weights /= weights.sum(0)
-wl, wn, wp, ws = weights
+wl, wn, wp, ws, wm = weights
 gz, gx = np.gradient(ndi.gaussian_filter(height, 0.8))
 slope = np.degrees(np.arctan(np.hypot(gx, gz)))
 curve = ndi.gaussian_filter(height, 6) - height
@@ -470,9 +557,13 @@ snow = (np.clip(wn * 1.35 - 0.12, 0, 1) + high * (1 - wp) * 0.9).clip(0, 1) * (1
 sand = sandy * (1 - step(58, 84, shore + patch * 14 + fine * 5)) * (shore > -90)
 sand = np.maximum(sand, step(0, 1, 1 - np.abs(shore) / 9) * (height < 2.2) * wp)
 wet = sand * (1 - step(0.35, 0.95, height + fine * 0.22))
-forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3 + wl * step(-0.1, 0.35, -patch) * 0.45).clip(0, 1)
+forest = (ws * step(0.02, 0.42, patch + 0.04) * 0.62 + moist * ws * 0.3 + wl * step(-0.1, 0.35, -patch) * 0.45 + wm * step(0.0, 0.4, patch) * 0.7).clip(0, 1)
 outer = np.hypot(X, Z) + patch * 20
 gravel = (wl * (1.1 * (1 - step(122, 150, outer)) + 0.8 * step(0.42, 0.7, patch) * step(0.0, 0.5, fine + 0.3)) + (height < -0.5) * 0.4).clip(0, 1)
+yard = step(1.5, 4.0, isle) * (height > ISLE['level'] - 2)
+square = 1 - step(12, 13.6, np.hypot(X - 260, Z + 76) + detail * 0.8)
+strand = step(-3.6, -1.6, mere + fine * 0.8) * (1 - crown)
+gravel = np.maximum.reduce([gravel, stone_mask, yard, square, track_mask, strand * 0.85])
 dirt = np.maximum(dirt_mask, (1 - step(width + 1, width + 5, distance)) * (distance < 40) * (1 - snow))
 layers = np.zeros((8, N, N), np.float32)
 free = np.ones((N, N), np.float32)
@@ -482,7 +573,7 @@ for index, value in ((3, snow), (5, wet), (2, rock), (4, sand), (6, dirt * (1 - 
 layers[0] = free
 layers = np.stack([ndi.gaussian_filter(v, 0.8) for v in layers])
 layers /= layers.sum(0)
-clear = np.maximum(road_mask, dirt_mask)
+clear = np.maximum.reduce([road_mask, dirt_mask, stone_mask, yard, square, track_mask])
 clear = ndi.gaussian_filter(np.maximum(clear, (np.hypot(X, Z) < 119).astype(np.float32)), 1.2)
 grass = ((layers[0] + layers[1] * 0.45 + layers[4] * 0.0) * (1 - step(26, 38, slope)) * (1 - clear) * (height > 1.4) * (water < -500) * step(-0.62, -0.1, patch + fine * 0.5)).clip(0, 1)
 
@@ -506,6 +597,12 @@ def picture(name, r, g, b, size=SIZE):
     cv2.imwrite(os.path.join(DATA, name), np.round(img * 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 101])
 
 
+def weather(name, *planes):
+    img = np.stack([planes[2], planes[1], planes[0], planes[3]], -1).clip(0, 1)
+    img = cv2.resize(img.astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA)
+    cv2.imwrite(os.path.join(DATA, name), np.round(img * 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 101])
+
+
 def soil(name, *planes):
     store(os.path.join(DATA, name), [[cv2.resize(plane.clip(0, 1).astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_AREA)] for plane in planes], 80)
 
@@ -514,7 +611,7 @@ soil('soil_a.webp', layers[0], layers[1], layers[2])
 soil('soil_b.webp', layers[3], layers[4], layers[5])
 soil('soil_c.webp', layers[6], layers[7], grass)
 soil('sunlight.webp', sunlit, sky, (snow * 0.9 + wn * 0.1).clip(0, 1))
-picture('climate.webp', wn, wp, ws, 256)
+weather('climate.webp', wn, wp, ws, 1 - wm)
 
 np.save(os.path.join(OUT, 'height.npy'), height)
 np.save(os.path.join(OUT, 'uncut.npy'), uncut.astype(np.float32))
@@ -523,13 +620,18 @@ np.save(os.path.join(OUT, 'water.npy'), water)
 np.save(os.path.join(OUT, 'clear.npy'), (clear * 255).astype(np.uint8))
 np.save(os.path.join(OUT, 'slope.npy'), slope.astype(np.float32))
 np.save(os.path.join(OUT, 'weights.npy'), (weights * 255).astype(np.uint8))
+sight = (X > 184) & (X < 256) & (Z > 8) & (Z < 36)
+kept = np.maximum.reduce([hamlet, 1 - step(4.6, 6.2, away), step(-9, -6, isle), step(-5, -3, mere), sight.astype(np.float32), 1 - step(19, 21, np.hypot(X - 243, Z + 172))])
+np.save(os.path.join(OUT, 'kept.npy'), (kept * 255).astype(np.uint8))
 
 layout = {
     'size': SIZE, 'samples': N, 'height': {'min': low, 'max': top}, 'sea': 0,
-    'biomes': {k: {'center': [CENTER[k][0], LEVEL[k], CENTER[k][1]]} for k in ('lucas', 'natal', 'praia', 'serra')},
+    'biomes': {k: {'center': [CENTER[k][0], LEVEL[k], CENTER[k][1]]} for k in BIOMES},
     'suns': {k: {'elevation': v, 'azimuth': SUN[1]} for k, v in ORBS.items()},
     'pads': [{'name': n, 'x': x, 'z': z, 'radius': r, 'y': y} for n, x, z, r, y, _ in PADS],
     'lake': LAKE,
+    'meres': [{'name': 'vesper', 'level': MERE['level'], 'shore': [[round(float(v), 2) for v in p] for p in spline(MERE['shore'], 6, True)[:-1]]}],
+    'rails': [{'name': 'night', 'points': [[round(float(v), 3) for v in (p[0], p[2], p[1])] for p in rail[:-1]], 'stretches': stretches}],
     'river': [[round(float(v), 3) for v in (p[0], p[2], p[1], p[3])] for p in river],
     'roads': roads, 'bridges': bridges, 'tunnels': tunnels,
 }

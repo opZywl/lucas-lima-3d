@@ -73,6 +73,11 @@ const SUITS: Record<BiomeId, Suit[]> = {
     { top: 'shirt', arms: 'short', legs: 'shorts', feet: 'boot', colors: [['lime', 'white', 'khaki'], ['coral', 'cream', 'denim'], ['lemon', 'pine', 'khaki'], ['teal', 'white', 'navy']], shoes: ['cocoa', 'red'], patterns: ['badge', 'band', 'raglan', 'stripes'], gear: [['backpack'], ['backpack'], ['satchel']] },
     { top: 'puffer', arms: 'long', legs: 'trousers', feet: 'boot', colors: [['orange', 'cream', 'slate'], ['blue', 'white', 'khaki'], ['pine', 'amber', 'cocoa'], ['violet', 'cream', 'ink']], shoes: ['cocoa', 'orange'], patterns: ['zip', 'raglan'], gear: [['backpack'], []] },
     { top: 'shirt', arms: 'long', legs: 'trousers', feet: 'boot', colors: [['cream', 'denim', 'denim'], ['red', 'denim', 'denim'], ['lemon', 'cocoa', 'cocoa']], shoes: ['cocoa', 'red'], patterns: ['bib'] }
+  ],
+  mistico: [
+    { top: 'coat', arms: 'long', legs: 'dress', feet: 'boot', colors: [['navy', 'amber', 'ink'], ['plum', 'lemon', 'ink'], ['teal', 'cream', 'navy'], ['violet', 'amber', 'ink']], shoes: ['cocoa', 'ink'], patterns: ['zip'], tights: true, gear: [['scarf'], ['satchel'], []] },
+    { top: 'dress', arms: 'long', legs: 'dress', feet: 'boot', colors: [['navy', 'lemon', 'ink'], ['plum', 'rose', 'navy'], ['teal', 'lemon', 'ink'], ['violet', 'cream', 'navy']], shoes: ['cocoa', 'ink'], patterns: ['dots', 'plain'], tights: true, gear: [['satchel'], ['scarf'], []] },
+    { top: 'turtleneck', arms: 'long', legs: 'trousers', feet: 'boot', colors: [['amber', 'plum', 'navy'], ['cream', 'teal', 'plum'], ['violet', 'lemon', 'ink'], ['teal', 'cream', 'cocoa']], shoes: ['cocoa', 'ink'], patterns: ['stripes', 'zigzag', 'plain'], gear: [['scarf'], ['satchel'], ['scarf']] }
   ]
 }
 
@@ -80,7 +85,8 @@ const HATS: Record<BiomeId, (string | null)[]> = {
   lucas: [null, null, null, 'cap', 'skullcap', 'band', 'muffs', 'flower', null],
   natal: ['beanie', 'beanie', 'flaps', 'gorro', 'gorro', 'muffs', 'skullcap', 'beanie'],
   praia: [null, 'straw', 'straw', 'cap', 'bucket', 'flower', null, 'band'],
-  serra: ['ranger', 'ranger', 'bucket', 'cap', 'skullcap', null, 'band']
+  serra: ['ranger', 'ranger', 'bucket', 'cap', 'skullcap', null, 'band'],
+  mistico: ['gorro', null, 'beanie', 'skullcap', null, 'flower']
 }
 
 const YOUNG = ['quiff', 'sweep', 'spiky', 'curls', 'afro', 'crest', 'bob', 'long', 'wavy', 'pony', 'buns', 'topbun', 'braid', 'crop'] as const

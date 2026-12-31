@@ -3,7 +3,7 @@ import { uniform } from 'three/tsl'
 import type { Ctx } from '../core/context'
 import { BASE, RADIUS, TRACK } from '../physics/car'
 import { SHADE_ONLY } from '../sky/shadows'
-import type { BiomeId, Frame, GameEvents, Quality } from '../types'
+import { BIOMES, type BiomeId, type Frame, type GameEvents, type Quality } from '../types'
 import { Beat } from './beat'
 import { LAMPS } from './bones'
 import { Chassis } from './chassis'
@@ -33,7 +33,7 @@ const SEEN = 1
 const SHADE = 1 << SHADE_ONLY
 const FAR = { low: 22, medium: 32, high: 42, ultra: 58 }
 const WIDE = 2.1445
-const FLOOR: Record<BiomeId, number> = { lucas: 0.5, natal: 0.75, praia: 0.6, serra: 0.5 }
+const FLOOR: Record<BiomeId, number> = { lucas: 0.5, natal: 0.75, praia: 0.6, serra: 0.5, mistico: 0.6 }
 
 interface Look {
   body: THREE.SkinnedMesh
@@ -347,7 +347,9 @@ export class CarVisual {
     coat.whirl.value = this.#running.whirl
     coat.fill.value = climate.night * 0.05
     const { weights } = climate
-    this.#floor.spill.value = dusk * (weights.lucas * FLOOR.lucas + weights.natal * FLOOR.natal + weights.praia * FLOOR.praia + weights.serra * FLOOR.serra) * 0.34
+    let spill = 0
+    for (const id of BIOMES) spill += weights[id] * FLOOR[id]
+    this.#floor.spill.value = dusk * spill * 0.34
     this.#right.set(1, 0, 0).applyQuaternion(car.quaternion)
     const land = Math.min(ground.height(car.position.x, car.position.z), car.position.y + 0.4)
     this.#floor.place(car.position, car.forward, this.#right, this.#contacts, this.#running.grip, land, dt)

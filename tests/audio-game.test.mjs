@@ -120,7 +120,7 @@ const createCar = () => ({
   lights: false,
   wheels: Array.from({ length: 4 }, () => ({ contact: true, surface: 'asphalt', slip: 0 }))
 })
-const createClimate = () => ({ weights: { lucas: 1, natal: 0, praia: 0, serra: 0 }, biome: 'lucas', night: 1, wet: 0 })
+const createClimate = () => ({ weights: { lucas: 1, natal: 0, praia: 0, serra: 0, mistico: 0 }, biome: 'lucas', night: 1, wet: 0 })
 const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 9, 1] } }
 
 const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = []) => {

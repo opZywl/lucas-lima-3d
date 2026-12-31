@@ -5,7 +5,7 @@ const M = SIZE / 8.2
 type Point = { x: number; y: number; z: number }
 
 const HULL = [[1.17, 2.15, 2.05], [0.92, 0, 1.42]] as const
-const LOAD = { lucas: 3.14, natal: 3.36, praia: 3.14, serra: 2.76 }
+const LOAD = { lucas: 3.14, natal: 3.36, praia: 3.14, serra: 2.76, mistico: 3.2 }
 const OPEN = -9
 
 export function veil(eye: Point, car: Point, yaw: number, x: number, y: number, z: number, round: number, load: keyof typeof LOAD) {

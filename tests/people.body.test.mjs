@@ -12,7 +12,7 @@ const folder = new URL('../public/assets/people/', import.meta.url)
 const meta = JSON.parse(fs.readFileSync(new URL('folk.json', folder), 'utf8'))
 const raw = fs.readFileSync(new URL('folk.bin', folder))
 const folk = readFolk(meta, raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))
-const BIOMES = ['lucas', 'natal', 'praia', 'serra']
+const BIOMES = ['lucas', 'natal', 'praia', 'serra', 'mistico']
 const POSES = ['idle', 'skate', 'swim', 'lie', 'sitGround', 'sit']
 const DT = 1 / 60
 

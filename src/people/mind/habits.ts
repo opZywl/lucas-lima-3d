@@ -18,7 +18,8 @@ const STAND: Record<Home['biome'], Habit[]> = {
   lucas: [habit(look, 3, 5), habit(shift, 3, 6), habit(phone, 5, 9), habit(stretch, 6.5), habit(sip, 5, 9), habit(photo, 6, 12), habit(wait, 3, 6), habit(read, 5, 9), habit(ponder, 3, 5), habit(call, 6, 10)],
   natal: [habit(look, 3, 5), habit(shift, 3, 6), habit(sip, 5, 9), habit(stretch, 6.5), habit(photo, 6, 12), habit(phone, 5, 9), habit(point, 3, 4), habit(wait, 3, 6)],
   praia: [habit(look, 3, 5), habit(shift, 3, 6), habit(snack, 5, 10), habit(stretch, 6.5), habit(photo, 6, 12), habit(phone, 5, 8), habit(point, 3, 4)],
-  serra: [habit(look, 3, 5), habit(stretch, 6.5), habit(photo, 6, 13), habit(sip, 5, 9), habit(point, 3, 4), habit(ponder, 3, 5), habit(read, 5, 8)]
+  serra: [habit(look, 3, 5), habit(stretch, 6.5), habit(photo, 6, 13), habit(sip, 5, 9), habit(point, 3, 4), habit(ponder, 3, 5), habit(read, 5, 8)],
+  mistico: [habit(look, 3, 5), habit(read, 6, 11), habit(ponder, 3, 6), habit(point, 3, 4), habit(sip, 5, 9), habit(read, 5, 8), habit(shift, 3, 6), habit(photo, 6, 12)]
 }
 const YOUNG = [habit(look, 2, 4), habit(shift, 2, 4), habit(stretch, 6.5), habit(snack, 5, 9), habit(point, 3, 4), habit(DANCES[3], 4, 7)]
 const SPARKS = [habit(greet, 2, 2.8), habit(laugh, 2, 3.2), habit(clap, 2.4, 4), habit(DANCES[0], 4, 7), habit(DANCES[1], 4, 7), habit(cheer, 1.9, 3.7), habit(bigWave, 1.9, 2.6)]

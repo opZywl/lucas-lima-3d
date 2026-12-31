@@ -24,13 +24,14 @@ interface Shades {
   halo: any
   below: any
   towards: any
+  spread: any
 }
 
-export const skyTone = (direction: any, { zenith, middle, skyline, halo, below, towards }: Shades) => {
+export const skyTone = (direction: any, { zenith, middle, skyline, halo, below, towards, spread }: Shades) => {
   const height = direction.y
   const flat = direction.xz.div(length(direction.xz).max(0.0001))
   const near = dot(flat, towards).mul(0.5).add(0.5)
-  const band = mix(skyline, halo, near.mul(near).mul(near).mul(0.9))
+  const band = mix(skyline, halo, near.clamp(0, 1).pow(spread).mul(0.9))
   const rising = mix(band, middle, smoothstep(0, 0.34, height))
   const dome = mix(rising, zenith, smoothstep(0.14, 0.78, height))
   return mix(below, dome, smoothstep(-0.14, 0.005, height))
@@ -52,7 +53,7 @@ export class Sky {
   readonly cloudLow: any = shared(new THREE.Vector3())
   #lights = new Map<BiomeId, THREE.Texture>()
   #suns: Layout['suns']
-  #shades = { zenith: shared(new THREE.Vector3()), middle: shared(new THREE.Vector3()), skyline: shared(new THREE.Vector3()), halo: shared(new THREE.Vector3()), below: shared(new THREE.Vector3()), towards: shared(new THREE.Vector2(1, 0)) }
+  #shades = { zenith: shared(new THREE.Vector3()), middle: shared(new THREE.Vector3()), skyline: shared(new THREE.Vector3()), halo: shared(new THREE.Vector3()), below: shared(new THREE.Vector3()), towards: shared(new THREE.Vector2(1, 0)), spread: shared(3) }
   #orb = shared(new THREE.Vector3())
   #orbSize = shared(0.05)
   #moon = shared(0)
@@ -177,7 +178,7 @@ export class Sky {
       const rise = uv().y.sub(0.5).mul(Math.PI)
       const direction = vec3(turn.cos().mul(rise.cos()), rise.sin(), turn.sin().mul(rise.cos())).toVar()
       const flat = new THREE.Vector2(sun.x, sun.z).normalize()
-      const shades = { zenith: vec3(...mood.zenith), middle: vec3(...mood.middle), skyline: vec3(...mood.skyline), halo: vec3(...mood.halo), below: vec3(...mood.below).mul(0.5), towards: vec2(flat.x, flat.y) }
+      const shades = { zenith: vec3(...mood.zenith), middle: vec3(...mood.middle), skyline: vec3(...mood.skyline), halo: vec3(...mood.halo), below: vec3(...mood.below).mul(0.5), towards: vec2(flat.x, flat.y), spread: float(mood.spread) }
       const spot = dot(direction, vec3(sun.x, sun.y, sun.z)).max(0).pow(60).mul(3)
       return skyTone(direction, shades).add(vec3(...mood.orb).mul(spot).mul(0.5))
     })()
@@ -229,6 +230,7 @@ export class Sky {
     shades.halo.value.fromArray(mood.halo)
     shades.below.value.fromArray(mood.below)
     shades.towards.value.set(orb.x, orb.z).normalize()
+    shades.spread.value = mood.spread
     this.cloudTop.value.fromArray(mood.cloudTop)
     this.cloudLow.value.fromArray(mood.cloudLow)
     this.#orb.value.fromArray(mood.orb)

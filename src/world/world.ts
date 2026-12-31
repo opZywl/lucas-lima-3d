@@ -81,7 +81,8 @@ const HOME: Record<BiomeId, Spot> = {
   lucas: { x: 0, z: 62, yaw: 0 },
   natal: { x: 0, z: -282, yaw: 0 },
   praia: { x: 20, z: 276, yaw: Math.PI },
-  serra: { x: -282, z: 8, yaw: Math.PI / 2 }
+  serra: { x: -282, z: 8, yaw: Math.PI / 2 },
+  mistico: { x: 193, z: 5.4, yaw: -2.443 }
 }
 const POSES: Record<string, PoseId> = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle' }
 const STRETCH = { near: 0.82, normal: 1, far: 1.32 }

@@ -16,7 +16,8 @@ const HOSTS: Record<BiomeId, Troupe[]> = {
   lucas: [greeter, kickers, dancers, duo, portrait, trio, skippers, jammers, family, duo],
   natal: [greeter, snowballs, singers, duo, portrait, trio, family, dancers, duo],
   praia: [greeter, catchers, jammers, duo, portrait, resters, gym, trio, family, duo],
-  serra: [greeter, catchers, readers, duo, gym, portrait, trio, family, loner('photo'), duo]
+  serra: [greeter, catchers, readers, duo, gym, portrait, trio, family, loner('photo'), duo],
+  mistico: [greeter, readers, duo, singers, portrait, trio, loner('photo'), family, duo, trio]
 }
 
 const PLACES: [side: number, turn: number, far: number][] = [[1, 0.42, 12.5], [-1, 0.46, 18], [1, 0.3, 20], [-1, 0.36, 12.5], [1, 0.5, 26], [-1, 0.2, 26], [1, 0.2, 31], [-1, 0.42, 33], [1, 0.36, 37], [-1, 0.24, 38]]

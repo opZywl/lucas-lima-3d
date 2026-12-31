@@ -116,7 +116,7 @@ export async function createStage(options: { eye?: number[]; at?: number[]; nigh
     events: new Events(),
     ground: { height: () => 0, normal: (_x, _z, out = new THREE.Vector3()) => out.set(0, 1, 0), surface: () => 'asphalt', water: () => -Infinity },
     car,
-    climate: { weights: { lucas: night ? 1 : 0, natal: 0, praia: night ? 0 : 1, serra: 0 }, biome: night ? 'lucas' : 'praia', night: night ? 1 : 0, wind: new THREE.Vector3(0.8, 0, 0.35), wet: 0 },
+    climate: { weights: { lucas: night ? 1 : 0, natal: 0, praia: night ? 0 : 1, serra: 0, mistico: 0 }, biome: night ? 'lucas' : 'praia', night: night ? 1 : 0, wind: new THREE.Vector3(0.8, 0, 0.35), wet: 0 },
     sun,
     floor,
     onFrame: (callback) => callbacks.push(callback),

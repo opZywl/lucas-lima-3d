@@ -67,7 +67,7 @@ export class GameAudio {
   #hollows: Hollows
   #car: CarState | null = null
   #volume: Record<Channel, number> = { music: 0.6, effects: 0.8 }
-  #levels: Record<BiomeId, number> = { lucas: 0, natal: 0, praia: 0, serra: 0 }
+  #levels: Record<BiomeId, number> = { lucas: 0, natal: 0, praia: 0, serra: 0, mistico: 0 }
   #muted = false
   #started = false
   #wanted = false

@@ -12,7 +12,7 @@ const CROWD = 12.5
 const ENOUGH = 3
 const SEARCH = 7.5
 
-const MOST: Record<BiomeId, number> = { lucas: 34, natal: 14, praia: 14, serra: 22 }
+const MOST: Record<BiomeId, number> = { lucas: 34, natal: 14, praia: 14, serra: 22, mistico: 18 }
 
 export const fill = async (stage: Stage, pack: BiomeData, rest: () => Promise<void> | null) => {
   const { scout, cast, biome } = stage

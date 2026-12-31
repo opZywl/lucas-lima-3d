@@ -5,6 +5,7 @@ import { readPixels, readPlanes, type Pixels } from '../core/pixels'
 import { spend } from '../core/spend'
 import { hold } from '../core/held'
 import { shared, uLamp } from '../core/uniforms'
+import type { BiomeId } from '../types'
 import type { Ground } from './ground'
 
 export interface LightRegion {
@@ -48,7 +49,16 @@ function traceRiver(layout: Layout) {
 }
 
 export const PAINT = { a: 0, b: 1, c: 2, light: 3 } as const
-export const climateOf = (natal: any, praia: any, serra: any) => vec4(natal.add(praia).add(serra).oneMinus().max(0), natal, praia, serra)
+const FOREIGN: BiomeId[] = ['natal', 'praia', 'serra', 'mistico']
+
+export const climateOf = (a: any, b: any, c: any, light: any) => vec4(a, b, c, light.oneMinus())
+
+export const blendOf = (tones: Record<BiomeId, readonly number[]>, place: any): any => {
+  const home = tones.lucas
+  const parts = FOREIGN.map((id, i) => vec3(...(home.map((value, k) => tones[id][k] - value) as [number, number, number])).mul([place.x, place.y, place.z, place.w][i]))
+  return parts.reduce((sum: any, part) => sum.add(part), vec3(...(home as [number, number, number])))
+}
+
 const LAMP_SIDE = 1024
 const LAMP_SLOTS = 3
 const LAMP_FULL = 2
@@ -60,7 +70,7 @@ function stack(images: Pixels[], climate: Pixels) {
   const [{ width, height }] = images
   const data = new Uint8Array(width * height * 4 * images.length)
   images.forEach((image, i) => data.set(image.data, width * height * 4 * i))
-  for (let layer = 0; layer < 3; layer++) {
+  for (let layer = 0; layer < 4; layer++) {
     const from = width * height * 4 * layer
     for (let i = 0; i < width * height; i++) data[from + i * 4 + 3] = climate.data[i * 4 + layer]
   }
@@ -221,8 +231,8 @@ export class WorldMaps {
   }
 
   climate(xz: any) {
-    const [natal, praia, serra] = [PAINT.a, PAINT.b, PAINT.c].map((layer) => this.paint(xz, layer).level(0).a)
-    return climateOf(natal, praia, serra)
+    const [a, b, c, light] = [PAINT.a, PAINT.b, PAINT.c, PAINT.light].map((layer) => this.paint(xz, layer).level(0).a)
+    return climateOf(a, b, c, light)
   }
 
   uv(xz: any) {

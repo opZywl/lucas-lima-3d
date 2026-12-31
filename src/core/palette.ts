@@ -147,6 +147,22 @@ export const OWN: Record<string, Record<string, string>> = {
     stone_wall: '#c8a898',
     stone_blocks: '#d4b4a0',
     cobble: '#d8ac90'
+  },
+  mistico: {
+    concrete_light: '#f4e8f6',
+    concrete_dark: '#8f86c0',
+    concrete_floor: '#d8cce4',
+    cobble: '#a99cd0',
+    plaster_white: '#f6ecf2',
+    planks_dark: '#4a4488',
+    planks_brown: '#7d5c94',
+    planks_weathered: '#8a84b8',
+    wood_plain: '#b08ac0',
+    roof_shingles: '#1f6f86',
+    roof_planks: '#3a4f9a',
+    stone_wall: '#d4c8e6',
+    stone_blocks: '#e2d6ee',
+    bark: '#5a4a80'
   }
 }
 
@@ -154,7 +170,8 @@ export const GROUND: Record<BiomeId, string[]> = {
   lucas: ['#aca83e', '#a0743e', '#8d7ccb', '#efe6ff', '#ffc98e', '#cf8f7c', '#efa256', '#6a589a'],
   natal: ['#86b8e4', '#6c98d8', '#7f9ce0', '#f0f7ff', '#d6e6fb', '#a4c0e8', '#b49ac0', '#8090c4'],
   praia: ['#8bcf45', '#5fb441', '#f0a878', '#ffffff', '#ffe49c', '#e6b872', '#eeb06a', '#9a8cac'],
-  serra: ['#86c544', '#d08c4c', '#b09ccc', '#fff6ee', '#f2c886', '#bd9256', '#dc9a58', '#8a7088']
+  serra: ['#86c544', '#d08c4c', '#b09ccc', '#fff6ee', '#f2c886', '#bd9256', '#dc9a58', '#8a7088'],
+  mistico: ['#4aa88c', '#8f74b4', '#9d98cc', '#f0ecff', '#e6d2c8', '#a894b4', '#a486c0', '#8c86bc']
 }
 
 export const SOIL: [stroke: string, span: number, power: number][] = [
@@ -212,6 +229,17 @@ export const LEAVES: Record<BiomeId, Leaves> = {
     ['bush', ['#d8b03a', '#f08a3c', '#9ac044']],
     ['fern', ['#a4c444']],
     ['', ['#c8c84a', '#e0b84a']]
+  ],
+  mistico: [
+    ['fir', ['#2a8690', '#2f9a8c', '#3a72a8']],
+    ['araucaria', ['#2f8c94', '#3a74aa']],
+    ['leafy', ['#c25ac0', '#8a56dc', '#e26aa8', '#5f6ae0']],
+    ['ipe', ['#d8a0ff', '#ffb4e4', '#b0b4ff']],
+    ['birch', ['#ffcf62', '#ffbe4a']],
+    ['bush_flower', ['#ffc46a', '#e08aff']],
+    ['bush', ['#4f8cc8', '#7a66d8', '#3aa39a']],
+    ['fern', ['#46bca4']],
+    ['', ['#58b89c', '#7c8ee0']]
   ]
 }
 
@@ -238,7 +266,8 @@ export const WATER: Record<BiomeId, { body: string; deep: string }> = {
   lucas: { body: '#6a6cf0', deep: '#3a2fa8' },
   natal: { body: '#5cb4f0', deep: '#2456b8' },
   praia: { body: '#2fe0d0', deep: '#0f7ad8' },
-  serra: { body: '#3fc8c0', deep: '#2a6fb8' }
+  serra: { body: '#3fc8c0', deep: '#2a6fb8' },
+  mistico: { body: '#3f9fd0', deep: '#1c2f8c' }
 }
 
 const scratch = new Color()

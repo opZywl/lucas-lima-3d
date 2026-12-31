@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu'
 
-export type BiomeId = 'lucas' | 'natal' | 'praia' | 'serra'
-export const BIOMES: BiomeId[] = ['lucas', 'natal', 'praia', 'serra']
+export type BiomeId = 'lucas' | 'natal' | 'praia' | 'serra' | 'mistico'
+export const BIOMES: BiomeId[] = ['lucas', 'natal', 'praia', 'serra', 'mistico']
 
 export type Lang = 'en' | 'pt'
 export type Text = Record<Lang, string>

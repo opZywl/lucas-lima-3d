@@ -14,7 +14,7 @@ import { blankBit, type Swarm } from './swarm'
 
 type Tone = [number, number, number]
 
-const EARTH: Record<BiomeId, Tone> = { lucas: toneOf('#e9d8ff'), natal: toneOf('#ffffff'), praia: toneOf('#ffe7b4'), serra: toneOf('#f6d8a2') }
+const EARTH: Record<BiomeId, Tone> = { lucas: toneOf('#e9d8ff'), natal: toneOf('#ffffff'), praia: toneOf('#ffe7b4'), serra: toneOf('#f6d8a2'), mistico: toneOf('#d6ccf6') }
 const SMOKE: Tone[] = [toneOf('#6a55a8'), toneOf('#7f68c2'), toneOf('#58479a')]
 const SOOT: Tone[] = [toneOf('#4a3d80'), toneOf('#5a4a96'), toneOf('#41356f')]
 const GOLD: Tone[] = [toneOf('#ffd62e'), toneOf('#ffe978'), toneOf('#ffb21f')]

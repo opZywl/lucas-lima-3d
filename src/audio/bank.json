@@ -16,6 +16,10 @@
     "serra": {
       "file": "serra.m4a",
       "seconds": 83.48
+    },
+    "mistico": {
+      "file": "lucas.m4a",
+      "seconds": 91.43
     }
   },
   "air": {
@@ -34,6 +38,10 @@
     "serra": {
       "file": "air-serra.m4a",
       "seconds": 28
+    },
+    "mistico": {
+      "file": "air-lucas.m4a",
+      "seconds": 26
     },
     "tunnel": {
       "file": "air-tunnel.m4a",
