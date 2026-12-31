@@ -5,7 +5,7 @@ import { PATCHES, solid } from '../core/assets'
 import type { Ctx } from '../core/context'
 import type { Layout } from '../core/layout'
 import { hold } from '../core/held'
-import { uSunDirection, uTime, uWind } from '../core/uniforms'
+import { uOrbDirection, uSunDirection, uTime, uWind } from '../core/uniforms'
 import type { BiomeId } from '../types'
 import type { Sky } from './sky'
 
@@ -13,6 +13,7 @@ const HEAPS = [0, 1, 2, 3, 4, 5]
 const BANKS = [6, 7]
 const WISPS = [8, 9]
 const REACH = 2900
+const APART = [0.07, 0.26]
 
 interface Prints {
   a: THREE.Texture
@@ -121,6 +122,14 @@ export class Clouds {
       const [x, y, z] = river[Math.floor(between(30, river.length * 0.85))]
       add({ x: x + between(-7, 7), y: y + between(2.4, 5.5), z: z + between(-7, 7), size: between(11, 22), variant: pick(WISPS), opacity: between(0.16, 0.34), sway: between(4, 9), only: ['serra', 'natal'] })
     }
+    for (const { level, shore } of layout.meres) {
+      for (let i = 0; i < Math.round(22 * share); i++) {
+        const [x, z] = shore[Math.floor(random() * shore.length)]
+        const [ox, oz] = shore[Math.floor(random() * shore.length)]
+        const blend = between(0.05, 0.3)
+        add({ x: x + (ox - x) * blend, y: level + between(1.4, 4.2), z: z + (oz - z) * blend, size: between(16, 34), variant: pick(random() < 0.6 ? BANKS : WISPS), opacity: between(0.2, 0.42), sway: between(6, 13), only: ['mistico'] })
+      }
+    }
     return puffs
   }
 
@@ -195,6 +204,7 @@ export class Clouds {
 
   update(eye: THREE.Vector3, time: number) {
     const { weights } = this.#ctx.climate
+    const orb = uOrbDirection.value
     const wind = uWind.value
     const speed = Math.hypot(wind.x, wind.z) || 1
     const wx = wind.x / speed
@@ -222,6 +232,7 @@ export class Clouds {
         for (const id of puff.only) share += weights[id]
         opacity *= share
       }
+      if (weights.mistico > 0.01) opacity *= 1 - weights.mistico * this.#hides(x - eye.x, puff.y - eye.y, z - eye.z, puff.size, orb)
       where[i * 4] = x
       where[i * 4 + 1] = puff.y + Math.sin(time * 0.06 + puff.phase) * puff.size * 0.02
       where[i * 4 + 2] = z
@@ -247,6 +258,13 @@ export class Clouds {
     }
     this.#place.needsUpdate = true
     this.#look.needsUpdate = true
+  }
+
+  #hides(x: number, y: number, z: number, size: number, orb: { x: number; y: number; z: number }) {
+    const far = Math.hypot(x, y, z) || 1
+    const off = Math.acos(Math.min(1, Math.max(-1, (x * orb.x + y * orb.y + z * orb.z) / far))) - (size * 0.55) / far
+    const t = Math.min(1, Math.max(0, (off - APART[0]) / (APART[1] - APART[0])))
+    return 1 - t * t * (3 - 2 * t)
   }
 
   dispose() {
