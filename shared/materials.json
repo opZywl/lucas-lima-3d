@@ -89,6 +89,7 @@
   "bulb_green": { "color": "#50ff78", "rough": 0.4, "metal": 0, "emissive": "#28ff5a", "power": 4, "lit": "night", "surface": "stone" },
   "bulb_blue": { "color": "#6090ff", "rough": 0.4, "metal": 0, "emissive": "#3b78ff", "power": 5, "lit": "night", "surface": "stone" },
   "screen": { "kind": "screen", "color": "#050505", "rough": 0.3, "metal": 0, "emissive": "#ffffff", "power": 1.4, "lit": "always", "surface": "stone" },
+  "moonbeam": { "kind": "beam", "color": "#9fc0ff", "opacity": 0.12, "surface": "stone" },
   "window_violet": { "color": "#2a1c4a", "rough": 0.2, "metal": 0, "emissive": "#b48cff", "power": 1.9, "lit": "night", "surface": "stone" },
   "window_mint": { "color": "#123a3a", "rough": 0.2, "metal": 0, "emissive": "#7fffd0", "power": 1.5, "lit": "night", "surface": "stone" },
   "window_rose": { "color": "#3a1c36", "rough": 0.2, "metal": 0, "emissive": "#ff8fc0", "power": 1.7, "lit": "night", "surface": "stone" },

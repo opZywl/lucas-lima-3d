@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { cameraPosition, dot, normalView, positionViewDirection, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import type { WorldMaps } from '../terrain/maps'
 import type { Surface } from '../types'
 import type { Ctx } from './context'
@@ -6,6 +7,7 @@ import { growing } from './grow'
 import { BULB, LIGHT_RANGE, Matter } from './matter'
 import { LINES, OWN, PAINTS, chalkOf, inkOf } from './palette'
 import { strokeOf } from './strokes'
+import { uNight, uTime } from './uniforms'
 import table from '@shared/materials.json'
 
 export interface MaterialSpec {
@@ -16,7 +18,7 @@ export interface MaterialSpec {
   emissive?: string
   power?: number
   lit?: 'night' | 'always'
-  kind?: 'glass' | 'screen' | 'mirror' | 'cliff' | 'turf'
+  kind?: 'glass' | 'screen' | 'mirror' | 'cliff' | 'turf' | 'beam'
   opacity?: number
   snow?: number
   surface: Surface
@@ -27,19 +29,25 @@ export const SPECS = table as unknown as Record<string, MaterialSpec>
 
 const VIVID = 1.7
 const EARTH = new Set(['cliff', 'turf'])
+const SHAFT = 15
+
 export class Materials {
   readonly matter: Matter
   coat: ((name: 'cliff' | 'turf', shade: boolean) => THREE.Material) | null = null
   readonly #rows = new Map<string, number>()
   readonly #made = new Map<string, THREE.Material>()
+  readonly #maps: WorldMaps
+  readonly #noise: THREE.Texture
 
   constructor(_ctx: Ctx, maps: WorldMaps, noise: THREE.Texture, strokes: THREE.Texture) {
+    this.#maps = maps
+    this.#noise = noise
     this.matter = new Matter(maps, noise, strokes)
   }
 
   special(name: string) {
     const { kind, opacity = 1 } = SPECS[name] ?? {}
-    return kind !== undefined && (EARTH.has(kind) || (kind === 'glass' && opacity < 0.8))
+    return kind !== undefined && (EARTH.has(kind) || kind === 'beam' || (kind === 'glass' && opacity < 0.8))
   }
 
   row(name: string, place = '') {
@@ -61,7 +69,7 @@ export class Materials {
     if (known) return known
     const spec = SPECS[name]
     if (!spec) throw new Error(`material fora da tabela: ${name}`)
-    const material = spec.kind && EARTH.has(spec.kind) && this.coat ? this.coat(spec.kind as 'cliff' | 'turf', true) : this.#glass(spec)
+    const material = spec.kind && EARTH.has(spec.kind) && this.coat ? this.coat(spec.kind as 'cliff' | 'turf', true) : spec.kind === 'beam' ? this.#beam(spec) : this.#glass(spec)
     material.name = name
     this.#made.set(name, material)
     return material
@@ -70,6 +78,20 @@ export class Materials {
   #glass(spec: MaterialSpec) {
     const material = new THREE.MeshPhysicalNodeMaterial({ color: spec.color, roughness: spec.rough ?? 0.05, metalness: 0, transparent: true, opacity: spec.opacity ?? 0.3, ior: 1.5, depthWrite: false })
     material.positionNode = growing()
+    return material
+  }
+
+  #beam({ color = '#ffffff', opacity = 0.12 }: MaterialSpec) {
+    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+    material.forceSinglePass = true
+    material.positionNode = growing()
+    const tint = new THREE.Color(color)
+    const rise: any = positionWorld.y.sub(this.#maps.floorAt(positionWorld.xz)).toVar()
+    const facing: any = dot(normalView, positionViewDirection).toVar()
+    const dust = (texture as any)(this.#noise, vec2(positionWorld.x.add(positionWorld.z).mul(0.05), positionWorld.y.mul(0.03).sub((uTime as any).mul(0.012)))).r.mul(0.7).add(0.65)
+    const away = smoothstep(2, 8, positionWorld.sub(cameraPosition).length())
+    const fall = smoothstep(0, SHAFT, rise).mul(smoothstep(SHAFT, SHAFT + 5, rise).oneMinus())
+    material.colorNode = vec3(tint.r, tint.g, tint.b).mul(opacity).mul(facing.mul(facing)).mul(fall).mul(dust).mul(away).mul(uNight as any) as any
     return material
   }
 
