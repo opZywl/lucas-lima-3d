@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, FloatType, Mesh, NearestFilter, RGBAFormat, Sphere, Vector3 } from 'three/webgpu'
-import { Fn, attribute, dot, float, int, ivec2, mix, normalGeometry, normalLocal, normalView, positionGeometry, positionViewDirection, sin, smoothstep, textureLoad, uniform, varying, vec3, vec4 } from 'three/tsl'
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, FloatType, Mesh, NearestFilter, RGBAFormat, Sphere, Vector3 } from 'three/webgpu'
+import { Fn, attribute, color, dot, float, int, ivec2, mix, normalGeometry, normalLocal, normalView, positionGeometry, positionViewDirection, sin, smoothstep, textureLoad, uniform, varying, vec3, vec4 } from 'three/tsl'
 import { painted } from '../../core/paint.ts'
 import { uTime } from '../../core/uniforms.ts'
 import type { Cast, Hide } from '../pack.ts'
@@ -63,12 +63,12 @@ export class Skin {
     const fuzz: any = sin(seat.y.mul(8.3).add(sin(seat.z.mul(6.1).add(seat.x.mul(3.7))).mul(1.9))).mul(sin(seat.z.mul(9.7).sub(seat.y.mul(4.1)).add(sin(seat.x.mul(7.9)).mul(1.6))))
     material.colorNode = tone.rgb.mul(fuzz.mul(grain).mul(smoothstep(0.05, 0, shine.x)).add(1))
     material.emissiveNode = Fn(() => {
-      const hot = vec3(new Color(ember[0]) as any).toVar()
-      const cold = vec3(new Color(ember[1]) as any)
+      const hot = (color as any)(ember[0]).toVar()
+      const cold = (color as any)(ember[1])
       const wave: any = sin((uTime as any).mul(0.9).add(seat.z.mul(1.4)).add(seat.y.mul(0.8))).mul(0.5).add(0.5)
       const glow = mix(hot, cold, wave.mul(0.75)).mul(shine.y).mul(this.heat as any)
       const facing: any = dot(normalView, positionViewDirection).clamp(0, 1).oneMinus()
-      const outline = vec3(new Color(edge) as any).mul(facing.max(0).pow(3).mul(rim)).mul(tone.a).mul((this.moon as any).mul(3).add(1))
+      const outline = (color as any)(edge).mul(facing.max(0).pow(3).mul(rim)).mul(tone.a).mul((this.moon as any).mul(3).add(1))
       return tone.rgb.mul(shine.x).mul(this.eyes as any).add(glow).add(outline)
     })() as any
     const mesh = (this.mesh = new Mesh(geometry, material))

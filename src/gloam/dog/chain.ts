@@ -15,6 +15,7 @@ export class Chain {
   readonly at: Float32Array
   readonly #old: Float32Array
   readonly #light: Float32Array
+  readonly #low: Float32Array
   readonly #ground: (x: number, z: number) => number
   readonly #fell = new Float32Array(3)
   pull = 0
@@ -28,6 +29,7 @@ export class Chain {
     this.at = new Float32Array(count * 3)
     this.#old = new Float32Array(count * 3)
     this.#light = new Float32Array(count).fill(1)
+    this.#low = new Float32Array(count)
     this.#ground = ground
   }
 
@@ -47,6 +49,12 @@ export class Chain {
       at[i * 3 + 2] = z
     }
     this.#old.set(at)
+    this.#floor()
+  }
+
+  #floor() {
+    const { at, count } = this
+    for (let i = 1; i < count; i++) this.#low[i] = this.#ground(at[i * 3], at[i * 3 + 2]) + LOW
   }
 
   #hold(last: number, x: number, y: number, z: number) {
@@ -78,15 +86,15 @@ export class Chain {
     const { at, count, gap } = this
     const old = this.#old
     const light = this.#light
+    const floor = this.#low
     const h = Math.min(dt, 1 / 30)
     const fall = 15 * h * h
     let stir = 0
     for (let i = 1; i < count; i++) {
       const o = i * 3
-      const floor = this.#ground(at[o], at[o + 2]) + LOW
-      const low = at[o + 1] <= floor + 0.02
-      const drag = Math.hypot(at[o] - old[o], at[o + 2] - old[o + 2])
-      const keep = low ? (drag < 0.006 ? 0 : 0.6) : 0.985
+      const low = at[o + 1] <= floor[i] + 0.02
+      const drag = (at[o] - old[o]) ** 2 + (at[o + 2] - old[o + 2]) ** 2
+      const keep = low ? (drag < 0.000036 ? 0 : 0.6) : 0.985
       light[i] = low ? 0.3 : 1
       const x = at[o]
       const y = at[o + 1]
@@ -110,6 +118,7 @@ export class Chain {
     const ey = at[last + 1]
     const ez = at[last + 2]
     for (let k = 0; k < 9; k++) {
+      if (k === 3) this.#floor()
       at[0] = ax
       at[1] = ay
       at[2] = az
@@ -124,7 +133,7 @@ export class Chain {
         const dx = at[i + 3] - at[i]
         const dy = at[i + 4] - at[i + 1]
         const dz = at[i + 5] - at[i + 2]
-        const d = Math.hypot(dx, dy, dz) || 1e-6
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6
         const off = ((d - gap) / d) * (d < gap ? 0.35 : 1)
         const first = i === 0
         const final = i + 3 === last && held
@@ -141,14 +150,15 @@ export class Chain {
       }
       for (let i = 1; i < count; i++) {
         const o = i * 3
-        const floor = this.#ground(at[o], at[o + 2]) + LOW
-        if (at[o + 1] < floor) at[o + 1] = floor
-        for (const lump of lumps) {
+        if (at[o + 1] < floor[i]) at[o + 1] = floor[i]
+        for (let n = 0; n < lumps.length; n++) {
+          const lump = lumps[n]
           const dx = at[o] - lump.x
           const dy = at[o + 1] - lump.y
           const dz = at[o + 2] - lump.z
-          const d = Math.hypot(dx, dy, dz)
-          if (d >= lump.r || d < 1e-4) continue
+          const far = dx * dx + dy * dy + dz * dz
+          if (far >= lump.r * lump.r || far < 1e-8) continue
+          const d = Math.sqrt(far)
           const by_ = ((lump.r - d) / d) * 0.6
           at[o] += dx * by_
           at[o + 1] += dy * by_
@@ -156,8 +166,16 @@ export class Chain {
         }
       }
     }
+    this.#floor()
     let long = 0
-    for (let i = 0; i < count - 1; i++) long += Math.hypot(at[i * 3 + 3] - at[i * 3], at[i * 3 + 4] - at[i * 3 + 1], at[i * 3 + 5] - at[i * 3 + 2])
+    for (let i = 0; i < count - 1; i++) {
+      const o = i * 3
+      if (i && at[o + 1] < floor[i]) at[o + 1] = floor[i]
+      const dx = at[o + 3] - at[o]
+      const dy = at[o + 4] - at[o + 1]
+      const dz = at[o + 5] - at[o + 2]
+      long += Math.sqrt(dx * dx + dy * dy + dz * dz)
+    }
     this.pull = long / (gap * (count - 1)) - 1
   }
 }

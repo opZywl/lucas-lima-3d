@@ -68,15 +68,16 @@ export function denOf(pack: Pack | undefined, pad: Spot & { radius: number }, gr
   const soil = (px: number, pz: number) => {
     const dx = px - bed.x
     const dz = pz - bed.z
-    const q = Math.hypot((dx * c - dz * s) / 4.7, (dx * s + dz * c) / 3.5)
-    return ground(px, pz) + (q < 1 ? STRAW * clamp((1 - q) / 0.2, 0, 1) : 0)
+    const q = ((dx * c - dz * s) / 4.7) ** 2 + ((dx * s + dz * c) / 3.5) ** 2
+    return ground(px, pz) + (q < 1 ? STRAW * clamp((1 - Math.sqrt(q)) / 0.2, 0, 1) : 0)
   }
   const lows = rocks.filter(({ low }) => low)
   const floor = (px: number, pz: number) => {
     let high = 0
-    for (const rock of lows) {
-      const d = Math.hypot(px - rock.x, pz - rock.z)
-      if (d < rock.r) high = Math.max(high, Math.min(1, (rock.r - d) * 4) * (rock.r > 1 ? 0.38 : 0.26))
+    for (let i = 0; i < lows.length; i++) {
+      const rock = lows[i]
+      const far = (px - rock.x) ** 2 + (pz - rock.z) ** 2
+      if (far < rock.r * rock.r) high = Math.max(high, Math.min(1, (rock.r - Math.sqrt(far)) * 4) * (rock.r > 1 ? 0.38 : 0.26))
     }
     return soil(px, pz) + high
   }

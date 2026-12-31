@@ -10,6 +10,8 @@ export interface Place {
   z: number
 }
 
+export const CAR = [2.25, 1.2] as const
+
 const crosses = (ax: number, ay: number, bx: number, by: number, long: number, wide: number) => {
   let from = 0
   let to = 1

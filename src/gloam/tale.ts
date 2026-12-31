@@ -2,7 +2,7 @@ import type { MagicName } from '../audio/magic.ts'
 import { TAU, clamp, ease, lerp, wrapAngle } from '../wings/math.ts'
 import type { Act, Dog } from './dog/dog.ts'
 import { rounded, type Forest, type Trail } from './forest.ts'
-import { gapTo, nudge, shun } from './shun.ts'
+import { CAR, gapTo, nudge, shun } from './shun.ts'
 import { SHUT, type Wild } from './wild.ts'
 import type { Guest, Wolf } from './wolf/wolf.ts'
 
@@ -42,7 +42,6 @@ const SNAP = 0.33
 const HUSH = 7
 const AGAIN = 5
 const DOORS = [161, 157, 165, 153, 169, 149, 173]
-const CAR = [2.25, 1.2] as const
 const BULK = [[2.35, 1.95], [0.7, 1.6], [-1.3, 1.6]] as const
 const ROOM = 5
 
@@ -327,22 +326,11 @@ export class Tale {
     const still = car.still > 0.7 || (this.#seated && car.speed < 2.4)
     this.#seated = still
     if (!still && ((x - car.x) * car.fx + (z - car.z) * car.fz) / far < 0.8) return
-    if (!this.#staged && (this.#glance -= dt) < 0) this.#flank(x, quad.y + 2, z)
-    this.#hands.survey(x, quad.y + 2, z, still ? 1.5 : 0.8, this.#side * (still ? 1 : 0.4), still)
-  }
-
-  #flank(x: number, y: number, z: number) {
-    const { stage } = this.#forest
-    let best = Infinity
-    this.#glance = 0.5
-    const was = this.#side
-    for (const side of [was, -was] as (1 | -1)[]) {
-      const climb = stage.beside(this.#car, x, z, side)
-      const pay = climb * 0.6 + (stage.clear(x, y, z) ? 0 : 3) + (side === was ? 0 : 0.5)
-      if (pay >= best) continue
-      best = pay
-      this.#side = side
+    if (!this.#staged && (this.#glance -= dt) < 0) {
+      this.#glance = 0.5
+      this.#side = this.#forest.stage.flank(car, x, quad.y + 2, z, this.#side)
     }
+    this.#hands.survey(x, quad.y + 2, z, still ? 1.5 : 0.8, this.#side * (still ? 1 : 0.4), still)
   }
 
   #plan() {

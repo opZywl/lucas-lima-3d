@@ -1,5 +1,4 @@
-import { Color } from 'three/webgpu'
-import { Fn, attribute, bool, dot, float, mix, normalFlat, normalView, normalViewGeometry, normalWorld, positionGeometry, positionViewDirection, sin, smoothstep, uniform, varying, vec3 } from 'three/tsl'
+import { Fn, attribute, bool, color, dot, float, mix, normalFlat, normalView, normalViewGeometry, normalWorld, positionGeometry, positionViewDirection, sin, smoothstep, uniform, varying, vec3 } from 'three/tsl'
 import { uTime } from '../../core/uniforms.ts'
 import type { Cast, Hide } from '../pack.ts'
 import type { Bones } from '../skin/bones.ts'
@@ -38,13 +37,13 @@ export class Pelt extends Skin {
     material.normalNode = (mix(normalViewGeometry as any, normalFlat as any, FACET) as any).normalize()
     material.emissiveNode = Fn(() => {
       const wave: any = (sin as any)(time.mul(0.8).add(seat.z.mul(1.6)).sub(seat.y.mul(1.1))).mul(0.5).add(0.5)
-      const crack = mix(vec3(new Color(COLD) as any), vec3(new Color(HOT) as any), wave.mul(0.7).add((this.heat as any).mul(0.25)).clamp(0, 1)).mul(shine.y).mul(this.heat as any)
+      const crack = mix((color as any)(COLD), (color as any)(HOT), wave.mul(0.7).add((this.heat as any).mul(0.25)).clamp(0, 1)).mul(shine.y).mul(this.heat as any)
       const facing: any = dot(normalView, positionViewDirection).clamp(0, 1).oneMinus().toVar()
       const above: any = (normalWorld as any).y.mul(0.5).add(0.5)
-      const rim = vec3(new Color(EDGE) as any).mul(facing.max(0).pow(2.4).mul(above.mul(0.5).add(0.1)).mul(tone.a).mul((this.moon as any).mul(1.8).add(1)))
-      const silver = tone.rgb.mul(vec3(new Color(MOON) as any)).mul(above.max(0).pow(1.6).mul(tone.a).mul((this.moon as any).mul(2.2).add(1.5)))
+      const rim = (color as any)(EDGE).mul(facing.max(0).pow(2.4).mul(above.mul(0.5).add(0.1)).mul(tone.a).mul((this.moon as any).mul(1.8).add(1)))
+      const silver = tone.rgb.mul((color as any)(MOON)).mul(above.max(0).pow(1.6).mul(tone.a).mul((this.moon as any).mul(2.2).add(1.5)))
       const burn: any = (smoothstep as any)(0.17, 0, left.sub(fog)).mul((smoothstep as any)(0.03, 0.2, fog))
-      const haze = vec3(new Color(HAZE) as any).mul(burn).mul(float(0.55))
+      const haze = (color as any)(HAZE).mul(burn).mul(float(0.55))
       return tone.rgb.mul(shine.x).mul(this.eyes as any).add(crack).add(rim).add(silver).add(haze)
     })() as any
   }

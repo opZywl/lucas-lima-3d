@@ -46,6 +46,20 @@ export class Stage {
     return Math.max(0, floor - own)
   }
 
+  flank(car: { x: number; z: number }, x: number, y: number, z: number, was: 1 | -1): 1 | -1 {
+    let best = Infinity
+    let out = was
+    for (let k = 0; k < 2; k++) {
+      const side = (k ? -was : was) as 1 | -1
+      const climb = this.beside(car, x, z, side)
+      const pay = climb * 0.6 + (this.clear(x, y, z) ? 0 : 3) + k * 0.5
+      if (pay >= best) continue
+      best = pay
+      out = side
+    }
+    return out
+  }
+
   put(x: number, y: number, z: number, yaw: number) {
     const eye = this.#eye
     eye.x = x

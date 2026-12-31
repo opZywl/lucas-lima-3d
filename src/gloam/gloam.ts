@@ -1,4 +1,4 @@
-import { Group } from 'three/webgpu'
+import { Group, type Texture } from 'three/webgpu'
 import { magic, type MagicName } from '../audio/magic.ts'
 import { Sight } from '../core/sight.ts'
 import type { Frame } from '../types.ts'
@@ -12,6 +12,8 @@ import { Breeze } from './draw/breeze.ts'
 import { Skin } from './draw/hide.ts'
 import { Links } from './draw/links.ts'
 import type { Forest } from './forest.ts'
+import type { Home } from './keeper/keeper.ts'
+import { Vigil } from './keeper/vigil.ts'
 import { openTroupe, type Troupe } from './pack.ts'
 import { Shove, space } from './shove.ts'
 import { Solid } from './solid.ts'
@@ -37,6 +39,7 @@ export class Gloam {
   readonly shove = new Shove()
   readonly prowl: Prowl
   readonly tale: Tale
+  readonly vigil: Vigil
   readonly #den = new Group()
   readonly #world: World
   readonly #skin: Skin
@@ -52,7 +55,7 @@ export class Gloam {
   #shine = 0
   #sharp = true
 
-  private constructor(world: World, troupe: Troupe, woods: Forest) {
+  private constructor(world: World, troupe: Troupe, woods: Forest, cloak: Texture) {
     this.#world = world
     const { engine, physics } = world
     const { ctx, layout } = engine
@@ -60,7 +63,8 @@ export class Gloam {
     const ground = (x: number, z: number) => ctx.ground.height(x, z)
     const random = seeded(Math.floor(Math.random() * 2 ** 31))
     const pad = layout.pads.find(({ name }) => name === 'den') ?? { x: 223, z: -176, radius: 16, y: 41.6 }
-    const den = denOf(world.regions.data.get('arcano') as unknown as Pack | undefined, pad, ground)
+    const pack = world.regions.data.get('arcano') as unknown as Pack | undefined
+    const den = denOf(pack, pad, ground)
     this.air = new Air(LEAVES[tier], den.center, den.room, ground, random)
     const sound = (name: MagicName, x: number, y: number, z: number, volume?: number, rate?: number) => this.#sound(name, x, y, z, volume, rate)
     const dust = (x: number, y: number, z: number, size: number) => world.blast?.show.puff(x, y + 0.2, z, size, { vy: 0.7, life: 0.7, tone: DUST })
@@ -86,31 +90,34 @@ export class Gloam {
     this.#solid = new Solid(physics, [{ box: [1.35, 1.05, 2.1] }, { ball: 1.75 }, { box: [0.55, 0.8, 0.6] }, { box: [0.55, 0.8, 0.6] }, { box: [0.5, 0.8, 0.6] }, { box: [0.5, 0.8, 0.6] }])
     this.prowl = new Prowl(world, troupe.wolf!, woods, sound, random)
     const scene = { x: 0, y: 0, z: 0 }
+    const survey = (x: number, y: number, z: number, high: number, aside: number, still: boolean) => {
+      scene.x = x
+      scene.y = y
+      scene.z = z
+      world.rig.survey(scene, high, aside * ASIDE * clamp(ctx.camera.aspect / 1.6, 0.35, 1), this.#dt, still && !world.rig.still)
+    }
+    const home: Home = pack?.points?.find(({ name }) => name === 'keeper') ?? { at: [267.6, 44.9, -144] }
+    this.vigil = new Vigil(world, troupe.keeper!, woods, home, cloak, this.prowl.guest, { sound, stars, survey, met: () => ctx.events.emit('wonder', { id: 'nobody' }) }, random)
     this.tale = new Tale(this.dog, this.prowl.wolf, woods, this.prowl.guest, {
       sound,
       dust,
       stars,
       kick: (x, z, power) => kick(x, z, power, 45),
-      survey: (x, y, z, high, aside, still) => {
-        scene.x = x
-        scene.y = y
-        scene.z = z
-        world.rig.survey(scene, high, aside * ASIDE * clamp(ctx.camera.aspect / 1.6, 0.35, 1), this.#dt, still && !world.rig.still)
-      },
+      survey,
       hush: (seconds) => ctx.events.emit('hush', { seconds }),
-      busy: () => !!world.happenings?.active
+      busy: () => !!world.happenings?.active || this.vigil.keeper.met
     }, random)
     this.group.name = 'gloam'
     this.#den.add(this.#skin.mesh, this.#links.mesh, this.#breeze.group)
-    this.group.add(this.#den, this.prowl.group)
+    this.group.add(this.#den, this.prowl.group, this.vigil.group)
     this.#off.push(ctx.events.on('horn', () => this.#honk()))
     this.#show()
   }
 
   static async create(world: World) {
     const { assets, ground } = world.engine.ctx
-    const troupe = await openTroupe(assets)
-    return new Gloam(world, troupe, await woodsOf(world, (x, z) => ground.height(x, z)))
+    const [troupe, cloak] = await Promise.all([openTroupe(assets), assets.texture('gloam/cloak.webp', { srgb: true })])
+    return new Gloam(world, troupe, await woodsOf(world, (x, z) => ground.height(x, z)), cloak)
   }
 
   #sound(name: MagicName, x: number, y: number, z: number, volume = 1, rate = 1) {
@@ -123,6 +130,7 @@ export class Gloam {
   #honk() {
     this.#visitor.hush = 0
     this.prowl.honk()
+    this.vigil.honk()
     this.tale.honk()
     if (this.#awake) this.dog.honk(this.#visitor)
   }
@@ -141,11 +149,13 @@ export class Gloam {
       if (!awake) this.#solid.set(false)
     }
     if (paused) return
-    const { prowl, tale } = this
+    const { prowl, tale, vigil } = this
     this.#dt = dt
     prowl.sense(dt, vehicle.wrecked)
     if (awake) tale.step(dt, near)
     prowl.show(dt, prowl.step(dt))
+    vigil.step(dt, tale.on)
+    vigil.show(dt)
     if (!awake) return
     const visitor = this.#visitor
     visitor.x = position.x
@@ -233,6 +243,7 @@ export class Gloam {
     this.#breeze.dispose()
     this.#solid.dispose()
     this.prowl.dispose()
+    this.vigil.dispose()
     this.group.removeFromParent()
   }
 }
