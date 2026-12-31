@@ -799,17 +799,6 @@ export class Self {
     return true
   }
 
-  free(x: number, y: number, z: number) {
-    const { spot } = this
-    const n = Math.ceil(Math.hypot(x - spot[0], z - spot[2]) / 5)
-    for (let i = 1; i <= n; i++) {
-      const k = i / n
-      const rise = 1 - (1 - k) ** 2
-      if (this.realm.field.hits(spot[0] + (x - spot[0]) * k, lerp(spot[1] + 2 * M, y, rise), spot[2] + (z - spot[2]) * k, 2.6 * M, 1.6 * M)) return false
-    }
-    return true
-  }
-
   plain(reach = 150 * M + 16) {
     const { realm, body } = this
     const [x, y, z] = body.flyer.spot

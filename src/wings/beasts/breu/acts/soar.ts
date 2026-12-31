@@ -28,6 +28,7 @@ const OMEN = 0.9
 const CALM = 1.6
 const DRIFT = 16
 const NEAR = 34
+const PULL = 15
 const LEANS = [0, 0.3, -0.3, 0.6, -0.6]
 const WAYS = {
   soar: { meet: 2.3, last: 8.5, from: 2.8, until: 8.3, cry: 1.1 },
@@ -37,6 +38,7 @@ const WAYS = {
 const px = new Float32Array(COUNT)
 const pz = new Float32Array(COUNT)
 const crest = new Float32Array(COUNT)
+const knots = new Int16Array(COUNT)
 const here = { x: 0, y: 0, z: 0, sx: 0, sz: 0 }
 
 function on(s: number) {
@@ -100,6 +102,21 @@ function look({ soon }: Self, along: (t: number) => number, from: number, until:
   return seen
 }
 
+function supple(speed: number) {
+  const bend = PULL / (2 * speed * speed)
+  const taut = (i: number) => crest[i] - bend * (i * STEP) ** 2
+  let many = 0
+  for (let i = 0; i < COUNT; i++) {
+    while (many > 1 && (taut(knots[many - 1]) - taut(knots[many - 2])) * (i - knots[many - 1]) <= (taut(i) - taut(knots[many - 1])) * (knots[many - 1] - knots[many - 2])) many--
+    knots[many++] = i
+  }
+  for (let n = 1; n < many; n++) {
+    const [a, b] = [knots[n - 1], knots[n]]
+    const [from, to] = [taut(a), taut(b)]
+    for (let i = a + 1; i < b; i++) crest[i] = Math.max(crest[i], lerp(from, to, (i - a) / (b - a)) + bend * (i * STEP) ** 2)
+  }
+}
+
 function clear(me: Self, first: number, speed: number) {
   const { field } = me
   const start = first / STEP + HERE
@@ -121,6 +138,7 @@ function clear(me: Self, first: number, speed: number) {
     for (let i = 1; i < COUNT; i++) crest[i] = Math.max(crest[i], crest[i - 1] - STEP * CLIMB)
     for (let i = COUNT - 2; i >= 0; i--) crest[i] = Math.max(crest[i], crest[i + 1] - STEP * CLIMB)
   }
+  supple(speed)
   return true
 }
 
@@ -149,14 +167,17 @@ export function* soar(me: Self, flight: Flight = 'soar', round = 0, least = 0): 
   const heading = ({ sx, sz }: typeof here) => Math.atan2(-sx * speed, -sz * speed)
   const { x: x0, z: z0, sx: tx, sz: tz } = on(0)
   const born = me.age
+  const fall = (t: number) => (on(along(t + 0.1)).y - on(along(t)).y) / 0.1
+  const sink = fall(0)
   const { x, y, z } = on(along(0))
   const quick = Math.abs(speed)
   if (realm.hidden(x, y, z, 19 * M)) {
-    me.begin(x, y, z, heading(here), 0, quick)
+    me.begin(x, y, z, heading(here), 0, quick, sink)
     body.fade = 0
   } else {
+    const climb = fall(OMEN)
     const { x, y, z } = on(first)
-    yield* me.arrive(x, y, z, heading(here), { standing: 0, speed: quick })
+    yield* me.arrive(x, y, z, heading(here), { standing: 0, speed: quick, climb })
   }
   const late = me.age - born
   let slip = 0
@@ -177,7 +198,7 @@ export function* soar(me: Self, flight: Flight = 'soar', round = 0, least = 0): 
       const most = DRIFT * me.dt
       slip += clamp((dx * tx + dz * tz - slip) * keen, -most, most)
       slew += clamp((clamp(dz * tx - dx * tz, -6, 6) - slew) * keen, -most, most)
-    }
+    } else slew -= slew * damp(1.8, me.dt)
     const s = along(t) + slip
     const pull = (along(t + 0.05) - along(t - 0.05)) / 0.1
     const rise = (on(s + pull * 0.35).y - on(s - pull * 0.05).y) / 0.4

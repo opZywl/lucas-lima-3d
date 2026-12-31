@@ -1,4 +1,4 @@
-import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../../../math.ts'
+import { TAU, bend, clamp, damp, ease, lerp, wrapAngle } from '../../../math.ts'
 import { uOrbDirection, uSunDirection } from '../../../../core/uniforms.ts'
 import { M, V, type Script, type Self } from '../self.ts'
 import { breathe } from './breath.ts'
@@ -13,6 +13,8 @@ const BRISK = 42
 export const STEEP = 6.5
 const SLIM = 4.4 * M
 const EXIT = 40
+const LIFTS = 12
+const HOP = 0.34
 
 interface Line {
   along: number
@@ -296,20 +298,43 @@ export function* leap(me: Self, seconds = 0.8): Script {
 }
 
 export function* overhead(me: Self): Script {
-  const { body, car, realm } = me
+  const { body, car, realm, field } = me
   const { flyer, wish } = body
   const { spot } = flyer
   const { position, velocity } = car
   const { position: eye } = realm.ctx.camera
   me.guarded = false
   me.parting = true
+  me.side = me.random() < 0.5 ? 1 : -1
+  const lat = me.side * 2.6 * M
+  const rush = 20 + 8 * V
+  const wait = body.standing > 0.5 ? HOP : 0
   let lift = 0
   const top = () => Math.max(position.y + OVER, eye.y + 10 + 1.6 * M) + lift
-  while (lift < 9 && !me.free(position.x, top(), position.z)) lift += 3
-  if (lift > 6) return yield* me.vanish()
-  if (body.standing > 0.5) {
+  const aim = () => {
+    const dx = position.x - spot[0]
+    const dz = position.z - spot[2]
+    const far = Math.hypot(dx, dz) || 1
+    const time = clamp(far / (17 + 13 * V), 0.9, 7.5)
+    return { time, hx: dx / far, hz: dz / far, least: spot[1] - STEEP * time * time }
+  }
+  const open = () => {
+    const { time, hx, hz, least } = aim()
+    const late = wait + time
+    const goal = [position.x + velocity.x * late - hz * lat, Math.max(top(), least), position.z + velocity.z * late + hx * lat]
+    const leave = wait ? [0, 11 * V, 0] : flyer.velocity
+    const reach = [hx * rush, 2, hz * rush]
+    for (let t = 0.2; t < time + 0.5; t += 0.07) {
+      const [x, y, z] = goal.map((to, i) => bend(Math.min(1, t / time), spot[i], to, leave[i] * time, reach[i] * time) + reach[i] * Math.max(0, t - time))
+      if (Math.hypot(x - spot[0], z - spot[2]) > 4 && field.hits(x, y, z, 3 * M, 2.4 * M)) return false
+    }
+    return true
+  }
+  while (lift <= LIFTS && !open()) lift += 3
+  if (lift > LIFTS) return yield* me.vanish()
+  if (wait) {
     me.sound('charge', 0.5, 0.7, 60)
-    yield* hold(me, 0.34, (k) => {
+    yield* hold(me, HOP, (k) => {
       Object.assign(wish, { stand: 1, crouch: 1.35 * ease(0, 0.6, k), spread: 1, glow: 1.8, snarl: 0.7, jaw: 0.2 })
       me.glare()
       me.stand()
@@ -322,19 +347,12 @@ export function* overhead(me: Self): Script {
   body.extra.force = true
   me.flap(1, 1.1)
   me.gust(1)
-  const dx = position.x - spot[0]
-  const dz = position.z - spot[2]
-  const far = Math.hypot(dx, dz) || 1
-  const time = clamp(far / (17 + 13 * V), 0.9, 7.5)
-  const hx = dx / far
-  const hz = dz / far
-  me.side = me.random() < 0.5 ? 1 : -1
-  const lat = me.side * 2.6 * M
-  const rush = (20 + 8 * V)
-  const least = spot[1] - STEEP * time * time
+  const { time, hx, hz, least } = aim()
   let washed = false
   let beat = 0
   for (let left = time; left > 0; left -= me.dt * clamp((BRISK * left) / Math.hypot(position.x + velocity.x * left - spot[0], position.z + velocity.z * left - spot[2]), 0.4, 1)) {
+    const soon = spot[1] + flyer.velocity[1] * 0.4
+    if (lift < LIFTS && field.lowest(spot[0] + flyer.velocity[0] * 0.4, spot[2] + flyer.velocity[2] * 0.4, 3 * M, 2.4 * M, soon) > soon) lift += 18 * me.dt
     const high = Math.max(top(), least)
     flyer.swoop(position.x + velocity.x * left - hz * lat, high, position.z + velocity.z * left + hx * lat, hx * rush, 2, hz * rush, left, me.dt, 64)
     beat -= me.dt
