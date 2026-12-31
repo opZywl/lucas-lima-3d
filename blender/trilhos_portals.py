@@ -292,8 +292,7 @@ def sleeper(c, b):
 def build(b):
     c = Clay('portais', 6)
     castle(c, b, 179.3, -1)
-    castle(c, b, 256.7, 1)
-    log(f'portais do castelo: {c.triangles()} triangulos')
+    log(f'portal do castelo: {c.triangles()} triangulos')
     lining(c, b)
     owl(c, b)
     sleeper(c, b)

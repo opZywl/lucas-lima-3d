@@ -80,13 +80,22 @@ def glade(b):
         x, y, z = LINE.spot(float(s))
         if max(MERE + 0.6, y - 13) < b.terrain.height(x, z):
             b.data['clear'].append(rounded((x, z, 7.5)))
-    for s, u, r in (yard.GLADE, (501.0, 10.0, 8.5), (yard.TENDER, 6.0, 4.0), (398.4, 0.0, 9.0), (284.4, 5.5, 2.0), (284.4, -5.5, 2.0), (429.8, 5.9, 2.0), (429.8, -5.9, 2.0)):
+    for s, u, r in (yard.GLADE, (501.0, 10.0, 8.5), (yard.TENDER, 6.0, 4.0), (398.4, 0.0, 9.0), (284.4, 5.5, 2.0), (284.4, -5.5, 2.0), (429.8, 5.9, 2.0), (429.8, -5.9, 2.0), (427.0, 9.1, 2.2), (458.5, 8.3, 2.2), (489.5, 11.5, 2.2), (12.0, -6.0, 1.2)):
         x, _, z = LINE.at(s, u)
         b.data['clear'].append(rounded((x, z, r)))
 
 
+class Rails(Biome):
+    def _light_scene(self, glow):
+        for m in bpy.data.materials:
+            for node in m.node_tree.nodes if m.use_nodes else ():
+                if node.type == 'BSDF_PRINCIPLED':
+                    node.inputs['Metallic'].default_value = 0
+        super()._light_scene(glow)
+
+
 def build():
-    b = Biome('trilhos', center=(248, 20), half=136, chunk=48, lit=True, mood='mistico')
+    b = Rails('trilhos', center=(248, 20), half=136, chunk=4096, lit=True, mood='mistico')
     bits.protos(b)
     made = arches.build(b, yard.mend)
     lights(b, made)
