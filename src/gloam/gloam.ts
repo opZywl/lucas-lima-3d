@@ -15,6 +15,7 @@ import type { Forest } from './forest.ts'
 import { openTroupe, type Troupe } from './pack.ts'
 import { Shove, space } from './shove.ts'
 import { Solid } from './solid.ts'
+import { ASIDE } from './stage.ts'
 import { Tale } from './tale.ts'
 import { Prowl } from './wolf/prowl.ts'
 import { woodsOf } from './woods.ts'
@@ -27,8 +28,6 @@ const DUST = toneOf('#6a5a8c')
 const PUSH = { R: 2.6, M: 2, L: 4.6 } as const
 const SOLID = 45
 const HASTE = 6
-const LENS = 7.7
-const ASIDE = 3.3
 const TAGS = ['R', 'M', 'L'] as const
 
 export class Gloam {
@@ -50,8 +49,6 @@ export class Gloam {
   readonly #off: (() => void)[] = []
   #awake = false
   #dt = 0
-  #filmed = 0
-  #lens: 1 | -1 = 1
   #shine = 0
   #sharp = true
 
@@ -94,22 +91,14 @@ export class Gloam {
       dust,
       stars,
       kick: (x, z, power) => kick(x, z, power, 45),
-      survey: (x, y, z, high, still) => {
+      survey: (x, y, z, high, aside, still) => {
         scene.x = x
         scene.y = y
         scene.z = z
-        const { position } = ctx.car
-        const yaw = Math.atan2(position.x - x, position.z - z)
-        if (this.#filmed <= 0) {
-          this.#filmed = 0.4
-          const [bx, bz] = [position.x + Math.sin(yaw) * LENS, position.z + Math.cos(yaw) * LENS]
-          const [ox, oz] = [Math.cos(yaw) * ASIDE, -Math.sin(yaw) * ASIDE]
-          const more = ground(bx + ox, bz + oz) - ground(bx - ox, bz - oz)
-          if (Math.abs(more) > 0.35) this.#lens = more < 0 ? 1 : -1
-        }
-        const wide = clamp(ctx.camera.aspect / 1.6, 0.35, 1)
-        world.rig.survey(scene, high, this.#lens * wide * (still ? ASIDE : ASIDE * 0.4), this.#dt, still && !world.rig.still)
-      }
+        world.rig.survey(scene, high, aside * ASIDE * clamp(ctx.camera.aspect / 1.6, 0.35, 1), this.#dt, still && !world.rig.still)
+      },
+      hush: (seconds) => ctx.events.emit('hush', { seconds }),
+      busy: () => !!world.happenings?.active
     }, random)
     this.group.name = 'gloam'
     this.#den.add(this.#skin.mesh, this.#links.mesh, this.#breeze.group)
@@ -154,7 +143,6 @@ export class Gloam {
     if (paused) return
     const { prowl, tale } = this
     this.#dt = dt
-    this.#filmed -= dt
     prowl.sense(dt, vehicle.wrecked)
     if (awake) tale.step(dt, near)
     prowl.show(dt, prowl.step(dt))
@@ -185,7 +173,7 @@ export class Gloam {
   #bump({ x, z, speed }: Visitor) {
     const { quad, told } = this.dog
     const solid = this.#solid
-    const on = Math.hypot(x - quad.x, z - quad.z) < SOLID && !(told && speed > HASTE)
+    const on = Math.hypot(x - quad.x, z - quad.z) < SOLID && !(told && (speed > HASTE || speed < 0.6))
     solid.set(on)
     if (!on) return
     const { bones, gait } = quad

@@ -2,7 +2,7 @@ import type { MagicName } from '../audio/magic.ts'
 import { TAU, clamp, ease, lerp, wrapAngle } from '../wings/math.ts'
 import type { Act, Dog } from './dog/dog.ts'
 import { rounded, type Forest, type Trail } from './forest.ts'
-import { shun } from './shun.ts'
+import { gapTo, nudge, shun } from './shun.ts'
 import { SHUT, type Wild } from './wild.ts'
 import type { Guest, Wolf } from './wolf/wolf.ts'
 
@@ -15,7 +15,9 @@ export interface Hands {
   stars(x: number, y: number, z: number, count: number): void
   dust(x: number, y: number, z: number, size: number): void
   kick(x: number, z: number, power: number): void
-  survey(x: number, y: number, z: number, high: number, still: boolean): void
+  survey(x: number, y: number, z: number, high: number, aside: number, still: boolean): void
+  hush(seconds: number): void
+  busy(): boolean
 }
 
 const CALM = new Set<Act>(['idle', 'patrol', 'sniff', 'watch', 'flop', 'home', 'tilt', 'yawn', 'itch'])
@@ -34,7 +36,15 @@ const SPAN = [104, 206]
 const BACK = [8, 6.5, 5, 3.5, 2, 0.5]
 const YELPS = [['R', 'barkTry', 1.72, 0.02], ['M', 'barkCatch', 1.8, 0.1], ['L', 'barkFinally', 1.62, 0.19]] as const
 const TUFT = 0.55
-const REACH = 11
+const REACH = 15
+const GIVE = 1.2
+const SNAP = 0.33
+const HUSH = 7
+const AGAIN = 5
+const DOORS = [161, 157, 165, 153, 169, 149, 173]
+const CAR = [2.25, 1.2] as const
+const BULK = [[2.35, 1.95], [0.7, 1.6], [-1.3, 1.6]] as const
+const ROOM = 5
 
 const pulse = (t: number, at: number) => ease(at - 0.14, at, t) * (1 - ease(at + 0.06, at + 0.42, t))
 
@@ -74,6 +84,11 @@ export class Tale {
   #run = 0
   #check = 0
   #stuck = 0
+  #side: 1 | -1 = 1
+  #glance = 0
+  #calm = 0
+  #staged = false
+  #seated = false
   #shut = false
   readonly #mark = { x: 0, z: 0 }
   readonly #seat = { x: 0, z: 0 }
@@ -96,6 +111,10 @@ export class Tale {
 
   get on() {
     return this.scene !== 'rest'
+  }
+
+  get spot() {
+    return this.#block
   }
 
   honk() {
@@ -186,15 +205,19 @@ export class Tale {
       return
     }
     if (near > LOST) return this.cut()
-    this.#meet()
-    this.#film()
+    if ((this.#calm -= dt) < 0) {
+      this.#calm = AGAIN
+      this.#hands.hush(HUSH)
+    }
+    this.#meet(dt)
+    this.#film(dt)
   }
 
   #ready(near: number) {
     const car = this.#car
     const dog = this.#dog
-    if (!car.here || this.#wolf.act !== 'gone' || !CALM.has(dog.act) || dog.age < 0.8) return
-    if (Math.hypot(car.x - dog.x, car.z - dog.z) < 5.5) return
+    if (!car.here || this.#wolf.act !== 'gone' || !CALM.has(dog.act) || dog.age < 0.8 || this.#hands.busy()) return
+    if (Math.hypot(car.x - dog.x, car.z - dog.z) < 5.5 || gapTo(car, this.#home.x, this.#home.z, CAR[0], CAR[1]) < 5.5) return
     if (car.speed < 2.2) {
       const { stage } = this.#forest
       const { lens } = car
@@ -206,9 +229,28 @@ export class Tale {
     if (Math.abs(car.off) < 6 && ahead > 5 && ahead < 8.5) this.start(undefined, true)
   }
 
+  #exit(quick: boolean) {
+    const door = this.#door
+    const spot = this.#mark
+    const { burrow } = this.#forest
+    let best = Infinity
+    for (const s of DOORS) {
+      if (quick && s !== DOOR) break
+      this.#lane(s, -3.4, spot)
+      const gap = gapTo(this.#car, spot.x, spot.z, CAR[0], CAR[1])
+      if (!quick && (gap < ROOM || !burrow.open(spot.x, spot.z, RADIUS))) continue
+      const pay = Math.abs(s - DOOR) * 0.12 + Math.max(0, 7 - gap)
+      if (pay >= best) continue
+      best = pay
+      door.x = spot.x
+      door.z = spot.z
+    }
+    return best < Infinity
+  }
+
   start(kind?: Kind, quick = false) {
     const dog = this.#dog
-    if (!this.#path(this.#door.x, this.#door.z)) {
+    if (!this.#exit(quick) || !this.#path(this.#door.x, this.#door.z)) {
       this.#rest = 4
       return false
     }
@@ -218,6 +260,9 @@ export class Tale {
     this.count++
     this.#snored = false
     this.#yelped = 0
+    this.#staged = this.#seated = false
+    this.#glance = 0
+    this.#calm = 0
     dog.begin('told')
     dog.script = (dt) => this[`_${this.scene}`](dt)
     wolf.told = true
@@ -245,7 +290,7 @@ export class Tale {
     this.#dog.begin('idle')
   }
 
-  #meet() {
+  #meet(dt: number) {
     const car = this.#car
     const dog = this.#dog
     const wolf = this.#wolf
@@ -255,7 +300,7 @@ export class Tale {
       if (this.scene === 'run' || this.scene === 'stare' || this.scene === 'pass') this.#go('flee')
     }
     if (dog.chain.loose && !dog.hop.on) {
-      if (Math.abs(car.y - dog.quad.y) < 3) shun(car, dog.quad, 3.9, 2.5)
+      if (Math.abs(car.y - dog.quad.y) < 3) nudge(car, dog.quad, BULK, CAR[0], CAR[1], dt * 5)
       this.#free(this.#forest.burrow, dog.quad, 1.3)
     }
     if (wolf.act === 'told' && !wolf.leap.on && this.part !== 'bite' && Math.abs(car.y - wolf.quad.y) < 3 && shun(car, wolf.quad, 3.3, 1.9)) this.#free(this.#forest.wild, wolf.quad, 0.7)
@@ -268,7 +313,7 @@ export class Tale {
     body.z = seat.z
   }
 
-  #film() {
+  #film(dt: number) {
     const car = this.#car
     const dog = this.#dog
     const wolf = this.#wolf
@@ -278,10 +323,26 @@ export class Tale {
     const x = lerp(quad.x, wolf.quad.x, k)
     const z = lerp(quad.z, wolf.quad.z, k)
     const far = Math.hypot(x - car.x, z - car.z)
-    if (far > 52 || far < 4) return
-    const still = car.still > 0.7
+    if (far > 52 || far < 3) return
+    const still = car.still > 0.7 || (this.#seated && car.speed < 2.4)
+    this.#seated = still
     if (!still && ((x - car.x) * car.fx + (z - car.z) * car.fz) / far < 0.8) return
-    this.#hands.survey(x, quad.y + 2, z, still ? 1.5 : 0.8, still)
+    if (!this.#staged && (this.#glance -= dt) < 0) this.#flank(x, quad.y + 2, z)
+    this.#hands.survey(x, quad.y + 2, z, still ? 1.5 : 0.8, this.#side * (still ? 1 : 0.4), still)
+  }
+
+  #flank(x: number, y: number, z: number) {
+    const { stage } = this.#forest
+    let best = Infinity
+    this.#glance = 0.5
+    const was = this.#side
+    for (const side of [was, -was] as (1 | -1)[]) {
+      const climb = stage.beside(this.#car, x, z, side)
+      const pay = climb * 0.6 + (stage.clear(x, y, z) ? 0 : 3) + (side === was ? 0 : 0.5)
+      if (pay >= best) continue
+      best = pay
+      this.#side = side
+    }
   }
 
   #plan() {
@@ -307,25 +368,44 @@ export class Tale {
       for (const dir of [1, -1] as const) {
         const run = (step.s - own) * dir
         if (only && dir !== only) continue
-        if (run < 15 || run > 58 || (driving && dir !== car.along)) continue
+        if (run < (driving ? 15 : 10) || run > 58 || (driving && dir !== car.along)) continue
         this.#lane(step.s, POST, spot)
         const { x, z } = spot
         this.#lane(step.s - dir * GAP, -0.4, this.#stop)
+        const stop = this.#stop
         const away = Math.hypot(x - car.x, z - car.z)
-        const close = Math.hypot(this.#stop.x - car.x, this.#stop.z - car.z)
-        if (away < 8.5 || close < 6) continue
-        if (driving) stage.stand(step.s - dir * 25, dir)
-        else stage.from(car.x, car.z, Math.atan2(car.x - x, car.z - z))
-        const y = dog.den.soil(x, z) + 1.7
-        stage.aim(x, y, z)
+        const close = Math.hypot(stop.x - car.x, stop.z - car.z)
+        if (away < 8.5 || close < 7.5) continue
         const leap = this.#takeoff(trail, dir, x, z)
-        if (leap < 0 || !burrow.open(this.#stop.x, this.#stop.z, RADIUS)) continue
-        let pay = Math.abs(stage.far - VIEW) * 0.09 + Math.abs(run - 27) * 0.03 + this.#random() * 0.4 + Math.max(0, 13 - away) * 0.4 + Math.max(0, 10 - close) * 0.5
-        if (!stage.clear(x, y, z)) pay += 5
-        if (!stage.clear(this.#stop.x, y, this.#stop.z)) pay += 3
-        if (!driving) pay += Math.abs(wrapAngle(Math.atan2(car.x - x, car.z - z) - (car.still > 1 ? view : face))) * 0.6
+        if (leap < 0 || !burrow.open(stop.x, stop.z, RADIUS)) continue
+        const y = dog.den.soil(x, z) + 1.7
+        const stance = this.#stance(spot.yaw + (dir > 0 ? Math.PI : 0), dir)
+        const wx = x + Math.sin(stance) * GIVE
+        const wz = z + Math.cos(stance) * GIVE
+        const wy = dog.den.soil(wx, wz) + 1.5
+        const mx = lerp(stop.x, x, 0.45)
+        const mz = lerp(stop.z, z, 0.45)
+        let shown = Infinity
+        let side = this.#side
+        for (const hand of driving ? [1] : [1, -1]) {
+          const climb = driving ? 0 : stage.beside(car, mx, mz, hand)
+          if (driving) stage.stand(step.s - dir * 25, dir)
+          stage.aim(x, y, z)
+          let toll = Math.abs(stage.far - VIEW) * 0.09 + climb * 0.5
+          if (!stage.clear(x, y, z)) toll += 5
+          if (!stage.clear(wx, wy, wz)) toll += 3
+          if (!stage.clear(stop.x, y, stop.z)) toll += 4
+          if (toll >= shown) continue
+          shown = toll
+          if (!driving) side = hand as 1 | -1
+        }
+        const past = !driving && Math.abs(car.off) < 5 && (car.s - own) * dir > 0 && (step.s - car.s) * dir > 0
+        let pay = shown + Math.abs(run - 27) * 0.03 + Math.max(0, 17 - run) * 0.2 + this.#random() * 0.4 + Math.max(0, 13 - away) * 0.4 + Math.max(0, 11 - close) * 0.5 + (past ? 1.6 : 0)
+        if (!driving) pay += Math.abs(wrapAngle(Math.atan2(car.x - x, car.z - z) - (car.still > 1 ? view : face))) * 0.35
         if (pay >= best) continue
         best = pay
+        this.#side = side
+        this.#staged = !driving
         this.#run = run - GAP
         this.#dir = dir
         this.#trail = trail
@@ -337,8 +417,12 @@ export class Tale {
     this.#lane(this.#from, POST, spot)
     this.#lane(this.#from - this.#dir * GAP, -0.4, this.#stop)
     if (this.#dir > 0) spot.yaw = wrapAngle(spot.yaw + Math.PI)
-    spot.stance = wrapAngle(spot.yaw - this.#dir * BROAD)
+    spot.stance = this.#stance(spot.yaw, this.#dir)
     return true
+  }
+
+  #stance(yaw: number, dir: number) {
+    return wrapAngle(yaw - dir * BROAD)
   }
 
   #takeoff({ points, at }: Trail, dir: 1 | -1, x: number, z: number) {
@@ -371,13 +455,13 @@ export class Tale {
     open(L, 2)
   }
 
-  #dream(t: number, bounce = 0) {
+  #dream(t: number, bounce = 0, turn = 0.36) {
     const { L } = this.#dog.heads
     L.lid = 1
     L.drop = 0.72
     L.quick = 4
     L.ears = -0.2
-    L.face(0.36 + Math.sin(t * 0.8) * 0.06, -0.3 + bounce * Math.sin(t * 11) * 0.12)
+    L.face(turn + Math.sin(t * 0.8) * 0.06, -0.3 + bounce * Math.sin(t * 11) * 0.12)
     L.roll = -0.2 + bounce * Math.sin(t * 11 + 1) * 0.16
   }
 
@@ -717,7 +801,7 @@ export class Tale {
     quad.gait.loft = 1.6
     dog.tail = 0.5
     dog.wag = 0
-    this.#dream(t)
+    this.#dream(t, 0, this.#dir > 0 ? 0.36 : -0.3)
     this.#innocent(t)
     if (Math.sin(t * 2.7) > 0.8) {
       M.look(wolf.quad.x, wolf.quad.y + 2, wolf.quad.z)
@@ -993,7 +1077,7 @@ export class Tale {
     const t = this.#wait
     const step = t > 0.9 && t < 1.7
     wolf.pose('crouch')
-    quad.drive(dt, step ? 0.45 : 0, this.#block.stance, 4, 3)
+    quad.drive(dt, step ? 0.3 : 0, this.#block.stance, 4, 3)
     this.#glare(lerp(1, 0.75, ease(1.2, 2.2, t)))
     wolf.heat += (1.5 + 0.4 * Math.sin(t * 9) - wolf.heat) * Math.min(1, dt * 5)
     if (!this.#part && t > 0.15) {
@@ -1012,7 +1096,9 @@ export class Tale {
     const dog = this.#dog
     const { face, quad } = wolf
     wolf.pose('stalk')
-    quad.drive(dt, 0, this.#block.stance, 6, 2)
+    const { x, z, stance } = this.#block
+    const given = (quad.x - x) * Math.sin(stance) + (quad.z - z) * Math.cos(stance)
+    quad.drive(dt, -clamp((GIVE - given) * 2.4, 0, 1.15), stance, 6, 2)
     const back = ease(-3.2, 0, this.#along())
     const { quad: body } = dog
     face.look(lerp(dog.heads.M.mouth[0], body.x + Math.sin(body.yaw) * 1.8, back), body.y + lerp(3, 2, back), lerp(dog.heads.M.mouth[2], body.z + Math.cos(body.yaw) * 1.8, back))
@@ -1056,10 +1142,10 @@ export class Tale {
       face.jaw = 1
       quad.drive(dt, 0, yaw, 12, 9)
       const { mouth } = face
-      const k = Math.min(1, dt / Math.max(dt, 0.31 - t))
+      const k = Math.min(1, dt / Math.max(dt, SNAP - t))
       quad.x += clamp((x - mouth[0]) * k, -REACH * dt, REACH * dt)
       quad.z += clamp((z - mouth[2]) * k, -REACH * dt, REACH * dt)
-      if (t < 0.31) return
+      if (t < SNAP) return
       this.#part = 2
       this.#touch()
       return

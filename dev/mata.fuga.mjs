@@ -13,12 +13,12 @@ export function cast(seed = 3) {
   const random = seeded(seed)
   const den = denOf(arcano, PAD, ground)
   const log = (name, x, y, z, volume = 1, rate = 1) => heard.push({ name, x, y, z, volume, rate })
-  const quiet = { sound: log, ring() {}, gust() {}, dust() {}, stars() {}, smoke() {}, breath() {}, heed() {}, kick() {}, survey() {} }
+  const quiet = { sound: log, ring() {}, gust() {}, dust() {}, stars() {}, smoke() {}, breath() {}, heed() {}, kick() {}, survey() {}, hush() {}, busy: () => false }
   const dog = new Dog(troupe.dog.cast, den, quiet, random)
   const wolf = new Wolf(troupe.wolf.cast, forest, ground, quiet, random)
   const car = { x: 252, y: 41, z: -161, speed: 0, still: 0, hush: 99, here: true, fx: 0, fz: -1, s: 140, off: 0, along: 1, depth: 20, lens: { x: 0, y: 0, z: 0 } }
   const tale = new Tale(dog, wolf, forest, car, quiet, random)
-  return { dog, wolf, car, tale, den, heard }
+  return { dog, wolf, car, tale, den, heard, hands: quiet }
 }
 
 export function park(car, x, z, yaw, dt = 1 / 60) {

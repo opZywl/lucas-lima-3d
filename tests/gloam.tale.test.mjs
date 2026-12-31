@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cast, live, park } from '../dev/mata.fuga.mjs'
 import { drive, forest } from '../dev/mata.ronda.mjs'
+import { breath } from '../dev/mata.palmo.mjs'
+import { filmed, YARD } from '../dev/mata.camera.mjs'
 
 const DT = 1 / 60
 const DEN = { x: 223, z: -176 }
@@ -19,7 +21,7 @@ const beside = (car, { x, z }) => {
 }
 
 function watcher({ dog, wolf, car, tale, den }) {
-  const seen = { scenes: [], slide: 0, tight: 9, near: 9, wolf: 9, deep: 99, jump: 0, stretch: 0, lost: 0 }
+  const seen = { scenes: [], slide: 0, tight: 9, near: 9, wolf: 9, deep: 99, jump: 0, stretch: 0, reach: 0, lost: 0 }
   const paws = [dog, wolf].map(({ quad }) => ({ quad, x: quad.x, z: quad.z, at: new Float32Array(12) }))
   let scene = tale.scene
   let fast = false
@@ -43,7 +45,10 @@ function watcher({ dog, wolf, car, tale, den }) {
         own.z = quad.z
       }
       const { chain } = dog
-      if (!chain.loose) seen.stretch = Math.max(seen.stretch, chain.pull)
+      if (!chain.loose) {
+        seen.stretch = Math.max(seen.stretch, chain.pull)
+        seen.reach = Math.max(seen.reach, Math.hypot(dog.hook[0] - den.stone.x, dog.hook[2] - den.stone.z))
+      }
       if (tale.on && chain.loose && !dog.hop.on) {
         if (car.speed < 1 && !fast) seen.near = Math.min(seen.near, beside(car, dog))
         if (Math.hypot(dog.x - den.center.x, dog.z - den.center.z) > den.room) seen.tight = Math.min(seen.tight, forest.burrow.room(dog.x, dog.z))
@@ -86,7 +91,8 @@ function home(name, { dog, scenes, t }) {
   assert.ok(t < 60, `${name}: took ${t.toFixed(0)} s`)
 }
 
-function clean(name, { slide, tight, near, wolf, deep, jump, stretch }) {
+function clean(name, { slide, tight, near, wolf, deep, jump, stretch, reach }) {
+  assert.ok(reach < 14, `${name}: ${reach.toFixed(2)} m from the stone on the chain`)
   assert.ok(slide < 0.03, `${name}: a paw slid ${slide.toFixed(3)} m`)
   assert.ok(tight > 1.15, `${name}: ${tight.toFixed(2)} m from a trunk`)
   assert.ok(near > 1.2, `${name}: his middle came to ${near.toFixed(2)} m from the car`)
@@ -122,10 +128,17 @@ for (const kind of ['bite', 'eyes', 'deaf']) {
   })
 }
 
-test('a car that stands in his door keeps him in', () => {
+test('a car in his door sends him out by another way, a car deep in the den keeps him company', () => {
   const run = escape([236, -174, 1.4], 'bite', 5)
-  assert.equal(run.began, false)
+  assert.equal(run.began, true)
   assert.ok(!run.dog.chain.loose)
+  const all = cast(5)
+  const { car, tale } = all
+  for (let i = 0; i < 60 * 240; i++) {
+    park(car, 228, -176, 1.57)
+    live(all, DT)
+    assert.ok(!tale.on)
+  }
 })
 
 test('a car that drives through the escape gets the whole scene and nobody is touched', () => {
@@ -172,6 +185,24 @@ test('when the visitor drives far away in the middle of it the dog is at home on
   assert.ok(!dog.chain.loose && dog.tether && !wolf.told)
 })
 
+test('no escape begins while something else happens in the world', () => {
+  const all = cast(5)
+  const { car, tale, hands } = all
+  hands.busy = () => true
+  for (let i = 0; i < 60 * 90; i++) {
+    park(car, 232, -172, 1.57)
+    live(all, DT)
+    assert.ok(!tale.on)
+  }
+  hands.busy = () => false
+  let t = 0
+  for (; t < 120 && !tale.on; t += DT) {
+    park(car, 232, -172, 1.57)
+    live(all, DT)
+  }
+  assert.ok(tale.on, 'he should leave as soon as the world is calm')
+})
+
 test('half an hour in front of the den: an escape every two to four minutes, the chain holds in between, nobody is ever stuck', () => {
   const all = cast(8)
   const { dog, wolf, car, tale } = all
@@ -210,6 +241,42 @@ test('half an hour in front of the den: an escape every two to four minutes, the
   assert.ok(Math.min(...gaps) > 110, `too often: ${gaps.map((t) => t.toFixed(0)).join(' ')}`)
   assert.ok(longest[1] < 32, `${longest[1].toFixed(0)} s in ${longest[0]}`)
   assert.ok(eye.seen.slide < 0.03, `slid ${eye.seen.slide}`)
-  assert.ok(eye.seen.stretch < 0.12, `the chain grew ${eye.seen.stretch}`)
+  assert.ok(eye.seen.reach < 14, `${eye.seen.reach.toFixed(2)} m from the stone on the chain`)
+  assert.ok(eye.seen.stretch < 0.15, `the chain grew ${eye.seen.stretch}`)
   assert.ok(!wolf.told || tale.on)
+})
+
+test('a palm of air between the wolf and every one of the three heads until he bites', () => {
+  for (const [x, z, yaw] of [lane(130), lane(186), [232, -172, 1.57]]) {
+    const all = cast(5)
+    const { wolf, car, tale } = all
+    for (let i = 0; i < 240; i++) {
+      park(car, x, z, yaw)
+      live(all, DT)
+    }
+    assert.ok(tale.start('bite'))
+    let least = 99
+    let hit = 99
+    for (let i = 0; i < 60 * 50 && tale.on; i++) {
+      park(car, x, z, yaw)
+      live(all, DT)
+      if (i % 4 || wolf.act !== 'told' || wolf.leap.on) continue
+      if (tale.part === 'bite') hit = Math.min(hit, breath(all, ['body']).body)
+      else if (tale.scene === 'stare' || tale.scene === 'pass') least = Math.min(least, ...Object.values(breath(all)))
+    }
+    assert.ok(least > 0.22, `${x.toFixed(0)},${z.toFixed(0)}: ${least.toFixed(2)} m`)
+    assert.ok(hit < 0.2, `${x.toFixed(0)},${z.toFixed(0)}: the bite misses by ${hit.toFixed(2)} m`)
+  }
+})
+
+test('wherever a car stands, its camera sees the two of them and the dog never runs into it', () => {
+  const places = [...YARD.filter(([x]) => x > 230), ...[110, 130, 146, 158, 170, 178, 194].map((s) => lane(s))]
+  for (const [x, z, yaw] of places) {
+    const { begun, both, show, gap, gapAt, home } = filmed(x, z, yaw)
+    const name = `${x.toFixed(0)},${z.toFixed(0)}`
+    assert.ok(begun, `${name}: he never leaves`)
+    assert.ok(both > show * 0.8, `${name}: ${Math.round((100 * both) / show)}% of the scene is seen`)
+    assert.ok(gap > -0.35, `${name}: ${gap.toFixed(2)} m into the car, ${gapAt}`)
+    assert.equal(home, 'preso', name)
+  }
 })

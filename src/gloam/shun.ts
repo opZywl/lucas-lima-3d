@@ -65,3 +65,39 @@ export function shun(box: Box, spot: Place, long: number, wide: number) {
   spot.z += fz * ga + fx * gb
   return true
 }
+
+export function gapTo(box: Box, x: number, z: number, long: number, wide: number) {
+  const a = Math.abs((x - box.x) * box.fx + (z - box.z) * box.fz) - long
+  const b = Math.abs((z - box.z) * box.fx - (x - box.x) * box.fz) - wide
+  return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b)
+}
+
+export function nudge(box: Box, body: Place & { yaw: number }, balls: readonly (readonly [ahead: number, r: number])[], long: number, wide: number, most: number) {
+  const { fx, fz } = box
+  const s = Math.sin(body.yaw)
+  const c = Math.cos(body.yaw)
+  let deep = 0
+  let px = 0
+  let pz = 0
+  for (const [ahead, r] of balls) {
+    const x = body.x - s * ahead - box.x
+    const z = body.z - c * ahead - box.z
+    const a = x * fx + z * fz
+    const b = z * fx - x * fz
+    const da = Math.abs(a) - long
+    const db = Math.abs(b) - wide
+    const out = da > 0 && db > 0
+    const gap = out ? Math.hypot(da, db) : Math.max(da, db)
+    if (r - gap <= deep) continue
+    deep = r - gap
+    const na = (out ? da / gap : da > db ? 1 : 0) * Math.sign(a || 1)
+    const nb = (out ? db / gap : da > db ? 0 : 1) * Math.sign(b || 1)
+    px = fx * na - fz * nb
+    pz = fz * na + fx * nb
+  }
+  if (!deep) return 0
+  const step = Math.min(deep, most)
+  body.x += px * step
+  body.z += pz * step
+  return deep
+}

@@ -2,8 +2,10 @@ import { wrapAngle } from '../wings/math.ts'
 import type { Road } from './forest.ts'
 import type { Ground } from './shove.ts'
 
+export const ASIDE = 3.3
 const BACK = 7.8
 const HIGH = 3.4
+const LOOKOUT = 4.8
 const SPARE = 0.25
 
 export class Stage {
@@ -32,6 +34,16 @@ export class Stage {
 
   from(x: number, z: number, yaw: number) {
     this.put(x + Math.sin(yaw) * BACK, this.#ground(x, z) + HIGH, z + Math.cos(yaw) * BACK, yaw)
+  }
+
+  beside(car: { x: number; z: number }, x: number, z: number, side: number) {
+    const yaw = Math.atan2(car.x - x, car.z - z)
+    const own = this.#ground(car.x, car.z)
+    const ex = car.x + Math.sin(yaw) * BACK + Math.cos(yaw) * ASIDE * side
+    const ez = car.z + Math.cos(yaw) * BACK - Math.sin(yaw) * ASIDE * side
+    const floor = this.#ground(ex, ez)
+    this.put(ex, Math.max(own + LOOKOUT, floor + 0.6), ez, yaw)
+    return Math.max(0, floor - own)
   }
 
   put(x: number, y: number, z: number, yaw: number) {
