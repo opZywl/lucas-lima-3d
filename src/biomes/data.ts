@@ -100,4 +100,5 @@ export interface BiomeData {
   clear?: [x: number, z: number, radius: number][]
   light?: { map?: string; center: [number, number]; half: number | [number, number]; gain: number }
   near?: Near
+  detail?: number
 }

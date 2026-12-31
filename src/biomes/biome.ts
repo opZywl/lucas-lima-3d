@@ -111,9 +111,10 @@ export class Biome {
         else parts.set(key, [part])
       }
     })
+    const close = (data.detail ?? 0) * Batch.thrift
     for (const [cell, slabs] of cells) {
-      const [, shadow] = cell.split('|')
-      corral.seat(cell, corral.cast(cell, slabs), [{ matrix: new THREE.Matrix4(), flat: shadow === '0' }])
+      const [, shadow, detail] = cell.split('|')
+      corral.seat(cell, corral.cast(cell, slabs), [{ matrix: new THREE.Matrix4(), flat: shadow === '0', reach: detail === '1' ? close : 0 }])
     }
     const moving = new Set(data.movers.flatMap((mover) => mover.protos))
     const wanted = new Set([...moving, ...Object.keys(data.bodies ?? {})])

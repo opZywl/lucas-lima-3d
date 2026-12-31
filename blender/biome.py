@@ -262,6 +262,7 @@ class Biome:
         self.terrain = Terrain()
         self.rng = random.Random(seed)
         self.statics, self.protos, self.lamps = [], {}, []
+        self.detail = 0
         self.data = {'id': name, 'center': [center[0], self.terrain.height(*center), center[1]], 'half': half, 'instances': {}, 'plants': {}, 'colliders': [], 'lights': [], 'points': [], 'walks': [], 'spots': [], 'texts': [], 'screens': [], 'movers': [], 'bodies': {}, 'loose': []}
 
     def ground(self, x, z):
@@ -554,6 +555,8 @@ class Biome:
         out = os.path.join(BIOMES_OUT, self.name)
         glb.save(out + '.glb')
         self.data['protos'] = {n: {'shadow': s['shadow'], 'reach': s['reach']} for n, s in self.protos.items()}
+        if self.detail:
+            self.data['detail'] = self.detail
         with open(out + '.json', 'w', encoding='utf8') as f:
             json.dump(self.data, f, separators=(',', ':'), ensure_ascii=False, default=float)
         count = sum(len(v) for v in self.data['instances'].values())
