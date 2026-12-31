@@ -1,4 +1,4 @@
-import { ARM, ARM_L, ARM_R, BP, BR, HP, HX, HY, KNEE, LEG_L, LEG_R, LOOK_Y, LOOSE, NP, NR, PLANT, SQ, act, breathe, chance, chatter, clamp, during, ease, foot, glance, hipJoint, hold, lookAbout, mix, mood, seatedLegs, sway, swell, wave, type Stage } from './kit.ts'
+import { ARM, ARM_L, ARM_R, BP, BR, HP, HX, HY, KNEE, LEG_L, LEG_R, LOOK_Y, LOOSE, NP, NR, NW, PLANT, SQ, act, breathe, chance, chatter, clamp, during, ease, foot, glance, hipJoint, hold, lookAbout, mix, mood, seatedLegs, sway, swell, wave, type Stage } from './kit.ts'
 import type { Pose } from '../body/pose.ts'
 
 const seat = (p: Pose, s: Stage, lean = 0) => {
@@ -102,6 +102,27 @@ export const sitPhone = act({
     p[LOOK_Y] = -0.7
     breathe(p, s)
     mood(p, 0.3 + 0.7 * giggle, 0.6 * giggle, 0.8)
+  }
+})
+
+export const sitRead = act({
+  gaze: 0.05,
+  low: true,
+  item: 'item:sheet',
+  grip: { hand: 'both', at: [0, 0.03, -0.01], turn: [0.75, 0, 0], follow: 0, size: 0.92 },
+  write(p, s) {
+    const t = (s.clock + s.seed * 11) % 13
+    const smile = during(t, 5, 8.5, 0.5)
+    const amazed = during(t, 9.5, 11, 0.2)
+    seat(p, s, 0.1)
+    dangle(p, s)
+    p[NP] = 0.36 - 0.14 * amazed
+    p[NW] += 0.2 * glance(s.clock, 0.7, s.seed)
+    p[SQ] = 0.02 * amazed
+    for (let arm = ARM_R; arm <= ARM_L; arm += ARM) hold(p, arm, 0.17, -0.02 + 0.05 * amazed, 0.27, 1)
+    breathe(p, s)
+    mood(p, 0.4 + 0.5 * smile, 0.7 * amazed, 0.8 + 0.2 * amazed, 0.7 * amazed)
+    p[LOOK_Y] = -0.65
   }
 })
 

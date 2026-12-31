@@ -12,7 +12,7 @@ export interface Habit {
 const habit = (act: Act, low: number, high = low): Habit => ({ act, low, high })
 const { look, shift, stretch, phone, call, photo, wait, snack, sip, read, ponder, point, clap, cheer, greet, signal, laugh, bigWave } = ACTS
 const { warm, sing, train, eager, admire } = ACTS
-const { sit, sitPhone, sitSip, sitGuitar, sitFish, sitGround, lie, nap, roast, fish } = ACTS
+const { sit, sitPhone, sitRead, sitSip, sitGuitar, sitFish, sitGround, lie, nap, roast, fish } = ACTS
 
 const STAND: Record<Home['biome'], Habit[]> = {
   lucas: [habit(look, 3, 5), habit(shift, 3, 6), habit(phone, 5, 9), habit(stretch, 6.5), habit(sip, 5, 9), habit(photo, 6, 12), habit(wait, 3, 6), habit(read, 5, 9), habit(ponder, 3, 5), habit(call, 6, 10)],
@@ -79,8 +79,9 @@ export const habitsOf = (home: Home, luck: Luck): Habit[] => {
     queue: () => (young ? [habit(eager, 8, 15), habit(look, 3, 6), habit(eager, 6, 11), habit(shift, 3, 5)] : [habit(wait, 4, 8), habit(look, 3, 5), habit(phone, 6, 11), habit(shift, 3, 5)]),
     warm: () => [habit(warm, 16, 30), habit(young ? eager : sip, 6, 11), habit(warm, 14, 24)],
     map: () => [habit(read, 10, 17), habit(look, 3, 5), habit(read, 8, 13), habit(point, 2.6, 3.6)],
+    read: () => [habit(sitRead, 22, 40), habit(sit, 4, 8)],
     sing: () => [habit(sing, 40, 70), habit(clap, 2.4, 3.4)],
     train: () => [habit(train, 26, 44), habit(stretch, 6.5)]
   }
-  return plans[home.pose]()
+  return (plans[home.pose] ?? plans.idle)()
 }

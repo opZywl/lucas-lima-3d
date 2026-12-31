@@ -9,7 +9,7 @@ import { Route } from './route.ts'
 import { REAL } from '../real.ts'
 
 const CIRCLE = 2.7
-const CHAIR = new Set<PoseId>(['sit', 'roast', 'guitar', 'nap'])
+const CHAIR = new Set<PoseId>(['sit', 'roast', 'guitar', 'nap', 'read'])
 const FLOOR = new Set<PoseId>(['sitGround', 'lie'])
 const GROWN = new Set<PoseId>(['phone', 'call', 'photo', 'lie', 'guitar', 'fish', 'nap'])
 const CHATTY = new Set<PoseId>(['talk', 'listen', 'idle', 'wave', 'sit'])

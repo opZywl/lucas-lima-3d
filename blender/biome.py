@@ -7,6 +7,7 @@ from kit import *
 
 BIOMES_OUT = os.path.join(OUT, 'biomes')
 LIGHT_RANGE = 8.0
+LANDS = {'vesper': 'mistico', 'trilhos': 'mistico', 'arcano': 'mistico'}
 SIZE = 1024
 _t0 = time.time()
 
@@ -412,10 +413,10 @@ class Biome:
         self.data['movers'].append({'name': name, 'protos': protos, 'kind': kind, **data})
 
     def walk(self, path, count=2, loop=True, pace='stroll'):
-        self.data['walks'].append({'path': [rounded(p) for p in path], 'loop': loop, 'count': count, 'pace': pace, 'biome': self.name})
+        self.data['walks'].append({'path': [rounded(p) for p in path], 'loop': loop, 'count': count, 'pace': pace, 'biome': LANDS.get(self.name, self.name)})
 
     def spot(self, at, yaw, pose, seat=None):
-        item = {'at': rounded(at), 'yaw': round(yaw, 4), 'pose': pose, 'biome': self.name}
+        item = {'at': rounded(at), 'yaw': round(yaw, 4), 'pose': pose, 'biome': LANDS.get(self.name, self.name)}
         if seat is not None:
             item['seat'] = seat
         self.data['spots'].append(item)

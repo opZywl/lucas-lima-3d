@@ -2,7 +2,7 @@ import type { BiomeId } from '../types.ts'
 
 export type PoseId =
   | 'idle' | 'talk' | 'listen' | 'phone' | 'call' | 'photo' | 'wave' | 'cheer' | 'clap' | 'sit' | 'sitGround' | 'lie' | 'skate' | 'dance' | 'roast' | 'guitar' | 'fish' | 'nap' | 'swim' | 'ball' | 'snow'
-  | 'watch' | 'queue' | 'warm' | 'map' | 'sing' | 'train' | 'ride'
+  | 'watch' | 'queue' | 'warm' | 'map' | 'read' | 'sing' | 'train' | 'ride'
 export type Pace = 'stroll' | 'walk' | 'brisk' | 'run' | 'skip'
 export type AgeId = 'tot' | 'child' | 'teen' | 'adult' | 'elder'
 export type Part = 'tale' | 'friend' | 'child' | 'omen'
