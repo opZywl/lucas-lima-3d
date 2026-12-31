@@ -1,7 +1,7 @@
 from mistico_south import *
 from mistico_homes import *
 
-FIRELIGHT = '#ff9a48'
+FIRELIGHT = '#ffc08a'
 MOONGOLD = '#ffe3a0'
 
 
@@ -73,7 +73,7 @@ def camp(v):
         star(c, (px * 0.12, 1.2, pz * 0.12), r, STARRY, 0.34, yaw=0.4, roll=0.3)
     s.point('fire', (0, 0.16, 0), size=1.05)
     s.point('sound', (0, 0.4, 0), kind='fire', radius=16)
-    s.lamp((0, 0.95, 0), 80, FIRELIGHT, 0.5)
+    s.lamp((0, 0.95, 0), 46, FIRELIGHT, 0.5)
     s.drum(0.86, 0.6, (0, -0.2, 0))
     joke(s, 'ROASTED STARS.\nBLOW FIRST.||ESTRELA ASSADA.\nSOPRE ANTES.', 3.3, 1.5, 2.3, 0.95, 0.3, yaw=0.15)
     s.clear(4.4)
@@ -171,9 +171,9 @@ def hut(v):
     for sx in (-1, 1):
         c.rail([(sx * 0.88, -0.08, 2.9), (sx * 0.88, -0.05, far)], 0.12, 0.2, TIMBER, (0, 1, 0), profile=FLAT)
     c.tube(smooth_path([(-1.95, s.ground(-1.95, 5.1) - 0.3, 5.1), (-2.03, 1.0, 5.1), (-1.95, 1.95, 5.05), (-1.75, 2.25, 5.05)], 3), 0.075, TIMBER, 6, caps=(False, True))
-    lantern_(c, (-1.75, 1.72, 5.05), 0.24, ring=0.1)
+    hang(s, (-1.75, 1.72, 5.05), 0.24, 0.1)
     s.lamp((-1.4, 1.6, 5.1), 16, AMBERLIGHT, 0.3)
-    lantern_(c, (-2.5, 1.62, 1.9), 0.2, ring=0.3)
+    hang(s, (-2.5, 1.62, 1.9), 0.2, 0.3)
     s.lamp((-2.1, 1.6, 2.7), 14, AMBERLIGHT, 0.3)
     s.lamp((0, 2.0, 3.6), 20, AMBERLIGHT, 0.4)
     rod = smooth_path([(2.45, 0.35, -1.3), (3.3, 1.7, -1.75), (4.4, 2.75, -2.3), (5.5, 2.95, -2.85)], 3)

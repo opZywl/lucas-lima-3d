@@ -3,7 +3,7 @@ from mistico_signs import *
 
 def lamp_by(s, x, y, z, power=55.0, reach=0.55):
     s.c.tube(smooth_path([(x, y - 0.25, z - 0.05), (x, y + 0.12, z + reach * 0.55), (x, y + 0.02, z + reach)], 3), 0.045, IRONS, 5)
-    lantern_(s.c, (x, y - 0.42, z + reach), 0.2)
+    hang(s, (x, y - 0.42, z + reach), 0.2)
     s.lamp((x, y - 0.55, z + reach + 0.55), power * 0.8, AMBERLIGHT, 0.25)
 
 

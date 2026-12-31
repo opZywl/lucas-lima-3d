@@ -141,7 +141,7 @@ def serra_frame(s):
             c.lathe_at((x, y, 0), [(0.48, -0.12), (0.53, -0.1), (0.53, 0.1), (0.48, 0.12)], IRONS, 11)
         c.tube(smooth_path([(x, 5.6, 0.1), (x - sx * 0.55, 6.5, 0.12), (x - sx * 1.35, 7.0, 0.12)], 3), 0.2, 'log_wall', 8)
         fir(c, sx * (WIDE / 2 + 1.75), -0.1, 0.3, 2.6 + 0.5 * (sx > 0), snow=None, r=0.72, tiers=4)
-        lantern_(c, (x - sx * 0.1, 3.35, 0.74), 0.24)
+        hang(s, (x - sx * 0.1, 3.35, 0.74), 0.24)
         c.tube([(x, 3.95, 0.4), (x - sx * 0.1, 3.98, 0.74)], 0.045, IRONS, 5)
         s.lamp((x - sx * 0.3, 3.2, 1.3), 9, AMBERLIGHT, 0.3)
     c.tube([(-WIDE / 2 - 1.3, 7.22, 0.05), (0, 7.42, 0.05), (WIDE / 2 + 1.3, 7.26, 0.05)], 0.44, 'log_wall', 10, caps=(True, True))
@@ -303,7 +303,7 @@ def praia_stage(s):
     for q in range(3):
         c.tube(np.stack([0.5 + np.cos(np.linspace(0, TAU, 15)) * 0.302 * math.cos(q), 0.34 + np.sin(np.linspace(0, TAU, 15)) * 0.302, -3.15 + np.cos(np.linspace(0, TAU, 15)) * 0.302 * math.sin(q)], 1), 0.035, ('cloth_red', AMBER, 'cloth_blue')[q], 4)
     for sx, y in ((-1.2, 6.4), (1.2, 6.4), (0, 2.8)):
-        s.lamp((sx, y, -2.1), 26, '#fff4dc', 0.5)
+        s.lamp((sx, y, -2.1), 42, '#ffe4b0', 0.5)
 
 
 def lucas_frame(s):
@@ -472,17 +472,17 @@ def garden(v):
     ring = lambda r, h: np.stack([mx + np.sin(a) * r, np.full(73, GARDEN + h), mz + np.cos(a) * r], 1)
     c.sheet(np.stack([ring(r, 0.05) for r in (0.02, 2.4, 4.8, 7.2, 9.6)]), PAVE, (0, 1, 0))
     c.sheet(np.stack([ring(9.6, 0.05), ring(11.4, 0.05), ring(13.4, 0.05), ring(13.9, -0.03)]), WALK, (0, 1, 0))
-    for r0, r1, m, h in ((9.45, 9.75, BLOCKS, 0.058), (7.9, 7.98, BRASS, 0.06), (1.5, 1.58, BRASS, 0.075)):
+    for r0, r1, m, h in ((9.45, 9.75, BLOCKS, 0.066), (7.9, 7.98, BRASS, 0.066), (1.5, 1.58, BRASS, 0.098)):
         c.sheet(np.stack([ring(r0, h), ring(r1, h)]), m, (0, 1, 0))
     p = star_points(7.6, 0.44, 8, math.pi / 8)
     core = np.array(MIRRORS)
     for q in range(16):
         e0, e1 = p[q], p[(q + 1) % 16]
-        for m, k0, k1, h in (((WALK, SKY)[q % 2], 0.0, 1.0, 0.064),):
+        for m, k0, k1, h in (((WALK, SKY)[q % 2], 0.0, 1.0, 0.066),):
             c.face([(core[0], GARDEN + h, core[1]), (core[0] + e0[0], GARDEN + h, core[1] + e0[1]), (core[0] + e1[0], GARDEN + h, core[1] + e1[1])], m, (0, 1, 0))
         t = unit(e1 - e0)
         n = np.array((-t[1], t[0])) * 0.05
-        c.face([(core[0] + (e0 - n)[0], GARDEN + 0.07, core[1] + (e0 - n)[1]), (core[0] + (e1 - n)[0], GARDEN + 0.07, core[1] + (e1 - n)[1]), (core[0] + (e1 + n)[0], GARDEN + 0.07, core[1] + (e1 + n)[1]), (core[0] + (e0 + n)[0], GARDEN + 0.07, core[1] + (e0 + n)[1])], BRASS, (0, 1, 0))
+        c.face([(core[0] + (e0 - n)[0], GARDEN + 0.082, core[1] + (e0 - n)[1]), (core[0] + (e1 - n)[0], GARDEN + 0.082, core[1] + (e1 - n)[1]), (core[0] + (e1 + n)[0], GARDEN + 0.082, core[1] + (e1 + n)[1]), (core[0] + (e0 + n)[0], GARDEN + 0.082, core[1] + (e0 + n)[1])], BRASS, (0, 1, 0))
     for t in (0.16, 0.44, 0.785, 1.13, 1.41):
         v.data['mown'].append(rounded((mx, mz, 13.6 * math.cos(t), 13.6 * math.sin(t), 0.0)))
     v.data['clear'].append(rounded((mx, mz, 15.6)))
@@ -520,7 +520,7 @@ def garden(v):
     for kind, x, z, tx, tz, seed in (('fat', 228.6, -45.7, 229.0, -41.2, 1), ('thin', 229.4, -36.9, 228.4, -41.6, 2), ('flip', 234.4, -45.0, 235.0, -40.4, 3), ('crack', 247.6, -13.6, 251.6, -13.0, 4)):
         funny(v, kind, x, z, tx, tz, 1340 + seed)
     for x, z in ((238.6, -36.0), (240.6, -45.2), (249.0, -25.2), (258.6, -25.4), (221.0, -39.6), (246.4, -8.9)):
-        post(v, x, z, *MIRRORS, power=64)
+        post(v, x, z, *MIRRORS, power=50)
     for az, r in ((213.0, 11.6), (240.0, 11.8), (302.0, 11.4)):
         x, z = spot_at(az, r)
         seat(v, x, z, *MIRRORS, ('sit', 'sit') if az != 240.0 else ('sit',), y=GARDEN + 0.05)

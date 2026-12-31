@@ -126,6 +126,16 @@ def lantern_(c, at, r=0.24, m=GLOW, cage=IRONS, ring=0.0):
             c.tube([(0, r * 2.1, 0), (0, r * 2.1 + ring, 0)], 0.02, cage, 3)
 
 
+HUNG = 0.34
+
+
+def hang(s, at, r, ring=0.0):
+    s.place('lanterna_fixa', at, 0.0, r / HUNG)
+    if ring:
+        x, y, z = at
+        s.c.tube([(x, y + r * 2.1, z), (x, y + r * 2.1 + ring, z)], 0.02, IRONS, 3)
+
+
 def protos(v):
     wand_sign(v)
     broom_sign(v)
@@ -142,6 +152,9 @@ def protos(v):
     lantern_(c, (0, 0, 0), 0.34)
     c.lathe_at((0, -0.62, 0), [(0.01, -0.3), (0.05, -0.12), (0.03, 0.0)], BRASS, 5)
     v.proto('lanterna_solta', c, reach=230, shadow=False)
+    c = Clay(813)
+    lantern_(c, (0, 0, 0), HUNG)
+    v.proto('lanterna_fixa', c, reach=170, shadow=False)
 
 
 def post(v, x, z, tx, tz, power=62.0, scale=1.0):

@@ -60,7 +60,7 @@ def spa(v):
 
 def towel(s, x, z, yaw, tone):
     t = np.linspace(-1.08, 1.08, 4)
-    for half, lift, m in ((0.54, 0.035, tone), (0.38, 0.047, 'cloth_white'), (0.27, 0.059, tone)):
+    for half, lift, m in ((0.54, 0.035, tone), (0.38, 0.051, 'cloth_white'), (0.27, 0.067, tone)):
         grid = []
         for sx in (-1, 1):
             row = [(x + sx * half * math.cos(yaw) + q * math.sin(yaw), z - sx * half * math.sin(yaw) + q * math.cos(yaw)) for q in t]
@@ -74,8 +74,8 @@ def moonbath(v):
     c = s.c
     for px, pz, yaw, tone in ((-2.1, 0.1, 0.16, 'cloth_blue'), (0.0, -0.1, -0.1, 'cloth_red'), (2.1, 0.15, 0.24, 'cloth_green')):
         towel(s, px, pz, yaw, tone)
-    s.spot((0.0, s.ground(0.0, -0.1) + 0.06, -0.1), -0.1, 'lie')
-    s.spot((2.1, s.ground(2.1, 0.15) + 0.06, 0.15), 0.24, 'lie')
+    s.spot((0.0, s.ground(0.0, -0.1) + 0.07, -0.1), math.pi - 0.1, 'lie')
+    s.spot((2.1, s.ground(2.1, 0.15) + 0.07, 0.15), math.pi + 0.24, 'lie')
     s.point('animal', (-2.1, s.ground(-2.1, 0.1) + 0.06, 0.1), 0.6, kind='cat', pose='rest', radius=0.5)
     px, pz = -1.05, -1.5
     g = s.ground(px, pz)

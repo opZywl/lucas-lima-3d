@@ -169,7 +169,7 @@ def letterwall(s, cx, cz, yaw, items, title=None, gap=2.35, seed=1):
         s.point('panel', out(px, 0.0, 2.5), yaw, panel={'kind': 'social', 'id': id_}, radius=2.4)
     for q in range(n):
         px = (q - (n - 1) / 2) * gap
-        s.lamp(out(px, 3.0, 1.5), 34, AMBERLIGHT, 0.3, aim=out(px, 1.6, 0.2))
+        s.lamp(out(px, 3.0, 1.5), 28, AMBERLIGHT, 0.3, aim=out(px, 1.6, 0.2))
     x, y, z = out(0, 1.6, -0.05)
     s.solid((w + 0.4, 3.4, 0.7), (x, y - 1.7, z), yaw)
     s.flex = keep
@@ -225,9 +225,9 @@ def owl(v):
     porch(c, 0, 0.35, 2.3, 3.6, 1.6, 2.4, SKY, TEAL, 'planks_red', 0.5)
     stoop(c, 0, 3.75, 1.6, 0.35)
     smoke(s, question(c, (-0.9, 8.7, -1.2), 2.7, 0.9, 0.34, 'brick_red', AMBER, 0.2), 0.8)
-    lamp_by(s, -1.55, 2.6, 3.45, 46, 0.5)
-    lamp_by(s, 1.55, 2.6, 3.45, 46, 0.5)
-    s.lamp((0, 4.6, 6.4), 46, AMBERLIGHT, 0.5, aim=(0, 4.6, 3.6))
+    lamp_by(s, -1.55, 2.6, 3.45, 30, 0.5)
+    lamp_by(s, 1.55, 2.6, 3.45, 30, 0.5)
+    s.lamp((0, 4.6, 6.4), 34, AMBERLIGHT, 0.5, aim=(0, 4.6, 3.6))
     letterwall(s, 8.35, 2.6, -0.16, POST[:3], 'OWL POST||CORREIO CORUJA', seed=1)
     letterwall(s, -7.1, 2.9, 0.16, POST[3:], None, seed=4)
     for x, y, z in ((-3.4, 10.55, 1.7), (3.4, 10.55, 1.7)):

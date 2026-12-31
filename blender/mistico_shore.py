@@ -65,7 +65,7 @@ def arch_street(v):
         h.scales(c, (TEAL, PLUM)[sx > 0], 5, 0.4, AMBER, 0.1, 0.07)
         h.under(c, INKWOOD, 18, 0.1)
         h.tassel(c, 'star', 0.2, 0.25)
-        lantern_(c, (sx * (half - 1.0), 5.0, 0.1), 0.3, ring=0.75)
+        hang(s, (sx * (half - 1.0), 5.0, 0.1), 0.3, 0.75)
         s.lamp((sx * (half - 1.2), 4.4, 0.8), 56, AMBERLIGHT, 0.4)
         s.point('perch', (sx * (half - 0.45 + sx * 0), 6.9 + bend_, 0.6), kind='owl')
     beam_ = smooth_path([(-half + 0.1, 6.5, 0), (-2.2, 6.9, 0), (0, 6.55, 0), (2.4, 6.75, 0), (half - 0.1, 6.15, 0)], 4)
@@ -173,7 +173,7 @@ def pier(v):
         c.tube(smooth_path([(x, low, z), (x * 1.02, -0.4, z), (x, tall, z + 0.04)], 2), 0.13, EARTH, 7, caps=(False, True))
         c.lathe_at((x, tall - 0.2, z), [(0.15, -0.05), (0.17, 0), (0.15, 0.05)], BRASS, 8)
         if q % 2 == 0 or q > 7:
-            lantern_(c, (x, tall + 0.34, z), 0.21)
+            hang(s, (x, tall + 0.34, z), 0.21)
             s.lamp((x * 0.8, tall + 0.5, z), 12, AMBERLIGHT, 0.3)
     s.solid((2.9, 0.5, long + 0.8), (0, -0.5, long / 2 - 0.2))
     s.solid((6.2, 0.5, 4.1), (0, -0.5, long + 2.0))

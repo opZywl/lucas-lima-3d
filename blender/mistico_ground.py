@@ -49,6 +49,89 @@ def street(v):
     return a, b
 
 
+COBBLE = 2.0
+RINGS = [(k * COBBLE / 9, n) for k, n in ((6, 12), (12, 24), (19, 24), (27, 48), (34, 48), (42, 48), (50, 96), (57, 96))]
+
+
+def mesh_of(rings):
+    corners, tris = [(0.0, 0.0)], []
+    first, r0, n0 = None, 0.0, 0
+    for r, n in rings:
+        start = len(corners)
+        corners += [(r, q * TAU / n) for q in range(n)]
+        for q in range(n):
+            a, b = start + q, start + (q + 1) % n
+            if first is None:
+                tris.append(((0, q * TAU / n), (a, q * TAU / n), (b, (q + 1) * TAU / n)))
+                continue
+            k = q * n0 // n
+            near = first + k % n0, k * TAU / n0
+            if n == n0 or q % 2 == 0:
+                tris.append((near, (a, q * TAU / n), (b, (q + 1) * TAU / n)))
+            if n == n0 or q % 2:
+                far = first + (k + 1) % n0, (k + 1) * TAU / n0
+                tris.append((near, (b, (q + 1) * TAU / n), far) if n == n0 else (near, (a, q * TAU / n), far))
+                if n != n0:
+                    tris.append((far, (a, q * TAU / n), (b, (q + 1) * TAU / n)))
+        first, r0, n0 = start, r, n
+    return np.array(corners), tris
+
+
+def clipped(piece, shape):
+    out = [np.asarray(q, float) for q in piece]
+    for a, b in zip(shape, np.roll(shape, -1, axis=0)):
+        far = [(b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) for q in out]
+        kept = []
+        for i, q in enumerate(out):
+            j = (i + 1) % len(out)
+            if far[i] >= 0:
+                kept.append(q)
+            if (far[i] >= 0) != (far[j] >= 0):
+                kept.append(q + (out[j] - q) * (far[i] / (far[i] - far[j])))
+        out = kept
+        if len(out) < 3:
+            return []
+    return [q for i, q in enumerate(out) if np.hypot(*(q - out[i - 1])) > 1e-3]
+
+
+def signed(q):
+    x, z = np.asarray(q, float).T
+    return float(x @ np.roll(z, -1) - z @ np.roll(x, -1)) / 2
+
+
+def inlay(c, plan, high, tris, shape, lift, m, axis):
+    shape = np.asarray(shape, float)
+    shape = shape if signed(shape) > 0 else shape[::-1]
+    low, top = shape.min(0), shape.max(0)
+    along = unit(np.asarray(axis, float))
+    known, points, faces = {}, [], []
+    for t in tris:
+        ids = [k for k, _ in t]
+        flat = plan[ids]
+        if (flat.max(0) < low).any() or (flat.min(0) > top).any():
+            continue
+        piece = clipped(flat if signed(flat) > 0 else flat[::-1], shape)
+        if len(piece) < 3 or signed(piece) < 1e-4:
+            continue
+        way = np.linalg.solve(np.stack([flat[1] - flat[0], flat[2] - flat[0]], 1), (np.array(piece) - flat[0]).T).T
+        rise = high[ids[0]] + way @ (high[ids[1:]] - high[ids[0]])
+        face = []
+        for (x, z), y in zip(piece, rise):
+            key = round(x * 500), round(z * 500)
+            if key not in known:
+                known[key] = len(points)
+                points.append((x, y + lift, z))
+            if known[key] not in face:
+                face.append(known[key])
+        if len(face) > 2:
+            faces.append(face[::-1])
+    start = c.put(np.array(points))
+    uv = np.array(points)[:, [0, 2]]
+    uv = np.stack([uv @ along, uv @ (-along[1], along[0])], 1)
+    for face in faces:
+        c.ngon(start + np.array(face), uv[face], m)
+
+
 def plaza(v, ways):
     cx, cz = SQUARE
     c = Clay(902)
@@ -57,7 +140,17 @@ def plaza(v, ways):
     dirs = np.stack([np.sin(a), np.cos(a)], 1)
     def ring(r, lift):
         return drape_on(v, np.array(SQUARE) + dirs * r, lift)
-    c.sheet(np.stack([ring(r, 0.05) for r in (0.02, 2.4, 4.8, 7.2, 9.6, 11.4, 12.7)]), PAVE, (0, 1, 0))
+    corners, tris = mesh_of(RINGS)
+    plan = np.stack([cx + np.sin(corners[:, 1]) * corners[:, 0], cz + np.cos(corners[:, 1]) * corners[:, 0]], 1)
+    high = drape_on(v, plan, 0.05)[:, 1]
+    start = c.put(np.stack([plan[:, 0], high, plan[:, 1]], 1))
+    for t in tris:
+        ids = [k for k, _ in t]
+        r = corners[ids, 0]
+        turns = max(1, round(TAU * (r.min() + r.max()) / 2 / COBBLE))
+        uv = np.stack([np.array([a for _, a in t]) / TAU * turns * COBBLE, r], 1)
+        order = [0, 1, 2] if signed(plan[ids]) < 0 else [2, 1, 0]
+        c.ngon(start + np.array(ids)[order], uv[order], PAVE)
     def is_way(x, z, extra=0.0):
         return any(road.gap(x, z) < extra for road in ways)
     run = []
@@ -79,21 +172,22 @@ def plaza(v, ways):
         c.sheet(np.stack(grid), KERB, (0, 1, 0))
     star_ = star_points(11.2, 0.47, 5, math.pi)
     core = np.array(SQUARE)
+    lay = lambda shape, lift, m, axis=(1.0, 0.0): inlay(c, plan, high, tris, shape, lift, m, axis)
+    for q in range(0, 10, 2):
+        lay(core + np.array(((0.0, 0.0), star_[q - 1], star_[q], star_[q + 1])), 0.014, WALK, star_[q])
     for q in range(10):
         p0, p1 = star_[q], star_[(q + 1) % 10]
-        k = np.linspace(0, 1, 6)
-        m = np.linspace(0, 1, 5)
-        edge = p0 + (p1 - p0) * m[:, None]
-        g = np.stack([core + edge * t for t in k])
-        c.sheet(drape_on(v, g, 0.064), WALK, (0, 1, 0))
-        line = core + edge * np.linspace(1.0, 1.0, 5)[:, None]
-        away = unit(np.array((edge[-1] - edge[0])[::-1]) * (1, -1))
-        away = away * np.sign(away @ edge.mean(0))
-        c.sheet(drape_on(v, np.stack([line - away * 0.12, line + away * 0.12]), 0.071), BRASS, (0, 1, 0))
-    for r, tone, lift in ((2.5, 'cloth_blue', 0.078), (1.9, INDIGO, 0.086)):
-        c.sheet(np.stack([ring(k, lift)[::4] for k in (0.02, r / 2, r)]), tone, (0, 1, 0))
-    c.sheet(np.stack([ring(k, 0.084)[::3] for k in (2.44, 2.6)]), BRASS, (0, 1, 0))
-    c.face([(cx + p[0], float(v.terrain.height(cx, cz)) + 0.094, cz + p[1]) for p in star_points(1.75, 0.46, 5)], AMBER, (0, 1, 0))
+        away = unit(np.array((p1[1] - p0[1], p0[0] - p1[0]))) * 0.12
+        lay(core + np.array((p0 - away, p1 - away, p1 + away, p0 + away)), 0.028, BRASS)
+    a = np.arange(25) * TAU / 24
+    dirs = np.stack([np.sin(a), np.cos(a)], 1)
+    lay(core + dirs[:24] * 2.5, 0.028, 'cloth_blue')
+    lay(core + dirs[:24] * 1.9, 0.042, INDIGO)
+    for q in range(24):
+        lay(core + np.array((dirs[q] * 2.44, dirs[q + 1] * 2.44, dirs[q + 1] * 2.6, dirs[q] * 2.6)), 0.042, BRASS)
+    gold = star_points(1.75, 0.46, 5)
+    for q in range(0, 10, 2):
+        lay(core + np.array(((0.0, 0.0), gold[q - 1], gold[q], gold[q + 1])), 0.056, AMBER)
     v.clay(c, 'praca:piso', floor=True, shadow=False)
     for q in range(40):
         b = q * TAU / 40
@@ -104,7 +198,7 @@ def plaza(v, ways):
     for q in range(5):
         p = core + star_[q * 2] * 1.0
         y = v.terrain.height(*p)
-        star(c, (float(p[0]), y + 0.09, float(p[1])), 0.42, STARRY, 0.16, pitch=-math.pi / 2)
+        star(c, (float(p[0]), y + 0.1, float(p[1])), 0.42, STARRY, 0.16, pitch=-math.pi / 2)
     v.clay(c, 'praca:estrelas', shadow=False)
 
 

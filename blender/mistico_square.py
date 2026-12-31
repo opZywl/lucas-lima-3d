@@ -172,7 +172,7 @@ def hatstall(v, name, x, z, seed, tones, title, goods, panel=None):
     hat.edge(c, BRASS, 0.05, 30)
     hat.tassel(c, 'star', 0.3, 0.4)
     goods(c, half)
-    lantern_(c, (0, high - 0.62, -0.95), 0.22, ring=0.3)
+    hang(s, (0, high - 0.62, -0.95), 0.22, 0.3)
     s.lamp((0, 1.95, -0.95), 18, AMBERLIGHT, 0.35)
     s.lamp((0, 2.2, 1.0), 12, AMBERLIGHT, 0.35)
     plaque(s, title, 0, high + 0.04, 0.66, 2.5, 0.5, INKWOOD, BRASS, size=0.3, tilt=-0.08)

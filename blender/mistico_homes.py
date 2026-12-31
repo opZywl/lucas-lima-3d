@@ -260,7 +260,7 @@ def snail(v):
     porch(c, 0.9, 0.35, 0.6, 2.5, 1.35, 2.15, BUTTER, PLUM, 'planks_yellow', 0.42)
     stoop(c, 0.9, 2.65, 1.35, 0.35)
     smoke(s, question(c, (cx + 1.95, cy + 2.2, -0.4), 3.1, 0.9, 0.32, 'brick_red', TEAL, 0.0), 0.7)
-    lantern_(c, (peak + 1.5, top + 0.75, 0.5), 0.22)
+    hang(s, (peak + 1.5, top + 0.75, 0.5), 0.22)
     joke(s, 'MOVING HOUSE.\nARRIVAL: 2087.||DE MUDANÇA.\nCHEGADA: 2087.', way * -3.6, 4.6, 2.4, 0.95, 0.29, yaw=-way * 0.15)
     lamp_by(s, 2.05, 2.3, 2.35, 46, 0.45)
     s.lamp((hx, hy + 2.4, hz + 2.2), 40, AMBERLIGHT, 0.5, aim=(hx, hy + 1.0, hz))
