@@ -91,7 +91,7 @@ export const goals: Goal[] = [
 
   goal('events', 'witness', 'seen', 1, ['WHAT IS THAT NOISE.', 'Be there when an event starts.'], ['QUE BARULHO É ESSE.', 'Esteja lá quando um evento começar.']),
   goal('events', 'won', 'won', 1, ['BEGINNER’S LUCK.', 'Win an event.'], ['SORTE DE PRINCIPIANTE.', 'Vença um evento.'], { icon: 'trophy' }),
-  goal('events', 'wonAll', 'won', 15, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
+  goal('events', 'wonAll', 'won', 16, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
   goal('events', 'wins10', 'wins', 10, ['RESERVED SEAT.', 'Win 10 events.'], ['LUGAR MARCADO.', 'Vença 10 eventos.'], { icon: 'trophy', tell: [5] }),
 
   goal('folio', 'gallery1', 'gallery', 1, ['KNOCK, KNOCK.', 'Open a project.'], ['TOC, TOC.', 'Abra um projeto.']),
@@ -133,6 +133,7 @@ export const goals: Goal[] = [
   goal('ether', 'carpettaxi', 'carpettaxi', 1, ['KEEP THE CHANGE.', 'Let the carpet taxi carry the car.'], ['PODE FICAR COM O TROCO.', 'Deixe o tapete-táxi levar o carro.'], { icon: 'locate' }),
   goal('ether', 'griffinlift', 'griffinlift', 1, ['RIDE SHARE.', 'Get carried by the griffin.'], ['CARONA DE BICO.', 'Pegue carona com o grifo.'], { icon: 'wing' }),
   goal('ether', 'underaether', 'underaether', 1, ['MIND THE STARS.', 'Pass under the guardian of the ether.'], ['CÉU DE QUATRO PATAS.', 'Passe por baixo do guardião do éter.'], { icon: 'star' }),
+  goal('ether', 'etherrain', 'etherrain', 1, ['RETURN TO SENDER.', 'Give the guardian of the ether his fallen stars back.'], ['DEVOLVA AO REMETENTE.', 'Devolva ao guardião do éter as estrelas que caíram.'], { icon: 'star' }),
   goal('ether', 'wands', 'wands', 6, ['READ THE MANUAL FIRST.', 'Try all six wands.'], ['LEIA O MANUAL ANTES.', 'Experimente as seis varinhas.'], { icon: 'wand', tell: [3] }),
   goal('ether', 'otherside', 'otherside', 1, ['THE OTHER SIDE.', 'Drive through a magic mirror.'], ['DO LADO DE LÁ.', 'Atravesse um espelho mágico.'], { icon: 'globe' }),
   goal('ether', 'etherAll', 'places:mistico', 8, ['LOGIC ENDS HERE.', 'Find every place in the mystic land.'], ['A LÓGICA ACABOU.', 'Ache todos os lugares do bioma místico.'], { icon: 'pin' }),

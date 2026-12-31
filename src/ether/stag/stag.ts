@@ -56,6 +56,7 @@ export class Stag {
   blink = 0
   shake = 0
   flare = 0
+  festive = 0
   cue: (cue: Cue, x: number, y: number, z: number, power: number) => void = () => {}
   clear: (waited: number) => boolean = (waited) => waited > 6
   #ids: Record<string, number> = {}
@@ -161,6 +162,10 @@ export class Stag {
     return true
   }
 
+  hurry() {
+    if (this.act === 'drink' && this.clock > 4.8 && this.clock < 13) this.clock = 13
+  }
+
   #decide() {
     const roll = this.#random()
     const { path } = this
@@ -235,6 +240,7 @@ export class Stag {
       default:
         if (t > this.#next) this.#decide()
     }
+    flare = Math.max(flare, this.festive)
     this.flare += (flare - this.flare) * damp(flare > this.flare ? 1.6 : 0.8, dt)
     this.#low = low
   }

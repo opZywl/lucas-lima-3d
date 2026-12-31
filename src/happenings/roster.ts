@@ -1,6 +1,6 @@
 import type { BiomeId, Text } from '../types.ts'
 
-export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep' | 'hunt' | 'books' | 'lesson'
+export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep' | 'hunt' | 'books' | 'lesson' | 'ether'
 
 export interface Entry {
   id: HappeningId
@@ -169,6 +169,17 @@ export const ROSTER: readonly Entry[] = [
     reach: 200,
     name: { en: 'SPELL CLASS.', pt: 'AULA DE FEITIÇO.' },
     task: { en: 'Drive along 3 signs of light', pt: 'Passe por cima de 3 sinais de luz' }
+  },
+  {
+    id: 'ether',
+    biomes: ['mistico'],
+    seconds: 55,
+    goal: 15,
+    weight: 1.7,
+    reach: 0,
+    sea: true,
+    name: { en: 'ETHER RAIN.', pt: 'CHUVA DO ÉTER.' },
+    task: { en: 'Catch 15 stars. They are in no hurry', pt: 'Pegue 15 estrelas. Elas não têm pressa' }
   }
 ]
 

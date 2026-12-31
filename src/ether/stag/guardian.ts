@@ -13,7 +13,7 @@ import { ARCH_LIFE, archGeometry, archLight, FROM } from './arch.ts'
 import { ready, type Scene } from './chance.ts'
 import { Manners } from './manners.ts'
 import type { Stand } from './path.ts'
-import { LEVEL, STANDS } from './plan.ts'
+import { LEVEL, STANDS, WORLDS } from './plan.ts'
 import { Shins } from './shins.ts'
 import { Stag, type Cue } from './stag.ts'
 import { Waves } from './waves.ts'
@@ -63,11 +63,15 @@ export class Guardian {
   #flight = ARCH_LIFE
   #glitter = 0
   #spray = 0
+  #joy = 0
+  #asked = false
+  #hung: number[]
 
   constructor(world: World, pack: Pack, noise: THREE.Texture, eyrie: Eyrie) {
     this.#world = world
     this.#eyrie = eyrie
     this.stag = new Stag(pack.bones)
+    this.#hung = WORLDS.map(({ name }) => this.stag.bones.index(name))
     this.stag.cue = (cue, x, y, z, power) => this.#heard(cue, x, y, z, power)
     this.manners = new Manners(this.stag)
     this.#scene = { due: null, flight: null, x: 0, y: 0, z: 0, carried: false }
@@ -93,6 +97,31 @@ export class Guardian {
     this.#write()
   }
 
+  get calling() {
+    return this.stag.act === 'sing' && this.stag.clock > 0.9
+  }
+
+  rain(on: boolean) {
+    this.stag.festive = on ? 1 : 0
+    this.#asked = on
+  }
+
+  hang(i: number, out: THREE.Vector3) {
+    const { wp } = this.stag.bones
+    const at = this.#hung[i % this.#hung.length] * 3
+    return out.set(wp[at], wp[at + 1] - 3, wp[at + 2])
+  }
+
+  cheer() {
+    this.#joy = 1
+    this.stag.pulse.fill(0)
+  }
+
+  thank() {
+    this.rain(false)
+    this.stag.answer('bow')
+  }
+
   greet() {
     this.stag.reset()
     this.stag.path.eager = true
@@ -110,7 +139,8 @@ export class Guardian {
     place.x = x
     place.y = y
     place.z = z
-    for (const [name, volume, more, rate] of VOICES[cue]) magic.play(name, { position: place, volume: volume + power * more, rate })
+    const take = cue === 'call' && this.stag.festive ? 0 : undefined
+    for (const [name, volume, more, rate] of VOICES[cue]) magic.play(name, { position: place, volume: volume + power * more, rate, take })
   }
 
   #ripple(x: number, z: number, power: number) {
@@ -196,8 +226,17 @@ export class Guardian {
     magic.play('aetherStep', { position: place, volume: 0.3 + bump.force * 0.4, rate: 1.7 })
   }
 
+  #answer(dt: number) {
+    this.#joy *= Math.exp(-1.8 * dt)
+    if (!this.#asked) return
+    const { stag } = this
+    if (stag.act === 'sing' || stag.answer('sing')) this.#asked = false
+    else stag.hurry()
+  }
+
   #watch(dt: number) {
     const { stag, manners } = this
+    this.#answer(dt)
     const { engine, vehicle, rails } = this.#world
     const { car } = engine.ctx
     const { position } = car
@@ -236,7 +275,7 @@ export class Guardian {
     const list = dials.bones.array as THREE.Vector4[]
     for (let i = 0, o = 0; i < list.length; i++, o += 4) list[i].set(rows[o], rows[o + 1], rows[o + 2], rows[o + 3])
     dials.blink.value = stag.blink
-    dials.shine.value = 1 + stag.flare * 0.75
+    dials.shine.value = 1 + stag.flare * 0.75 + this.#joy * 0.5
     dials.drift.value.fromArray(stag.drift)
     dials.heart.value.fromArray(stag.heart)
     dials.pulse.value.fromArray(stag.pulse)
