@@ -8,6 +8,7 @@ import { Lid } from './lid.ts'
 import { LEAST, NEAREST, Shelter } from './shelter.ts'
 import { Spring } from './spring.ts'
 import { Veils, loadVeils } from './veil.ts'
+import { Vista } from './vista.ts'
 
 export type View = 'chase' | 'close' | 'diorama' | 'hood' | 'photo' | 'free'
 
@@ -39,6 +40,7 @@ const AWE = 0.3
 const MOURN = 2.6
 const LAUNCH = 6
 const EBB = 7
+const GRAND = { further: 0.2, wider: 6, lower: 0.55 }
 const FILM = 0.12
 const WALK = 5
 const SIDES = [-1, 0, 1]
@@ -94,6 +96,7 @@ export class CameraRig {
     (from, to) => this.#blocked(from, to),
     (x, z) => this.#ground.height(x, z)
   )
+  #vista = new Vista()
   #shelter = new Shelter(
     this.veils,
     (from, to) => this.#solid(from, to),
@@ -182,7 +185,10 @@ export class CameraRig {
     if (this.view === 'free') return
     const hand = handOf(this.view)
     const { low, high, near, far } = HANDS[hand]
-    if (azimuth || polar) this.#touched = time
+    if (azimuth || polar) {
+      this.#touched = time
+      this.#vista.leave()
+    }
     this.#orbit = hand === 'seat' ? clamp(this.#orbit + azimuth, -TURN, TURN) : turnOf(this.#orbit + azimuth)
     this.#tilt = clamp(this.#tilt - polar, low, high)
     if (zoom !== 1) this.#zooms[hand] = clamp(this.#zooms[hand] * zoom, near, far)
@@ -284,6 +290,7 @@ export class CameraRig {
     this.#afloat = car.afloat === true
     this.#diorama.snap(car)
     this.#lid.reset()
+    this.#vista.arrive(car, this.still)
     this.#place(car, 0)
     if (this.#diorama.sheltered) this.#place(car, 0)
     this.#apply(0, 0)
@@ -312,6 +319,7 @@ export class CameraRig {
       this.#orbit = damp(this.#orbit, 0, 1.6, dt)
       this.#tilt = damp(this.#tilt, 0, 1.6, dt)
     }
+    this.#vista.step(car, this.#from.seconds > 0, dt)
     this.#watching = Math.max(0, this.#watching - dt)
     this.#minded -= dt
     this.#staged -= dt
@@ -424,8 +432,10 @@ export class CameraRig {
     const pace = Math.min(this.#pace, FAST)
     const angle = this.#yaw + this.#orbit
     const slim = photo ? 0 : 1 - clamp(this.#camera.aspect, 0.45, 1)
-    const fov = shape.fov + this.#upright(!photo)
-    const zoom = (photo ? this.#zooms.photo : this.#zooms.drive * this.stretch) * this.#back * (1 + slim * SLENDER)
+    const vista = photo ? 0 : this.#vista.share
+    const grand = vista * (1 - slim / 0.55)
+    const fov = shape.fov + this.#upright(!photo) + grand * GRAND.wider
+    const zoom = (photo ? this.#zooms.photo : this.#zooms.drive * this.stretch) * this.#back * (1 + slim * SLENDER + grand * GRAND.further)
     const surge = clamp((this.#pace - this.#slow) * 0.1, -0.8, SURGE) * calm
     const distance = (shape.distance + (photo ? 0 : pace * TRAIL) + surge) * zoom
     const flat = Math.cos(this.#tilt) * distance
@@ -440,7 +450,7 @@ export class CameraRig {
     }
     const wish = this.#wish.set(
       spot.x + Math.sin(angle) * flat,
-      y + shape.height * (0.55 + zoom * 0.45) + slim * LOFT + Math.sin(this.#tilt) * distance - slope * distance * 0.45,
+      y + shape.height * (0.55 + zoom * 0.45) + slim * LOFT - grand * GRAND.lower + Math.sin(this.#tilt) * distance - slope * distance * 0.45,
       spot.z + Math.cos(angle) * flat
     )
     const crane = photo ? 0 : this.#crane
@@ -452,6 +462,7 @@ export class CameraRig {
     this.eye.copy(photo ? this.#shorten(wish, dt) : this.#hide(wish, fov, car, dt))
     this.target.copy(look)
     if (crane > 0.001) this.#regard(crane)
+    if (vista > 0) this.#vista.lift(this.eye, this.target, fov)
     if (calm) {
       this.eye.y += this.#dip.value * 0.8
       this.target.y += this.#dip.value * 0.45

@@ -659,6 +659,53 @@ test('the open roof never cuts the car, never tears the ground and never stirs t
   }
 })
 
+test('arriving at the lake the camera shows the castle and the moon over the car, then looks at the road again', async () => {
+  const arrival = { x: 193, z: 5.4, yaw: -2.443 }
+  const tower = new Vector3(289.4, 95, 120.3)
+  const arrive = async (aspect, spot = arrival, still = false) => {
+    const stage = await film({ height: () => 16.2 }, spot)
+    stage.camera.aspect = aspect
+    stage.rig.still = still
+    stage.rig.snap(stage.state)
+    const at = new Vector3()
+    const high = (point) => at.copy(point).project(stage.camera).y
+    const wheels = () => high(at.set(1, 0, 2.3).applyQuaternion(stage.state.quaternion).add(stage.state.position))
+    const gaze = () => degrees(Math.asin(stage.camera.getWorldDirection(at).y))
+    return { ...stage, high, wheels, gaze }
+  }
+  for (const aspect of [16 / 9, 844 / 390, 390 / 664, 0.49]) {
+    const stage = await arrive(aspect)
+    for (const seconds of [0.1, 5.4]) {
+      stage.shoot(seconds)
+      within(stage.high(tower), 0.7, 0.92, `${aspect}: height of the highest tower in the picture`)
+      within(stage.wheels(), -0.92, -0.2, `${aspect}: height of the wheels`)
+    }
+    const { gaze } = await arrive(aspect, { ...arrival, yaw: 0.6 })
+    let before = stage.gaze()
+    let fastest = 0
+    stage.shoot(3.5, undefined, (_, dt) => {
+      const now = stage.gaze()
+      fastest = Math.max(fastest, Math.abs(now - before) / dt)
+      before = now
+    })
+    within(stage.gaze() - gaze(), -0.6, 0.6, `${aspect}: degrees from the usual view afterwards`)
+    within(fastest, 1, 24, `${aspect}: degrees per second on the way down`)
+  }
+  const elsewhere = { x: 0, z: 200, yaw: 0.6 }
+  const usual = (await arrive(16 / 9, elsewhere)).gaze()
+  const [eager, other] = await Promise.all([arrival, elsewhere].map((spot) => arrive(16 / 9, spot)))
+  for (const stage of [eager, other]) {
+    stage.shoot(0.5)
+    stage.shoot(2.8, () => ({ throttle: 0.6 }))
+  }
+  within(eager.gaze() - other.gaze(), -0.6, 0.6, 'degrees from the usual view while driving off')
+  const curious = await arrive(16 / 9)
+  curious.rig.look(0.01, 0, 1, 0)
+  curious.shoot(2.2)
+  within(curious.gaze() - usual, -0.8, 0.8, 'degrees from the usual view after a look around')
+  within((await arrive(16 / 9, arrival, true)).gaze() - usual, -0.6, 0.6, 'degrees from the usual view with reduced motion')
+})
+
 test('a glide that starts in motion goes on with the speed the camera had', async () => {
   const stage = await film({}, { x: 0, z: 300 })
   const { rig, camera, state } = stage
