@@ -1,0 +1,210 @@
+from mistico_props import *
+
+PAVE = 'cobble'
+WALK = 'concrete_floor'
+KERB = BLOCKS
+SQUARE_Y = 25.4
+
+
+def strip(v, c, road, s0, s1, offs, lifts, m, step=1.5, wild=0.0, seed=1):
+    s = np.linspace(s0, s1, max(2, int(round((s1 - s0) / step)) + 1))
+    offs, lifts = np.asarray(offs, float), np.asarray(lifts, float)
+    wob = Wobble(seed)
+    rows = []
+    for q in s:
+        o = offs.copy()
+        if wild:
+            far = np.argmax(np.abs(o))
+            o[far] += np.sign(o[far]) * wild * float(wob(q * 0.45, seed * 1.7))
+        rows.append(road.side(q, o))
+    g = drape_on(v, np.array(rows))
+    g[..., 1] += lifts
+    c.sheet(g, m, (0, 1, 0))
+
+
+def crossing(road, r=12.7, at=SQUARE):
+    s = np.linspace(0, road.length, 1200)
+    d = np.hypot(*(road.at(s) - np.array(at)).T)
+    near = s[d < r]
+    return float(near.min()), float(near.max())
+
+
+def street(v):
+    a, b = crossing(ROW)
+    c = Clay(900)
+    for q, (s0, s1) in enumerate(((5.2, a + 0.5), (b - 0.5, ROW.length - 4.6))):
+        strip(v, c, ROW, s0, s1, np.linspace(-3.2, 3.2, 7), np.full(7, 0.04), PAVE, 1.5)
+        for side in (-1, 1):
+            strip(v, c, ROW, s0, s1, np.array((3.14, 3.2, 3.5, 3.56)) * side, (0.02, 0.088, 0.088, 0.055), KERB, 1.5)
+            strip(v, c, ROW, s0, s1, np.array((3.5, 4.1, 4.7, 5.2)) * side, (0.066, 0.066, 0.066, -0.03), WALK, 1.5, 0.22, 11 + q * 2 + side)
+    v.clay(c, 'rua', floor=True, shadow=False)
+    c = Clay(901)
+    star(c, (0, 0.045, 0), 0.17, STARRY, 0.22, pitch=-math.pi / 2)
+    v.proto('estrela_chao', c, reach=150, shadow=False)
+    for s0, s1 in ((8, a), (b, ROW.length - 6)):
+        for q, s in enumerate(np.arange(s0, s1, 4.6)):
+            for side in (-1, 1):
+                x, z = ROW.side(s, side * 3.35)
+                v.place('estrela_chao', (float(x), v.terrain.height(x, z) + 0.07, float(z)), q * 0.7, 1.0)
+    return a, b
+
+
+def plaza(v, ways):
+    cx, cz = SQUARE
+    c = Clay(902)
+    n = 96
+    a = np.linspace(0, TAU, n + 1)
+    dirs = np.stack([np.sin(a), np.cos(a)], 1)
+    def ring(r, lift):
+        return drape_on(v, np.array(SQUARE) + dirs * r, lift)
+    c.sheet(np.stack([ring(r, 0.05) for r in (0.02, 2.4, 4.8, 7.2, 9.6, 11.4, 12.7)]), PAVE, (0, 1, 0))
+    def is_way(x, z, extra=0.0):
+        return any(road.gap(x, z) < extra for road in ways)
+    run = []
+    runs = []
+    for q in range(n * 2 + 1):
+        b = q * TAU / (n * 2)
+        x, z = cx + math.sin(b) * 12.9, cz + math.cos(b) * 12.9
+        if is_way(x, z, 0.15) or (x < 251.0 and -86.0 < z < -79.0):
+            if len(run) > 2:
+                runs.append(run)
+            run = []
+        else:
+            run.append(b)
+    if len(run) > 2:
+        runs.append(run)
+    for run in runs:
+        d = np.stack([np.sin(run), np.cos(run)], 1)
+        grid = [drape_on(v, np.array(SQUARE) + d * r, h) for r, h in ((12.62, 0.03), (12.68, 0.1), (13.02, 0.1), (13.1, -0.02))]
+        c.sheet(np.stack(grid), KERB, (0, 1, 0))
+    star_ = star_points(11.2, 0.47, 5, math.pi)
+    core = np.array(SQUARE)
+    for q in range(10):
+        p0, p1 = star_[q], star_[(q + 1) % 10]
+        k = np.linspace(0, 1, 6)
+        m = np.linspace(0, 1, 5)
+        edge = p0 + (p1 - p0) * m[:, None]
+        g = np.stack([core + edge * t for t in k])
+        c.sheet(drape_on(v, g, 0.064), WALK, (0, 1, 0))
+        line = core + edge * np.linspace(1.0, 1.0, 5)[:, None]
+        away = unit(np.array((edge[-1] - edge[0])[::-1]) * (1, -1))
+        away = away * np.sign(away @ edge.mean(0))
+        c.sheet(drape_on(v, np.stack([line - away * 0.12, line + away * 0.12]), 0.071), BRASS, (0, 1, 0))
+    for r, tone, lift in ((2.5, 'cloth_blue', 0.078), (1.9, INDIGO, 0.086)):
+        c.sheet(np.stack([ring(k, lift)[::4] for k in (0.02, r / 2, r)]), tone, (0, 1, 0))
+    c.sheet(np.stack([ring(k, 0.084)[::3] for k in (2.44, 2.6)]), BRASS, (0, 1, 0))
+    c.face([(cx + p[0], float(v.terrain.height(cx, cz)) + 0.094, cz + p[1]) for p in star_points(1.75, 0.46, 5)], AMBER, (0, 1, 0))
+    v.clay(c, 'praca:piso', floor=True, shadow=False)
+    for q in range(40):
+        b = q * TAU / 40
+        x, z = cx + math.sin(b) * 12.1, cz + math.cos(b) * 12.1
+        if not is_way(x, z, -0.4):
+            v.place('estrela_chao', (x, v.terrain.height(x, z) + 0.05, z), b, 1.15)
+    c = Clay(903)
+    for q in range(5):
+        p = core + star_[q * 2] * 1.0
+        y = v.terrain.height(*p)
+        star(c, (float(p[0]), y + 0.09, float(p[1])), 0.42, STARRY, 0.16, pitch=-math.pi / 2)
+    v.clay(c, 'praca:estrelas', shadow=False)
+
+
+def lamps_street(v, a, b):
+    rows = [(20.0, 1), (27.5, -1), (43.6, 1), (60.9, 1), (59.4, -1), (90.0, 1), (90.4, -1)]
+    for s, side in rows:
+        x, z = ROW.side(s, side * 4.75)
+        tx, tz = ROW.at(s)
+        post(v, float(x), float(z), float(tx), float(tz))
+    for q, s in enumerate(np.arange(b + 7, ROW.length - 5, 15.5)):
+        side = 1 if q % 2 else -1
+        x, z = ROW.side(s, side * 4.75)
+        tx, tz = ROW.at(s)
+        post(v, float(x), float(z), float(tx), float(tz))
+
+
+def lanterns(v, a, b):
+    rng = random.Random(77)
+    spots = []
+    for s in np.arange(11, a, 6.3):
+        x, z = ROW.side(s + rng.uniform(-1.5, 1.5), rng.uniform(-2.6, 2.6))
+        spots.append((float(x), float(z), rng.uniform(5.7, 7.6)))
+    for q in range(12):
+        t = q * TAU / 12 + 0.2
+        r = rng.uniform(6.2, 11.0)
+        spots.append((SQUARE[0] + math.sin(t) * r, SQUARE[1] + math.cos(t) * r, rng.uniform(5.4, 8.6)))
+    for s in np.arange(b + 6, ROW.length - 8, 11.0):
+        x, z = ROW.side(s, rng.uniform(-2.4, 2.4))
+        spots.append((float(x), float(z), rng.uniform(5.7, 7.2)))
+    floaters(v, spots)
+    for s in (40.0, 78.0):
+        x, z = ROW.at(s)
+        v.point('lights', (float(x), v.terrain.height(x, z), float(z)), 0.0, radius=13, height=9, count=9)
+    v.point('lights', (SQUARE[0], SQUARE_Y, SQUARE[1]), 0.0, radius=11, height=10, count=14)
+
+
+def dressing(v):
+    rng = random.Random(5)
+    def on(s, off, lift=0.0):
+        x, z = ROW.side(s, off)
+        return float(x), v.terrain.height(x, z) + lift, float(z)
+    for s, off in ((30.8, -6.4), (42.6, -6.2), (60.9, -6.1), (61.7, -6.9), (77.6, -5.9), (88.6, -6.0), (66.8, 6.4), (24.4, 5.9)):
+        v.loose('abobora', on(s, off, 0.02), rng.uniform(-0.6, 0.6) + facing_to(*ROW.side(s, off), *ROW.at(s)), rng.uniform(0.85, 1.35))
+    for s, off in ((31.6, -7.1), (60.2, -6.9), (62.3, -6.2), (89.3, -6.6), (25.1, 6.5)):
+        v.loose('abobrinha', on(s, off, 0.02), rng.uniform(0, 6), rng.uniform(0.8, 1.2))
+    for s, off in ((43.4, -6.9), (71.3, -5.9), (89.9, -7.4)):
+        v.loose('barrica', on(s, off, 0.02), rng.uniform(0, 6), rng.uniform(0.9, 1.05))
+    for s, off in ((44.3, -6.1), (90.8, -6.6)):
+        v.loose('engradado', on(s, off, 0.02), rng.uniform(0, 1.5), rng.uniform(0.9, 1.1))
+    for s, off in ((32.4, -5.7), (41.6, -5.75), (62.9, -5.65), (69.4, -5.65), (72.7, -5.6), (75.7, -5.6), (79.3, -5.65), (86.4, -5.65)):
+        v.place('vaso_a' if rng.random() < 0.5 else 'vaso_b', on(s, off), rng.uniform(0, 6), rng.uniform(1.0, 1.35))
+    for s, off, name in ((25.0, -5.9, 'arvore_lua'), (57.4, -6.2, 'arvore_mola'), (92.6, -6.2, 'arvore_lua'), (30.5, 6.0, 'arvore_mola'), (52.0, 6.3, 'arvore_lua'), (87.0, 6.0, 'arvore_mola')):
+        v.place(name, on(s, off), rng.uniform(-0.5, 0.5) + facing_to(*ROW.side(s, off), *ROW.at(s)), rng.uniform(0.9, 1.12))
+    for s in (34.5, 49.2, 94.0):
+        x, _, z = on(s, 6.1)
+        tx, tz = ROW.side(s, 20)
+        seat(v, x, z, float(tx), float(tz), ('sit', 'sit') if s == 49.2 else ('sit',))
+    for s in np.arange(33.0, 48.0, 2.02):
+        if 33.4 < s < 36.0:
+            continue
+        x, y, z = on(s, 7.4)
+        v.place('cerquinha', (x, y - 0.05, z), facing_to(x, z, *ROW.at(s)), 1.0)
+    for q in range(26):
+        s, off = rng.uniform(14, 100), rng.choice((-1, 1)) * rng.uniform(6.0, 15.0)
+        x, y, z = on(s, off)
+        if min(math.hypot(x - i.x, z - i.z) for i in SITES) < 6.8 or foreign(x, z):
+            continue
+        v.place('cogumelo_a' if q % 2 else 'cogumelo_b', (x, y - 0.03, z), rng.uniform(0, 6), rng.uniform(0.7, 1.5))
+    x, y, z = on(77.8, -5.75)
+    v.place('vassoureiro', (x, y, z), facing_to(x, z, *ROW.at(77.8)), 0.9)
+    v.point('broomrack', (x, y, z), facing_to(x, z, *ROW.at(77.8)) + math.pi)
+
+
+def greens(v):
+    rng = random.Random(21)
+    def spread(items, s0, s1, off0, off1, count, k0, k1, tint=(0.9, 1.1), free=5.6):
+        made = 0
+        for _ in range(count * 12):
+            if made >= count:
+                return
+            s, off = rng.uniform(s0, s1), rng.uniform(off0, off1)
+            x, z = (float(q) for q in ROW.side(s, off))
+            if min(math.hypot(x - i.x, z - i.z) for i in SITES) < free or v.terrain.wet(x, z):
+                continue
+            if min(road.gap(x, z) for road in (ROW, GROVE, CASTLE, EAST)) < 2.4 or math.hypot(x - MIRRORS[0], z - MIRRORS[1]) < 21 or math.hypot(x - SQUARE[0], z - SQUARE[1]) < 14.5:
+                continue
+            if 206 < x < 252 and z < -76 or foreign(x, z, 1.5):
+                continue
+            name, scale = rng.choice(items), rng.uniform(k0, k1)
+            if on_track(name, x, z, scale):
+                continue
+            tone = rng.uniform(*tint)
+            made += 1
+            if min(math.hypot(x - one['at'][0], z - one['at'][2]) for one in v.data['spots'] + v.data['loose']) > 1.2 + min(1.7, SPECIES[name].get('crownRadius', 0.5)) * scale:
+                v.plant(name, x, z, None, scale, tone)
+    spread(('leafy_a', 'leafy_b', 'birch_bare'), 8, 100, -30, -14, 16, 0.75, 1.15, free=7.5)
+    spread(('bush_flower', 'bush_a'), 10, 100, -13, -6, 26, 0.7, 1.2)
+    spread(('bush_flower', 'bush_a', 'bush_b'), 10, 100, 6, 14, 22, 0.6, 1.0)
+    spread(('leafy_b', 'birch_bare'), 12, 60, 12, 26, 4, 0.7, 0.95, free=9)
+    spread(('fir_small', 'fir_a'), 20, 100, -44, -26, 12, 0.7, 1.1, free=8)
+    spread(('bush_flower', 'bush_a'), 126, 235, -13, -6, 26, 0.7, 1.2)
+    spread(('leafy_a', 'leafy_b', 'birch_bare'), 126, 235, -28, -13, 14, 0.75, 1.1, free=7.5)
+    spread(('bush_flower', 'bush_b'), 126, 235, 6, 13, 20, 0.6, 1.0)
