@@ -9,6 +9,7 @@ import { shared, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import { blendOf, type WorldMaps } from '../terrain/maps'
 import { BIOMES, type BiomeId, type CarState } from '../types'
+import { glade } from './glade'
 import { MARGIN, swell } from './meres'
 import { Surf, pixelsOf } from './surf'
 import { Wake } from './wake'
@@ -25,6 +26,7 @@ interface Look {
   foam: any
   depth: any
   touch?: number
+  glow?: any
 }
 
 export class Water {
@@ -207,7 +209,7 @@ export class Water {
       cover.assign(clamp(max(cover, touch), 0, 1))
       const lace = this.#lace(positionWorld.xz, cover, uTime).toVar()
       const white = light.mul(0.94 / Math.PI)
-      const surface = mix(under, mirrored, fresnel.mul(0.62)).add(glint.min(3).mul(lace.oneMinus()))
+      const surface = mix(under, mirrored, fresnel.mul(0.62)).add(glint.min(3).mul(lace.oneMinus())).add(look.glow ?? vec3(0))
       const colour = mix(surface, white, lace).toVar()
       const film = smoothstep(0, 0.09, deep).toVar()
       const solidity = max(max(clear.g.oneMinus(), fresnel), lace).mul(film)
@@ -311,15 +313,20 @@ export class Water {
     return mesh
   }
 
+  #still(xz: any) {
+    const gust = smoothstep(0.42, 0.62, (texture as any)(this.#noise, xz.div(190).add(uTime.mul(0.0035))).r).toVar()
+    return { gust, slope: this.#ripples(xz, uTime, mix(float(0.018), float(0.075), gust)) }
+  }
+
   #mere({ name, level, shore }: Mere) {
     const maps = this.#maps
     const look = (): Look => {
       const xz = positionWorld.xz
       const depth = max(positionWorld.y.sub(maps.heightAt(xz)), 0)
-      const gust = smoothstep(0.42, 0.62, (texture as any)(this.#noise, xz.div(190).add(uTime.mul(0.0035))).r).toVar()
+      const { gust, slope } = this.#still(xz)
       const lap = sin(depth.mul(9).sub(uTime.mul(0.9)).add((texture as any)(this.#noise, xz.div(27)).g.mul(9))).mul(0.5).add(0.5)
       const foam = smoothstep(0.34, 0.06, depth).mul(lap).mul(0.26)
-      return { slope: this.#ripples(xz, uTime, mix(float(0.018), float(0.075), gust)), loose: float(0.0005).add(gust.mul(0.001)), foam, depth, lift: float(0), touch: 0.1 }
+      return { slope, loose: float(0.0005).add(gust.mul(0.001)), foam, depth, lift: float(0), touch: 0.1, glow: glade(this.#noise, xz) }
     }
     const sheet = new THREE.ShapeGeometry(new THREE.Shape(swell(shore, MARGIN * 2).map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, level, 0)
     const mesh = new THREE.Mesh(sheet, this.#material(positionLocal, look))
