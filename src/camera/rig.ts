@@ -4,6 +4,7 @@ import { felt } from '../physics/felt.ts'
 import type { CarState, Frame, Ground } from '../types'
 import { bulkOf, leanOf, slant } from './cut.ts'
 import { Diorama } from './diorama.ts'
+import { Lid } from './lid.ts'
 import { LEAST, NEAREST, Shelter } from './shelter.ts'
 import { Spring } from './spring.ts'
 import { Veils, loadVeils } from './veil.ts'
@@ -37,6 +38,7 @@ const HARD = 0.3
 const AWE = 0.3
 const MOURN = 2.6
 const LAUNCH = 6
+const EBB = 7
 const FILM = 0.12
 const WALK = 5
 const SIDES = [-1, 0, 1]
@@ -81,7 +83,14 @@ export class CameraRig {
   #ground: Ground
   #solid: (from: Vector3, to: Vector3) => number = () => 1
   #blocked = (from: Vector3, to: Vector3) => Math.min(this.#solid(from, to), this.veils.clearance(from, to))
+  #lid = new Lid(
+    this.veils,
+    (from, to) => this.#solid(from, to),
+    (x, z) => this.#ground.height(x, z),
+    (x, y, z) => this.#floor(x, y, z)
+  )
   #diorama = new Diorama(
+    this.#lid,
     (from, to) => this.#blocked(from, to),
     (x, z) => this.#ground.height(x, z)
   )
@@ -143,7 +152,10 @@ export class CameraRig {
   #grave = new Vector3()
   #shown: View = 'chase'
   #side = 1
-  #from = { eye: new Vector3(), target: new Vector3(), fov: 50, at: 0, seconds: 0, tied: false }
+  readonly #flow = new Vector3()
+  readonly #held = new Vector3()
+  readonly #was = new Vector3()
+  #from = { eye: new Vector3(), target: new Vector3(), flow: new Vector3(), fov: 50, at: 0, spent: 0, seconds: 0, tied: false }
 
   constructor(camera: PerspectiveCamera, ground: Ground) {
     this.#camera = camera
@@ -242,12 +254,14 @@ export class CameraRig {
     from.eye.copy(eye ?? this.#camera.position)
     if (target) from.target.copy(target)
     else this.#camera.getWorldDirection(from.target).multiplyScalar(12).add(this.#camera.position)
+    from.flow.set(0, 0, 0)
     if (from.tied) {
-      from.eye.sub(this.#seen)
-      from.target.sub(this.#seen)
+      from.eye.sub(this.#held)
+      from.target.sub(this.#held)
+      if (!eye) from.flow.copy(this.#flow)
     }
     from.fov = fov
-    from.at = 0
+    from.at = from.spent = 0
     from.seconds = this.still ? 0 : seconds
   }
 
@@ -269,6 +283,7 @@ export class CameraRig {
     this.#pose.copy(car.quaternion)
     this.#afloat = car.afloat === true
     this.#diorama.snap(car)
+    this.#lid.reset()
     this.#place(car, 0)
     if (this.#diorama.sheltered) this.#place(car, 0)
     this.#apply(0, 0)
@@ -375,19 +390,23 @@ export class CameraRig {
       this.#zooms.photo = this.#zooms.drive
       if (hand !== 'photo' || held === 'seat') this.#orbit = this.#tilt = 0
     }
+    if (view === 'diorama') {
+      if (this.#shown !== view) this.#diorama.snap(car)
+      this.#lid.watch(car, this.#camera.aspect)
+    }
     this.#shown = view
     const { sheltered, early } = this.#diorama
-    if (view === 'diorama' && sheltered !== this.#inside && dt > 0) this.glide(sheltered && !early ? 0.25 : 0.55)
+    if (view === 'diorama' && sheltered !== this.#inside && dt > 0) this.glide(sheltered && !early ? 0.4 : 0.7)
     this.#inside = sheltered
     if (view === 'hood') this.#hood(car, dt)
     else if (view === 'diorama' && !sheltered) {
-      this.#diorama.place(car, this.#height, this.#pace / FAST, (this.stretch / clamp(this.#camera.aspect, 0.62, 1)) * (1.45 - this.#back * 0.45), dt)
+      this.#diorama.place(car, this.#height, this.#pace / FAST, this.#away(), dt)
       this.eye.copy(this.#diorama.eye)
       this.target.copy(this.#diorama.target)
       this.#fov = this.#diorama.fov
       return
     } else {
-      if (view === 'diorama') this.#diorama.peek(car, this.#height, dt)
+      if (view === 'diorama') this.#diorama.peek(car, this.#height, this.#pace / FAST, this.#away(), dt)
       this.#chase(car, view === 'photo' ? 'photo' : view === 'close' ? 'close' : 'chase', dt)
     }
   }
@@ -441,6 +460,10 @@ export class CameraRig {
     this.target.y += this.#upward * distance
     this.#keepUp(this.eye, dt)
     this.#fov = fov + calm * (pace * WIDEN + this.#open * RUSH)
+  }
+
+  #away() {
+    return (this.stretch / clamp(this.#camera.aspect, 0.62, 1)) * (1.45 - this.#back * 0.45)
   }
 
   #hide(wish: Vector3, fov: number, car: CarState, dt: number) {
@@ -509,17 +532,24 @@ export class CameraRig {
     const from = this.#from
     if (from.seconds > 0) {
       from.at += dt / from.seconds
+      from.spent += dt
       if (from.at >= 1) from.seconds = 0
       const k = smootherstep(from.at, 0, 1)
       const wish = this.#wish
-      wish.copy(from.eye)
+      wish.copy(from.eye).addScaledVector(from.flow, (1 - Math.exp(-from.spent * EBB)) / EBB)
       if (from.tied) wish.add(this.#seen)
       camera.position.lerpVectors(wish, this.eye, k)
       wish.copy(from.target)
+      wish.addScaledVector(from.flow, (1 - Math.exp(-from.spent * EBB)) / EBB)
       if (from.tied) wish.add(this.#seen)
       this.#look.lerpVectors(wish, this.target, k)
       fov = lerp(from.fov, fov, k)
     }
+    this.#probe.copy(camera.position).sub(this.#seen)
+    if (dt > 0) this.#flow.copy(this.#probe).sub(this.#was).divideScalar(dt)
+    else this.#flow.set(0, 0, 0)
+    this.#was.copy(this.#probe)
+    this.#held.copy(this.#seen)
     const hood = this.#shown === 'hood'
     if (hood) camera.up.copy(this.#up)
     else camera.up.set(0, 1, 0)
@@ -537,13 +567,15 @@ export class CameraRig {
     }
     camera.fov = dt === 0 || from.seconds > 0 ? fov : damp(camera.fov, fov, 9, dt)
     camera.updateProjectionMatrix()
-    if (this.#shown === 'chase' || this.#shown === 'close' || this.#inside) this.#slice()
+    camera.updateMatrixWorld()
+    if (this.#shown === 'diorama' && !this.#inside) return this.#lid.over(camera, this.#seen, this.#diorama.veiled, dt)
+    this.#lid.reset()
+    if (this.#shown !== 'hood' && this.#shown !== 'photo') this.#slice()
   }
 
   #slice() {
     const camera = this.#camera
     const { position, aspect } = camera
-    camera.updateMatrixWorld()
     const e = camera.matrixWorld.elements
     const { x, y, z } = this.#seen
     const dx = x - position.x
