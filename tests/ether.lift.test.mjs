@@ -46,6 +46,11 @@ const open = () => {
   const keys = {}
   const won = []
   const quiet = events.on('wonder', ({ id }) => won.push(id))
+  const snap = ({ position, quaternion }) => {
+    const yaw = 2 * Math.atan2(quaternion.y, quaternion.w)
+    camera.position.set(position.x + Math.sin(yaw) * 9, position.y + 4, position.z + Math.cos(yaw) * 9)
+    camera.lookAt(position.x, position.y + 1.5, position.z)
+  }
   const world = {
     started: true,
     paused: false,
@@ -55,7 +60,7 @@ const open = () => {
     input: { mode: 'drive', lookX: 0, lookY: 0, zoom: 1, on: (name, call) => ((keys[name] = call), () => delete keys[name]) },
     ui: { device: 'desktop', settings: { reduced: false }, prompt: (offer) => (world.offer = offer) },
     regions: { points: () => [] },
-    rig: { veils, view: 'chase', still: false, kick() {}, glide() {}, snap: ({ position }) => camera.position.set(position.x, position.y + 4, position.z + 8) },
+    rig: { veils, view: 'chase', still: false, kick() {}, glide() {}, snap },
     blast: null,
     progress: null,
     engine: { ctx: { car: state, camera, events, ground, quality: { tier: 'high' } } }
@@ -133,6 +138,7 @@ test('lift: he takes the car round the castle, touches nothing and sets it on it
     let frame = 0
     let last = 0
     let swing = 0
+    let near = 1e3
     const aim = new Vector3()
     const old = new Vector3()
     const time = game.until(
@@ -144,7 +150,8 @@ test('lift: he takes the car round the castle, touches nothing and sets it on it
         fast = Math.max(fast, last)
         was = { x, y, z }
         aim.copy(camera.position).sub(state.position).normalize()
-        if (t > 1.8 && lift.stage !== 'done') swing = Math.max(swing, aim.angleTo(old) / DT)
+        if (lift.stage !== 'done') near = Math.min(near, camera.position.distanceTo(state.position))
+        if (t > 0 && lift.stage !== 'done') swing = Math.max(swing, aim.angleTo(old) / DT)
         old.copy(aim)
         if (lift.stage === 'fly') {
           fly += DT
@@ -167,10 +174,11 @@ test('lift: he takes the car round the castle, touches nothing and sets it on it
     assert.ok(fast < 27, `${tag}: ${fast.toFixed(1)} m/s`)
     assert.ok(short < 0.12, `${tag}: his leg is ${short.toFixed(2)} m short of the roof`)
     assert.ok(swing < 1.3, `${tag}: the lens swings ${swing.toFixed(1)} rad/s`)
+    assert.ok(near > 6, `${tag}: the lens comes ${near.toFixed(1)} m near the car`)
     assert.ok(last < 1.5, `${tag}: put down at ${last.toFixed(1)} m/s`)
     assert.equal(world.rig.view, 'chase')
     game.until(3, () => false)
-    if (SHOW) console.log(tag, time.toFixed(1), 's', fly.toFixed(1), 's in the air', fast.toFixed(1), 'm/s', short.toFixed(2), 'swing', swing.toFixed(2), 'wheels', standing(), upright().toFixed(3), hits.length)
+    if (SHOW) console.log(tag, time.toFixed(1), 's', fly.toFixed(1), 's in the air', fast.toFixed(1), 'm/s', short.toFixed(2), 'swing', swing.toFixed(2), 'near', near.toFixed(1), 'wheels', standing(), upright().toFixed(3), hits.length)
     assert.equal(standing(), 4, `${tag}: ${standing()} wheels down`)
     assert.ok(upright() > 0.95 && Math.hypot(state.position.x - DROP[0], state.position.z - DROP[2]) < 2.5)
     assert.equal(vehicle.wrecked, false)
