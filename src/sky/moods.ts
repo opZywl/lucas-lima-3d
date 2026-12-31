@@ -211,13 +211,13 @@ export const MOODS: Record<BiomeId, Mood> = {
     spread: 22,
     cloudTop: tone('#d8f0dc', 0.96),
     cloudLow: tone('#2f4fa6', 0.86),
-    orb: tone('#fff2d0', 2.4),
+    orb: tone('#ffe7b0', 0.77),
     vivid: 1.22,
     lift: 0.82,
     lamp: 0.95,
     veil: 0.32,
-    orbSize: 4.6,
-    moon: 1,
+    orbSize: 5.2,
+    moon: 2,
     stars: 1,
     aurora: 0,
     gloss: 1,
@@ -225,14 +225,14 @@ export const MOODS: Record<BiomeId, Mood> = {
     haze: 0.0011,
     hazeHeight: 34,
     hazeTint: tone('#ffffff'),
-    glow: 0.34,
+    glow: 0.27,
     saturation: 1.06,
     contrast: 1.04,
     tint: [1, 1, 1],
     vignette: 0.2,
     bloom: 0.24,
-    glare: 4,
-    shafts: 0.3
+    glare: 2.6,
+    shafts: 0.26
   }
 }
 
