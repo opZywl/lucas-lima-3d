@@ -4,7 +4,8 @@ import type { Layout } from '../core/layout'
 import { uDelta, uNight } from '../core/uniforms'
 import { cards, moving, now, past, seeded, seedOf, smeared, staged, uCalm, uSteady, veil, type Air } from './air'
 
-const COUNT = { low: 70, medium: 130, high: 190, ultra: 260 }
+const COUNT = { low: 100, medium: 180, high: 260, ultra: 350 }
+const LAKESIDE = 0.34
 
 export class Fireflies {
   readonly mesh: THREE.Mesh
@@ -14,11 +15,13 @@ export class Fireflies {
     const { ground, climate } = air.ctx
     const random = seeded(977)
     const homes = new Float32Array(count * 4)
-    const share = { lucas: 0, natal: 0, praia: 0, serra: 0 }
+    const share = { lucas: 0, natal: 0, praia: 0, serra: 0, mistico: 0 }
+    const banks = layout.meres.flatMap(({ level, shore }) => shore.map(([x, z]) => [x, level, z, 0] as const))
     const measure = climate as unknown as { sample?(x: number, z: number, out: typeof share): typeof share }
     let made = 0
     for (let guard = 0; made < count && guard < count * 60; guard++) {
-      const [x, y, z, reach] = layout.river[Math.floor(random() * layout.river.length)]
+      const path = random() < LAKESIDE && banks.length ? banks : layout.river
+      const [x, y, z, reach] = path[Math.floor(random() * path.length)]
       const side = random() < 0.5 ? -1 : 1
       const away = side * (reach + 1.5 + random() * random() * 11)
       const turn = random() * Math.PI
@@ -28,7 +31,7 @@ export class Fireflies {
       if (floor < y - 0.4 || floor > y + 7) continue
       if (measure.sample) {
         measure.sample(px, pz, share)
-        if (share.lucas + share.natal < 0.5) continue
+        if (share.lucas + share.natal + share.mistico < 0.5) continue
       }
       homes.set([px, floor + 0.5 + random() * 1.9, pz, random() * 100], made * 4)
       made++

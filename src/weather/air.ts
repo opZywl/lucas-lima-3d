@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cross, dot, exp, float, length, max, mix, mod, mrt, normalize, positionPrevious, positionView, screenUV, smoothstep, step, texture, vec2, vec3, vec4 } from './tsl'
 import type { Ctx } from '../core/context'
-import { shared, uCar, uCarVelocity, uDelta, uSunColor, uSunDirection, uTime } from '../core/uniforms'
+import { shared, uCar, uCarVelocity, uDelta, uSunColor, uSunDirection, uTime, uWeights } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
 import { PAINT, type WorldMaps } from '../terrain/maps'
 
@@ -25,6 +25,8 @@ export const seeded = (seed: number) => () => {
   seed = (seed * 1664525 + 1013904223) >>> 0
   return seed / 4294967296
 }
+
+export const mystic = (): any => dot(uWeights as any, vec4(1)).oneMinus().max(0)
 
 export type Blend = 'over' | 'scale'
 

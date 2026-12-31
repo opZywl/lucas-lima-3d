@@ -257,11 +257,11 @@ export class Weather {
     uReproject.value.copy(this.#view)
     this.#follow(dt)
     uSteady.value = 1 / Math.max(0.2, this.#ctx.renderer.toneMappingExposure)
-    uGold.value = 1 + weights.lucas * 0.35
+    uGold.value = 1 + (weights.lucas + weights.mistico) * 0.35
     const calm = this.#calm
     this.snow.update(weights.natal, calm)
-    this.motes.update(weights.lucas + weights.serra)
-    this.leaves.update(weights.serra + weights.praia * 0.5 + weights.lucas * 0.75)
+    this.motes.update(weights.lucas + weights.serra + weights.mistico)
+    this.leaves.update(weights.serra + weights.praia * 0.5 + weights.lucas * 0.75 + weights.mistico * 0.7)
     this.fireflies.update(climate.night)
     this.fire.update()
     this.smoke.update()
@@ -278,7 +278,7 @@ export class Weather {
     this.crowns.update(frame.time)
     this.tracks.update(car, frame.time)
     this.aurora.update(weights.natal, calm)
-    this.meteor.update(dt, weights.lucas, calm, camera)
+    this.meteor.update(dt, weights.lucas + weights.mistico, calm, camera)
     void this.#engine
   }
 

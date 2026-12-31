@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Discard, Fn, abs, cameraPosition, clamp, cos, cross, faceDirection, float, floor, fract, length, mix, mod, normalize, positionLocal, sin, smoothstep, step, texture, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from './tsl'
 import { uCar, uCarVelocity, uDelta, uWeights } from '../core/uniforms'
-import { cards, moving, now, past, seedOf, staged, uDrift, uDriftBefore, wake, type Air } from './air'
+import { cards, moving, mystic, now, past, seedOf, staged, uDrift, uDriftBefore, wake, type Air } from './air'
 import { tone } from './kits'
 import { GRID, SHAPE } from './shapes'
 import { shoved } from './shove'
@@ -9,6 +9,7 @@ import { shoved } from './shove'
 const COUNT = { low: 24, medium: 60, high: 96, ultra: 130 }
 const RED = [tone('#ff6a2b'), tone('#ffb32b'), tone('#f0453a'), tone('#ffdc58')]
 const GREEN = [tone('#5fd64a'), tone('#a8e84f'), tone('#ffd758'), tone('#ff9ccb')]
+const DUSK = [tone('#ffd05e'), tone('#c86ae0'), tone('#ffb84a'), tone('#7fa8ff')]
 const PINK = [tone('#ff9ccd'), tone('#ffd0e8'), tone('#ff77b4'), tone('#ffe6f3')]
 
 const pick = (list: [number, number, number][], at: any) => {
@@ -32,6 +33,7 @@ export class Leaves {
     const high = weights.w
     const coast = weights.z.mul(0.5)
     const hub = weights.x.mul(0.75)
+    const spell = mystic().mul(0.7)
 
     const flow = (time: any, drift: any) => {
       const beat = mixed(23.1).mul(0.9).add(0.9)
@@ -70,14 +72,15 @@ export class Leaves {
       const turn = phase(time).toVar()
       const flat = length(at.xz.sub((cameraPosition as any).xz))
       const kept = smoothstep(23, 17, flat).mul(smoothstep(1.1, 2.6, length(at.sub(cameraPosition)))).mul(smoothstep(0, 0.06, turn)).mul(smoothstep(1, 0.93, turn)).mul((air.maps.tunnel as any)(at).oneMinus())
-      const size = mixed(9.1).mul(0.055).add(0.095).mul(step(seed.w, clamp(high.add(coast).add(hub), 0, 1))).mul(kept)
+      const size = mixed(9.1).mul(0.055).add(0.095).mul(step(seed.w, clamp(high.add(coast).add(hub).add(spell), 0, 1))).mul(kept)
       const cup = positionLocal.x.mul(positionLocal.x).add(positionLocal.y.mul(positionLocal.y)).mul(size).mul(0.2)
       if (keep) {
         const total = high.add(coast).add(hub).max(0.001)
         const isHub = step(luck, hub.div(total)).toVar()
         const isCoast = step(luck, hub.add(coast).div(total)).sub(isHub).toVar()
         const shade = mixed(29.3).toVar()
-        dye.assign(mix(mix(pick(RED, shade), pick(GREEN, shade), isCoast), pick(PINK, shade), isHub))
+        const isSpell = step(mixed(53.9), spell.div(total.add(spell))).toVar()
+        dye.assign(mix(mix(mix(pick(RED, shade), pick(GREEN, shade), isCoast), pick(PINK, shade), isHub), pick(DUSK, shade), isSpell))
         const kind = mix(mix(float(SHAPE.leaf), mix(float(SHAPE.leaf), float(SHAPE.petal), step(0.8, shade)), isCoast), float(SHAPE.petal), isHub).toVar()
         cell.assign(vec2((mod as any)(kind, GRID), floor(kind.div(GRID))))
         side.assign(normal)
