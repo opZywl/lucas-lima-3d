@@ -3,6 +3,7 @@ import { magic } from '../../audio/magic.ts'
 import type { Sight } from '../../core/sight.ts'
 import { clamp, damp, mix, smooth } from '../../happenings/ease.ts'
 import { HALO, type Glow } from '../../hunt/draw/glow.ts'
+import type { Vec3Like } from '../../types.ts'
 import type { World } from '../../world/world.ts'
 import { Books, CLOTHS, HINGE, SHUT, THICK, gallop, lying, shelf, soar, stature, type Book } from '../draw/books.ts'
 import { tint, type Tint } from '../draw/tones.ts'
@@ -70,7 +71,7 @@ export class Aloft {
       return { flock: new Flock(nest, count, i % 2 ? -1 : 1), ledges: null, region, books, moth: all[first++], veil: 0 }
     })
     this.#off = [
-      events.on('horn', () => this.#read(car.position)),
+      events.on('horn', () => this.call(car.position)),
       events.on('boom', ({ position, radius }) => this.scare(position, radius + 16)),
       events.on('happening', ({ id, state }) => id === 'books' && (this.#fled = state === 'soon' || state === 'start'))
     ]
@@ -80,7 +81,7 @@ export class Aloft {
     for (const { flock, veil } of this.homes) if (veil > 0 && flock.scare(from, reach)) this.#rustle(flock, from, 1.1)
   }
 
-  #read(from: Vector3) {
+  call(from: Vec3Like) {
     let heard = 0
     for (const { flock, veil } of this.homes) if (veil > 0) heard += flock.honk(from, HEARD)
     if (heard) magic.play('pageTurn', { position: from, volume: 1.2, rate: 0.75 })

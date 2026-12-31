@@ -2,6 +2,7 @@ import { BufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, Vector
 import * as tsl from 'three/tsl'
 import type { Assets } from '../../core/assets.ts'
 import { painted } from '../../core/paint.ts'
+import type { Sight } from '../../core/sight.ts'
 import { sharedArray, uCar, uTime } from '../../core/uniforms.ts'
 import { loadMoulds } from '../../shores/gear.ts'
 import { moving } from '../../weather/air.ts'
@@ -11,6 +12,7 @@ import { tint } from './tones.ts'
 const { Fn, attribute, cos, instanceIndex, int, normalLocal, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } = tsl as any
 
 const ROW = 3
+const FAR = 130
 const BLOOMS = ['daisy', 'tulip'] as const
 const PETALS = ['#ff8fc0', '#ffb08a', '#ffd24a', '#c9a6ff', '#fff0d2'].map(tint)
 
@@ -62,12 +64,12 @@ export class Blooms {
     return geometry
   }
 
-  update(flowers: readonly Flower[]) {
+  update(flowers: readonly Flower[], eye: Vector3, sight: Sight) {
     let n = 0
     flowers.forEach(({ at, yaw, kind, dye, grown }, i) => {
       const before = this.#sizes[i]
       this.#sizes[i] = grown
-      if (grown <= 0 && before <= 0) return
+      if ((grown <= 0 && before <= 0) || (at.x - eye.x) ** 2 + (at.z - eye.z) ** 2 > FAR * FAR || !sight.sees(at.x, at.y, at.z, 4)) return
       const row = n++ * ROW
       const [r, g, b] = PETALS[dye]
       this.#rows[row].set(at.x, at.y, at.z, grown)

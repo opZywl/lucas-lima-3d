@@ -3,6 +3,7 @@ import * as tsl from 'three/tsl'
 import { painted } from '../../core/paint.ts'
 import type { Sight } from '../../core/sight.ts'
 import { sharedArray, uTime } from '../../core/uniforms.ts'
+import { smooth } from '../../happenings/ease.ts'
 import type { loadMoulds } from '../../shores/gear.ts'
 import { moving } from '../../weather/air.ts'
 import { rainbow } from './tones.ts'
@@ -20,6 +21,8 @@ const TURNS = 2.4
 const THIN = 2.6
 const THICK = 7.5
 const SIGHT = 260
+const PER_METRE = 36
+const SPROUT = 18
 const SHADE = 110
 
 export type Part =
@@ -194,20 +197,23 @@ export class Wood {
 
   flush(eye: Vector3, sight: Sight) {
     let changed = false
-    let seen = false
     let close = false
     for (let i = 0; i < this.stems.length; i++) {
       const { root, tall, shown } = this.stems[i]
-      const far = Math.hypot(root.x - eye.x, root.y - eye.y, root.z - eye.z)
-      const near = shown && far < (this.#drawn[i] ? SIGHT + 12 : SIGHT)
-      if (near !== this.#drawn[i]) changed = true
-      this.#drawn[i] = near
-      if (!near) continue
-      close ||= far < SHADE
-      seen ||= sight.sees(root.x, root.y + tall * 0.5, root.z, tall * 0.8 + 2)
+      const x = root.x - eye.x
+      const y = root.y - eye.y
+      const z = root.z - eye.z
+      const far = Math.sqrt(x * x + y * y + z * z)
+      const reach = Math.min(SIGHT, tall * PER_METRE)
+      const slack = this.#drawn[i] ? 5 : 0
+      const seen = shown && far < reach + slack && sight.sees(root.x, root.y + tall * 0.5, root.z, tall * 2 + 2 + slack)
+      root.w *= smooth((reach - far) / SPROUT)
+      if (seen !== this.#drawn[i]) changed = true
+      this.#drawn[i] = seen
+      close ||= seen && far < SHADE
     }
     if (changed) this.#gather()
-    this.mesh.visible = this.triangles > 0 && (seen || close)
+    this.mesh.visible = this.triangles > 0
     this.mesh.castShadow = close
   }
 

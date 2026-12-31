@@ -22,6 +22,7 @@ const AGAIN = 40
 const LEAP = 8
 const STAYED = 5
 const PROOF = 2.4
+const LATEST = 8
 const ANEW = 100
 const REST = [6, 6] as const
 const SIGH = 1.3
@@ -52,6 +53,7 @@ export class Dome {
   #stay = 0
   #again = 0
   #proof = 0
+  #word = 0
   #anew = 0
   #idle: number = REST[0]
   #sigh = SIGH
@@ -116,21 +118,29 @@ export class Dome {
     magic.play('pop', { position: at, volume: 1.4, rate: 0.7 })
     magic.play('bubbles', { position: at, volume: 1.2 })
     engine.ctx.events.emit('wonder', { id: 'flowerbomb' })
+    if (this.#word > 0) this.#tell()
     return true
+  }
+
+  #tell() {
+    this.#word = 0
+    this.#again = AGAIN
+    this.#world.ui.toast(SAYS.safe, SAYS.safeHint, 'haven')
   }
 
   #cross(guest: Caller, inside: boolean, leapt: boolean) {
     const { ui } = this.#world
+    const known = ui.achievements.list.some(({ id, done }) => id === 'flowerbomb' && done)
     if (!leapt) {
       this.shell.touch({ x: guest.x, y: guest.y + 1, z: guest.z }, 1.5, 15)
       magic.play('domeChime', { position: guest, volume: 1.1, rate: inside ? 1 : 0.84 })
     }
+    this.#proof = inside && this.#anew <= 0 ? PROOF : 0
+    this.#word = known && this.#proof > 0 ? LATEST : 0
     if (inside) {
-      if (this.#again <= 0) ui.toast(SAYS.safe, SAYS.safeHint, 'haven')
-      this.#again = AGAIN
+      if (known && this.#word <= 0 && this.#again <= 0) this.#tell()
       this.#world.engine.ctx.events.emit('wonder', { id: 'safemode' })
     } else if (!leapt && this.#stay > STAYED) ui.toast(SAYS.wild, SAYS.wildHint, 'haven')
-    this.#proof = inside && this.#anew <= 0 ? PROOF : 0
     this.#stay = 0
   }
 
@@ -188,6 +198,7 @@ export class Dome {
       if (inside) {
         vehicle.spare(0.4)
         this.#prove(dt, guest)
+        if (this.#word > 0 && (this.#word -= dt) <= 0) this.#tell()
       }
       if (far < NEAR && !ui.settings.reduced) this.#breathe(dt)
       shell.step(dt)
@@ -202,7 +213,7 @@ export class Dome {
     }
     shield.update(this.#veil * smooth((FAR - far) / HAZE), vehicle.wrecked ? 0 : 1)
     garden.step(dt, this.#gone)
-    this.blooms.update(garden.flowers)
+    this.blooms.update(garden.flowers, eye, sight)
     this.bubbles.update(garden.bubbles, sight)
   }
 

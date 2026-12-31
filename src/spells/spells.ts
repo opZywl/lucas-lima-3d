@@ -1,11 +1,13 @@
 import { Group, type SkinnedMesh } from 'three/webgpu'
 import { magic, type MagicName } from '../audio/magic.ts'
 import { Sight } from '../core/sight.ts'
+import { damp } from '../happenings/ease.ts'
+import { shell } from '../happenings/rules/shells.ts'
 import { Sparks } from '../happenings/sparks.ts'
 import { Glow, HALO, POOL } from '../hunt/draw/glow.ts'
 import { PACE } from '../physics/pace.ts'
 import { loadMoulds } from '../shores/gear.ts'
-import type { Frame } from '../types.ts'
+import type { Frame, Vec3Like } from '../types.ts'
 import type { World } from '../world/world.ts'
 import { Act } from './act.ts'
 import { Aloft } from './aloft/aloft.ts'
@@ -28,8 +30,10 @@ import { spellOf, TALL, Wand, type Crew, type Spot, type Visitor, type WandId } 
 const LAND = { west: 134, east: 368, north: -216, south: 206 }
 const REACH = 300
 const SHARDS = ['storm_volt', 'storm_fire', 'storm_ice'] as const
-const SHARD_TONES = ['#ffe45c', '#ff7a3c', '#a8f0ff']
-const VIOLET = '#b48cff'
+const SHARD_TONES = ['#ffe45c', '#ff7a3c', '#a8f0ff'].map(tint)
+const VIOLET = tint('#b48cff')
+const CLIMBS = [0.75, 1, 1.26]
+const GLOBE = shell('globe', 30)
 const VOICES: Record<WandId, MagicName> = { float: 'spellFloat', clone: 'spellClone', hue: 'spellHue', jump: 'spellJump', feather: 'spellFeather', turbo: 'spellTurbo', storm: 'spellStorm' }
 
 interface Point {
@@ -72,8 +76,10 @@ export class Spells {
   #sight = new Sight()
   #visitor: Visitor & Guest = { x: 0, y: -900, z: 0, speed: 0, pace: 0, able: false }
   #time = 0
+  #struck: (() => void) | undefined
   #off: (() => void)[] = []
   #crew: Crew = {
+    rise: ({ at: [x, y, z] }, shard) => magic.play('drumTap', { position: { x, y, z }, volume: 1.3, rate: CLIMBS[shard] }),
     swing: ({ tip }) => magic.play('broomSwish', { position: tip, volume: 1, rate: 0.82 }),
     chant: ({ id }) => magic.play(VOICES[id], { position: this.#world.engine.ctx.car.position }),
     sign: (wand) => this.#sign(wand),
@@ -99,9 +105,9 @@ export class Spells {
     points.forEach((point, i) => {
       const stems = this.#wood.stems.slice(row, (row += plans[i].length))
       const { root, pose, tone, run } = stems[stems.length - 1]
-      const dye = tint(point.id === 'storm' ? VIOLET : BOOK[point.id].tone)
+      const dye: Tint = point.id === 'storm' ? [...VIOLET] : tint(BOOK[point.id].tone)
       tone.set(...dye, 1)
-      stems.slice(0, -1).forEach((stem, k) => stem.tone.set(...tint(SHARD_TONES[k]), 1))
+      stems.slice(0, -1).forEach((stem, k) => stem.tone.set(...SHARD_TONES[k], 1))
       this.posts.push({ ...point, stems, tone: dye, wand: new Wand(point.id, point.at, point.yaw, { root, pose, tone, run }) })
     })
     const { car, audio, ui, vehicle } = world
@@ -150,6 +156,14 @@ export class Spells {
     return true
   }
 
+  wake(id: 'storm', seconds = 20, struck?: () => void) {
+    const post = this.posts.find(({ wand }) => wand.id === id)
+    if (!post || post.wand.woken || !this.#world.regions.ready.has(post.region)) return false
+    this.#struck = struck
+    post.wand.wake(seconds)
+    return true
+  }
+
   #sign({ id, tip }: Wand) {
     const { car, camera } = this.#world.engine.ctx
     const { x, y, z } = car.position
@@ -157,10 +171,17 @@ export class Spells {
     this.#ribbon.draw({ sign: id, x: tip.x + (x - tip.x) * 0.42, y: Math.max(y + 2.7, tip.y * 0.5 + (y + 2.7) * 0.5), z: tip.z + (z - tip.z) * 0.42, size: id === 'storm' ? 3 : 1.3, tone: post.tone, rainbow: id === 'hue' }, camera.position, car.position)
   }
 
-  #strike({ id }: Wand) {
+  #strike({ id, tip }: Wand) {
     const spell = spellOf(id)
-    if (!spell || !this.cast(spell)) return
-    this.#world.engine.ctx.events.emit('wonder', { id: 'wands', part: spell })
+    if (!spell) return this.#storm(tip)
+    if (this.cast(spell)) this.#world.engine.ctx.events.emit('wonder', { id: 'wands', part: spell })
+  }
+
+  #storm({ x, y, z }: Vec3Like) {
+    SHARD_TONES.forEach((tone, i) => this.#sparks.burst(x, y, z, GLOBE, { reach: 6 + i * 3, life: 1.1 + i * 0.25, size: 0.5, colors: [tone, tone, VIOLET] }))
+    this.#world.blast?.show.ring(x, y, z, 11, 0.8, VIOLET)
+    this.aloft?.call({ x, y, z })
+    this.#struck?.()
   }
 
   #call(visitor: Visitor) {
@@ -208,19 +229,25 @@ export class Spells {
     this.milliseconds += (performance.now() - began - this.milliseconds) * 0.04
   }
 
+  #mingle(dt: number, woken: boolean, tone: Tint) {
+    const goal = woken ? SHARD_TONES[Math.floor(this.#time * 1.5) % SHARD_TONES.length] : VIOLET
+    for (let i = 0; i < 3; i++) tone[i] = damp(tone[i], goal[i], 5, dt)
+  }
+
   #tend({ wand, stems, tone }: Post, dt: number, visitor: Visitor, here: boolean) {
     for (const stem of stems) stem.shown = here
     if (!here) return
     if (wand.id === 'hue') hueAt(this.#time * 0.35, tone)
+    if (wand.id === 'storm') this.#mingle(dt, wand.woken, tone)
     const last = stems[stems.length - 1]
-    if (wand.id === 'hue') last.tone.set(tone[0], tone[1], tone[2], last.tone.w)
+    last.tone.set(tone[0], tone[1], tone[2], last.tone.w)
     wand.step(dt, this.#time, visitor, this.#crew, this.#world.ui.settings.reduced)
     for (let i = 0; i < stems.length - 1; i++) {
       const stem = stems[i]
       stem.root.copy(last.root)
       stem.pose.copy(last.pose)
       stem.run.copy(last.run)
-      stem.tone.w = last.tone.w
+      wand.shard(i, stem)
     }
     const [r, g, b] = tone
     const { glow, tips, at } = wand

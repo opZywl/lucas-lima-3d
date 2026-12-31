@@ -22,6 +22,7 @@ export interface Visitor {
 }
 
 export interface Crew {
+  rise(wand: Wand, shard: number): void
   swing(wand: Wand): void
   sign(wand: Wand): void
   chant(wand: Wand): void
@@ -50,6 +51,13 @@ const NOTICE = 17
 const HIGH = 4.5
 const QUICK = 24
 const WAKE = 1.4
+const LATE = 0.45
+const CLIMB = 0.9
+const ROUND = 1.5
+const BLOOM = 0.3
+const DIM = 0.3
+const SHARDS = 3
+export const DAWN = LATE * (SHARDS - 1) + CLIMB
 const LEAD: Partial<Record<WandId, number>> = { turbo: 0.42, storm: 0.72, clone: 0.3 }
 
 const STIFF = { back: 210, flick: 760, rest: 62 }
@@ -80,6 +88,8 @@ export class Wand {
   #told = 0
   #clock = 0
   #name = 0
+  #left = 0
+  #risen = 0
 
   constructor(id: WandId, at: Spot, yaw: number, look: WandLook) {
     this.id = id
@@ -103,6 +113,22 @@ export class Wand {
     return this.tips[0]
   }
 
+  get woken() {
+    return this.#left > 0
+  }
+
+  wake(seconds: number) {
+    this.asleep = this.casting = false
+    this.#left = seconds + DAWN
+    this.#risen = Math.min(this.#risen, DAWN * 0.99)
+  }
+
+  shard(i: number, { tone, run }: Pick<WandLook, 'tone' | 'run'>) {
+    const up = (this.#risen - i * LATE) / CLIMB
+    tone.w = DIM + 0.9 * smooth(up)
+    run.x = this.asleep || up < 0 ? -1 : up % ROUND
+  }
+
   gap({ x, z }: { x: number; z: number }) {
     return Math.hypot(x - this.at[0], z - this.at[2])
   }
@@ -120,7 +146,7 @@ export class Wand {
   }
 
   ready({ x, y, z, speed, able }: Visitor) {
-    return able && this.armed && !this.asleep && !this.casting && speed < QUICK && Math.abs(y - this.at[1]) < HIGH && Math.hypot(x - this.at[0], z - this.at[2]) < REACH
+    return able && this.armed && !this.asleep && !this.woken && !this.casting && speed < QUICK && Math.abs(y - this.at[1]) < HIGH && Math.hypot(x - this.at[0], z - this.at[2]) < REACH
   }
 
   start(visitor: Visitor) {
@@ -157,9 +183,25 @@ export class Wand {
     if (age > STRIKE + 0.5) this.casting = false
   }
 
+  #rouse(dt: number, visitor: Visitor, crew: Crew) {
+    if (!this.asleep && !this.woken) return 1
+    const before = this.#risen
+    if (this.asleep) this.#risen = Math.max(0, Math.min(before, DAWN + BLOOM) - dt)
+    else {
+      const now = (this.#risen = before + dt)
+      for (let i = 0; i < SHARDS; i++) if (before <= i * LATE && now > i * LATE) crew.rise(this, i)
+      if (before < DAWN && now >= DAWN) this.start(visitor)
+      this.#left -= dt
+      this.asleep = this.#left <= 0
+    }
+    return smooth((this.#risen - DAWN) / BLOOM)
+  }
+
   step(dt: number, time: number, visitor: Visitor, crew: Crew, calm: boolean) {
     const gap = this.gap(visitor)
     const { root, pose, tone, run } = this.#look
+    const dawn = this.#rouse(dt, visitor, crew)
+    root.w = 1
     if (this.casting) {
       this.age += dt
       this.#act(visitor, crew)
@@ -172,18 +214,18 @@ export class Wand {
     }
     const quiet = calm ? 0.45 : 1
     this.near = damp(this.near, this.asleep || !this.armed ? 0 : smooth((NOTICE - gap) / 9), 3.5, dt)
-    this.#charge = damp(this.#charge, this.armed || this.casting ? 1 : 0.22, this.armed ? 3 : 6, dt)
+    this.#charge = damp(this.#charge, this.armed || this.casting || this.woken ? 1 : 0.22, this.armed ? 3 : 6, dt)
     this.#bend(dt, time, visitor, gap, quiet)
     pose.w = this.tall
     const flash = this.casting ? smooth((this.age - 0.1) / 0.28) * (1 - smooth((this.age - STRIKE) / 0.4)) : 0
     const breath = 1 + 0.16 * Math.sin(time * 2.1 + this.#seed)
-    this.glow = (this.asleep ? 0.3 : 0.5 + 1.05 * this.#charge) * breath + this.near * 0.4 + flash * 1.6
+    this.glow = (DIM + (0.2 + 1.05 * this.#charge) * dawn) * breath + this.near * 0.4 * dawn + flash * 1.6
     tone.w = this.glow
-    this.#clock += dt * (1 + this.near * 1.3 + flash * 9)
+    this.#clock += dt * (1 + this.near * 1.3 + flash * 9 + (this.woken ? 2.4 : 0))
     this.#name = damp(this.#name, this.asleep ? 0 : 1 + this.near * 0.12, 5, dt)
     run.x = this.casting && this.age < STRIKE ? this.age * 2.7 : -1
     run.y = this.#name * (gap > 62 ? clamp((74 - gap) / 12) : 1)
-    run.z = this.asleep ? 0.12 : 0.2 + 0.8 * this.#charge
+    run.z = 0.12 + (0.08 + 0.8 * this.#charge) * dawn
     run.w = this.#clock
     for (let i = 0; i < this.tips.length; i++) {
       const [x, y, z] = this.#turned[i]
@@ -196,11 +238,11 @@ export class Wand {
 
   #bend(dt: number, time: number, visitor: Visitor, gap: number, quiet: number) {
     const { pose } = this.#look
-    const drowsy = this.asleep ? 0.5 : 1
-    const sway = 0.05 * drowsy
-    let gx = Math.sin(time * 0.83 + this.#seed) * sway
-    let gz = Math.cos(time * 0.67 + this.#seed * 1.7) * sway
-    let turn = Math.sin(time * 0.45 + this.#seed) * 0.07
+    const sway = (this.asleep ? 0.025 : this.woken ? 0.13 : 0.05) * quiet
+    const pace = this.woken ? 2.6 : 1
+    let gx = Math.sin(time * 0.83 * pace + this.#seed) * sway
+    let gz = Math.cos(time * 0.67 * pace + this.#seed * 1.7) * sway
+    let turn = Math.sin(time * 0.45 * pace + this.#seed) * 0.07 * pace
     let phase: keyof typeof STIFF = 'rest'
     if (this.casting && this.age < FLICK) {
       phase = this.age < BACK ? 'back' : 'flick'

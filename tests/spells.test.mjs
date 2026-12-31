@@ -13,7 +13,7 @@ const { Dye } = await import('../src/spells/dye.ts')
 const { SIGNS, STEPS, signOf } = await import('../src/spells/draw/signs.ts')
 const { Wood } = await import('../src/spells/draw/wood.ts')
 const { bowed } = await import('../src/spells/rules/bow.ts')
-const { STRIKE, TALL, Wand } = await import('../src/spells/wands.ts')
+const { DAWN, STRIKE, TALL, Wand } = await import('../src/spells/wands.ts')
 
 const DT = 1 / 60
 const raw = readFileSync('public/assets/spells/wands.bin')
@@ -21,7 +21,7 @@ const moulds = await loadMoulds({ binary: async () => raw.buffer.slice(raw.byteO
 const spells = Object.keys(BOOK)
 const pointsOf = (name) => ['mistico', 'vesper', 'arcano'].flatMap((pack) => JSON.parse(readFileSync(`public/assets/biomes/${pack}.json`)).points.filter((point) => point.name === name))
 
-const crew = (log) => ({ swing: () => log.push('swing'), chant: () => log.push('chant'), sign: () => log.push('sign'), strike: () => log.push('strike') })
+const crew = (log) => ({ rise: (_, shard) => log.push(shard), swing: () => log.push('swing'), chant: () => log.push('chant'), sign: () => log.push('sign'), strike: () => log.push('strike') })
 const look = () => ({ root: new Vector4(), pose: new Vector4(), tone: new Vector4(), run: new Vector4() })
 const meet = (wand, visitor, seconds, log = []) => {
   const callbacks = crew(log)
@@ -74,6 +74,20 @@ test('spells: one draw holds them all and far wands leave the index', () => {
   assert.ok(wood.triangles < all * 0.75 && wood.triangles > all * 0.4)
   assert.equal(wood.mesh.geometry.drawRange.count, wood.triangles * 3)
   assert.ok(wood.mesh.visible)
+  const front = wood.triangles
+  const seen = (z, turn) => {
+    camera.position.z = z
+    camera.rotation.y = turn
+    camera.updateMatrixWorld()
+    sight.aim(camera)
+    wood.flush(camera.position, sight)
+    return wood.triangles
+  }
+  assert.equal(seen(60, 0), front)
+  assert.equal(seen(60, Math.PI), 0, 'nothing behind the camera')
+  assert.equal(seen(60, 0), front)
+  assert.equal(seen(TALL.float * 36 + 30, 0), 0, 'nothing too far to be read')
+  assert.equal(seen(60, 0), front)
   for (const stem of wood.stems) stem.shown = false
   wood.flush(camera.position, sight)
   assert.equal(wood.triangles, 0)
@@ -134,6 +148,33 @@ test('spells: it lets a fast car, a car on a ride and a car on another floor pas
   const storm = new Wand('storm', [0, 0, 0], 0, look())
   storm.asleep = true
   assert.deepEqual(meet(storm, { x: 0, y: 0.5, z: 4, speed: 4, able: true }, 2), [])
+})
+
+test('spells: the giant wand sleeps until it is woken, strikes once and falls asleep again', () => {
+  const visitor = { x: 0, y: 0.5, z: 4, speed: 0, able: true }
+  const shards = [look(), look(), look()]
+  const lit = (wand) => shards.map((shard, i) => (wand.shard(i, shard), shard.tone.w))
+  const wand = new Wand('storm', [0, 0, 0], 0, look())
+  wand.asleep = true
+  assert.deepEqual(meet(wand, visitor, 3), [])
+  const low = wand.glow
+  for (const again of [0, 1]) {
+    const log = []
+    wand.wake(6)
+    meet(wand, visitor, 0.8, log)
+    const [volt, fire, ice] = lit(wand)
+    assert.ok(volt > fire && fire > ice, `${again}: the colours climb one after the other`)
+    assert.ok(wand.glow < low * 1.7, 'the tip waits for all three')
+    meet(wand, visitor, DAWN + STRIKE - 0.6, log)
+    assert.deepEqual(log, [0, 1, 2, 'swing', 'chant', 'sign', 'strike'])
+    assert.ok(wand.woken && wand.glow > low * 3 && lit(wand).every((glow) => glow > 1.1))
+    meet(wand, visitor, 5.5, log)
+    assert.equal(log.length, 7, 'a car that waits beside it is not struck twice')
+    assert.ok(wand.asleep && !wand.woken)
+    meet(wand, visitor, 3, log)
+    assert.ok(wand.glow < low * 1.5 && lit(wand).every((glow) => glow < 0.31))
+    assert.equal(log.length, 7)
+  }
 })
 
 test('spells: it swings back, flicks towards the car and stands still again', () => {
