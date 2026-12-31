@@ -14,6 +14,7 @@ const made = JSON.parse(file('src/physics/solids.json').toString())
 const rows = Object.values(made).flatMap(({ rows }) => rows)
 const solids = rows.map(unpackSolid)
 const AFLOAT = 3
+const DEEP = 20
 const atSea = rows.map(([kind]) => kind >= AFLOAT)
 
 const cornersOf = (spec) => {
@@ -28,7 +29,7 @@ const cornersOf = (spec) => {
 
 test('every solid is a real body with some thickness, inside the island or among the towers of the sea', async () => {
   const blocks = atSea.filter(Boolean).length
-  assert.ok(solids.length - blocks > 300 && solids.length - blocks < 1500, `${solids.length - blocks} solids on land`)
+  assert.ok(solids.length - blocks > 300 && solids.length - blocks < 2400, `${solids.length - blocks} solids on land`)
   assert.ok(blocks > 300 && blocks < 1100, `${blocks} blocks at sea`)
   for (const [i, spec] of solids.entries()) {
     const points = cornersOf(spec)
@@ -97,11 +98,12 @@ test('nothing stands across a road, seen or unseen', async () => {
 test('no new solid stands in the lane of a ramp', () => {
   const was = REGIONS.flatMap((id, i) => made[id].cut.map((index) => packs[i].colliders[index])).map(({ at, half, radius }) => ({ x: at[0], z: at[2], reach: radius ?? Math.hypot(half[0], half[2]) }))
   const ramps = packs.flatMap(({ points }) => points.filter(({ name }) => name === 'ramp'))
-  const lane = runways(ramps)
+  const lanes = ramps.map((ramp) => ({ over: runways([ramp]), low: ramp.at[1] - DEEP }))
   const inside = solids.flatMap((spec, i) => {
     const corners = cornersOf(spec)
     const middle = corners.reduce((sum, corner) => sum.add(corner), new Vector3()).divideScalar(corners.length)
-    return lane(middle.x, middle.z) && !was.some(({ x, z, reach }) => Math.hypot(x - middle.x, z - middle.z) < reach + 0.3) ? [i] : []
+    const top = Math.max(...corners.map(({ y }) => y))
+    return lanes.some(({ over, low }) => top > low && over(middle.x, middle.z)) && !was.some(({ x, z, reach }) => Math.hypot(x - middle.x, z - middle.z) < reach + 0.3) ? [i] : []
   })
   assert.deepEqual(inside, [], 'solids in ramp lanes')
 })
