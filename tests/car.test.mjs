@@ -111,7 +111,7 @@ test('one draw carries the body and the cargo of the region', () => {
       assert.deepEqual(index.array.slice(0, level.bare), own)
       const zones = new Set([...index.array.slice(level.bare, drawRange.count)].map((v) => attributes.mark.array[v * 4 + 3]))
       for (const zone of zones) assert.ok(zone === ZONE.load || zone === ZONE.cloth)
-      if (id !== 'mistico') assert.equal(zones.size > 0, id !== null)
+      assert.equal(zones.size > 0, id !== null)
     }
   }
 })
@@ -167,7 +167,7 @@ test('nothing breaks in a minute of wild driving', () => {
       car.damage = dice()
       car.quaternion.setFromEuler(new THREE.Euler(dice() * 6, dice() * 6, dice() * 6))
       if (dice() > 0.8) toy.driver.heed(dice() * 6)
-      if (dice() > 0.8) toy.load.wanted = LOADS[Math.floor(dice() * 4)]
+      if (dice() > 0.8) toy.load.wanted = LOADS[Math.floor(dice() * LOADS.length)]
     }
     car.speed = car.velocity.length()
     for (const [k, wheel] of car.wheels.entries()) {

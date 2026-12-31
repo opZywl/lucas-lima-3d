@@ -77,7 +77,25 @@ export const BUDGET = {
   cargo_serra_logs: [300, 0.004],
   cargo_serra_cuts: [240, 0.003],
   cargo_serra_lantern: [400, 0.004],
-  cargo_serra_flame: [80, 0.004]
+  cargo_serra_flame: [80, 0.004],
+  cargo_mistico_broom: [110, 0.003],
+  cargo_mistico_band: [110, 0.003],
+  cargo_mistico_brush: [240, 0.007],
+  cargo_mistico_trunk: [130, 0.004],
+  cargo_mistico_bands: [180, 0.003],
+  cargo_mistico_hat: [360, 0.004],
+  cargo_mistico_ribbon: [110, 0.003],
+  cargo_mistico_star: [190, 0.002],
+  cargo_mistico_cage: [400, 0.006],
+  cargo_mistico_owl: [210, 0.003],
+  cargo_mistico_wings: [70, 0.003],
+  cargo_mistico_eyes: [70, 0.002],
+  cargo_mistico_pupils: [44, 0.002],
+  cargo_mistico_beak: [30, 0.002],
+  cargo_mistico_tome_a: [84, 0.003],
+  cargo_mistico_tome_b: [84, 0.003],
+  cargo_mistico_tome_c: [84, 0.003],
+  cargo_mistico_pages: [72, 0.006]
 }
 
 export const FAR = {

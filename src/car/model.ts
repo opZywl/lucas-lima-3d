@@ -68,7 +68,7 @@ const lampAt = (name: string, x: number) => {
   if (name === 'lens_reverse') return lampOf('reverse')
   if (name === 'lens_dial') return lampOf('dial')
   if (name.startsWith('lens_blink')) return lampOf(x < 0 ? 'blink_l' : 'blink_r')
-  if (name === 'cargo_natal_balls' || name === 'cargo_natal_star') return lampOf('twinkle')
+  if (name === 'cargo_natal_balls' || name === 'cargo_natal_star' || name === 'cargo_mistico_star') return lampOf('twinkle')
   if (name === 'cargo_natal_nose') return lampOf('nose')
   if (name === 'cargo_serra_flame') return lampOf('flame')
   return 0

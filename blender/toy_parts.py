@@ -165,6 +165,25 @@ part('cargo_serra_cuts', C.log_ends, (-0.63, 2.12, 0.38), (-0.12, 2.6, 1.34), 0.
 part('cargo_serra_lantern', C.lantern, (0.18, 2.1, 0.72), (0.58, 2.75, 1.12), 0.011, 'dark', 'load_2')
 part('cargo_serra_flame', C.flame, (0.26, 2.2, 0.8), (0.5, 2.5, 1.04), 0.013, 'bulb', 'load_2')
 
+part('cargo_mistico_broom', C.broom, (0.6, 2.16, -0.8), (0.8, 2.34, 1.22), 0.0105, 'wood', 'load_0')
+part('cargo_mistico_band', C.broom_band, (0.6, 2.18, 1.1), (0.8, 2.36, 1.28), 0.0085, 'trim', 'load_0')
+part('cargo_mistico_brush', C.broom_brush, (0.5, 2.08, 1.1), (0.9, 2.46, 1.88), 0.0115, 'sun', 'load_0')
+part('cargo_mistico_trunk', C.trunk, (-0.68, 2.1, 0.44), (0.06, 2.56, 1.0), 0.0145, 'wood', 'load_1')
+part('cargo_mistico_bands', C.trunk_bands, (-0.68, 2.1, 0.4), (0.06, 2.57, 1.04), 0.0115, 'gold', 'load_1')
+part('cargo_mistico_hat', C.hat, (-0.76, 2.42, 0.28), (0.18, 3.32, 1.16), 0.0145, 'trim', 'load_1')
+part('cargo_mistico_ribbon', C.hat_band, (-0.6, 2.54, 0.42), (-0.02, 2.72, 1.02), 0.0095, 'gold', 'load_1')
+part('cargo_mistico_star', C.hat_stars, (-0.56, 2.62, 0.7), (0.26, 3.16, 1.0), 0.0085, 'bulb', 'load_1')
+part('cargo_mistico_cage', C.cage, (0.08, 2.1, 0.58), (0.66, 2.88, 1.14), 0.0085, 'gold', 'load_2')
+part('cargo_mistico_owl', C.owl, (0.18, 2.14, 0.7), (0.56, 2.68, 1.04), 0.0125, 'white', 'load_2')
+part('cargo_mistico_wings', C.owl_wings, (0.17, 2.19, 0.72), (0.57, 2.46, 0.98), 0.0105, 'soft', 'load_2')
+part('cargo_mistico_eyes', C.owl_eyes, (0.22, 2.42, 0.94), (0.52, 2.59, 1.02), 0.0065, 'amber', 'load_2')
+part('cargo_mistico_pupils', C.owl_pupils, (0.26, 2.45, 0.96), (0.48, 2.56, 1.03), 0.0055, 'soot', 'load_2')
+part('cargo_mistico_beak', C.owl_beak, (0.32, 2.4, 0.95), (0.42, 2.52, 1.04), 0.0065, 'hook', 'load_2')
+part('cargo_mistico_tome_a', C.tome_a, (-0.04, 2.11, -0.12), (0.52, 2.26, 0.36), 0.0105, 'gift', 'load_3')
+part('cargo_mistico_tome_b', C.tome_b, (-0.02, 2.22, -0.1), (0.5, 2.35, 0.34), 0.0105, 'mint', 'load_3')
+part('cargo_mistico_tome_c', C.tome_c, (0.02, 2.31, -0.08), (0.46, 2.42, 0.34), 0.0105, 'trim', 'load_3')
+part('cargo_mistico_pages', C.pages, (-0.04, 2.11, -0.12), (0.52, 2.42, 0.36), 0.0105, 'white', 'load_3')
+
 PLACES = {
     'radius': R, 'axle': AXLE, 'seat': SEAT, 'arch': ARCH,
     'spare': list(G.SPARE), 'spareSize': list(SPARE_SIZE), 'whip': list(G.WHIP),

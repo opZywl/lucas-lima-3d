@@ -73,4 +73,5 @@ const whole = (level, cargo) => {
   return body + glass + load
 }
 console.log(JSON.stringify(count))
-console.log(`arquivo ${(fs.statSync(output).size / 1024).toFixed(0)} KB; sem rodas, com carga: perto ${Math.max(...['lucas', 'natal', 'praia', 'serra'].map((id) => whole('near', id)))} longe ${Math.max(...['lucas', 'natal', 'praia', 'serra'].map((id) => whole('far', id)))}`)
+const cargos = [...new Set(parts.map(crateOf).filter((crate) => !['glass', 'wheel', 'body'].includes(crate)))]
+console.log(`arquivo ${(fs.statSync(output).size / 1024).toFixed(0)} KB; sem rodas, com carga: perto ${Math.max(...cargos.map((id) => whole('near', id)))} longe ${Math.max(...cargos.map((id) => whole('far', id)))}`)

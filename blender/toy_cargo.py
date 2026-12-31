@@ -267,3 +267,143 @@ def lantern(p):
 def flame(p):
     x, y, z = at(p, *LANTERN)
     return egg((x, y - F(0.21), z), 0.1, 0.12, 0.1)
+
+
+TRUNK = (-0.31, TOP + 0.2, 0.72)
+CAGE = (0.37, TOP, 0.86)
+HAT = (-0.31, TOP + 0.4, 0.72)
+BEND = [(0, -0.04, 0), (0.0, 0.2, -0.01), (0.03, 0.42, 0.01), (0.12, 0.6, 0.07), (0.27, 0.66, 0.13), (0.4, 0.58, 0.15)]
+
+
+def trunk(p):
+    x, y, z = at(p, *TRUNK)
+    d = box((x, y, z), 0.32, 0.185, 0.24, 0.04)
+    return cut(d, np.maximum(np.abs(y - F(0.06)) - F(0.008), F(0.215) - np.maximum(np.abs(x) - F(0.08), np.abs(z))), 0.006)
+
+
+def trunk_bands(p):
+    x, y, z = at(p, *TRUNK)
+    skin = box((x, y, z), 0.333, 0.198, 0.253, 0.045)
+    d = meet(skin, np.abs(np.abs(x) - F(0.2)) - F(0.03), 0.008)
+    d = np.maximum(d, -box((x, y, z), 0.3, 0.165, 0.22, 0.03))
+    lock = box((x, y - F(0.05), np.abs(z) - F(0.25)), 0.05, 0.06, 0.022, 0.012)
+    return np.minimum(d, lock)
+
+
+def hat_cone(p):
+    return pipe(at(p, *HAT), BEND, 0.222, 6, 0.028)
+
+
+def hat(p):
+    x, y, z = at(p, *HAT)
+    a = np.arctan2(z, x)
+    r = norm(x, z)
+    cone = np.maximum(hat_cone(p), -y)
+    brim = slab(r - F(0.37), y - F(0.02) - F(0.42) * np.maximum(r - F(0.16), 0) ** 2 * (np.cos(a * 2 + F(0.6)) + F(0.35)), 0.017, 0.015)
+    return join(cone, brim, 0.06)
+
+
+def hat_band(p):
+    x, y, z = at(p, *HAT)
+    return meet(np.abs(hat_cone(p)) - F(0.016), np.abs(y - F(0.1)) - F(0.036), 0.008)
+
+
+def spark(u, v, size):
+    a = wrap(np.arctan2(u, v), 5)
+    r = norm(u, v)
+    return (r * np.cos(a) + np.abs(r * np.sin(a)) * F(1.35) - F(size)) / F(1.68)
+
+
+def hat_stars(p):
+    x, y, z = at(p, *HAT)
+    tip = slab(spark(x - F(0.415), y - F(0.44), 0.1), z - F(0.15), 0.026, 0.02)
+    tip = np.minimum(tip, limb((x, y, z), (0.4, 0.58, 0.15), (0.413, 0.5, 0.15), 0.01))
+    skin = hat_cone(p) - F(0.014)
+    for u, v, size in ((0.02, 0.24, 0.062), (-0.09, 0.37, 0.036), (0.1, 0.39, 0.03)):
+        tip = np.minimum(tip, np.maximum(np.maximum(skin, spark(x - F(u), y - F(v), size)), F(0.0) - z))
+    return tip
+
+
+def cage(p):
+    x, y, z = at(p, *CAGE)
+    r = norm(x, z)
+    a = wrap(np.arctan2(x, z) + F(TAU / 14), 7)
+    u, v = r * np.cos(a), r * np.sin(a)
+    rise = np.maximum(y - F(0.34), 0)
+    bars = np.maximum(norm(norm(u, rise) - F(0.215), v) - F(0.0125), F(0.03) - y)
+    d = np.minimum(bars, cyl((x, y - F(0.03), z), 0.24, 0.03, 0.02))
+    d = np.minimum(d, torus((x, y - F(0.2), z), 0.217, 0.015))
+    d = np.minimum(d, ball((x, y - F(0.56), z), 0.035))
+    return np.minimum(d, torus((x, y - F(0.645), z), 0.062, 0.014, 'z'))
+
+
+def owl(p):
+    x, y, z = at(p, *CAGE)
+    d = egg((x, y - F(0.19), z), 0.142, 0.14, 0.128)
+    d = join(d, egg((x, y - F(0.355), z - F(0.012)), 0.142, 0.1, 0.122), 0.05)
+    q = (np.abs(x), y, z)
+    d = join(d, limb(q, (0.085, 0.42, -0.005), (0.125, 0.5, -0.015), 0.034, 0.008), 0.02)
+    return d
+
+
+def owl_wings(p):
+    x, y, z = at(p, *CAGE)
+    return egg((np.abs(x) - F(0.132), y - F(0.19), z + F(0.012)), 0.034, 0.115, 0.086)
+
+
+def owl_eyes(p):
+    x, y, z = at(p, *CAGE)
+    return cyl((np.abs(x) - F(0.062), y - F(0.37), z - F(0.118)), 0.057, 0.018, 0.01, 'z')
+
+
+def owl_pupils(p):
+    x, y, z = at(p, *CAGE)
+    return cyl((np.abs(x) - F(0.056), y - F(0.368), z - F(0.132)), 0.029, 0.012, 0.007, 'z')
+
+
+def owl_beak(p):
+    x, y, z = at(p, *CAGE)
+    return egg((x, y - F(0.318), z - F(0.138)), 0.02, 0.034, 0.022)
+
+
+def broom(p):
+    return pipe(p, [(0.7, 2.24, -0.72), (0.72, 2.27, -0.2), (0.7, 2.23, 0.4), (0.7, 2.27, 1.16)], 0.026, 5)
+
+
+def broom_band(p):
+    x, y, z = at(p, 0.7, 2.27, 1.16)
+    return np.minimum(torus((x, y, z), 0.036, 0.018, 'z'), torus((x, y, z - F(0.06)), 0.046, 0.018, 'z'))
+
+
+def broom_brush(p):
+    x, y, z = at(p, 0.7, 2.27, 1.14)
+    k = np.clip(z / F(0.66), 0, 1)
+    a = np.arctan2(y, x)
+    wide = F(0.036) + F(0.075) * np.sin(np.minimum(k * F(2.5), F(math.pi * 0.62))) + F(0.022) * k
+    comb = F(0.012) * np.cos(a * 11 + k * 2.4) * k
+    tail = np.abs(z - F(0.33)) - F(0.32) - F(0.05) * np.cos(a * 11 + k * 2.4) * k
+    return meet((norm(x, y) - wide - comb) * F(0.72), tail, 0.02)
+
+
+def tome(center, half, angle):
+    def f(p):
+        x, y, z = yaw(at(p, *center), angle)
+        d = box((x, y, z), *half, 0.014)
+        return cut(d, box((x - F(0.03), y, z), half[0], half[1] - 0.016, half[2] + 0.05, 0.004), 0.004)
+    return f
+
+
+def leaves(books):
+    def f(p):
+        d = None
+        for center, half, angle in books:
+            x, y, z = yaw(at(p, *center), angle)
+            e = box((x - F(0.0), y, z), half[0] - 0.016, half[1] - 0.012, half[2] - 0.014, 0.006)
+            d = e if d is None else np.minimum(d, e)
+        return d
+    return f
+
+
+TOMES = [((0.24, TOP + 0.055, 0.12), (0.235, 0.05, 0.165), 0.2), ((0.25, TOP + 0.15, 0.12), (0.2, 0.042, 0.15), -0.28), ((0.24, TOP + 0.228, 0.13), (0.17, 0.034, 0.125), 0.45)]
+tome_a, tome_b, tome_c = (tome(*one) for one in TOMES)
+pages = leaves(TOMES)
