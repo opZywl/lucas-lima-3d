@@ -125,10 +125,10 @@ const createCar = () => ({
 const createClimate = () => ({ weights: { lucas: 1, natal: 0, praia: 0, serra: 0, mistico: 0 }, biome: 'lucas', night: 1, wet: 0 })
 const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 9, 1] } }
 
-const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = [], woods = undefined, sounds = []) => {
+const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = [], woods = undefined, sounds = [], carried = undefined) => {
   globalThis.AudioContext = FakeContext
   const events = new Events()
-  const audio = new GameAudio({ events, camera, load, hollows, woods, sounds })
+  const audio = new GameAudio({ events, camera, load, hollows, woods, sounds, carried })
   const car = createCar()
   const climate = createClimate()
   await audio.unlock()
@@ -415,6 +415,26 @@ test('the car idles behind an open panel, even though its state is frozen at spe
   await run(0.5)
   listen(context)
   assert.ok(listen(context) > engine * 0.6, 'engine never came back')
+  audio.dispose()
+})
+
+test('on a train or a carpet the tyres are silent and the wind is there', async () => {
+  let ride = false
+  const { events, audio, car, run, context } = await setup(undefined, [], undefined, [], () => ride)
+  events.emit('start')
+  await run(1.6)
+  Object.assign(car, { speed: 19 })
+  await run(0.5)
+  const [road, wind] = [listen(context, 2), listen(context, 3)]
+  ride = true
+  await run(0.5)
+  listen(context)
+  assert.ok(listen(context, 2) < road * 0.05, 'tyres kept rolling in the air')
+  assert.ok(listen(context, 3) > wind * 1.6, 'no wind up there')
+  ride = false
+  await run(0.5)
+  listen(context)
+  assert.ok(listen(context, 2) > road * 0.6, 'the road never came back')
   audio.dispose()
 })
 

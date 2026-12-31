@@ -17,6 +17,7 @@ const feelAt = FEEL.map((name) => at[name])
 export class CarVoice {
   running = false
   resting = false
+  carried = false
   footing = new Footing()
   front: PannerNode
   #rear: PannerNode
@@ -70,7 +71,7 @@ export class CarVoice {
     if (!live) return
     const { footing } = this
     const { rpm, load, throttle, boost, gear, reverse } = this.resting ? PARKED : car
-    footing.read(this.resting ? PARKED : car, climate)
+    footing.read(this.resting ? PARKED : car, climate, this.carried)
     live.set(at.rpm, Math.min(7200, Math.max(IDLE * 0.9, rpm > 2 ? rpm : rpm * REDLINE)))
     live.set(at.load, load)
     live.set(at.throttle, throttle)

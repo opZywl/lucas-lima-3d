@@ -23,6 +23,7 @@ export interface GameAudioOptions {
   woods?: (x: number, z: number) => number
   mere?: Mere
   sounds?: Place[]
+  carried?: () => boolean
   context?: BaseAudioContext
   load?: Load
 }
@@ -190,6 +191,7 @@ export class GameAudio {
     const { shut, echo } = this.#hollows
     this.#ignite(rig, dt)
     rig.car.resting = this.#reactions.open
+    rig.car.carried = this.#options.carried?.() ?? false
     rig.car.update(car, climate)
     if (this.music) rig.decks.update(climate.weights, tunnel, shut, dt)
     rig.mixer.tunnel(echo)

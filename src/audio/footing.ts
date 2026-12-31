@@ -4,6 +4,7 @@ import { bare } from './synth/feel.ts'
 import { clamp } from './synth/parts.ts'
 
 const FASTEST = 46
+const BREEZE = 30
 
 export type Ride = Pick<CarState, 'speed' | 'throttle' | 'submerged' | 'afloat' | 'wheels'>
 
@@ -16,7 +17,7 @@ export class Footing {
   wind = 0
   touching = 0
 
-  read(car: Ride, climate: Climate) {
+  read(car: Ride, climate: Climate, carried = false) {
     const { feel } = this
     const sailing = car.afloat === true
     const dry = sailing ? 1 : 1 - clamp(car.submerged)
@@ -82,11 +83,11 @@ export class Footing {
     feel.squeak = (squeak / 4) * dry
     feel.slosh = slosh / 4 + car.submerged
     feel.wash = wash / 4
-    this.speed = car.speed
+    this.speed = carried ? 0 : car.speed
     this.spin = clamp(scrape) * dry
     this.squeal = clamp(squeal) * clamp(car.speed / 3 + car.throttle) * dry
     this.scrape = clamp(scrape) * dry
-    this.wind = clamp(car.speed / FASTEST, 0, 1.2)
+    this.wind = clamp(car.speed / (carried ? BREEZE : FASTEST), 0, 1.2)
     this.touching = touching
   }
 }
