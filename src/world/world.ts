@@ -709,7 +709,6 @@ export class World {
     this.plants?.update(frame)
     this.grass?.update(frame)
     for (const part of this.parts) part.update(frame)
-    ui.carry(this.vehicle.ride?.tour === true)
     ui.update(frame, car)
     const { position, velocity } = car
     if (this.#full || (this.started && this.#unpaved < 2)) regions.update(frame.dt, position.x + velocity.x * LEAD, position.z + velocity.z * LEAD, this.#full ? undefined : SOON)
