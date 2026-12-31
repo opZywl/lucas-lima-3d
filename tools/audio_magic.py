@@ -34,6 +34,10 @@ def yard(x, tail=0.3, ring=0.9, wet=0.18, dark=3800, seed=5):
     return out + signal.fftconvolve(out, room(np.random.default_rng(seed), ring=ring, early=0.5, dark=dark)[0])[:len(out)] * wet
 
 
+def settle(x, share=0.30, longest=0.9):
+    return fade(x, 0.0005, min(longest, share * len(x) / SR))
+
+
 def veil(rng, path, wide):
     count = len(path)
     fog = low(rng.standard_normal(count), wide, 2) + 1j * low(rng.standard_normal(count), wide, 2)
@@ -101,7 +105,7 @@ def hoot(rng, index):
 def hoot_far(rng, _):
     calls = ((0, 0.34, [(0, 330), (0.1, 372), (0.34, 350)], 0.8), (0.86, 0.14, [(0, 360), (0.05, 385), (0.14, 372)], 0.6), (1.04, 0.14, [(0, 360), (0.05, 385), (0.14, 372)], 0.75), (1.24, 0.85, [(0, 330), (0.1, 376), (0.5, 372), (0.85, 300)], 1.0))
     out = join(2.1, *((hoo(rng, line, long, 0.012), at, size) for at, long, line, size in calls))
-    return low(valley(out, 2.9, [(0.43, -9, 900), (0.88, -14, 700)], 2.6, 1500, 0.6, 61), 1700, 1)
+    return low(valley(out, 2.9, [(0.43, -11, 900), (0.88, -16, 700)], 2.3, 1500, 0.40, 61), 1700, 1)
 
 
 def owl_wings(rng, index):
@@ -130,14 +134,15 @@ def letter(rng, index):
 
 
 def whistle(rng, index):
-    calls = (((0.0, 0.36, -2.0, 0.85), (0.53, 1.34, 0.0, 1.0)), ((0.0, 0.19, 0.0, 0.85), (0.30, 0.40, -2.0, 1.0)))[index]
+    calls = (((0.0, 0.30, -2.0, 0.85), (0.56, 1.32, 0.0, 1.0)), ((0.0, 0.15, 0.0, 0.85), (0.33, 0.38, -2.0, 1.0)))[index]
     seconds = (2.15, 0.95)[index]
     parts = []
     for at, long, step, size in calls:
-        count = frames(long + 0.24)
+        last = 0.24 if long > 0.35 else 0.10
+        count = frames(long + last)
         t = clock(count)
-        bend = curve([(0, -3.4), (0.07, -0.4), (0.16, 0), (long * 0.8, 0.08), (long, -0.5), (long + 0.24, -4.6)], count, 0.012) + step
-        level = np.clip(t / 0.055, 0, 1) ** 0.8 * np.clip((long + 0.22 - t) / 0.22, 0, 1) ** 1.3
+        bend = curve([(0, -3.4), (0.07, -0.4), (0.14, 0), (long * 0.8, 0.08), (long, -0.4), (long + last, -4.6 if last > 0.2 else -2.2)], count, 0.012) + step
+        level = np.clip(t / 0.050, 0, 1) ** 0.8 * np.clip((long + last - t) / last, 0, 1) ** 1.4
         sway = 1 + 0.0042 * np.sin(TAU * 5.3 * t) * np.clip((t - 0.35) / 0.4, 0, 1)
         voice = np.zeros(count)
         for base, share in ((293.66, 1.0), (440.0, 0.60), (659.25, 0.26)):
@@ -147,7 +152,7 @@ def whistle(rng, index):
         chiff = band(rng.standard_normal(count), 1200, 6000, 1) * np.exp(-t / 0.035) * np.clip(t / 0.006, 0, 1)
         parts.append((soften(voice * level * 0.75, 1.5) + steam * level * 0.055 + chiff * 0.20, at, size))
     out = join(seconds, *parts)
-    return valley(tone(out, ('low', 260, 2), ('high', 3500, -3)), seconds + (0.75, 0.5)[index], [(0.36, -13, 1700), (0.74, -18, 1100)], 1.9, 2600, 0.24, 62)
+    return valley(tone(out, ('low', 260, 2), ('high', 3500, -3)), seconds + (0.75, 0.5)[index], [(0.71, -16, 1500), (1.23, -21, 1000)], 1.5, 2600, 0.13, 62)
 
 
 def chuff(rng, index):
@@ -229,7 +234,7 @@ def bark(rng, line, shapes, moments, level, rough=1.0, air=0.35, scale=1.0, spli
 
 
 def air_ring(rng, size):
-    return join(0.6, (drum(96, 40, 0.05, 0.13, 0.6), 0, 1.5 * size), (burst(rng, 0.4, 60, 420, 0.07, 0.006, 1), 0, 1.0 * size))
+    return join(0.6, (drum(150, 74, 0.05, 0.10, 0.5), 0, 0.9 * size), (burst(rng, 0.4, 110, 520, 0.07, 0.006, 1), 0, 1.0 * size))
 
 
 def bark_try(rng, index):
@@ -783,7 +788,7 @@ VOICE = {
 
 
 def packed(make, pace):
-    return make if pace == 1.0 else lambda rng, index: quick(make(rng, index), 1 / pace)
+    return lambda rng, index: settle(make(rng, index)) if pace == 1.0 else quick(settle(make(rng, index)), 1 / pace)
 
 
 if __name__ == '__main__':
