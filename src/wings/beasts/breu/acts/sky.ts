@@ -10,6 +10,7 @@ const GIRTH = 8 * M
 const DEPTH = 3.6 * M
 const ROUND = 16
 const BRISK = 42
+export const STEEP = 6.5
 const SLIM = 4.4 * M
 const EXIT = 40
 
@@ -330,10 +331,11 @@ export function* overhead(me: Self): Script {
   me.side = me.random() < 0.5 ? 1 : -1
   const lat = me.side * 2.6 * M
   const rush = (20 + 8 * V)
+  const least = spot[1] - STEEP * time * time
   let washed = false
   let beat = 0
   for (let left = time; left > 0; left -= me.dt * clamp((BRISK * left) / Math.hypot(position.x + velocity.x * left - spot[0], position.z + velocity.z * left - spot[2]), 0.4, 1)) {
-    const high = top()
+    const high = Math.max(top(), least)
     flyer.swoop(position.x + velocity.x * left - hz * lat, high, position.z + velocity.z * left + hx * lat, hx * rush, 2, hz * rush, left, me.dt, 64)
     beat -= me.dt
     if (beat < 0 && left > 0.4) {

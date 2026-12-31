@@ -8,7 +8,7 @@ const { Eye } = await import('../dev/dragoes.breu.eye.mjs')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { IDEAS } = await import('../src/wings/beasts/breu/plan.ts')
 const { M } = await import('../src/wings/beasts/breu/self.ts')
-const { wash } = await import('../src/wings/beasts/breu/acts/sky.ts')
+const { overhead, wash } = await import('../src/wings/beasts/breu/acts/sky.ts')
 const { realm, car, studio, field, events, climate, sounds } = kit
 const SPOTS = [0.08, 0.2, 0.3, 0.46, 0.5, 0.6, 0.7, 0.8, 0.88]
 const FINE = Array.from({ length: 36 }, (_, i) => (i + 0.5) / 36)
@@ -112,6 +112,37 @@ test('the first meeting: he rises behind the letters, roars, passes over the car
   assert.ok(dark > 0.6 && windy > 1, `lamps ${dark.toFixed(2)}, wind ${windy.toFixed(1)}`)
   assert.deepEqual(after, [0, 0], 'lamps and wind come back')
   assert.equal(sky.spells.length, 0)
+})
+
+test('however steeply he comes down on the car, he passes well above it', () => {
+  let passes = 0
+  for (const far of [12, 20, 30, 45, 58, 80])
+    for (const high of [20, 30, 40, 55])
+      for (let from = 0; from < 6; from += 1.05) {
+        stand(20, -326, from + 0.4, 9)
+        const breu = new Breu(realm)
+        const { me, body, flyer } = breu
+        breu.update(DT)
+        const [s, c] = [Math.sin(from), Math.cos(from)]
+        me.begin(20 + s * far, car.position.y + high, c * far - 326, from, 0, 0, -9)
+        flyer.velocity[0] = -s * 26
+        flyer.velocity[2] = -c * 26
+        body.fade = 0
+        const pass = overhead(me)
+        let [near, lens] = [1e9, 1e9]
+        for (let time = 0; time < 9 && !pass.next().done && body.fade < 0.9; time += DT) {
+          car.position.addScaledVector(car.velocity, DT)
+          follow(studio.camera, car, DT)
+          realm.update(DT, 10 + time)
+          me.dt = DT
+          near = Math.min(near, Math.hypot(flyer.spot[0] - car.position.x, flyer.spot[1] - car.position.y, flyer.spot[2] - car.position.z))
+          lens = Math.min(lens, Math.hypot(flyer.spot[0] - studio.camera.position.x, flyer.spot[1] - studio.camera.position.y, flyer.spot[2] - studio.camera.position.z))
+        }
+        breu.dispose()
+        passes += near < 60 ? 1 : 0
+        assert.ok(near > 13 && lens > 10, `from ${far} m away and ${high} m up: ${near.toFixed(1)} m from the car, ${lens.toFixed(1)} m from the lens`)
+      }
+  assert.ok(passes > 130, `only ${passes} passes`)
 })
 
 test('the car never hides his face', () => {
