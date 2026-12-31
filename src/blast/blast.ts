@@ -102,6 +102,7 @@ export class Blast {
   }
 
   #go(at: Vector3, radius: number, power: number, source: string, size: number, kind: Kind | null, index: number) {
+    if (this.world.spells?.dome?.tame(at, size)) return
     const { physics, engine, rig } = this.world
     const { car, events } = engine.ctx
     const position = at.clone()

@@ -12,6 +12,8 @@ const { Fn, abs, attribute, cos, cross, instanceIndex, int, mix, normalLocal, po
 export const COVER = 0.6
 export const HINGE = 0.1
 export const SHUT = Math.PI / 2
+export const THICK = 0.3
+export const CLOTHS = ['#e8485a', '#2aa6b8', '#ffb43c', '#7a5ad8', '#3dbf86', '#ff7fa8', '#3f78d0']
 const ROW = 7
 const COVERS = 1
 const SPINE = 2

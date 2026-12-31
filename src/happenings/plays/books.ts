@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { magic } from '../../audio/magic'
 import { Sight } from '../../core/sight'
-import { Books, HINGE, SHUT, gallop, lying, shelf, soar, stature, type Book } from '../../spells/draw/books'
+import { Books, CLOTHS, HINGE, SHUT, THICK, gallop, lying, shelf, soar, stature, type Book } from '../../spells/draw/books'
 import { Spring, clamp, damp, mix, smooth } from '../ease'
 import type { Mark } from '../marks'
 import { Play, type Verdict, type Words } from '../play'
@@ -15,7 +15,7 @@ const COUNT = 20
 const SIZE = 1.9
 const ROOST = 1.25
 const RIDE = 0.95
-const LAYER = 0.3 * RIDE
+const LAYER = THICK * RIDE
 const DECK = 2.18
 const AHEAD = -0.58
 const REACH = 170
@@ -29,7 +29,7 @@ const WHIRL = 1.5
 const PARTING = 3.7
 const RUIN = 2.6
 const ARROWS = 42
-const COVERS = tones('#e8485a', '#2aa6b8', '#ffb43c', '#7a5ad8', '#3dbf86', '#ff7fa8', '#3f78d0')
+const COVERS = tones(...CLOTHS)
 const SCRAPS = [WHITE, tone('#fff0c8'), tone('#a48fd6')]
 const SHOP = 'mistico'
 const LANDS = [SHOP, 'arcano']

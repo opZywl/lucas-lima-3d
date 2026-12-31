@@ -3,12 +3,17 @@ import { magic, type MagicName } from '../audio/magic.ts'
 import { Sight } from '../core/sight.ts'
 import { Sparks } from '../happenings/sparks.ts'
 import { Glow, HALO, POOL } from '../hunt/draw/glow.ts'
+import { PACE } from '../physics/pace.ts'
 import { loadMoulds } from '../shores/gear.ts'
 import type { Frame } from '../types.ts'
 import type { World } from '../world/world.ts'
 import { Act } from './act.ts'
+import { Aloft } from './aloft/aloft.ts'
+import type { Guest } from './aloft/flock.ts'
+import { Lights } from './aloft/lights.ts'
 import { BOOK, type SpellId } from './book.ts'
 import { Card } from './card.ts'
+import { Dome } from './dome/dome.ts'
 import { Ghosts } from './draw/ghosts.ts'
 import { Ribbon } from './draw/ribbon.ts'
 import { hueAt, tint, type Tint } from './draw/tones.ts'
@@ -51,18 +56,21 @@ export class Spells {
   readonly act: Act
   readonly posts: Post[] = []
   readonly mirrors: Mirrors | null
+  readonly aloft: Aloft | null
+  readonly lights: Lights | null
+  readonly dome: Dome | null
   milliseconds = 0
   awake = false
   #world: World
   #wood: Wood
   #ribbon = new Ribbon()
   #trail = new Trail()
-  #glow = new Glow(32)
+  #glow = new Glow(64)
   #sparks = new Sparks(190)
   #ghosts: Ghosts
   #card: Card
   #sight = new Sight()
-  #visitor: Visitor = { x: 0, y: -900, z: 0, speed: 0, able: false }
+  #visitor: Visitor & Guest = { x: 0, y: -900, z: 0, speed: 0, pace: 0, able: false }
   #time = 0
   #off: (() => void)[] = []
   #crew: Crew = {
@@ -73,13 +81,16 @@ export class Spells {
   }
 
   static async create(world: World) {
-    const [moulds, mirrors] = await Promise.all([loadMoulds<Part>(world.engine.ctx.assets, 'spells/wands.bin'), Mirrors.create(world)])
-    return new Spells(world, moulds, mirrors)
+    const [moulds, mirrors, aloft, lights, dome] = await Promise.all([loadMoulds<Part>(world.engine.ctx.assets, 'spells/wands.bin'), Mirrors.create(world), Aloft.create(world), Lights.create(world), Dome.create(world)])
+    return new Spells(world, moulds, mirrors, aloft, lights, dome)
   }
 
-  private constructor(world: World, moulds: Map<Part, Mould>, mirrors: Mirrors | null) {
+  private constructor(world: World, moulds: Map<Part, Mould>, mirrors: Mirrors | null, aloft: Aloft | null, lights: Lights | null, dome: Dome | null) {
     this.#world = world
     this.mirrors = mirrors
+    this.aloft = aloft
+    this.lights = lights
+    this.dome = dome
     this.group.name = 'spells'
     const points = world.regions.points('wand').map((point) => ({ id: (point as unknown as { spell: WandId }).spell, region: point.region, at: point.at as Spot, yaw: point.yaw ?? 0 })) as Point[]
     const plans = points.map(planOf)
@@ -102,6 +113,9 @@ export class Spells {
     for (const { wand } of this.posts) wand.asleep = wand.id === 'storm'
     this.group.add(this.#wood.mesh, this.#ribbon.mesh, this.#trail.mesh, this.#glow.mesh, this.#sparks.mesh, this.#ghosts.group)
     if (mirrors) this.group.add(mirrors.group)
+    if (aloft) this.group.add(aloft.books.mesh)
+    if (lights) this.group.add(lights.lanterns.mesh)
+    if (dome) this.group.add(dome.shield.mesh, dome.blooms.mesh, dome.bubbles.mesh)
     this.#listen()
   }
 
@@ -174,6 +188,7 @@ export class Spells {
     visitor.y = car.position.y
     visitor.z = car.position.z
     visitor.speed = Math.abs(car.speed)
+    visitor.pace = Math.hypot(car.velocity.x, car.velocity.z) / PACE
     visitor.able = world.started && !world.paused && !world.vehicle.ride && !world.vehicle.wrecked
     this.#wood.keep()
     this.#sight.aim(camera)
@@ -183,6 +198,9 @@ export class Spells {
     for (const post of this.posts) this.#tend(post, dt, visitor, ready.has(post.region))
     this.act.update(dt, this.#time, this.#glow)
     this.mirrors?.update(dt, eye, this.#sight)
+    this.aloft?.update(dt, eye, this.#sight, visitor, this.#glow)
+    this.lights?.update(dt, eye, this.#sight, visitor)
+    this.dome?.update(dt, eye, this.#sight, visitor)
     this.#ribbon.update(dt)
     this.#sparks.step(dt)
     this.#glow.end()
@@ -215,6 +233,9 @@ export class Spells {
     for (const off of this.#off) off()
     this.charm.dispose()
     this.mirrors?.dispose()
+    this.aloft?.dispose()
+    this.lights?.dispose()
+    this.dome?.dispose()
     this.#card.dispose()
     for (const part of [this.#wood, this.#ribbon, this.#trail, this.#glow, this.#ghosts]) part.dispose()
     this.group.removeFromParent()
