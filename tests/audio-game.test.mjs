@@ -45,6 +45,7 @@ class FakeContext extends EventTarget {
   halls = []
   listener = new Piece('listener', { positionX: 0, positionY: 0, positionZ: 0, forwardX: 0, forwardY: 0, forwardZ: 0, upX: 0, upY: 0, upZ: 0 })
   sources = []
+  buffers = []
   constructor() {
     super()
     FakeContext.last = this
@@ -89,7 +90,9 @@ class FakeContext extends EventTarget {
   }
   createBuffer(channels, length, sampleRate) {
     const data = Array.from({ length: channels }, () => new Float32Array(length))
-    return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (i) => data[i] }
+    const buffer = { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (i) => data[i], copyToChannel: (from, i) => data[i].set(from) }
+    this.buffers.push(buffer)
+    return buffer
   }
   createBufferSource() {
     const source = new Piece('source', { playbackRate: 1 })
@@ -334,6 +337,37 @@ test('muting puts the context to sleep and unmuting wakes it', async () => {
   audio.mute(false)
   await pause(5)
   assert.equal(context.state, 'running')
+  audio.dispose()
+})
+
+test('near a stage the music steps back for its tune, a muted game does not even compose it, and the music volume rules both', async () => {
+  const { audio, run, context } = await setup(undefined, [], undefined, [{ name: 'sound', kind: 'music', region: 'natal', at: [0, 3, 0], radius: 26 }])
+  const made = () => context.buffers.filter(({ sampleRate }) => sampleRate === 24000)
+  const playing = (own) => context.sources.filter((source) => source.loop && (source.buffer.sampleRate === 24000) === own)
+  const level = () => playing(false)[0].outs[0].outs[0].outs[0].outs[0].gain.value
+  audio.mute(true)
+  await pause(330)
+  await run(1)
+  await pause(300)
+  await run(1)
+  assert.equal(made().length, 0)
+  audio.mute(false)
+  await pause(5)
+  for (let i = 0; i < 200 && !playing(true).length; i++) {
+    await run(0.25)
+    await pause(10)
+  }
+  await run(0.5)
+  assert.equal(playing(true).length, 1)
+  assert.ok(Math.abs(level() - 0.2) < 0.01, `${level()}`)
+  const stage = playing(true)[0].outs[0].outs[0].outs[0].outs[0]
+  assert.equal(stage.gain.value, 1)
+  audio.setVolume('music', 0)
+  assert.equal(stage.gain.value, 0)
+  audio.setVolume('music', 1)
+  assert.ok(stage.gain.value > 1.2 && stage.gain.value < 1.8)
+  audio.setVolume('effects', 0)
+  assert.equal(level(), 1, 'nobody hears the stage, so the music should stay')
   audio.dispose()
 })
 

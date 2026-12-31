@@ -160,7 +160,7 @@ export class GameAudio {
     const decks = new Decks(context, shelf, mixer.music, mixer.air)
     const voices = new Voices(context, shelf, mixer.scene, mixer.signal)
     const car = new CarVoice(context, mixer.scene)
-    const falls = new Falls(context, mixer.scene, this.#options.sounds)
+    const falls = new Falls(context, mixer.scene, this.#options.sounds, mixer.stage)
     this.#rig = { context, mixer, shelf, decks, voices, car, falls }
     mixer.setVolume('music', this.#volume.music)
     mixer.setVolume('effects', this.#volume.effects)
@@ -201,7 +201,8 @@ export class GameAudio {
     this.#ear.z = elements[14]
     magic.update(this.#ear, car.position, climate.weights, shut, this.#woods, dt)
     rig.mixer.heed(magic.told)
-    rig.falls.update(this.#ear, dt, shut)
+    if (this.#awake(rig)) rig.falls.update(this.#ear, dt, shut, this.#reactions.open)
+    rig.mixer.defer(rig.falls.tune)
     this.#reactions.update(car, dt, this.#play, rig.car.carried)
     this.#life.update(climate.weights, tunnel, shut, this.#woods, car.position, dt, this.#play)
   }

@@ -2,6 +2,7 @@ import { rest } from '../core/rest.ts'
 import { burnt } from './embers.ts'
 import { blown } from './gusts.ts'
 import { createPlace, move, WALL, type Place } from './place.ts'
+import type { Scene } from './scenes/drops.ts'
 import { clamp, Dice, TAU, wave } from './synth/parts.ts'
 import type { Point } from './voices.ts'
 
@@ -56,31 +57,51 @@ export const poured = async () => {
 }
 
 interface Stream {
-  make: () => Promise<Float32Array<ArrayBuffer>>
+  make: (region?: string) => Promise<Scene>
   loud: number
   bright: number
   carry: number
   near: number
   sides: readonly number[]
+  gap?: readonly [number, number]
+  sung?: boolean
 }
 
 interface Flow {
   stream: Stream
+  key: string
+  region?: string
   heart: Place['at']
   at: Place['at']
   radius: number
+  due: number
+  last: number
 }
 
+interface Sound {
+  bed: AudioBuffer
+  asides: AudioBuffer[]
+}
+
+const alone = (make: () => Promise<Scene['bed']>) => async () => ({ bed: await make() })
+const scene = (kind: 'river' | 'waves' | 'cafe' | 'crowd' | 'music') => async (region?: string) => (await import('./scenes.ts'))[kind](region)
+
 const STREAMS: Record<string, Stream> = {
-  waterfall: { make: poured, loud: 0.5, bright: 9000, carry: 5, near: 0.4, sides: [0] },
-  wind: { make: blown, loud: 0.26, bright: 16000, carry: 1, near: 1, sides: [-0.4, 0.4] },
-  fire: { make: burnt, loud: 1.3, bright: 14000, carry: 1.8, near: 0.22, sides: [-0.07, 0.07] }
+  waterfall: { make: alone(poured), loud: 0.5, bright: 9000, carry: 5, near: 0.4, sides: [0] },
+  wind: { make: alone(blown), loud: 0.26, bright: 16000, carry: 1, near: 1, sides: [-0.4, 0.4] },
+  fire: { make: alone(burnt), loud: 1.3, bright: 14000, carry: 1.8, near: 0.22, sides: [-0.07, 0.07] },
+  river: { make: scene('river'), loud: 0.5, bright: 9000, carry: 1.6, near: 0.3, sides: [0] },
+  waves: { make: scene('waves'), loud: 0.42, bright: 8000, carry: 1.5, near: 0.3, sides: [0], gap: [6, 11] },
+  cafe: { make: scene('cafe'), loud: 0.75, bright: 12000, carry: 1.6, near: 0.25, sides: [0], gap: [2.2, 7] },
+  crowd: { make: scene('crowd'), loud: 0.42, bright: 9000, carry: 1.7, near: 0.3, sides: [0], gap: [9, 24] },
+  music: { make: scene('music'), loud: 0.5, bright: 10000, carry: 1.6, near: 0.3, sides: [0], sung: true }
 }
 
 const flowsOf = (places: Place[]): Flow[] =>
-  places.flatMap(({ at, kind, radius = GRAND }) => {
+  places.flatMap(({ at, kind, region, radius = GRAND }) => {
     const stream = STREAMS[String(kind)]
-    return stream ? stream.sides.map((side) => ({ stream, heart: at, radius, at: [at[0] + side * radius, at[1], at[2]] as const })) : []
+    const key = stream?.sung ? `${kind} ${region}` : String(kind)
+    return stream ? stream.sides.map((side) => ({ stream, key, region, heart: at, radius, at: [at[0] + side * radius, at[1], at[2]] as const, due: 0, last: -1 })) : []
   })
 
 class Curtain {
@@ -103,19 +124,27 @@ class Curtain {
     this.#tone.connect(this.#gain)
   }
 
-  flow(loop: AudioBuffer, level: number, tone: number, turn: number) {
+  flow(loop: AudioBuffer, level: number, tone: number, turn: number, exact = false) {
     const { currentTime: now } = this.#context
     if (!this.#source) {
       this.#source = this.#context.createBufferSource()
       this.#source.buffer = loop
       this.#source.loop = true
-      this.#source.playbackRate.value = 0.94 + 0.12 * turn
+      this.#source.playbackRate.value = exact ? 1 : 0.94 + 0.12 * turn
       this.#source.connect(this.#tone)
-      this.#source.start(now, turn * loop.duration)
+      this.#source.start(now, exact ? 0 : turn * loop.duration)
       this.#tone.frequency.setValueAtTime(tone, now)
     }
     this.#tone.frequency.setTargetAtTime(tone, now, EASE)
     this.#gain.gain.setTargetAtTime(level, now, EASE)
+  }
+
+  say(sound: AudioBuffer, rate: number) {
+    const source = this.#context.createBufferSource()
+    source.buffer = sound
+    source.playbackRate.value = rate
+    source.connect(this.#tone)
+    source.start()
   }
 
   stop() {
@@ -133,40 +162,53 @@ class Curtain {
 }
 
 export class Falls {
+  tune = 0
   #context: BaseAudioContext
   #out: AudioNode
+  #stage: AudioNode
   #flows: Flow[]
   #curtains: (Curtain | null)[]
-  #loops = new Map<Stream, AudioBuffer | null>()
-  #clock = 0
+  #sounds = new Map<string, Sound | null>()
+  #dice = new Dice(Math.random() * 1e9)
+  #since = LOOK
 
-  constructor(context: BaseAudioContext, out: AudioNode, places: Place[] = []) {
+  constructor(context: BaseAudioContext, out: AudioNode, places: Place[] = [], stage = out) {
     this.#context = context
     this.#out = out
+    this.#stage = stage
     this.#flows = flowsOf(places)
+    for (const flow of this.#flows) flow.due = this.#wait(flow.stream, 0)
     this.#curtains = this.#flows.map(() => null)
   }
 
-  update({ x, y, z }: Point, dt: number, tunnel = 0) {
-    this.#clock -= dt
-    if (this.#clock > 0) return
-    this.#clock = LOOK
+  update({ x, y, z }: Point, dt: number, tunnel = 0, still = false) {
+    this.#since += dt
+    if (this.#since < LOOK) return
+    const passed = this.#since
+    this.#since = 0
+    this.tune = 0
     for (let i = 0; i < this.#flows.length; i++) {
-      const { stream, heart, at, radius } = this.#flows[i]
+      const flow = this.#flows[i]
+      const { stream, heart, at, radius } = flow
       const away = Math.hypot(heart[0] - x, heart[1] - y, heart[2] - z)
       const left = 1 - away / (radius * stream.carry)
       if (left <= 0) {
         this.#curtains[i]?.stop()
         continue
       }
-      const loop = this.#loops.get(stream)
-      if (!loop) {
-        void this.#record(stream)
+      const sound = this.#sounds.get(flow.key)
+      if (!sound) {
+        void this.#record(flow)
         continue
       }
-      const curtain = (this.#curtains[i] ??= new Curtain(this.#context, this.#out, at, radius * stream.near))
-      const level = stream.loud * (radius / GRAND) ** 0.25 * Math.min(1, left * 2.5) * (1 - WALL.level * tunnel)
-      curtain.flow(loop, level, (stream.bright / (1 + (away / (radius * 1.6)) ** 1.3)) * (1 - WALL.tone * tunnel), (i * 0.37) % 1)
+      const curtain = (this.#curtains[i] ??= new Curtain(this.#context, stream.sung ? this.#stage : this.#out, at, radius * stream.near))
+      const reach = Math.min(1, left * 2.5) * (1 - WALL.level * tunnel)
+      curtain.flow(sound.bed, stream.loud * (radius / GRAND) ** 0.25 * reach, (stream.bright / (1 + (away / (radius * 1.6)) ** 1.3)) * (1 - WALL.tone * tunnel), (i * 0.37) % 1, stream.sung)
+      if (stream.sung) this.tune = Math.max(this.tune, reach)
+      if (still || !sound.asides.length || (flow.due -= passed) > 0) continue
+      flow.due = this.#wait(stream)
+      flow.last = (flow.last + 1 + Math.floor(this.#dice.unit() * (sound.asides.length - 1))) % sound.asides.length
+      curtain.say(sound.asides[flow.last], 0.95 + 0.1 * this.#dice.unit())
     }
   }
 
@@ -176,13 +218,24 @@ export class Falls {
     this.#flows = []
   }
 
-  async #record(stream: Stream) {
-    if (this.#loops.has(stream)) return
-    this.#loops.set(stream, null)
-    const data = await stream.make()
-    if (!this.#flows.length) return
-    const loop = this.#context.createBuffer(1, data.length, RATE)
-    loop.copyToChannel(data, 0)
-    this.#loops.set(stream, loop)
+  #wait({ gap = [0, 0] }: Stream, least = gap[0]) {
+    return least + (gap[1] - least) * this.#dice.unit()
+  }
+
+  async #record({ stream, key, region }: Flow) {
+    if (this.#sounds.has(key)) return
+    this.#sounds.set(key, null)
+    try {
+      const { bed, asides = [] } = await stream.make(region)
+      if (this.#flows.length) this.#sounds.set(key, { bed: this.#press(bed), asides: asides.map((data) => this.#press(data)) })
+    } catch (error) {
+      console.warn(`[audio] ${error}`)
+    }
+  }
+
+  #press(data: Scene['bed']) {
+    const pressed = this.#context.createBuffer(1, data.length, RATE)
+    pressed.copyToChannel(data, 0)
+    return pressed
   }
 }

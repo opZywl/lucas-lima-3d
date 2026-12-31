@@ -8,7 +8,7 @@ const param = (value = 0) => {
   const self = { value, setTargetAtTime: (next) => void (self.value = next), setValueAtTime: (next) => void (self.value = next) }
   return self
 }
-const node = (...names) => Object.assign({ connect: (next) => next, disconnect: () => {} }, Object.fromEntries(names.map((name) => [name, param()])))
+const node = (...names) => Object.assign({ connect(next) { return (this.to = next) }, disconnect: () => {} }, Object.fromEntries(names.map((name) => [name, param()])))
 
 const fake = () => {
   const context = { currentTime: 0, sources: [], gains: [], tones: [], places: [] }
@@ -22,7 +22,7 @@ const fake = () => {
   })
 }
 const rms = (data) => Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length)
-const PLACES = [{ kind: 'river', at: [0, 15, 0], radius: 90 }, { kind: 'waterfall', at: [0, 15, 0], radius: 24 }, { kind: 'waterfall', at: [30, 15, 0], radius: 24 }, { kind: 'waterfall', at: [-900, 24, 0], radius: 60 }]
+const PLACES = [{ kind: 'statue', at: [0, 15, 0], radius: 90 }, { kind: 'waterfall', at: [0, 15, 0], radius: 24 }, { kind: 'waterfall', at: [30, 15, 0], radius: 24 }, { kind: 'waterfall', at: [-900, 24, 0], radius: 60 }]
 
 const loops = async (make, hiss) => {
   const loop = await make()
@@ -95,4 +95,51 @@ test('falls: silent and free of cost far away, louder and brighter close by, ove
   falls.dispose()
   falls.update({ x: 0, y: 17, z: 8 }, 1)
   assert.equal(context.sources.length, 4)
+})
+
+const heard = async (falls, context, ear, count = 1) => {
+  for (let i = 0; i < 900 && context.sources.length < count; i++) {
+    falls.update(ear, 1)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  falls.update(ear, 1)
+}
+const loose = (context) => context.sources.filter((source) => !source.loop)
+
+test('falls: every stage plays the tune of its own land, in pitch and from its first bar, through its own door', async () => {
+  const [context, scene, stage] = [fake(), {}, {}]
+  const falls = new Falls(context, scene, [{ kind: 'music', region: 'natal', at: [0, 0, 0], radius: 30 }, { kind: 'music', region: 'praia', at: [1000, 0, 0], radius: 30 }, { kind: 'river', region: 'natal', at: [0, 0, 10], radius: 20 }], stage)
+  await heard(falls, context, { x: 4, y: 0, z: 0 }, 2)
+  const [tune, water] = context.places[0].to === stage ? [0, 1] : [1, 0]
+  assert.equal(context.places[tune].to, stage)
+  assert.equal(context.places[water].to, scene)
+  assert.equal(context.sources[tune].playbackRate.value, 1)
+  assert.equal(context.sources[tune].turn, 0)
+  assert.equal(falls.tune, 1)
+  falls.update({ x: 40, y: 0, z: 0 }, 1)
+  assert.ok(falls.tune > 0 && falls.tune < 0.6, `${falls.tune}`)
+  falls.update({ x: 500, y: 0, z: 0 }, 1)
+  assert.equal(falls.tune, 0)
+  await heard(falls, context, { x: 1000, y: 0, z: 4 }, 3)
+  assert.notEqual(context.sources[2].buffer.length, context.sources[tune].buffer.length)
+  falls.dispose()
+})
+
+test('falls: waves, cups and laughs come one by one, never the same twice in a row, and none while the game is paused', async () => {
+  const context = fake()
+  const falls = new Falls(context, {}, [{ kind: 'cafe', at: [0, 0, 0], radius: 18 }])
+  const ear = { x: 3, y: 0, z: 0 }
+  await heard(falls, context, ear)
+  const before = loose(context).length
+  for (let i = 0; i < 100; i++) falls.update(ear, 0.2, 0, true)
+  assert.equal(loose(context).length, before)
+  for (let i = 0; i < 600; i++) falls.update(ear, 0.2)
+  const shots = loose(context).slice(before)
+  assert.ok(shots.length > 17 && shots.length < 56, `${shots.length} in two minutes`)
+  assert.ok(shots.every(({ buffer }, i) => i === 0 || buffer !== shots[i - 1].buffer))
+  assert.ok(new Set(shots.map(({ buffer }) => buffer)).size >= 4)
+  assert.ok(shots.every((source) => source.to === context.tones[0]))
+  for (let i = 0; i < 100; i++) falls.update({ x: 300, y: 0, z: 0 }, 0.2)
+  assert.equal(loose(context).length, before + shots.length)
+  falls.dispose()
 })

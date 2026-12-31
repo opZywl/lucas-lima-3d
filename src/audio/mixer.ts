@@ -5,6 +5,9 @@ export type Channel = 'music' | 'effects'
 const OPEN_TONE = 19000
 const DEEP_TONE = 2300
 const LEVELS = { music: 1, air: 0.5, scene: 1, signal: 1 }
+const USUAL = { music: 0.6, effects: 0.8 }
+const LOUDEST = 1.6
+const ASIDE = 0.8
 
 const curve = (value: number) => Math.min(1, Math.max(0, value)) ** 2
 
@@ -12,6 +15,7 @@ export class Mixer {
   music: GainNode
   air: GainNode
   scene: GainNode
+  stage: GainNode
   signal: GainNode
   #context: BaseAudioContext
   #musicTone: BiquadFilterNode
@@ -29,6 +33,8 @@ export class Mixer {
   #open = false
   #calm = 0
   #told = 0
+  #given = 0
+  #heard = 1
   #monitor: AnalyserNode | null = null
 
   constructor(context: BaseAudioContext) {
@@ -55,15 +61,16 @@ export class Mixer {
     this.#limiter.release.value = 0.2
     this.#limiter.connect(context.destination)
     this.#master = gain(1, this.#limiter)
-    this.#musicVolume = gain(curve(0.6), this.#master)
-    this.#effectsVolume = gain(curve(0.8), this.#master)
-    this.#signalVolume = gain(curve(0.8), this.#master)
+    this.#musicVolume = gain(curve(USUAL.music), this.#master)
+    this.#effectsVolume = gain(curve(USUAL.effects), this.#master)
+    this.#signalVolume = gain(curve(USUAL.effects), this.#master)
     this.#musicDuck = gain(1, this.#musicVolume)
     this.#sceneDuck = gain(1, this.#effectsVolume)
     this.#musicTone = tone(this.#musicDuck)
     this.#sceneTone = tone(this.#sceneDuck)
     this.music = gain(LEVELS.music, this.#musicTone)
     this.scene = gain(LEVELS.scene, this.#sceneTone)
+    this.stage = gain(LEVELS.scene, this.#sceneTone)
     const clean = context.createBiquadFilter()
     clean.type = 'highpass'
     clean.frequency.value = 80
@@ -81,9 +88,14 @@ export class Mixer {
   }
 
   setVolume(channel: Channel, value: number) {
-    if (channel === 'music') return this.#glide(this.#musicVolume.gain, curve(value), 0.03)
+    if (channel === 'music') {
+      this.#glide(this.#musicVolume.gain, curve(value), 0.03)
+      return this.#glide(this.stage.gain, LEVELS.scene * Math.min(LOUDEST, curve(value) / curve(USUAL.music)), 0.03)
+    }
     this.#glide(this.#effectsVolume.gain, curve(value), 0.03)
     this.#glide(this.#signalVolume.gain, curve(value), 0.03)
+    this.#heard = Math.min(1, value / USUAL.effects)
+    this.#lay(0.1)
   }
 
   mute(value: boolean) {
@@ -110,6 +122,12 @@ export class Mixer {
     this.#lay(rising ? 0.12 : 0.6)
   }
 
+  defer(amount: number) {
+    if (Math.abs(amount - this.#given) < 0.01 && (amount > 0 || this.#given === 0)) return
+    this.#given = amount
+    this.#lay(0.7)
+  }
+
   prepareTunnel() {
     if (this.#hall) return
     this.#hall = new Hall(this.#context, this.#sceneTone)
@@ -131,7 +149,7 @@ export class Mixer {
 
   #lay(time: number) {
     const calm = this.#calm
-    this.#glide(this.#musicDuck.gain, (this.#open ? 0.5 : 1) * (1 - 0.42 * calm) * (1 - 0.38 * this.#told), time)
+    this.#glide(this.#musicDuck.gain, (this.#open ? 0.5 : 1) * (1 - 0.42 * calm) * (1 - 0.38 * this.#told) * (1 - ASIDE * this.#given * this.#heard), time)
     this.#glide(this.#musicTone.frequency, this.#open ? 1100 : OPEN_TONE * (DEEP_TONE / OPEN_TONE) ** calm, time)
     this.#glide(this.air.gain, LEVELS.air * (1 - 0.25 * calm), time)
   }
