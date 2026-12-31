@@ -126,7 +126,7 @@ const stream = () => {
   return material
 }
 
-const ROADS = { asphalt: { body: '#7663bd', edge: '#f3ecff' }, dirt: { body: '#dd9a5c', edge: '#ffe6ba' } }
+const ROADS = { asphalt: { body: '#7663bd', edge: '#f3ecff' }, dirt: { body: '#dd9a5c', edge: '#ffe6ba' }, stone: { body: '#c08fe6', edge: '#ffe9b8' } }
 const WIDER = 1.18
 const LIFT = 0.45
 
