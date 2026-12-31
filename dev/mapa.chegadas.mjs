@@ -20,6 +20,7 @@ else if (existsSync(path.join(raw, 'grade.bin'))) {
   const { bytes, shut, found } = await fence(readFileSync(path.join(raw, 'grade.bin')), trunks)
   writeFileSync(path.join(root, 'public/assets/terrain/map_ways.bin'), bytes)
   console.log(`map_ways.bin ${(bytes.length / 1000).toFixed(0)} KB, ${shut} passagens fechadas, ${found} abertas`)
+  if (args.includes('--cercas')) process.exit(0)
 }
 
 const TURNS = [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.4, -2.4, 3.14]

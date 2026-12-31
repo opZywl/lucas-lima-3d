@@ -363,7 +363,7 @@ try {
   free()
 }
 if (!draft) {
-  const arrivals = photosOnly ? 'sem caminhos nem chegadas' : new Promise((done) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(root, 'dev/mapa.chegadas.mjs'), out], { cwd: root }, (error, text) => done(error ? `chegadas: ${error.message}` : text.trim())))
+  const arrivals = photosOnly ? 'sem caminhos nem chegadas' : new Promise((done) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(root, 'dev/mapa.chegadas.mjs'), out, ...(only.length ? [] : ['--cercas'])], { cwd: root }, (error, text) => done(error ? `chegadas: ${error.message}` : text.trim())))
   await Promise.all(only.map(deliver))
   lap(await arrivals)
 }
