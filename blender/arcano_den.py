@@ -300,4 +300,4 @@ def den(b):
 def pebbles(b):
     h = Heap('pedrinha')
     rock(h, (0, 0.07, 0), (0.25, 0.17, 0.2), 'matte_white', 3, 7)
-    b.model('pedrinha', h, reach=120)
+    b.model('pedrinha', h, reach=120, shadow=False)

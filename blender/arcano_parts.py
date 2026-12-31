@@ -140,7 +140,7 @@ def lantern(b, name='lampiao', pane='window_warm', iron='metal_black', cap='meta
         a = TAU * k / 4 + 0.4
         x, z = math.cos(a), math.sin(a)
         c.beam((x * 0.25, -1.14, z * 0.25), (x * 0.27, -0.58, z * 0.27), 0.055, 0.055, iron, 0, up=(x, 0, z))
-    return b.model(name, c, reach=130)
+    return b.model(name, c, reach=130, shadow=False)
 
 
 def books(b):
@@ -157,7 +157,7 @@ def books(b):
                 c.block((0.06, h - 0.02, d), cover, 0, 0, (-w / 2 + 0.03, h / 2, 0))
                 c.block((w - 0.12, h - 0.08, d - 0.09), 'cloth_white', 0, 0, (0.02, h / 2, 0))
             y += h
-        b.model(f'livros_{kind}', c, reach=75)
+        b.model(f'livros_{kind}', c, reach=75, shadow=False)
         names.append((f'livros_{kind}', y))
     return names
 

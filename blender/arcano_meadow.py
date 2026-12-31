@@ -1,4 +1,4 @@
-from arcano_alva import AIM, DAWN, O, SIDE, WALL, WAY, polar, rosy
+from arcano_alva import AIM, DAWN, O, SIDE, TREE, WALL, WAY, polar, rosy
 from arcano_den import glow_clay, signpost
 from arcano_timber import *
 
@@ -165,7 +165,8 @@ def meadow(b):
         b.data['mown'].append([x, z, 1.0, 0.85, round(turn, 2)])
     b.place('caminha_a', rounded(tops[0] - UP * 0.08), 2.0, 1.1)
 
-    base = stable(b, heap, trim, 350.4, -82.6, yaw_of(0.93, 0.36))
+    base = stable(b, heap, trim, 352.7, -82.0, yaw_of(0.93, 0.36))
+    b.data['mown'].append([352.7, -82.0, 2.7, 2.0, round(math.atan2(0.93, 0.36), 3)])
     cot(b, heap, trim, 329.6, -60.2, yaw_of(0.6, -0.5))
     p = polar(92, WALL, 3.1)
     b.point('perch', rounded(p), yaw_of(*(O - p)[[0, 2]]), kind='owl')
@@ -188,6 +189,10 @@ def meadow(b):
         if 330 < p[0] < 356 and -80 < p[2] < -66 or float(b.ground(p[0], p[2])) > 33:
             continue
         b.place('margarida', rounded(on(b, p[0], p[2])), dice.uniform(0, TAU), dice.uniform(1.6, 2.4))
+    for k in range(18):
+        q = TAU * k / 18 + dice.uniform(-0.15, 0.15)
+        p = TREE + np.array((math.cos(q), 0, math.sin(q))) * dice.uniform(1.6, 3.4)
+        b.place('margarida', rounded(on(b, p[0], p[2])), q, dice.uniform(1.6, 2.4))
     for t in tops:
         for k in range(5):
             q, r = dice.uniform(0, TAU), dice.uniform(0.6, 1.4)
@@ -282,7 +287,7 @@ def meadow(b):
     b.shed(heap)
     nook = base + UP * 1.6
     glow_clay(b, trim, lambda q: DAWN * (0.1 + 0.34 * np.exp(-(((q - nook) * (1, 1.2, 1)) ** 2).sum(1) / 6.5))[:, None], True)
-    for x, z, r in ((343.4, -63.8, 3.4), (344.2, -96.4, 3.2), (323.6, -60.4, 3.0), (317.6, -103.8, 3.2)):
+    for x, z, r in ((343.8, -63.4, 4.1), (344.6, -97.0, 4.4), (323.2, -60.4, 4.0), (317.2, -103.8, 4.2)):
         b.point('pasture', rounded(on(b, x, z)), 0.0, radius=r)
         b.data['clear'].append([x, z, r + 1.0])
     b.data['clear'] += [[340, -62, 6], [331, -61, 7], [346, -92, 6], [334, -101, 6]]

@@ -6,15 +6,19 @@ AIM = math.radians(27.9)
 WAY = np.array((math.cos(AIM), 0.0, math.sin(AIM)))
 SIDE = np.array((-math.sin(AIM), 0.0, math.cos(AIM)))
 YAW = yaw_of(WAY[0], WAY[2])
-WALL = 13.2
-TREE = O + WAY * 4.2
-KEEP = O - WAY * 8.6
+WALL, GATE = 13.2, 15.8
+TREE = O + WAY * 4.4
+KEEP = O - WAY * 10.5
 DAWN = light('#ffb98a')
 
 
 def polar(a, r, y=0.0, centre=O):
     q = AIM + math.radians(a)
     return centre + np.array((math.cos(q) * r, y, math.sin(q) * r))
+
+
+def yard(w, u, y=0.0):
+    return O + WAY * w + SIDE * u + UP * y
 
 
 class Warm(Heap):
@@ -152,7 +156,7 @@ def sun(b, trim, at):
 
 
 def gatehouse(b, stone, trim):
-    mid = O + WAY * WALL
+    mid = O + WAY * GATE
     hole, low, half = 4.0, 2.3, 1.1
     q = np.linspace(math.radians(-39), math.radians(219), 33)
     c, s = np.cos(q), np.sin(q)
@@ -229,22 +233,27 @@ def rampart(stone, path, tops, d0=0.0):
 
 def ring_wall(b, stone, trim):
     tall = lambda q: 2.45 + 0.28 * math.sin(math.radians(q) * 9)
-    for a0, a1 in ((31, 127), (-127, -31)):
-        a = np.linspace(a0, a1, 26)
-        rampart(stone, [polar(q, WALL + 0.12 * math.sin(math.radians(q) * 7)) for q in a], [tall(q) for q in a])
-        for k, q in enumerate(np.arange(a0 + 4, a1 - 2, 7.6)):
-            stone.put(orb(polar(q, WALL, tall(q) + 0.02), (0.46, 0.44, 0.46), 7, 4), 'plaster_warm' if k % 2 else 'roof_shingles')
-        dice = random.Random(int(a0))
+    for s_ in (1, -1):
+        a = np.linspace(127, 37, 25)
+        bend = [polar(q * s_, WALL + 0.12 * math.sin(math.radians(q) * 7)) for q in a]
+        neck = [yard(w, u * s_) for w, u in ((11.5, 7.46), (12.5, 7.12), (13.4, 6.92), (14.3, 6.8))]
+        rampart(stone, (bend + neck)[::-s_], ([tall(q) for q in a] + [2.6, 2.72, 2.84, 2.9])[::-s_])
+        for k, q in enumerate(np.arange(41, 125, 7.6)):
+            stone.put(orb(polar(q * s_, WALL, tall(q) + 0.02), (0.46, 0.44, 0.46), 7, 4), 'plaster_warm' if k % 2 else 'roof_shingles')
+        stone.put(orb(yard(12.1, 7.24 * s_, 2.7), (0.5, 0.48, 0.5), 8, 5), 'roof_shingles')
+        dice = random.Random(int(31 * s_))
         for k in range(22):
-            q = dice.uniform(a0 + 3, a1 - 3)
+            q = dice.uniform(38, 124) * s_
             side = dice.choice((-1, 1))
             p = polar(q, WALL + side * 0.44, dice.uniform(0.6, 1.9))
             trim.block((dice.uniform(0.4, 0.66), dice.uniform(0.22, 0.32), 0.16), 'plaster_warm', 0, 0.03, p, stand(yaw_of(*(polar(q, 1) - O)[[0, 2]])))
         for k in range(8):
-            q0, q1 = a0 + (a1 - a0) * k / 8, a0 + (a1 - a0) * (k + 1) / 8
-            p = polar((q0 + q1) / 2, WALL, 1.2)
-            turn = yaw_of(*(polar((q0 + q1) / 2, 1) - O)[[0, 2]])
+            q0, q1 = 35 + 92 * k / 8, 35 + 92 * (k + 1) / 8
+            p = polar((q0 + q1) / 2 * s_, WALL, 1.2)
+            turn = yaw_of(*(polar((q0 + q1) / 2 * s_, 1) - O)[[0, 2]])
             b.collider('box', rounded(p), half=(round(WALL * math.radians(q1 - q0) / 2 + 0.15, 2), 1.4, 0.5), yaw=turn)
+        way = unit(yard(14.2, 6.8 * s_) - yard(10.8, 7.75 * s_))
+        b.collider('box', rounded(yard(12.5, 7.2 * s_, 1.2)), half=(0.5, 1.4, 1.8), yaw=yaw_of(way[0], way[2]))
     for foot in (polar(128, 11.9), polar(232, 11.8)):
         way = unit(foot - KEEP)
         path = [KEEP + way * d for d in np.linspace(4.98, np.linalg.norm(foot - KEEP) - 1.6, 5)]
@@ -409,8 +418,8 @@ def keep(b, stone, trim):
         d, e = np.array((math.cos(q), math.sin(q), 0)), np.array((math.sin(q), -math.cos(q), 0))
         trim.block((0.74, 0.62, 0.22), 'roof_shingles' if k % 2 else 'plaster_white', 0.08, 0.02, p, np.stack([frame @ e, frame @ d, WAY], 1))
     for s_ in (-1, 1):
-        hinge = front + frame @ (s_ * (w / 2 + 0.05), 0.06, 0.5)
-        turn = s_ * math.radians(112)
+        hinge = front + frame @ (s_ * (w / 2 + 0.14), 0.06, 1.0)
+        turn = s_ * math.radians(200)
         axis = np.stack([-frame[:, 0] * s_ * math.cos(abs(turn)) + WAY * math.sin(abs(turn)), UP, np.cross(-frame[:, 0] * s_ * math.cos(abs(turn)) + WAY * math.sin(abs(turn)), UP)], 1)
         leaf_ = [(0, 0), (1.7, 0), (1.7, 4.05), (1.35, 4.0), (0.75, 3.7), (0.3, 3.15), (0.0, 2.5)]
         trim.slab(leaf_, 0.18, 'planks_brown', 0.04, axis, hinge, grain='y')
@@ -463,7 +472,7 @@ def apple(heap, p, size, turn, n=10):
     rows = ((0.02, -0.17), (0.12, -0.23), (0.22, -0.12), (0.285, 0.07), (0.25, 0.21), (0.14, 0.24), (0.02, 0.13))
     q = np.array([(r * math.cos(TAU * k / n), y, r * math.sin(TAU * k / n)) for r, y in rows for k in range(n)])
     tris = [t for i in range(len(rows) - 1) for k in range(n) for t in ((i * n + k, (i + 1) * n + k, i * n + (k + 1) % n), (i * n + (k + 1) % n, (i + 1) * n + k, (i + 1) * n + (k + 1) % n))]
-    heap.put(Piece(p + q * size, tris), 'paint_yellow', glow=light('#ffb52e') * (0.85 + 0.9 * np.clip(0.5 - q[:, 1] * 2, 0, 1))[:, None])
+    heap.put(Piece(p + q * size, tris), 'paint_yellow', angle=80, glow=light('#ff9a1c') * (0.4 + 0.5 * np.clip(0.5 - q[:, 1] * 2, 0, 1))[:, None])
     way = (math.cos(turn), 0.25, math.sin(turn))
     leaf(heap, p + UP * 0.2 * size, way, UP, 0.36 * size, 0.22 * size, 'cloth_green')
 
@@ -478,7 +487,7 @@ def apple_tree(b, heap, trim):
     for k in range(6):
         d = np.array((math.cos(k * TAU / 6), 0, math.sin(k * TAU / 6)))
         soft.path([base + UP * 0.9, base + d * 0.95 + UP * 0.42, base + d * 1.9 + UP * 0.1], (0.42, 0.28, 0.08), 0.4, seed=k)
-    sprout(heap, soft, 560, 2.0, 0.08, 0.2, bark='wood_plain')
+    sprout(heap, soft, 560, 2.0, 0.08, 0.2, bark='wood_plain', edge=3)
     crown = Soft(0.7)
     blobs = ((0, 7.4, 0, 2.3), (1.7, 6.8, 0.6, 1.8), (-1.5, 7.0, 0.9, 1.75), (0.4, 6.9, -1.8, 1.8), (-0.9, 8.4, -0.6, 1.7), (0.9, 8.6, 0.5, 1.6), (-0.4, 6.6, 1.9, 1.5), (-1.4, 6.7, -1.65, 1.55))
     for x, y, z, r in blobs:
@@ -496,37 +505,42 @@ def apple_tree(b, heap, trim):
     for i in order:
         if piece.normals[i, 1] < 0.55 and all(np.linalg.norm(out[i] - out[j]) > 1.05 for j in some):
             some.append(i)
-            if len(some) == 23:
+            if len(some) == 21:
                 break
     for i in some:
         p = out[i]
         apple(gold, p - UP * 0.12, 1.15, 2.4 * i)
         trim.tube([p + UP * 0.02, p + UP * 0.28 + (0.04, 0, 0)], 0.025, 'planks_dark', 4)
     b.shed(gold, shadow=False)
-    tuft = Warm('folhas_alva')
-    for k in range(6):
-        q = TAU * k / 6 + dice.uniform(-0.3, 0.3)
-        leaf(tuft, (0, -0.06, 0), (math.cos(q), dice.uniform(0.2, 0.9), math.sin(q)), UP, dice.uniform(0.6, 0.95), dice.uniform(0.36, 0.5), 'cloth_green' if k % 3 == 2 else 'hedge')
-    b.model('folhas_alva', tuft, reach=120, shadow=False)
-    from arcano_timber import perches
-    for k, p in enumerate(perches(piece, 48, 12, None, -0.45, 0.95)):
-        b.place('folhas_alva', rounded(p - UP * 0.05), dice.uniform(0, TAU), dice.uniform(0.8, 1.3))
-    b.collider('cylinder', rounded(base + UP * 2.4), radius=0.8, height=5.0)
+    for p in perches(piece, 20, 12, None, -0.45, 0.95):
+        size = dice.uniform(0.85, 1.35)
+        for k in range(4):
+            q = TAU * k / 4 + dice.uniform(-0.4, 0.4)
+            leaf(heap, p - UP * 0.1, (math.cos(q), dice.uniform(0.2, 0.9), math.sin(q)), UP, dice.uniform(0.6, 0.95) * size, dice.uniform(0.36, 0.5) * size, 'hedge', light('#ffe08a', 0.3 + 0.08 * (k % 3)))
+    b.collider('cylinder', rounded(base + UP * 2.4), radius=0.95, height=5.0)
     seat_ = Clay('balanco', 4)
     for s in (-1, 1):
         seat_.tube([(s * 0.34, 0.0, 0), (s * 0.36, -3.6, 0)], 0.028, 'rope', 4)
     seat_.block((0.95, 0.09, 0.42), 'planks_brown', 0.03, 0.01, (0, -3.62, 0))
     b.model('balanco', seat_, reach=120)
     b.mover('balanco', ['balanco'], 'swing', at=rounded(base + (1.05, 4.95, 1.3)), axis='x', angle=0.2, period=3.1)
-    trim.lathe([(2.52, -0.2), (2.5, 0.16), (2.3, 0.24), (2.1, 0.16), (2.1, -0.2)], 'plaster_white', 26, TREE)
-    for k in range(13):
-        q = TAU * k / 13
-        r = 1.15 + 0.75 * ((k * 7) % 5) / 5
-        p = TREE + (math.cos(q) * r, 0.16, math.sin(q) * r)
-        trim.lathe([(0.0, -0.05), (0.12, 0.02), (0.0, 0.08)], ('cloth_white', 'paint_yellow', 'cloth_red')[k % 3], 5, p + UP * 0.1)
-    b.collider('cylinder', rounded(TREE + UP * 0.05), radius=2.5, height=0.5)
-    for side, power in ((3.4, 150), (-3.4, 130)):
-        b.lamp(TREE + UP * 3.4 + WAY * side, '#ffd08a', power, 0.8)
+    b.lamp(TREE + UP * 4.6 + WAY * 1.6, '#ffc861', 170, 0.6)
+    for a in (45, 135, 225, 315):
+        b.lamp(TREE + (polar(a, 1) - O) * 6.4 + UP * 3.6, '#ffcf8c', 130, 0.9)
+
+
+def garlands(b, trim):
+    bulbs = Heap('varal_luz')
+    crown = TREE + UP * 7.4
+    for p in (yard(GATE - 1.7, 5.9, 5.9), yard(GATE - 1.7, -5.8, 5.2), polar(232, 9.4, 6.4), polar(128, 9.3, 4.9), polar(76, 11.7, 4.4)):
+        far = np.linalg.norm(p - crown)
+        line = [crown + (p - crown) * t - UP * far * 0.36 * t * (1 - t) for t in np.linspace(0.12, 1, 15)]
+        trim.tube(line, 0.025, 'rope', 3)
+        s = measure(np.array(line))
+        for k, d in enumerate(np.arange(2.2, s[-1] - 0.3, 0.95)):
+            q = np.array([np.interp(d, s, np.array(line)[:, i]) for i in range(3)])
+            bulbs.put(orb(q - UP * 0.13, (0.1, 0.14, 0.1), 5, 3), 'glow_star')
+    b.shed(bulbs, shadow=False)
 
 
 def court(b):
@@ -538,36 +552,39 @@ def court(b):
 
     def apron(r, half):
         bow = np.linspace(math.radians(-126), math.radians(126), 23)
-        return np.array([c + w * 6.0 - s * half, c + w * 9.4 - s * half] + [c + w * (12.6 + r * math.cos(q)) + s * r * math.sin(q) for q in bow] + [c + w * 9.4 + s * half, c + w * 6.0 + s * half])
+        return np.array([c + w * 7.4 - s * half, c + w * 11.9 - s * half] + [c + w * (14.7 + r * math.cos(q)) + s * r * math.sin(q) for q in bow] + [c + w * 11.9 + s * half, c + w * 7.4 + s * half])
 
-    layers = [(apron(4.0, 3.15), 'plaster_white'), (ring(c, 8.05, 48), 'plaster_white'), (ring(c, 7.65, 48), 'stone_wall'), (apron(3.6, 2.8), 'stone_wall')]
+    patch = lambda d0, d1, u0, u1: np.array([c + w * d0 - s * u0, c + w * d1 - s * u1, c + w * d1 + s * u1, c + w * d0 + s * u0])
+    layers = [(apron(3.8, 3.55), 'plaster_white'), (ring(c, 9.2, 54), 'plaster_white'), (ring(c, 8.8, 54), 'floor_cream'), (apron(3.4, 3.2), 'floor_cream')]
     for k in range(12):
         a0 = AIM + TAU * (k + 0.5) / 12
-        d0, d1 = np.array((math.cos(a0 - 0.12), math.sin(a0 - 0.12))), np.array((math.cos(a0 + 0.12), math.sin(a0 + 0.12)))
+        d0, d1 = np.array((math.cos(a0 - 0.13), math.sin(a0 - 0.13))), np.array((math.cos(a0 + 0.13), math.sin(a0 + 0.13)))
         tip = np.array((math.cos(a0), math.sin(a0)))
-        layers.append((np.array([c + d0 * 3.0, c + tip * (7.0 if k % 2 else 5.5), c + d1 * 3.0]), 'paint_yellow' if k % 2 else 'metal_rust'))
-    door_ = np.array([c - w * 6.6 - s * 1.9, c - w * 9.2 - s * 2.0, c - w * 9.2 + s * 2.0, c - w * 6.6 + s * 1.9])
-    layers.append((door_, 'stone_wall'))
-    mat_ = lambda u, v: np.array([c + w * (12.5 - v) - s * u, c + w * (12.5 + v) - s * u, c + w * (12.5 + v) + s * u, c + w * (12.5 - v) + s * u])
-    layers += [(mat_(2.5, 1.25), 'cloth_blue'), (mat_(2.25, 1.0), 'cloth_red')]
-    layers.append((ring(c, 2.95, 30), 'plaster_white'))
-    layers.append((ring(c, 2.5, 30), None))
+        layers.append((np.array([c + d0 * 4.3, c + tip * (8.2 if k % 2 else 6.7), c + d1 * 4.3]), 'paint_yellow' if k % 2 else 'floor_ember'))
+    layers.append((patch(-8.5, -10.3, 1.9, 2.0), 'floor_cream'))
+    layers += [(patch(13.65, 16.15, 2.5, 2.5), 'cloth_blue'), (patch(13.9, 15.9, 2.25, 2.25), 'cloth_red')]
+    layers.append((ring(c, 4.15, 36), 'plaster_white'))
+    layers.append((ring(c, 3.7, 36), None))
     dice = np.random.default_rng(3)
-    grid = np.stack(np.meshgrid(np.arange(c[0] - 9, c[0] + 16, 1.7), np.arange(c[1] - 9, c[1] + 11, 1.7)), -1).reshape(-1, 2)
+    grid = np.stack(np.meshgrid(np.arange(c[0] - 10, c[0] + 18, 1.5), np.arange(c[1] - 10, c[1] + 13, 1.5)), -1).reshape(-1, 2)
     grid = grid + dice.uniform(-0.3, 0.3, grid.shape)
     from arcano_yard import within
     keep_ = np.zeros(len(grid), bool)
     for loop, m in layers[:4]:
         keep_ |= within(np.asarray(loop), grid)
-    keep_ &= np.linalg.norm(grid - c, axis=1) > 3.3
-    floor = Warm('corte')
-    mosaic(floor, layers, b.ground_at, grid[keep_])
-    b.shed(floor, floor=True, shadow=False)
-    b.data['mown'].append([round(float(c[0]), 2), round(float(c[1]), 2), 8, 8, 0])
-    b.data['mown'].append([341.2, -77.5, 6.0, 4.1, round(-AIM, 3)])
+    keep_ &= np.linalg.norm(grid - c, axis=1) > 4.4
+    floor = Heap('corte')
+    warm = lambda q: DAWN * (0.2 + 0.34 * np.exp(-((np.linalg.norm(q[:, [0, 2]] - c, axis=1) - 4.5) / 5.5) ** 2))[:, None]
+    mosaic(floor, layers, b.ground_at, grid[keep_], glow=warm)
+    b.shed(floor, shadow=False)
+    for k in range(12):
+        a0 = TAU * k / 12
+        b.data['mown'].append([round(float(c[0] + math.cos(a0) * 6.5), 2), round(float(c[1] + math.sin(a0) * 6.5), 2), 2.7, 2.5, round(-a0, 3)])
+    lane = yard(16.7, 0)
+    b.data['mown'].append([round(float(lane[0]), 2), round(float(lane[2]), 2), 6.3, 3.7, round(-AIM, 3)])
     for half in ((5.0, 3.1), (3.1, 5.0)):
         b.data['mown'].append([round(float(KEEP[0]), 2), round(float(KEEP[2]), 2), *half, round(-AIM, 3)])
-    q = c + w * 12.5
+    q = c + w * 14.9
     b.text('WIPE YOUR PAWS||LIMPE AS PATAS', rounded((q[0], float(b.ground(*q)) + 0.07, q[1])), YAW, 0.52, '#fff6e6', math.pi / 2, 4.2, glow=0.25)
 
 
@@ -652,7 +669,7 @@ def waiting(b, trim):
 
 
 def slippers(b, trim):
-    at = on(b, O + WAY * (WALL + 2.7) + SIDE * 8.6)
+    at = on(b, yard(GATE + 2.7, 8.6))
     way = unit(WAY * 0.9 + SIDE * 0.42)
     yaw = yaw_of(way[0], way[2])
     frame = stand(yaw)
@@ -723,9 +740,10 @@ def alva(b):
     turret(b, stone, trim, polar(76, WALL), 1.7, 4.9, 3.9, 'roof_shingles', ((2.9, 0, 0.85, 0.85, 'heart'), (3.0, 180, 0.7, 1.2, 'arch')), 9, (-0.04, 0.02))
     heap = Heap('alva_arvore')
     apple_tree(b, heap, trim)
+    garlands(b, trim)
     p = signpost(b, trim, (350.7, 0, -60.9), yaw_of(0.86, 0.5), 5.4, 2.0, 'DAYSTAR CASTLE. SAFE MODE:\nNO MONSTERS ALLOWED.||CASTELO D\'ALVA. MODO SEGURO:\nNENHUM MONSTRO ENTRA.', 0.42, 2.6, 0.03, seed=5, tone='#fff3cf')
     switch(b, trim, p, stand(yaw_of(0.86, 0.5), 0, 0.03))
-    for a, r, thing in ((56, 10.5, 'counter'), (-54, 10.3, 'tea')):
+    for a, r, thing in ((55, 11.5, 'counter'), (-95, 10.1, 'tea')):
         q = polar(a, r)
         q[1] = float(b.ground(q[0], q[2]))
         if thing == 'tea':

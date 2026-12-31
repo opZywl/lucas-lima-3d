@@ -126,7 +126,7 @@ def hut(b):
     turn = stand(YAW)
     local = lambda x, y, z: SPOT + np.array((x * math.cos(YAW) + z * math.sin(YAW), y, -x * math.sin(YAW) + z * math.cos(YAW)))
     for name, at, radius, height, speed in (('chapeu', local(1.7, 2.1, 1.0), 0.1, 0.16, 0.5), ('bule', local(0.75, 1.75, 0.3), 0.06, 0.12, 0.7), ('lanterna_solta', local(1.9, 1.9, -3.2), 0.16, 0.2, 0.4)):
-        b.model(name, float_[name], reach=110)
+        b.model(name, float_[name], reach=110, shadow=False)
         b.mover(name, [name], 'drift', at=rounded(at), radius=radius, height=height, speed=speed, face=False)
     knob = Clay('macaneta', 2)
     with knob.at(SPOT, YAW):

@@ -65,7 +65,7 @@ def volt(b):
     sign = Clay('cata_raio', 5)
     zig = [(0.25, 0.0), (1.02, 1.62), (0.42, 1.62), (0.95, 3.1), (-0.35, 1.28), (0.24, 1.28), (-0.28, 0.0)]
     sign.slab([(q * 1.05, w * 1.05) for q, w in zig], 0.34, 'glow_volt', 0.06, np.eye(3), (0, 0, 0))
-    b.model('cata_raio', sign, reach=900)
+    b.model('cata_raio', sign, reach=900, shadow=False)
     b.mover('cata_raio', ['cata_raio'], 'spin', at=rounded(crown + UP * 4.75), axis='y', speed=0.7, steady=True)
 
     for s, a, lean, long in ((20.2, 20, 0.5, 4.6), (20.2, 150, 0.7, 5.4), (20.2, 265, 0.45, 4.2), (10.9, 195, 0.8, 4.4)):
@@ -115,7 +115,7 @@ def volt(b):
     for k, p in enumerate(tail[1:]):
         for s in (-1, 1):
             kite.slab([(0, 0), (0.42 * s, 0.2), (0.42 * s, -0.2)], 0.07, ('cloth_red', 'paint_yellow')[k % 2], 0.01, frame, p)
-    b.model('pipa', kite, reach=320)
+    b.model('pipa', kite, reach=320, shadow=False)
     b.mover('pipa', ['pipa'], 'swing', at=rounded(t.surface(20.2, math.radians(150), 1.4) + UP * 5.4), axis='z', angle=0.1, period=6.3)
 
     stair(trim, AT, 5.75, math.radians(112), math.radians(64.5), y - 0.06, floor, 6)

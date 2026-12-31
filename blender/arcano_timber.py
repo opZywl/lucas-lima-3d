@@ -13,7 +13,7 @@ def braid(points, wide, phase, turns, step=0.8):
     return p + side * np.cos(a)[:, None] * size + tall * np.sin(a)[:, None] * size
 
 
-def leaf(heap, base, way, up, long, wide, m='hedge'):
+def leaf(heap, base, way, up, long, wide, m='hedge', glow=None):
     way = unit(way)
     side = unit(np.cross(way, up))
     up = np.cross(side, way)
@@ -32,7 +32,7 @@ def leaf(heap, base, way, up, long, wide, m='hedge'):
     out = np.cross(p[tris[:, 1]] - p[tris[:, 0]], p[tris[:, 2]] - p[tris[:, 0]])
     if (out @ up).sum() < 0:
         tris = tris[:, ::-1]
-    heap.put(Piece(np.vstack([p, p - up * 0.012]), np.vstack([tris, tris[:, ::-1] + len(p)])), m, angle=40)
+    heap.put(Piece(np.vstack([p, p - up * 0.012]), np.vstack([tris, tris[:, ::-1] + len(p)])), m, angle=40, glow=glow)
 
 
 def foliage(b):

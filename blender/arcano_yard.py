@@ -42,7 +42,7 @@ def within(loop, p):
     return ((x < at) & cross).sum(1) % 2 == 1
 
 
-def mosaic(heap, layers, height, inner=(), lift=0.03):
+def mosaic(heap, layers, height, inner=(), lift=0.03, glow=None):
     points, edges = [], []
     for loop, _ in layers:
         first = len(points)
@@ -64,7 +64,7 @@ def mosaic(heap, layers, height, inner=(), lift=0.03):
         own = solid & np.isin(pick, [k for k, (_, n) in enumerate(layers) if n == m])
         if own.any():
             piece = Piece(q, tris[own], np.tile(UP, (len(q), 1)))
-            heap.put(piece, m, q[:, (0, 2)])
+            heap.put(piece, m, q[:, (0, 2)], glow=glow and glow(q))
 
 
 def emblem(kind, centre, r):

@@ -228,7 +228,7 @@ def shrine(b, stone, trim):
     post = ROAD[i] - along * 3.1 + out * 4.3
     tilted(trim, b, (float(post[0]), float(post[2])), yaw + 0.12, 2.3, 1.15, 'REST AREA FOR\nLOST SEMICOLONS||ABRIGO DO PONTO\nE VÍRGULA PERDIDO', 0.26, 1.5, 0.05, 11)
     b.collider('box', rounded((x, y + 0.6, z)), half=(1.5, 2.5, 1.2), yaw=yaw)
-    b.lamp(at + frame[:, 2] * 1.6 + UP * 0.3, '#ffd27a', 46, 0.3)
+    b.lamp(at + frame[:, 2] * 1.6 + UP * 0.3, '#ffd27a', 90, 0.3)
     b.point('perch', rounded((x, y + 3.12, z)), yaw, kind='owl')
     b.data['clear'].append([round(x, 1), round(z, 1), 4.5])
 
@@ -310,7 +310,6 @@ def grove(b):
     shrine(b, stone, trim)
     ring_of_stones(b, stone, trim)
 
-    tilted(trim, b, (264.9, -117.4), yaw_of(-0.75, -0.6), 3.1, 1.2, 'YOU SAW\nNOTHING||VOCÊ NÃO\nVIU NADA', 0.42, 1.9, 0.06, 12)
     p = tilted(trim, b, (297.6, -144.6), yaw_of(-0.8, 0.6), 2.9, 0.72, 'NOTHING||NADA', 0.46, 1.9, -0.05, 13)
     frame = stand(yaw_of(-0.8, 0.6), 0, -0.05)
     trim.slab([(0.0, 0.62), (0.75, 0.0), (0.0, -0.62)], 0.14, 'planks_brown', 0.02, frame, p + frame @ (1.45, 0, -0.07))
@@ -360,11 +359,10 @@ def grove(b):
     for k, (seed, tall, r, tone) in enumerate(((61, 1.7, 0.75, 'glow_star'), (62, 2.3, 0.6, 'glow_ice'))):
         h, look = stump(f'toco_{k}', seed, tall, r, tone)
         b.model(f'toco_{k}', h, look, reach=170)
-    for k, (x, z) in enumerate(((257.2, -124.6), (270.6, -118.6), (279.0, -131.8), (299.0, -150.6), (278.6, -165.2), (244.6, -157.2), (249.8, -182.4), (264.6, -198.6), (279.4, -192.4))):
+    for k, (x, z) in enumerate(((251.9, -151.9), (283.0, -167.5), (297.6, -157.5), (303.1, -143.1), (266.7, -152.1), (254.1, -170.6), (259.4, -86.1))):
         road, way = near(x, z)
-        size = 1.0 + 0.25 * (k % 3)
-        spot = road * (1, 0, 1) - way * (3.9 + 0.75 * size)
-        q = spot + UP * max(float(b.ground(*(spot + way * 0.95 * size)[[0, 2]])) - 0.1, float(b.ground(spot[0], spot[2])) - 0.55 * size)
+        size = 1.15 + 0.2 * (k % 3)
+        q = on(b, x, z, -0.12 * size)
         b.place(f'toco_{k % 2}', rounded(q), yaw_of(way[0], way[2]), size)
         b.collider('cylinder', rounded(q + UP * 0.8), radius=0.8, height=1.8)
         b.data['clear'].append([round(float(q[0]), 1), round(float(q[2]), 1), 2.2])

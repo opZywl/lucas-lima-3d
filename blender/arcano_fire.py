@@ -135,7 +135,7 @@ def fire(b):
 
     tea = Clay('chaleira', 7)
     kettle(tea)
-    b.model('chaleira', tea, reach=150)
+    b.model('chaleira', tea, reach=150, shadow=False)
     for a, scale in ((40, 1.15), (72, 0.95), (106, 1.2), (138, 1.0), (170, 1.1), (8, 1.0)):
         p = t.surface(13.0, math.radians(a), 1.55) - UP * 0.2
         b.place('chaleira', rounded(p), -math.radians(a), scale)

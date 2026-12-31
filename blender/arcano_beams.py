@@ -13,18 +13,23 @@ SPOTS = (
     ('raio_lua', 256.2, -196.6, 1.1))
 
 
-def shaft(name, high, low, n=16, tall=20.0, tilt=15.0):
-    lean = MOON * math.tan(math.radians(tilt)) * tall
-    rows = [(low, -lean * 0.015 - UP * 0.3), (high, lean + UP * tall)]
-    points = np.array([at + (r * math.cos(TAU * k / n), 0, r * math.sin(TAU * k / n)) for r, at in rows for k in range(n)])
-    tris = [t for k in range(n) for t in ((k, n + k, (k + 1) % n), ((k + 1) % n, n + k, n + (k + 1) % n))]
+def shaft(name, low, thin, n=14, tall=28.0, tilt=15.0):
+    lean = MOON * math.tan(math.radians(tilt))
     heap = Heap(name)
-    heap.put(Piece(points, tris), 'moonbeam')
+    for part in (1.0, 0.7, 0.42):
+        rows = [(low * part, -lean * 0.3 - UP * 0.3), ((low - thin * tall) * part, lean * tall + UP * tall)]
+        points = np.array([at + (r * math.cos(TAU * k / n), 0, r * math.sin(TAU * k / n)) for r, at in rows for k in range(n)])
+        tris = [t for k in range(n) for t in ((k, n + k, (k + 1) % n), ((k + 1) % n, n + k, n + (k + 1) % n))]
+        heap.put(Piece(points, tris), 'moonbeam')
     return heap
 
 
 def beams(b):
-    b.model('raio_lua', shaft('raio_lua', 1.2, 2.5), reach=150, shadow=False)
-    b.model('clarao', shaft('clarao', 3.0, 5.6, 22), reach=150, shadow=False)
+    b.model('raio_lua', shaft('raio_lua', 2.5, 0.065), reach=150, shadow=False)
+    b.model('clarao', shaft('clarao', 5.6, 0.13, 20), reach=150, shadow=False)
+    up = 12.0
     for name, x, z, s in SPOTS:
-        b.place(name, rounded((x, float(b.ground(x, z)), z)), 0.0, s)
+        q = np.array((x, float(b.ground(x, z)), z))
+        b.place(name, rounded(q), 0.0, s)
+        wide = 2 * math.degrees(math.atan((5.6 if name == 'clarao' else 2.5) * s / up * 0.97)) + 3
+        b.lamp(q + MOON * math.tan(math.radians(15)) * up + UP * up, '#9fc0ff', 1500, 0.3, angle=wide, aim=q)

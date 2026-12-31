@@ -1,7 +1,6 @@
 from arcano_grove import ROAD, gap, on, tilted
 from arcano_timber import *
 
-SHINE = light('#a8fff0', 1.5)
 RUN = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ROAD[:, [0, 2]], axis=0), axis=1))])
 
 
@@ -32,17 +31,13 @@ def globe(at, r):
     return [(at + p, at + q) for i, p in enumerate(v) for q in v[:i] if np.linalg.norm(p - q) < side * 1.05]
 
 
-def drawn(b, name, edges, dots, r=0.05):
+def drawn(b, name, edges, dots, r=0.042):
     line = Clay(name, 5)
     for p, q in edges:
-        line.beam(p, q, r, r, 'cloth_white', 0)
+        line.beam(p, q, r, r, 'glow_ice', 0)
     for x, y, z, s in dots:
-        line.block((s, s, s), 'cloth_white', 0, 0, (x, y, z), stand(x * 3 + z))
-    o = line.object()
-    layer = o.data.color_attributes.new(name=EMBER, type='FLOAT_COLOR', domain='CORNER')
-    layer.data.foreach_set('color', np.tile(np.r_[SHINE, 1.0], len(o.data.loops)).astype('f4'))
-    b.count['proto ' + name] = line.triangles()
-    b.proto(name, [o], slice=0, reach=190, shadow=False)
+        line.block((s, s, s), 'glow_ice', 0, 0, (x, y, z), stand(x * 3 + z))
+    b.model(name, line, reach=190, shadow=False)
 
 
 def wire(b):
@@ -56,7 +51,7 @@ def wire(b):
         b.data['clear'].append([x, z, 3.2])
         print('FIO', rounded(q), 'rua', round(gap(x, z), 1))
     trim = Clay('fio_placas', 21)
-    for s, off, w, body, size, seed in ((52, 4.7, 3.4, '404: TREE\nNOT FOUND||404: ÁRVORE\nNÃO ENCONTRADA', 0.4, 31), (139, -4.7, 3.2, 'CAUTION:\n3 HEADS AHEAD||CUIDADO:\n3 CABEÇAS À FRENTE', 0.36, 32)):
+    for s, off, w, body, size, seed in ((52, 4.7, 3.4, '404: TREE\nNOT FOUND||404: ÁRVORE\nNÃO ENCONTRADA', 0.4, 31), (139, -4.7, 3.2, 'CAUTION:\n3 HEADS AHEAD||CUIDADO:\n3 CABEÇAS À FRENTE', 0.36, 32), (226, 4.3, 3.1, 'YOU SAW\nNOTHING||VOCÊ NÃO\nVIU NADA', 0.42, 12)):
         p, way = beside(s, off)
         yaw = yaw_of(*(-way - np.array((-way[2], 0, way[0])) * 0.35 * np.sign(off))[[0, 2]])
         tilted(trim, b, (float(p[0]), float(p[2])), yaw, w, 1.25, body, size, 1.9, 0.05 * np.sign(off), seed)
