@@ -224,7 +224,7 @@ export class World {
     physics.roads = Object.values(layout.roads).map(({ points }) => points)
     this.rig.tide = (x, z) => physics.water.height(x, z)
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
-    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels, woods: (x, z) => depthOf(layout.woods, x, z) })
+    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels, woods: (x, z) => depthOf(layout.woods, x, z), mere: layout.meres[0] })
     this.audio.music = false
     this.parts.push(this.game, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
     this.#listen(ctx.events)
