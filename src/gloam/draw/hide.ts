@@ -17,6 +17,7 @@ export class Skin {
   readonly mesh: Mesh
   readonly eyes = uniform(0.8)
   readonly heat = uniform(0.3)
+  readonly moon = uniform(0)
   readonly bones: Bones
   readonly #data: Float32Array<ArrayBuffer>
   readonly #texture: DataTexture
@@ -67,7 +68,7 @@ export class Skin {
       const wave: any = sin((uTime as any).mul(0.9).add(seat.z.mul(1.4)).add(seat.y.mul(0.8))).mul(0.5).add(0.5)
       const glow = mix(hot, cold, wave.mul(0.75)).mul(shine.y).mul(this.heat as any)
       const facing: any = dot(normalView, positionViewDirection).clamp(0, 1).oneMinus()
-      const outline = vec3(new Color(edge) as any).mul(facing.max(0).pow(3).mul(rim)).mul(tone.a)
+      const outline = vec3(new Color(edge) as any).mul(facing.max(0).pow(3).mul(rim)).mul(tone.a).mul((this.moon as any).mul(3).add(1))
       return tone.rgb.mul(shine.x).mul(this.eyes as any).add(glow).add(outline)
     })() as any
     const mesh = (this.mesh = new Mesh(geometry, material))

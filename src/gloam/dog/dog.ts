@@ -3,12 +3,14 @@ import { Springs } from '../../wings/beasts/spring.ts'
 import { TAU, clamp, damp, ease, lerp, wrapAngle } from '../../wings/math.ts'
 import type { Den, Spot } from '../den.ts'
 import type { Cast } from '../pack.ts'
-import { Quad } from '../skin/quad.ts'
+import { Runner } from '../skin/runner.ts'
+import { Track } from '../track.ts'
 import { DOG } from './build.ts'
 import { Chain, type Lump } from './chain.ts'
 import { Head, type Tag } from './head.ts'
+import { Hop } from './hop.ts'
 
-export type Act = 'sleep' | 'wake' | 'idle' | 'patrol' | 'sniff' | 'watch' | 'charge' | 'bark' | 'flop' | 'tilt' | 'itch' | 'yawn' | 'shake' | 'home' | 'curl'
+export type Act = 'sleep' | 'wake' | 'idle' | 'patrol' | 'sniff' | 'watch' | 'charge' | 'bark' | 'flop' | 'tilt' | 'itch' | 'yawn' | 'shake' | 'home' | 'curl' | 'told'
 
 export interface Visitor {
   x: number
@@ -28,14 +30,17 @@ export interface Ears {
   stars(x: number, y: number, z: number, count: number): void
 }
 
-type Stance = 'stand' | 'lie' | 'rest' | 'sit' | 'bow'
+type Stance = 'stand' | 'lie' | 'rest' | 'sit' | 'bow' | 'cower' | 'brake' | 'creep'
 
 const STANCES: Record<Stance, { hips: number; chest: number; front: [number, number]; back: [number, number]; lean: number }> = {
   stand: { hips: 0, chest: 0, front: [0, 0], back: [0, 0], lean: 0 },
   lie: { hips: -1.55, chest: -1.5, front: [0.12, -1.15], back: [0.62, -0.75], lean: 0 },
   rest: { hips: -1.66, chest: -1.78, front: [0.42, -1.2], back: [0.7, -0.8], lean: 0 },
   sit: { hips: -1.5, chest: -0.05, front: [0, 0.35], back: [0.35, -0.95], lean: 0.15 },
-  bow: { hips: 0.1, chest: -1.25, front: [0.15, -1.2], back: [0.1, 0.2], lean: 0.2 }
+  bow: { hips: 0.1, chest: -1.25, front: [0.15, -1.2], back: [0.1, 0.2], lean: 0.2 },
+  creep: { hips: -0.42, chest: -0.5, front: [0.04, -0.05], back: [0.04, -0.1], lean: 0 },
+  cower: { hips: -0.72, chest: -0.42, front: [-0.05, -0.1], back: [0.12, -0.5], lean: 0.2 },
+  brake: { hips: -0.85, chest: 0.12, front: [0.12, -0.55], back: [0.1, -0.85], lean: 0.35 }
 }
 const TAGS: readonly Tag[] = ['R', 'M', 'L']
 const SIZE = 3.4
@@ -52,7 +57,9 @@ const v = new Float32Array(3)
 const w = new Float32Array(3)
 
 export class Dog {
-  readonly quad: Quad
+  readonly quad: Runner
+  readonly track = new Track()
+  readonly hop = new Hop()
   readonly heads: Record<Tag, Head>
   readonly chain: Chain
   readonly den: Den
@@ -69,6 +76,7 @@ export class Dog {
   stance: Stance = 'rest'
   goal: Spot = { x: 0, z: 0 }
   tether = true
+  script: ((dt: number) => void) | null = null
   readonly #out: Ears
   readonly #random: () => number
   readonly #tails: number[]
@@ -96,11 +104,11 @@ export class Dog {
     this.den = den
     this.#out = out
     this.#random = random
-    this.quad = new Quad(cast, DOG, den.soil, den.floor)
+    this.quad = new Runner(cast, DOG, den.soil, den.floor)
     this.heads = { R: new Head(this.quad, 'R', random), M: new Head(this.quad, 'M', random), L: new Head(this.quad, 'L', random) }
     this.#tails = ['tail1', 'tail2', 'tail3'].map((name) => this.quad.bones.at(name))
     this.chain = new Chain(den.reach, 32, den.floor)
-    this.#pose('rest', true)
+    this.pose('rest', true)
     this.quad.place(den.bed.x, den.bed.z, den.bed.yaw)
     this.quad.springs.set(0, STANCES.rest.hips)
     this.quad.springs.set(1, STANCES.rest.chest)
@@ -123,7 +131,11 @@ export class Dog {
     this.#next = 0
   }
 
-  #pose(name: Stance, now = false) {
+  get told() {
+    return this.act === 'told'
+  }
+
+  pose(name: Stance, now = false) {
     if (this.stance === name && !now) return
     this.stance = name
     const { front, back } = STANCES[name]
@@ -231,7 +243,7 @@ export class Dog {
     return d < 0.7
   }
 
-  #turn(dt: number, x: number, z: number, agile = 1.5) {
+  turn(dt: number, x: number, z: number, agile = 1.5) {
     const { quad } = this
     const yaw = Math.atan2(quad.x - x, quad.z - z)
     const off = wrapAngle(yaw - quad.yaw)
@@ -239,13 +251,34 @@ export class Dog {
     return Math.abs(off)
   }
 
-  #stay(dt: number) {
-    this.quad.drive(dt, 0, this.quad.yaw, 5, 1)
+  stay(dt: number, quick = 5) {
+    this.quad.drive(dt, 0, this.quad.yaw, quick, 1)
+  }
+
+  run(dt: number, speed: number, quick = 6, stop = true) {
+    return this.track.run(dt, this.quad, speed, quick, stop, 1.7, 3.2)
+  }
+
+  jump(x: number, z: number, yaw: number, rise: number, span: number, side = 1) {
+    this.pose('stand')
+    this.hop.begin(this.quad, x, z, yaw, rise, span, side)
+  }
+
+  rest(x: number, z: number, yaw: number) {
+    this.hop.on = false
+    this.quad.free(false)
+    this.pose('stand', true)
+    this.quad.place(x, z, yaw)
+    this.chain.shut(true)
+    this.tether = true
+    this.#solve(1 / 60)
+    const { stone } = this.den
+    this.chain.lay(stone.x, stone.y, stone.z, this.hook[0], this.hook[1], this.hook[2])
   }
 
   honk(car: Visitor) {
     const far = Math.hypot(car.x - this.x, car.z - this.z)
-    if (far > 60 || this.act === 'bark') return
+    if (far > 60 || this.act === 'bark' || this.told) return
     this.#calm = 0
     if (this.act === 'sleep') return this.begin('wake')
     this.#side = this.#random() < 0.5 ? -1 : 1
@@ -269,7 +302,9 @@ export class Dog {
     this.tail = 0
     for (const tag of TAGS) this.#ease(heads[tag])
     this[`_${this.act}`](dt, car, far, lungs)
-    this.#hold(dt)
+    if (this.hop.on) {
+      if (this.hop.step(dt, quad)) for (let i = 0; i < 4; i++) this.#out.dust(quad.gait.x[i], quad.gait.y[i], quad.gait.z[i], 1)
+    } else this.#hold(dt)
     this.#solve(dt)
     this.#links(dt)
     if (this.act !== 'sleep') this.#steps()
@@ -298,9 +333,13 @@ export class Dog {
     else head.look(own.x, own.y, own.z)
   }
 
+  _told(dt: number) {
+    this.script?.(dt)
+  }
+
   _sleep(dt: number, car: Visitor, far: number, lungs: number) {
-    this.#pose('rest')
-    this.#stay(dt)
+    this.pose('rest')
+    this.stay(dt)
     this.wag = 0
     this.tail = 0.9
     this.#shift -= dt
@@ -332,8 +371,8 @@ export class Dog {
 
   _wake(dt: number, car: Visitor, far: number) {
     const { heads, age } = this
-    this.#stay(dt)
-    this.#pose(age < 0.9 ? 'rest' : age < 1.5 ? 'sit' : 'stand')
+    this.stay(dt)
+    this.pose(age < 0.9 ? 'rest' : age < 1.5 ? 'sit' : 'stand')
     const up = age > 0.25
     heads[this.#guard].drop = up ? 0 : 0.7
     heads[this.#guard].ears = 0.9
@@ -352,7 +391,7 @@ export class Dog {
   _charge(dt: number, car: Visitor, far: number) {
     const { heads, age, quad, den } = this
     const { stone, reach } = den
-    this.#pose('stand')
+    this.pose('stand')
     this.wag = 0.5
     this.tail = 0.5
     for (const tag of TAGS) {
@@ -365,7 +404,7 @@ export class Dog {
     }
     if (this.#yanked) {
       this.#yanked += dt
-      this.#stay(dt)
+      this.stay(dt)
       heads.L.lid = 0.1
       for (const tag of TAGS) heads[tag].jaw = 0
       if (this.#yanked > 0.6) quad.gait.loft = 1
@@ -411,11 +450,11 @@ export class Dog {
   }
 
   _idle(dt: number, car: Visitor, far: number) {
-    this.#pose('stand')
-    this.#stay(dt)
+    this.pose('stand')
+    this.stay(dt)
     this.#mind(dt, 'R', car, far, 0.7)
     this.#mind(dt, 'M', car, far, 0.3)
-    this.#doze(dt)
+    this.doze(dt)
     this.wag = 0.3
     if (far < NOTICE) return this.begin(this.#front(car) > 5 ? 'charge' : 'watch')
     if (this.age < 2 + this.#next) return
@@ -426,7 +465,7 @@ export class Dog {
     if (this.act === 'patrol') this.#wander()
   }
 
-  #doze(dt: number) {
+  doze(dt: number) {
     const { L } = this.heads
     L.lid = 0.86 + 0.14 * Math.sin(this.#time * 0.33)
     L.face(0.3 + Math.sin(this.#time * 0.4) * 0.1, -0.42 + Math.sin(this.#time * 0.9) * 0.05)
@@ -435,12 +474,12 @@ export class Dog {
   }
 
   _patrol(dt: number, car: Visitor, far: number) {
-    this.#pose('stand')
+    this.pose('stand')
     const there = this.#walk(dt, 2.3)
     const { heads, age } = this
     this.wag = 0.35
     this.#mind(dt, 'R', car, far, 0.35)
-    this.#doze(dt)
+    this.doze(dt)
     const nose = Math.sin(age * 0.7) > -0.2
     if (nose) {
       heads.M.face(Math.sin(age * 1.3) * 0.35, -0.95)
@@ -456,13 +495,13 @@ export class Dog {
   _home(dt: number, car: Visitor, far: number) {
     const { bed } = this.den
     const { heads, age } = this
-    this.#pose('stand')
+    this.pose('stand')
     this.goal.x = bed.x + Math.sin(bed.yaw) * 0.5
     this.goal.z = bed.z + Math.cos(bed.yaw) * 0.5
     const there = this.#walk(dt, 2.2)
     this.wag = 0.2
     this.tail = 0.4
-    this.#doze(dt)
+    this.doze(dt)
     this.#mind(dt, 'R', car, far, 0.2)
     heads.R.lid = 0.45
     heads.M.face(Math.sin(age * 0.9) * 0.2, -0.45)
@@ -475,7 +514,7 @@ export class Dog {
   _curl(dt: number, _car: Visitor, far: number) {
     const { heads, age, quad } = this
     const { bed } = this.den
-    this.#pose('stand')
+    this.pose('stand')
     const turn = age < 5.2
     if (turn) {
       this.quad.drive(dt, 0, quad.yaw + 1.1 * this.#side, 4, 1.25)
@@ -483,7 +522,7 @@ export class Dog {
       heads.M.face(this.#side * 0.6, -0.95)
       heads.M.drop = heads.R.drop = 0.35
     }
-    this.#doze(dt)
+    this.doze(dt)
     heads.L.lid = 1
     if (far < NOTICE * 0.7) return this.begin('watch')
     if (turn) return
@@ -493,8 +532,8 @@ export class Dog {
   }
 
   _sniff(dt: number, car: Visitor, far: number) {
-    this.#pose('stand')
-    this.#stay(dt)
+    this.pose('stand')
+    this.stay(dt)
     const { heads, age } = this
     this.quad.chest = -0.3
     for (const tag of ['R', 'M'] as const) {
@@ -503,7 +542,7 @@ export class Dog {
       head.drop = 0.45
       head.ears = -0.1
     }
-    this.#doze(dt)
+    this.doze(dt)
     this.wag = 0.5
     this.quad.chest = 0
     if (far < NOTICE) return this.begin('watch')
@@ -512,9 +551,9 @@ export class Dog {
 
   _yawn(dt: number, car: Visitor, far: number) {
     const { heads, age, quad } = this
-    this.#stay(dt)
+    this.stay(dt)
     const long = age < 2.6
-    this.#pose(long && age > 0.2 ? 'bow' : 'stand')
+    this.pose(long && age > 0.2 ? 'bow' : 'stand')
     TAGS.forEach((tag, i) => {
       const head = heads[tag]
       const k = ease(0.5 + i * 0.35, 1 + i * 0.35, age) * (1 - ease(1.7 + i * 0.35, 2.1 + i * 0.35, age))
@@ -531,8 +570,8 @@ export class Dog {
 
   _shake(dt: number, _car: Visitor, far: number) {
     const { age, quad, heads } = this
-    this.#pose('stand')
-    this.#stay(dt)
+    this.pose('stand')
+    this.stay(dt)
     const k = ease(0.1, 0.35, age) * (1 - ease(1.1, 1.6, age))
     quad.roll = Math.sin(age * 23) * 0.17 * k
     quad.stiff = 20
@@ -549,8 +588,8 @@ export class Dog {
 
   _itch(dt: number, _car: Visitor, far: number) {
     const { age, quad, heads } = this
-    this.#stay(dt)
-    this.#pose(age < 4.4 ? 'sit' : 'stand')
+    this.stay(dt)
+    this.pose(age < 4.4 ? 'sit' : 'stand')
     const on = ease(1.1, 1.5, age) * (1 - ease(3.8, 4.2, age))
     quad.roll = -0.12 * on
     quad.bend = -0.3 * on
@@ -563,7 +602,7 @@ export class Dog {
     heads.R.tongue = on * 0.7
     heads.R.jaw = on * 0.3
     heads.M.look(quad.x, quad.y + 6, quad.z - 10)
-    this.#doze(dt)
+    this.doze(dt)
     if (age > 5) {
       this.scratching = 0
       this.begin(far < NOTICE ? 'watch' : 'idle')
@@ -575,8 +614,8 @@ export class Dog {
 
   _tilt(dt: number, car: Visitor) {
     const { heads, age } = this
-    if (this.stance !== 'lie') this.#pose('stand')
-    this.#stay(dt)
+    if (this.stance !== 'lie') this.pose('stand')
+    this.stay(dt)
     TAGS.forEach((tag, i) => {
       const head = heads[tag]
       const k = ease(0.08 + i * 0.09, 0.4 + i * 0.09, age) * (1 - ease(1.5, 1.8, age))
@@ -593,7 +632,7 @@ export class Dog {
 
   _watch(dt: number, car: Visitor, far: number) {
     const { heads, age } = this
-    this.#pose('stand')
+    this.pose('stand')
     const left = this.#front(car)
     this.#follow = left > (this.#follow ? 1.2 : 3.4) && far > 8
     let off = 0
@@ -601,7 +640,7 @@ export class Dog {
       if (left > 9 && age > 0.6) return this.begin('charge')
       this.#walk(dt, clamp(left, 1.6, 4.4))
       off = Math.abs(wrapAngle(Math.atan2(this.x - car.x, this.z - car.z) - this.quad.yaw))
-    } else off = this.#turn(dt, car.x, car.z)
+    } else off = this.turn(dt, car.x, car.z)
     for (const tag of TAGS) {
       const head = heads[tag]
       head.look(car.x, car.y + 0.8, car.z)
@@ -618,8 +657,8 @@ export class Dog {
 
   _bark(dt: number, car: Visitor, far: number) {
     const { heads, age, quad } = this
-    this.#pose('stand')
-    this.#turn(dt, car.x, car.z)
+    this.pose('stand')
+    this.turn(dt, car.x, car.z)
     quad.chest = -0.12
     for (const tag of TAGS) {
       heads[tag].look(car.x, car.y + 0.8, car.z)
@@ -652,8 +691,8 @@ export class Dog {
 
   _flop(dt: number, car: Visitor, far: number) {
     const { heads, age, quad } = this
-    this.#stay(dt)
-    this.#pose(age < 0.7 ? 'bow' : 'lie')
+    this.stay(dt)
+    this.pose(age < 0.7 ? 'bow' : 'lie')
     this.#barks = 0
     const near = far < 9
     this.wag = near ? 1.5 : 1.1
@@ -746,13 +785,13 @@ export class Dog {
     const collar = this.heads.M.collar
     bones.carry(collar, COLLAR.x, COLLAR.y, COLLAR.z, v)
     bones.way(collar, COLLAR.ax, COLLAR.ay, COLLAR.az, w)
-    const n = this.chain.count - 3
-    const { at } = this.chain
+    const { at, count, loose } = this.chain
+    const n = count - 3
     const dx = at[n * 3] - quad.x
     const dz = at[n * 3 + 2] - quad.z
-    let gx = dx * c - dz * s - v[0]
-    let gy = at[n * 3 + 1] - quad.y - v[1]
-    let gz = dx * s + dz * c - v[2]
+    let gx = loose ? 0 : dx * c - dz * s - v[0]
+    let gy = loose ? -1 : at[n * 3 + 1] - quad.y - v[1]
+    let gz = loose ? 0 : dx * s + dz * c - v[2]
     const along = gx * w[0] + gy * w[1] + gz * w[2]
     gx -= w[0] * along
     gy -= w[1] * along

@@ -16,9 +16,11 @@ export class Chain {
   readonly #old: Float32Array
   readonly #light: Float32Array
   readonly #ground: (x: number, z: number) => number
+  readonly #fell = new Float32Array(3)
   pull = 0
   stir = 0
   loose = false
+  lure = 0
 
   constructor(length: number, count: number, ground: (x: number, z: number) => number) {
     this.count = count
@@ -45,6 +47,31 @@ export class Chain {
       at[i * 3 + 2] = z
     }
     this.#old.set(at)
+  }
+
+  #hold(last: number, x: number, y: number, z: number) {
+    const { at } = this
+    const from = this.#fell
+    if (this.loose) {
+      const k = this.lure * this.lure * (3 - 2 * this.lure)
+      at[last] = from[0] + (x - from[0]) * k
+      at[last + 1] = from[1] + (y - from[1]) * k + Math.sin(Math.PI * this.lure) * 0.9
+      at[last + 2] = from[2] + (z - from[2]) * k
+      return
+    }
+    at[last] = x
+    at[last + 1] = y
+    at[last + 2] = z
+  }
+
+  call(share: number) {
+    if (this.lure <= 0) this.#fell.set(this.at.subarray(this.at.length - 3))
+    this.lure = share
+  }
+
+  shut(on: boolean) {
+    this.loose = !on
+    this.lure = 0
   }
 
   step(dt: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, lumps: readonly Lump[]) {
@@ -77,14 +104,19 @@ export class Chain {
     }
     this.stir = dt > 0 ? stir / count / dt : 0
     const last = (count - 1) * 3
+    const held = !this.loose || this.lure > 0
+    if (held) this.#hold(last, bx, by, bz)
+    const ex = at[last]
+    const ey = at[last + 1]
+    const ez = at[last + 2]
     for (let k = 0; k < 9; k++) {
       at[0] = ax
       at[1] = ay
       at[2] = az
-      if (!this.loose) {
-        at[last] = bx
-        at[last + 1] = by
-        at[last + 2] = bz
+      if (held) {
+        at[last] = ex
+        at[last + 1] = ey
+        at[last + 2] = ez
       }
       const back = k & 1
       for (let n = 0; n < count - 1; n++) {
@@ -95,7 +127,7 @@ export class Chain {
         const d = Math.hypot(dx, dy, dz) || 1e-6
         const off = ((d - gap) / d) * (d < gap ? 0.35 : 1)
         const first = i === 0
-        const final = i + 3 === last && !this.loose
+        const final = i + 3 === last && held
         const own = light[i / 3]
         const sum = own + light[i / 3 + 1]
         const a = first ? 0 : final ? 1 : own / sum

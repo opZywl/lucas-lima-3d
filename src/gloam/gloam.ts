@@ -3,7 +3,7 @@ import { magic, type MagicName } from '../audio/magic.ts'
 import { Sight } from '../core/sight.ts'
 import type { Frame } from '../types.ts'
 import { toneOf } from '../blast/fx/ink.ts'
-import { damp, seeded } from '../wings/math.ts'
+import { clamp, damp, ease, seeded } from '../wings/math.ts'
 import type { World } from '../world/world.ts'
 import { Air } from './air.ts'
 import { denOf, type Pack } from './den.ts'
@@ -11,9 +11,13 @@ import { Dog, type Visitor } from './dog/dog.ts'
 import { Breeze } from './draw/breeze.ts'
 import { Skin } from './draw/hide.ts'
 import { Links } from './draw/links.ts'
+import type { Forest } from './forest.ts'
 import { openTroupe, type Troupe } from './pack.ts'
 import { Shove, space } from './shove.ts'
 import { Solid } from './solid.ts'
+import { Tale } from './tale.ts'
+import { Prowl } from './wolf/prowl.ts'
+import { woodsOf } from './woods.ts'
 
 const LEAVES = { low: 18, medium: 30, high: 44, ultra: 56 } as const
 const AWAKE = 230
@@ -21,6 +25,10 @@ const SHOWN = 175
 const SHARP = { low: 20, medium: 30, high: 42, ultra: 60 } as const
 const DUST = toneOf('#6a5a8c')
 const PUSH = { R: 2.6, M: 2, L: 4.6 } as const
+const SOLID = 45
+const HASTE = 6
+const LENS = 7.7
+const ASIDE = 3.3
 const TAGS = ['R', 'M', 'L'] as const
 
 export class Gloam {
@@ -28,6 +36,9 @@ export class Gloam {
   readonly dog: Dog
   readonly air: Air
   readonly shove = new Shove()
+  readonly prowl: Prowl
+  readonly tale: Tale
+  readonly #den = new Group()
   readonly #world: World
   readonly #skin: Skin
   readonly #links: Links
@@ -38,10 +49,13 @@ export class Gloam {
   readonly #spot = { x: 0, y: 0, z: 0 }
   readonly #off: (() => void)[] = []
   #awake = false
+  #dt = 0
+  #filmed = 0
+  #lens: 1 | -1 = 1
   #shine = 0
   #sharp = true
 
-  private constructor(world: World, troupe: Troupe) {
+  private constructor(world: World, troupe: Troupe, woods: Forest) {
     this.#world = world
     const { engine, physics } = world
     const { ctx, layout } = engine
@@ -51,30 +65,63 @@ export class Gloam {
     const pad = layout.pads.find(({ name }) => name === 'den') ?? { x: 223, z: -176, radius: 16, y: 41.6 }
     const den = denOf(world.regions.data.get('arcano') as unknown as Pack | undefined, pad, ground)
     this.air = new Air(LEAVES[tier], den.center, den.room, ground, random)
+    const sound = (name: MagicName, x: number, y: number, z: number, volume?: number, rate?: number) => this.#sound(name, x, y, z, volume, rate)
+    const dust = (x: number, y: number, z: number, size: number) => world.blast?.show.puff(x, y + 0.2, z, size, { vy: 0.7, life: 0.7, tone: DUST })
+    const stars = (x: number, y: number, z: number, count: number) => world.blast?.show.stars(x, y, z, count, 3.2, 0.24)
+    const kick = (x: number, z: number, power: number, reach: number) => {
+      const { position } = ctx.camera
+      const far = Math.hypot(position.x - x, position.z - z)
+      if (far < reach) world.rig.kick((1 - far / reach) * power)
+    }
     this.dog = new Dog(troupe.dog!.cast, den, {
-      sound: (name, x, y, z, volume, rate) => this.#sound(name, x, y, z, volume, rate),
+      sound,
       ring: (tag, x, y, z, dx, dy, dz, power) => {
         this.air.ring(TAGS.indexOf(tag), x, y, z, dx, dy, dz, power)
-        const { position } = ctx.camera
-        const far = Math.hypot(position.x - x, position.z - z)
-        if (far < 60) world.rig.kick((1 - far / 60) * 0.2 * power)
+        kick(x, z, 0.2 * power, 60)
       },
       gust: (x, y, z, power) => this.air.gust(x, y, z, power),
-      dust: (x, y, z, size) => world.blast?.show.puff(x, y + 0.2, z, size, { vy: 0.7, life: 0.7, tone: DUST }),
-      stars: (x, y, z, count) => world.blast?.show.stars(x, y, z, count, 3.2, 0.24)
+      dust,
+      stars
     }, random)
     this.#skin = new Skin('dog', troupe.dog!.cast, troupe.dog!.hide, this.dog.quad.bones, { rim: 0.12 })
     this.#links = new Links(this.dog.chain)
     this.#breeze = new Breeze(this.air, { x: pad.x, y: pad.y, z: pad.z }, den.room)
     this.#solid = new Solid(physics, [{ box: [1.35, 1.05, 2.1] }, { ball: 1.75 }, { box: [0.55, 0.8, 0.6] }, { box: [0.55, 0.8, 0.6] }, { box: [0.5, 0.8, 0.6] }, { box: [0.5, 0.8, 0.6] }])
+    this.prowl = new Prowl(world, troupe.wolf!, woods, sound, random)
+    const scene = { x: 0, y: 0, z: 0 }
+    this.tale = new Tale(this.dog, this.prowl.wolf, woods, this.prowl.guest, {
+      sound,
+      dust,
+      stars,
+      kick: (x, z, power) => kick(x, z, power, 45),
+      survey: (x, y, z, high, still) => {
+        scene.x = x
+        scene.y = y
+        scene.z = z
+        const { position } = ctx.car
+        const yaw = Math.atan2(position.x - x, position.z - z)
+        if (this.#filmed <= 0) {
+          this.#filmed = 0.4
+          const [bx, bz] = [position.x + Math.sin(yaw) * LENS, position.z + Math.cos(yaw) * LENS]
+          const [ox, oz] = [Math.cos(yaw) * ASIDE, -Math.sin(yaw) * ASIDE]
+          const more = ground(bx + ox, bz + oz) - ground(bx - ox, bz - oz)
+          if (Math.abs(more) > 0.35) this.#lens = more < 0 ? 1 : -1
+        }
+        const wide = clamp(ctx.camera.aspect / 1.6, 0.35, 1)
+        world.rig.survey(scene, high, this.#lens * wide * (still ? ASIDE : ASIDE * 0.4), this.#dt, still && !world.rig.still)
+      }
+    }, random)
     this.group.name = 'gloam'
-    this.group.add(this.#skin.mesh, this.#links.mesh, this.#breeze.group)
+    this.#den.add(this.#skin.mesh, this.#links.mesh, this.#breeze.group)
+    this.group.add(this.#den, this.prowl.group)
     this.#off.push(ctx.events.on('horn', () => this.#honk()))
     this.#show()
   }
 
   static async create(world: World) {
-    return new Gloam(world, await openTroupe(world.engine.ctx.assets))
+    const { assets, ground } = world.engine.ctx
+    const troupe = await openTroupe(assets)
+    return new Gloam(world, troupe, await woodsOf(world, (x, z) => ground.height(x, z)))
   }
 
   #sound(name: MagicName, x: number, y: number, z: number, volume = 1, rate = 1) {
@@ -86,6 +133,8 @@ export class Gloam {
 
   #honk() {
     this.#visitor.hush = 0
+    this.prowl.honk()
+    this.tale.honk()
     if (this.#awake) this.dog.honk(this.#visitor)
   }
 
@@ -99,10 +148,17 @@ export class Gloam {
     const awake = Math.min(near, eye) < AWAKE
     if (awake !== this.#awake) {
       this.#awake = awake
-      this.group.visible = awake
+      this.#den.visible = awake
       if (!awake) this.#solid.set(false)
     }
-    if (!awake || paused) return
+    if (paused) return
+    const { prowl, tale } = this
+    this.#dt = dt
+    this.#filmed -= dt
+    prowl.sense(dt, vehicle.wrecked)
+    if (awake) tale.step(dt, near)
+    prowl.show(dt, prowl.step(dt))
+    if (!awake) return
     const visitor = this.#visitor
     visitor.x = position.x
     visitor.y = position.y
@@ -122,15 +178,16 @@ export class Gloam {
       this.shove.push(dx, dz, Math.min(wish, space((x, z) => engine.ctx.ground.height(x, z), position.x, position.z, dx, dz, wish)))
     }
     this.shove.step(dt, vehicle.body)
-    this.#bump(near)
+    this.#bump(visitor)
     if (eye < SHOWN) this.#show(dt, eye)
   }
 
-  #bump(near: number) {
-    const { quad } = this.dog
+  #bump({ x, z, speed }: Visitor) {
+    const { quad, told } = this.dog
     const solid = this.#solid
-    solid.set(near < 45)
-    if (near >= 45) return
+    const on = Math.hypot(x - quad.x, z - quad.z) < SOLID && !(told && speed > HASTE)
+    solid.set(on)
+    if (!on) return
     const { bones, gait } = quad
     const { spots } = solid
     const { p } = bones
@@ -173,6 +230,7 @@ export class Gloam {
     } else this.#shine = 0.75
     if (dt && !this.#sight.sees(quad.x, quad.y + 2.5, quad.z, 24)) return
     this.#skin.eyes.value = this.#shine
+    this.#skin.moon.value = ease(14, 44, eye)
     this.#skin.heat.value = 0.75 + 0.2 * Math.sin(dog.age * 1.3) + dog.heat * 2.4
     this.#skin.wear(quad.x, quad.y, quad.z, quad.yaw)
     this.#links.follow()
@@ -186,6 +244,7 @@ export class Gloam {
     this.#links.dispose()
     this.#breeze.dispose()
     this.#solid.dispose()
+    this.prowl.dispose()
     this.group.removeFromParent()
   }
 }
