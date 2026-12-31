@@ -8,7 +8,7 @@ import { girthOf, survey } from '../src/people/surroundings.ts'
 
 const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const POSES = { sit_ground: 'sitGround', laptop: 'sit', lean: 'idle', sweep: 'idle' }
-export const PLACES = ['caminhos', 'costa', 'lucas', 'natal', 'praia', 'serra']
+export const PLACES = JSON.parse(file('public/assets/biomes/index.json'))
 
 export const packsOf = (ids = PLACES) => ids.map((id) => JSON.parse(file(`public/assets/biomes/${id}.json`)))
 export const planOf = (packs) => ({ walks: packs.flatMap((pack) => pack.walks), spots: packs.flatMap((pack) => pack.spots.map((spot) => ({ ...spot, pose: POSES[spot.pose] ?? spot.pose }))) })

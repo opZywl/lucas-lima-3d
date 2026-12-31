@@ -21,7 +21,7 @@ export interface Wishes {
 
 type Rest = () => Promise<void> | null
 
-const PLACES = new Set<string>(['lucas', 'natal', 'praia', 'serra'])
+const PLACES: Partial<Record<string, BiomeId>> = { lucas: 'lucas', natal: 'natal', praia: 'praia', serra: 'serra', mistico: 'mistico', vesper: 'mistico', arcano: 'mistico' }
 const ROOMS: Record<string, number> = { spark: 1.5, panel: 1.5, goal: 2.4, ball: 1.6, parking: 2.6, pins: 5, flag: 0.5, ring: 3 }
 const ZONES = new Set(['spin', 'bounce', 'fountain'])
 const LANE = 3.2
@@ -131,8 +131,9 @@ export const furnish = async (plan: PeoplePlan, packs: readonly BiomeData[], sol
     await rest()
   }
   for (const [i, pack] of packs.entries()) {
-    if (!PLACES.has(pack.id)) continue
-    const stage = new Stage(scout, cast, pack.id as BiomeId, dice(i * 53 + 29))
+    const biome = PLACES[pack.id]
+    if (!biome) continue
+    const stage = new Stage(scout, cast, biome, dice(i * 53 + 29))
     if (pack.id === 'natal') brink(stage)
     const spawn = pack.points.find(({ name }) => name === 'spawn')
     stage.pull = 0.72

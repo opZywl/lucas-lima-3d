@@ -4,10 +4,10 @@ import test from 'node:test'
 import { lens, visible } from '../dev/gente.census.mjs'
 import { createTown, flatland } from '../dev/gente.town.mjs'
 import { anchorsOf, hubsOf } from '../src/people/places/around.ts'
+import { barred, WOODS } from '../src/people/places/ban.ts'
 import { Scout } from '../src/people/places/scout.ts'
 
 const DT = 1 / 30
-const REGIONS = ['lucas', 'natal', 'praia', 'serra']
 const PEOPLE = { medium: 68, high: 120 }
 const SEATED = new Set(['sit', 'roast', 'guitar', 'nap'])
 const WET = new Set(['swim', 'fish', 'skate'])
@@ -16,6 +16,7 @@ const spot = (x, z, pose = 'idle', yaw = 0, more = {}) => ({ at: [x, 0, z], yaw,
 const towns = {}
 for (const [tier, capacity] of Object.entries(PEOPLE)) towns[tier] = await createTown({ capacity })
 const { packs } = towns.high
+const REGIONS = packs.filter(({ points }) => points.some(({ name }) => name === 'spawn')).map(({ id }) => id)
 const packOf = (id) => packs.find((pack) => pack.id === id)
 const spawnOf = (id) => packOf(id).points.find(({ name }) => name === 'spawn')
 
@@ -318,4 +319,12 @@ test('carro parado junta curiosos em volta, sem fechar o caminho da frente', asy
   town.put(400, 0)
   for (let i = 0; i < 30 * 50; i++) town.step(DT)
   assert.ok(town.people.every(({ actor, home }) => Math.hypot(actor.x - home.x, actor.z - home.z) < 1), 'todos voltam para casa')
+})
+
+test('a floresta escura fica vazia: ninguem mora nem passa por la', () => {
+  const { woods } = JSON.parse(readFileSync(new URL('../shared/layout.json', import.meta.url), 'utf8'))
+  const [xs, zs] = [woods.map(([x]) => x), woods.map(([, z]) => z)]
+  const [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  assert.ok(WOODS.west < west && WOODS.east > east && WOODS.north < north && WOODS.south > south, 'a area proibida cobre a floresta inteira')
+  for (const { homes } of Object.values(towns)) for (const { x, z } of homes.list) assert.ok(!barred(x, z), `${x} ${z}`)
 })
