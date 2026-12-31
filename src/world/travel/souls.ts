@@ -24,17 +24,20 @@ const KIN: Record<string, Kin> = {
   breu: dragon(same('BREU.'), { en: 'black, here now and gone in a moment', pt: 'preto, está aqui e de repente some' }, '#c3a1ff', 80, 0, 'shade'),
   patrol: ship({ en: 'HUNTER SHIP.', pt: 'NAVIO DO GANCHO.' }, { en: 'on patrol, looking for dragons', pt: 'em patrulha, atrás de dragão' }, 27, 1),
   chaser: ship({ en: 'FAST SKIFF.', pt: 'LANCHA DO GANCHO.' }, { en: 'the fastest of the fleet', pt: 'a mais rápida da frota' }, 22, 2),
+  train: { icon: 'route', look: 'train', name: { en: 'THE NIGHT TRAIN.', pt: 'O CORUJÃO.' }, line: { en: 'circles the lake and takes your car along from the station', pt: 'dá a volta no lago e leva o carro de carona, na estação' }, tone: '#ffc861', size: 36, rank: 7 },
   happening: { icon: 'star', look: 'star', name: { en: 'SOMETHING IS HAPPENING.', pt: 'TEM ALGO ACONTECENDO.' }, line: { en: 'go and see', pt: 'vai lá ver' }, tone: '#ffe04a', size: 30, rank: -1 }
 }
 const DEN: Text = { en: 'black and huge, sleeps inside Skull Peak', pt: 'preto e enorme, dorme no Pico da Caveira' }
 const seen = (one: object & { about?: boolean; done?: boolean }) => one.about !== false && !one.done
 const JUMP = 30
+const CAB = 5
 const EASE = 0.18
 
 export class Souls {
   readonly list: Soul[] = []
   #world: World
   #used: Record<string, number> = {}
+  #rail = { x: 0, y: 0, z: 0 }
 
   constructor(world: World) {
     this.#world = world
@@ -47,7 +50,7 @@ export class Souls {
   }
 
   update() {
-    const { wings, hunt, lair, ui } = this.#world
+    const { wings, hunt, lair, rails, ui } = this.#world
     if (!ui.chart) return
     ui.chart.souls = this.list
     ui.chart.duel = !!wings?.beasts?.clash.on
@@ -67,6 +70,10 @@ export class Souls {
       }
     }
     if (hunt) for (const { ship } of hunt.vessels.list) if (ship.mode !== 'away') this.#put(this.#take(ship.kind), ship.x, 0, ship.z, ship.yaw)
+    if (rails) {
+      const { x, y, z } = rails.line.at(rails.s - CAB, this.#rail)
+      this.#put(this.#take('train'), x, y, z)
+    }
     for (const soul of this.list) if (soul.kin !== 'happening') soul.on = soul.order < this.#used[soul.kin]
   }
 
