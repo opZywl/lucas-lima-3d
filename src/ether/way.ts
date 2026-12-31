@@ -82,6 +82,13 @@ export class Way {
       const far = Math.hypot(this.#x[i] - x, this.#z[i] - z)
       if (far < best) [best, found] = [far, i * this.#gap]
     }
-    return found
+    const spot: Step = { x: 0, z: 0, yaw: 0 }
+    const middle = found
+    for (let s = middle - 1; s <= middle + 1; s += 0.01) {
+      this.at(s, spot)
+      const far = Math.hypot(spot.x - x, spot.z - z)
+      if (far < best) [best, found] = [far, s]
+    }
+    return Math.max(found, 0)
   }
 }

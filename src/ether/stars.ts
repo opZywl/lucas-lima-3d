@@ -4,6 +4,7 @@ import { uTime } from '../core/uniforms.ts'
 import type { Bones } from './bones.ts'
 import { airy, RINGS, single, tint, type Dials } from './dials.ts'
 import { LEVEL } from './stag/plan.ts'
+import { RING_LIFE, RING_REACH } from './stag/waves.ts'
 
 const { Fn, If, abs, atan, attribute, cameraPosition, cos, cross, exp, float, int, length, max, mix, normalize, sin, smoothstep, step, texture, varyingProperty, vec2, vec3, vec4 } = tsl as any
 
@@ -13,8 +14,6 @@ const RING = 2
 const RISE = 3
 const FOOT = 4
 const MIST = 5
-export const RING_LIFE = 3.4
-const RING_REACH = 15.5
 const RISERS = 8
 const PUFFS = 7
 
@@ -219,7 +218,7 @@ export function starLight(dials: Dials, noise: THREE.Texture, glass = false) {
         const first = wave(ease.mul(14).add(0.4), k.mul(0.5).add(0.26))
         const second = wave(ease.mul(9.4), k.mul(0.42).add(0.2)).mul(0.55)
         const third = wave(ease.mul(5.4), k.mul(0.3).add(0.16)).mul(0.35)
-        const bloom = exp(out.mul(-0.55)).mul(k.oneMinus().max(0).pow(5)).mul(1.5)
+        const bloom = exp(out.mul(-0.55)).mul(k.oneMinus().max(0).pow(5)).mul(mix(1.5, 0.24, seen.z.min(1)))
         const fade = k.oneMinus().max(0).pow(1.25).mul(smoothstep(1, 0.93, r))
         tone.assign(mix(tint('#fff1c9'), tint('#5fe9ff'), smoothstep(0.05, 0.6, k)).mul(first.add(second).add(third).mul(torn.mul(1.2).add(0.45)).add(bloom)).mul(fade).mul(seen.y).mul(1.35))
       })

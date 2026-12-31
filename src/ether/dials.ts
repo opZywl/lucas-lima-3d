@@ -20,10 +20,13 @@ export const createDials = (bones: number) => ({
   mouth: shared(new THREE.Vector4(0, 0, 0, 9)) as any,
   gust: shared(new THREE.Vector3()) as any,
   shine: shared(1) as any,
+  arch: shared(new THREE.Vector4(0, 0, 0, 1)) as any,
+  flight: shared(99) as any,
   lively: shared(1) as any
 })
 
 export type Dials = ReturnType<typeof createDials>
+export type Boned = Pick<Dials, 'bones'>
 
 export const tint = (hex: string, gain = 1): any => {
   const { r, g, b } = new THREE.Color(hex)
@@ -38,7 +41,7 @@ export const airy = (name: string, glass: boolean) => {
   return { material, lit: (tone: any): any => vec4(tone, glass ? tone.r.max(tone.g).max(tone.b).min(1) : 1) }
 }
 
-export const carried = ({ bones }: Dials, skin: any = attribute('skin', 'vec4')) => {
+export const carried = ({ bones }: Boned, skin: any = attribute('skin', 'vec4')) => {
   const [a, b] = [skin.x, skin.y].map((id) => int(id.mul(255).add(0.5)).mul(3).toVar())
   const rows = [0, 1, 2].map((r) => mix(bones.element(b.add(r)), bones.element(a.add(r)), skin.z).toVar()) as any[]
   return {
@@ -47,7 +50,7 @@ export const carried = ({ bones }: Dials, skin: any = attribute('skin', 'vec4'))
   }
 }
 
-export const single = ({ bones }: Dials, joint: any) => {
+export const single = ({ bones }: Boned, joint: any) => {
   const at = int(joint.w.add(0.5)).mul(3).toVar()
   const p = vec4(joint.xyz, 1).toVar()
   return vec3(...([0, 1, 2].map((r) => bones.element(at.add(r)).dot(p)) as [any, any, any])).toVar()
