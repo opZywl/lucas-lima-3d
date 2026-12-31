@@ -12,6 +12,8 @@ export interface Stage {
 
 const SCALE = [0, 2, 4, 7, 9]
 const PINS = 10
+const HARD = 10
+const RELAX = 20
 const APART = 0.045
 const LADDER = [0, 2, 4, 7, 9, 12]
 const JOURNEY = 4
@@ -97,17 +99,18 @@ export class Reactions {
     return this.#panel || this.#pause
   }
 
-  update(car: CarState, dt: number, play: Stage['play']) {
+  update(car: CarState, dt: number, play: Stage['play'], carried = false) {
     this.#time += dt
     while (this.#notes.length && this.#notes[0].at <= this.#time) play('collect', { rate: step(this.#notes.shift()!.note - 7), volume: 0.42 })
     if (this.open) return
-    if (car.airborne) {
+    if (carried) this.#hang = 0
+    else if (car.airborne) {
       this.#hang += dt
-      this.#fall = Math.min(this.#fall, car.velocity.y)
+      this.#fall = Math.min(this.#fall + RELAX * dt, car.velocity.y)
       return
     }
     if (this.#hang > 0.1) {
-      const size = Math.min(1, -this.#fall / 11 + this.#hang * 0.25)
+      const size = Math.min(1, -this.#fall / HARD)
       if (size > 0.08) play('thump', { position: car.position, volume: 0.25 + 0.75 * size, rate: loose(0.1) * (1.12 - 0.22 * size), near: 11 })
     }
     this.#hang = this.#fall = 0

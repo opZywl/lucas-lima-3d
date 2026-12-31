@@ -202,7 +202,7 @@ export class GameAudio {
     magic.update(this.#ear, car.position, climate.weights, shut, this.#woods, dt)
     rig.mixer.heed(magic.told)
     rig.falls.update(this.#ear, dt, shut)
-    this.#reactions.update(car, dt, this.#play)
+    this.#reactions.update(car, dt, this.#play, rig.car.carried)
     this.#life.update(climate.weights, tunnel, shut, this.#woods, car.position, dt, this.#play)
   }
 
