@@ -29,7 +29,7 @@ def hat(c, r, h, at=(0, 0, 0), lean=0.0, sides=9, m=HAT, brim=1.32, flop=0.36, b
     return points[-1]
 
 
-def lantern(c, at=(0, 0, 0), size=1.0, m=NIGHT, glow='bulb_warm', sides=6):
+def lantern(c, at=(0, 0, 0), size=1.0, m=NIGHT, glow='lantern_warm', sides=6):
     o = np.asarray(at, float)
     k = size
     turned(c, [(0.1 * k, 0), (0.24 * k, 0.05 * k), (0.24 * k, 0.11 * k), (0.17 * k, 0.13 * k)], m, sides, o)

@@ -10,6 +10,7 @@ import type { World } from '../world/world'
 import { Boarding } from './boarding'
 import { Breath, roofed } from './breath'
 import { Gates, type Post } from './gates'
+import { Lanterns } from './lanterns'
 import { Line } from './line'
 import { inside, outside } from './pose'
 import { Run } from './run'
@@ -32,6 +33,7 @@ const HUSH = 3
 const SOON = 7
 const AFIELD = 190
 const BESIDE = 90
+const TRAIN_GLOWS = 52
 const LAMP = new Color('#ffd68a')
 const WINDOW = new Color('#ff9d4d')
 const TAIL = new Color('#ff3524')
@@ -53,7 +55,8 @@ export class Rails {
   readonly mood: Mood = { time: 0, speed: 0, push: 0, wait: true, call: 0, merry: 0, wave: 0, greet: 0, express: 0, night: 1, stare: false, gaze: null }
   #world: World
   #stage: Stage<RailPart>
-  #glow = new Glow(52)
+  #lanterns: Lanterns
+  #glow: Glow
   #daze = 0
   #salute = 0
   #expect = true
@@ -82,8 +85,10 @@ export class Rails {
     this.#world = world
     this.#stage = stage
     this.group.name = 'rails'
-    this.group.add(stage.mesh, this.#glow.mesh)
     const { physics, regions, engine } = world
+    this.#lanterns = new Lanterns(regions.data.get('trilhos')?.instances)
+    this.#glow = new Glow(TRAIN_GLOWS + this.#lanterns.spots.length)
+    this.group.add(stage.mesh, this.#glow.mesh)
     this.line = new Line(engine.layout.rails[0].points)
     this.run = new Run(physics, world.vehicle, this.line)
     this.run.bumped = (at) => this.#jolt(at)
@@ -306,6 +311,7 @@ export class Rails {
     } else gates.hide()
     this.snore.update(dt, this.s, eye)
     this.signals.update(dt, table, this.line, eye, glow)
+    if (world.regions.ready.has('trilhos')) this.#lanterns.draw(eye, glow)
     this.boarding.look(dt, this.s)
     glow.end()
     this.#stage.flush(camera, SHADE)

@@ -85,6 +85,7 @@
   "led_purple": { "color": "#9333ea", "rough": 0.5, "metal": 0, "emissive": "#a044ff", "power": 4.5, "lit": "always", "surface": "stone" },
   "led_green": { "color": "#00ff00", "rough": 0.5, "metal": 0, "emissive": "#00ff00", "power": 3, "lit": "always", "surface": "stone" },
   "bulb_warm": { "color": "#fff1d0", "rough": 0.4, "metal": 0, "emissive": "#ffc45c", "power": 7, "lit": "night", "surface": "stone" },
+  "lantern_warm": { "color": "#fff1d0", "rough": 0.4, "metal": 0, "emissive": "#ffc45c", "power": 7, "lit": "night", "surface": "stone" },
   "bulb_red": { "color": "#ff5040", "rough": 0.4, "metal": 0, "emissive": "#ff2a1c", "power": 5, "lit": "night", "surface": "stone" },
   "bulb_green": { "color": "#50ff78", "rough": 0.4, "metal": 0, "emissive": "#28ff5a", "power": 4, "lit": "night", "surface": "stone" },
   "bulb_blue": { "color": "#6090ff", "rough": 0.4, "metal": 0, "emissive": "#3b78ff", "power": 5, "lit": "night", "surface": "stone" },
