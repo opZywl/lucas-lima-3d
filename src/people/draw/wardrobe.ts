@@ -126,7 +126,7 @@ export function makeLook(order: Order, luck: Luck): Look {
 
   const seated = order.floor || pose === 'lie' || pose === 'sitGround'
   const swims = pose === 'swim'
-  const suits = swims ? SUITS.praia.filter((suit) => suit.feet === 'barefoot') : SUITS[biome].filter((suit) => !(seated && (suit.top === 'coat' || suit.legs === 'dress' || suit.legs === 'skirt')))
+  const suits = swims ? SUITS.praia.filter((suit) => suit.feet === 'barefoot') : (SUITS[biome] ?? SUITS.lucas).filter((suit) => !(seated && (suit.top === 'coat' || suit.legs === 'dress' || suit.legs === 'skirt')))
   const suit = pick(luck, suits)
   const [top, trim, bottom] = pick(luck, suit.colors)
   const pattern = pick(luck, suit.patterns)
