@@ -2,6 +2,9 @@ from trilhos_arches import *
 from trilhos_bits import *
 
 
+SIGNALS = ((GATE - 15.5, 2.32, 0.85, 0), (498.0, 4.2, 0, 1), (583.0, 3.4, 0, 1))
+
+
 def letters(b, c):
     o = text('MÍSTICO.', 4.286, 0.55, bevel=0.05, res=4)
     me = o.data
@@ -47,5 +50,12 @@ def build(b):
             b.lamp(at + out * 2.6 + np.array([0, 3.2, 0]), AMBER, 50, 0.3)
     b.collider('box', LINE.at(GATE, 2.65, 2.5), half=(0.45, 1.9, wide / 2 + 0.4), yaw=LINE.yaw(GATE))
     b.add(c.object(), slice=0)
-    b.place('sinal', LINE.at(GATE - 15.5, 2.32, 0.85), LINE.yaw(GATE) + math.pi)
+    for s, u, y, way in SIGNALS:
+        out = LINE.side(s) if way == 0 else -LINE.way(s)
+        at = LINE.at(s, u, y)
+        if way:
+            at[1] = b.terrain.height(at[0], at[2])
+        yaw = math.atan2(out[0], out[2])
+        b.place('sinal', at, yaw)
+        b.point('signal', at, yaw, s=round(s % LINE.long, 2))
     log(f'portico: {c.triangles()} triangulos, letras {wide:.1f} m')

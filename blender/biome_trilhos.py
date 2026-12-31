@@ -5,6 +5,7 @@ import trilhos_bits as bits
 import trilhos_gate as gate
 import trilhos_portals as portals
 import trilhos_track as track
+import trilhos_yard as yard
 from trilhos_form import *
 
 LAMP = '#ffb95a'
@@ -22,6 +23,10 @@ VIEWS = {
     'lagoa': ((372, 24, 108), (336, 27, 128), 28),
     'cancela': ((262, 30.5, -84), (251.5, 28.5, -98), 30),
     'sobre': ((158, 29.5, 20), (150, 25, -4), 24),
+    'remendo': ((363, 25.5, 9), (343, 27.8, 0), 28),
+    'cochilo': ((298, 30.6, -64), (312, 28.6, -77), 22),
+    'carvao': ((284, 30.2, -80), (294, 28.6, -94), 24),
+    'grou': ((229, 31.0, -90), (235, 29.8, -101.6), 24),
 }
 
 
@@ -62,23 +67,34 @@ def vines(b, made):
                 b.place('cipo' if r.random() < (0.6 if wild else 0.2) else 'ramo', LINE.at(s, side * 2.6, 0.62), yaw, r.uniform(0.8, 1.15))
 
 
+VISTA = (288.0, 377.0, 7.0)
+
+
 def glade(b):
     b.data['clear'] = []
+    for s in np.arange(*VISTA):
+        for u, r in ((8.5, 6.0), (18.5, 6.5)):
+            x, _, z = LINE.at(float(s), u)
+            b.data['clear'].append(rounded((x, z, r)))
     for s in np.arange(0, LINE.long, 9.0):
         x, y, z = LINE.spot(float(s))
         if max(MERE + 0.6, y - 13) < b.terrain.height(x, z):
-            b.data['clear'].append(rounded((x, z, 5.0)))
+            b.data['clear'].append(rounded((x, z, 7.5)))
+    for s, u, r in (yard.GLADE, (501.0, 10.0, 8.5), (yard.TENDER, 6.0, 4.0), (398.4, 0.0, 9.0), (284.4, 5.5, 2.0), (284.4, -5.5, 2.0), (429.8, 5.9, 2.0), (429.8, -5.9, 2.0)):
+        x, _, z = LINE.at(s, u)
+        b.data['clear'].append(rounded((x, z, r)))
 
 
 def build():
     b = Biome('trilhos', center=(248, 20), half=136, chunk=48, lit=True, mood='mistico')
     bits.protos(b)
-    made = arches.build(b)
+    made = arches.build(b, yard.mend)
     lights(b, made)
     vines(b, made)
     track.build(b)
     gate.build(b)
     portals.build(b)
+    yard.build(b)
     glade(b)
     count = {n: len(v) for n, v in b.data['instances'].items()}
     log(f"{len(b.lamps)} luzes, {len(b.data['colliders'])} colisores, {count}")

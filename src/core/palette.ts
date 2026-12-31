@@ -235,7 +235,11 @@ export const OWN: Record<string, Record<string, string>> = {
     planks_dark: '#5c4a86',
     planks_weathered: '#8f7ab0',
     gravel: '#a79bd0',
-    bark: '#6b4a7c'
+    bark: '#6b4a7c',
+    plaster_warm: '#ff9fbe',
+    metal_rust: '#d98557',
+    paint_green: '#4fa878',
+    paint_blue: '#7f96ea'
   },
   arcano: {
     ...MYSTIC,

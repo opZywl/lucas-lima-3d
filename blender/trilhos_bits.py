@@ -65,14 +65,10 @@ def protos(b):
     c = Clay('guarda', 5)
     guard(c)
     b.proto('guarda', c.object(), [{'shape': 'cylinder', 'at': (0, 1.3, 0), 'radius': 0.5, 'height': 3.4}], slice=0)
-    c = Clay('braco', 6)
-    with c.at((0, 1.35, 0), pitch=1.16):
-        boom(c)
-    b.proto('braco', c.object(), slice=0)
     c = Clay('sinal', 4)
     turned(c, [(0.3, -0.5), (0.28, 0.2), (0.16, 0.34), (0.09, 0.5), (0.08, 3.3)], NIGHT, 7)
-    head(c, (0, 3.75, 0.02), 'bulb_green')
-    b.proto('sinal', c.object(), slice=0)
+    head(c, (0, 3.75, 0.02), 'cloth_red')
+    b.proto('sinal', c.object(), [{'shape': 'cylinder', 'at': (0, 1.7, 0), 'radius': 0.26, 'height': 3.8}], slice=0)
 
 
 def vine(c, wide, tall, strands, seed):
@@ -94,22 +90,11 @@ def vine(c, wide, tall, strands, seed):
         cloth(c, [left, ridge, right], LEAF if k % 3 else MOSS, (0, 0, 1), dark=0.1 * (k % 2))
 
 
-def boom(c, long=7.0):
-    n = 7
-    for i in range(n):
-        a, z = i / n, (i + 1) / n
-        w = lambda t: lerp(0.3, 0.16, t)
-        rings = [[(x * w(t), y * w(t) * 1.25 + 0.1 * math.sin(t * math.pi), -t * long) for x, y in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))] for t in (a, z)]
-        loop_cloth(c, rings, 'cloth_red' if i % 2 else 'cloth_white')
-    c.block((0.62, 0.62, 0.9), DARK, 0.08, 0, (0, 0, 0.62))
-    lantern(c, (0, -0.62, -long + 0.12), 0.62, NIGHT, 'bulb_red')
-
-
 def guard(c):
     turned(c, [(0.62, -0.7), (0.58, 0.28), (0.44, 0.42)], DARK, 8)
     turned(c, [(0.36, 0.38), (0.3, 1.7), (0.42, 1.86), (0.42, 2.02)], PALE, 8, cap=True)
     with c.at((0, 2.62, 0.05)):
-        head(c, (0, 0, 0), 'bulb_red')
+        head(c, (0, 0, 0), 'cloth_red')
     turned(c, [(0.03, 3.42), (0.05, 3.72)], NIGHT, 5)
     turned(c, [(0.3, 3.68), (0.27, 3.76), (0.17, 3.9), (0.12, 4.04), (0.03, 4.1)], GOLD, 9)
 

@@ -88,7 +88,7 @@ def start_arch(b, net, c):
     b.point('start', o, yaw, width=round(2 * h, 2), height=5.2)
 
 
-RAMPS = [('coast', 95 + 648, -1, 'earth'), ('coast', 203 + 648, -1, 'timber'), ('coast', 440 + 648, -1, 'earth'), ('east', 80, -1, 'timber'), ('west', 30, 1, 'timber'), ('coast', 284 + 320, 1, 'earth')]
+RAMPS = [('coast', 95 + 648, -1, 'earth'), ('coast', 203 + 648, -1, 'timber'), ('coast', 440 + 648, -1, 'earth'), ('east', 128, -1, 'timber'), ('west', 30, 1, 'timber'), ('coast', 284 + 320, 1, 'earth')]
 
 
 def ramps(b, net, c):

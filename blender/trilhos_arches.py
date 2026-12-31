@@ -194,7 +194,10 @@ def closed(c, b, s0, s1):
         wall(c, s0, s1, low, side, cols=n, rows=3)
 
 
-def build(b):
+MEND = 398.4
+
+
+def build(b, mend=None):
     made = []
     for run in RUNS:
         c = Clay(run['name'], 3)
@@ -202,6 +205,11 @@ def build(b):
         springs = []
         for span in spans:
             long = span['b'] - span['a']
+            if mend and abs((span['a'] + span['b']) / 2 - MEND) < 2:
+                mend(b, span)
+                span['timber'] = True
+                springs.append(float(LINE.high((span['a'] + span['b']) / 2)) + TOP)
+                continue
             top = float(LINE.high((span['a'] + span['b']) / 2)) + span['apex']
             if top - crest(b, span['a'] + long * 0.3, span['b'] - long * 0.3) < 2.3:
                 closed(c, b, span['a'], span['b'])
@@ -238,9 +246,12 @@ def build(b):
                 strip = np.array([[LINE.at(q, side * WIDE, level=v) for q in (s - edge * 1.2, s)] for v in y])
                 cloth(c, strip, WALL, LINE.side(s) * side)
             b.collider('box', LINE.at((s0 + s1) / 2, 0, level=(low + high) / 2), half=(WIDE, (high - low) / 2, (s1 - s0) / 2), yaw=LINE.yaw((s0 + s1) / 2))
-        parapet(c, run['head'], run['tail'])
+        gaps = [(q['a'], q['b']) for q in spans if q.get('timber')]
+        marks = [run['head'], *[e for gap in gaps for e in gap], run['tail']]
+        for s0, s1 in zip(marks[::2], marks[1::2]):
+            parapet(c, s0, s1)
         b.data['colliders'].append(hull(run['head'], run['tail']))
         b.add(c.object(), slice=0)
         log(f"{run['name']}: {c.triangles()} triangulos, {len(feet)} pilares, {sum(y is not None for y in springs)} arcos")
-        made.append(dict(run=run, feet=feet, spans=[(q, y) for q, y in zip(spans, springs) if y is not None]))
+        made.append(dict(run=run, feet=feet, spans=[(q, y) for q, y in zip(spans, springs) if y is not None and not q.get('timber')]))
     return made

@@ -93,7 +93,6 @@ def build(b):
         yaw = heading(way[0], way[2])
         face = heading(*(LINE.side(CROSS) * side)[[0, 2]])
         b.place('guarda', (at[0], y, at[2]), face + math.pi)
-        b.place('braco', (at[0], y, at[2]), yaw)
         b.point('gate', (at[0], y, at[2]), yaw, side=side, face=round(face, 4))
     berth = LINE.at(BERTH, -4.9, 0)
     b.point('stop', (berth[0], DECK, berth[2]), LINE.yaw(BERTH), radius=2.3)
