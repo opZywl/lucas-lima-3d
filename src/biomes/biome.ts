@@ -73,7 +73,7 @@ export class Biome {
     const { id, data, files } = this
     const model = `biomes/${files[0]}.glb`
     const { scene } = await assets.gltf(model)
-    if (data.light) await maps.addLight({ id, ...data.light })
+    if (data.light) await maps.addLight({ map: id, ...data.light })
     const batches = await this.#build(scene, materials, rest)
     const piece = new THREE.Group()
     piece.matrixAutoUpdate = false

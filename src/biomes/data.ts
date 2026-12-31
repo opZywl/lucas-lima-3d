@@ -98,6 +98,6 @@ export interface BiomeData {
   loose?: LooseData[]
   mown?: [x: number, z: number, halfX: number, halfZ: number, yaw: number][]
   clear?: [x: number, z: number, radius: number][]
-  light?: { center: [number, number]; half: number; gain: number }
+  light?: { map?: string; center: [number, number]; half: number | [number, number]; gain: number }
   near?: Near
 }

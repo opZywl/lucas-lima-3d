@@ -9,9 +9,9 @@ import type { BiomeId } from '../types'
 import type { Ground } from './ground'
 
 export interface LightRegion {
-  id: string
+  map: string
   center: [number, number]
-  half: number
+  half: number | [number, number]
   gain: number
 }
 
@@ -60,7 +60,7 @@ export const blendOf = (tones: Record<BiomeId, readonly number[]>, place: any): 
 }
 
 const LAMP_SIDE = 1024
-const LAMP_SLOTS = 3
+const LAMP_SLOTS = 4
 const LAMP_FULL = 2
 const WORLD_SLOT = LAMP_SLOTS - 1
 const WORLD_GAIN = 6
@@ -123,7 +123,8 @@ export class WorldMaps {
   #sent = false
   readonly #tunnels: { a: any; b: any; reach: any }[] = []
   readonly #lamps = lampStack()
-  readonly #regions = Array.from({ length: WORLD_SLOT }, () => ({ center: shared(new THREE.Vector2()), half: shared(1), gain: shared(0) }))
+  readonly #lit = new Map<string, Promise<void>>()
+  readonly #regions = Array.from({ length: WORLD_SLOT }, () => ({ center: shared(new THREE.Vector2()), half: shared(new THREE.Vector2(1, 1)), gain: shared(0) }))
 
   static async create(ground: Ground, layout: Layout, noise: THREE.Texture) {
     const [climate, light] = await Promise.all([readPixels('terrain/climate.webp', ground.layers[0].width), readPlanes('terrain/sunlight.webp', 1, 3)])
@@ -181,16 +182,24 @@ export class WorldMaps {
     this.#tunnels.push({ a: shared(new THREE.Vector3(...first)), b: shared(new THREE.Vector3(...last)), reach: shared(span.width / 2 + 3) })
   }
 
-  async addLight(region: LightRegion) {
-    const slot = this.#regions.findIndex((item) => item.gain.value === 0)
-    if (slot < 0) throw new Error(`sem vaga de luz para ${region.id}`)
-    const { center, half, gain } = this.#regions[slot]
-    gain.value = region.gain
-    const { data } = await readPixels(`biomes/light_${region.id}.webp`, LAMP_SIDE)
+  addLight(region: LightRegion) {
+    const known = this.#lit.get(region.map)
+    if (known) return known
+    const job = this.#light(region, this.#lit.size)
+    this.#lit.set(region.map, job)
+    return job
+  }
+
+  async #light({ map, center, half, gain }: LightRegion, slot: number) {
+    const place = this.#regions[slot]
+    if (!place) throw new Error(`sem vaga de luz para ${map}`)
+    const { data } = await readPixels(`biomes/light_${map}.webp`, LAMP_SIDE)
     ;(this.#lamps.image.data as Uint8Array).set(data, LAMP_SIDE * LAMP_SIDE * 4 * slot)
     this.#send(slot)
-    center.value.set(...region.center)
-    half.value = region.half
+    place.center.value.set(...center)
+    if (typeof half === 'number') place.half.value.setScalar(half)
+    else place.half.value.set(...half)
+    place.gain.value = gain
   }
 
   addLamps(lamps: Lamp[]) {
