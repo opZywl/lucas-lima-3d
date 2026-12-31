@@ -163,8 +163,49 @@ export const OWN: Record<string, Record<string, string>> = {
     stone_wall: '#d4c8e6',
     stone_blocks: '#e2d6ee',
     bark: '#5a4a80'
+  },
+  vesper: {
+    plaster_white: '#efe4fb',
+    plaster_warm: '#f6dcea',
+    stone_blocks: '#dccff0',
+    stone_wall: '#b3a4dc',
+    concrete_light: '#fbf2ff',
+    concrete_dark: '#8673c4',
+    concrete_floor: '#cdbfe6',
+    cobble: '#a896d6',
+    granite_rough: '#c4b4e4',
+    granite_black: '#5b4c9c',
+    rock_cliff: '#8577bc',
+    rock_moss: '#3f9c8e',
+    roof_shingles: '#1d7280',
+    roof_clay: '#2f97a0',
+    roof_planks: '#34459c',
+    planks_dark: '#6b4a7c',
+    planks_brown: '#8d5f9c',
+    planks_weathered: '#a98bc4',
+    planks_deck: '#b893cc',
+    wood_plain: '#c79ad0',
+    bark: '#5f4a88',
+    hedge: '#2f9a86',
+    metal_gold: '#ffcf62',
+    terracotta: '#c9b6e8',
+    cloth_green: '#1f8290',
+    cloth_white: '#fff0d8',
+    cloth_red: '#c4548e',
+    cloth_blue: '#5a62d0'
+  },
+  trilhos: {
+    rock_moss: '#2f8f86',
+    metal_black: '#2a3578',
+    metal_gold: '#e8b04e',
+    planks_dark: '#5c4a86',
+    planks_weathered: '#8f7ab0',
+    gravel: '#a79bd0',
+    bark: '#6b4a7c'
   }
 }
+
+for (const id of ['vesper', 'trilhos', 'arcano']) OWN[id] = { ...OWN.mistico, ...OWN[id] }
 
 export const GROUND: Record<BiomeId, string[]> = {
   lucas: ['#aca83e', '#a0743e', '#8d7ccb', '#efe6ff', '#ffc98e', '#cf8f7c', '#efa256', '#6a589a'],
