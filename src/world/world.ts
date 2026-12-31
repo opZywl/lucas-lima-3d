@@ -25,6 +25,7 @@ import { Vehicle, type Spot } from '../physics/vehicle'
 import { Opening } from '../opening/opening'
 import { Physics } from '../physics/world'
 import type { Progress } from '../progress/progress'
+import type { Rails } from '../rails/rails'
 import { CLEARINGS as GLADE, LAWNS as YARD } from '../hunt/camp/site'
 import type { Gloam } from '../gloam/gloam'
 import type { Skies } from '../skies/skies'
@@ -139,6 +140,7 @@ export class World {
   lair: Lair | null = null
   gloam: Gloam | null = null
   skies: Skies | null = null
+  rails: Rails | null = null
   blast: Blast | null = null
   progress: Progress | null = null
   happenings: Happenings | null = null
@@ -362,6 +364,11 @@ export class World {
     this.ether = await this.#join(Ether.create(this))
   }
 
+  async #lay() {
+    const { Rails } = await again(() => import('../rails/rails'))
+    this.rails = await this.#join(Rails.create(this))
+  }
+
   async #haunt() {
     const { Gloam } = await again(() => import('../gloam/gloam'))
     this.gloam = await this.#join(Gloam.create(this))
@@ -378,7 +385,7 @@ export class World {
   }
 
   async #voyage() {
-    for (const run of [async () => this.lair?.open(), () => this.#dream(), () => this.#sail(), () => this.#shelter(), () => this.#flock(), () => this.#haunt()]) {
+    for (const run of [async () => this.lair?.open(), () => this.#lay(), () => this.#dream(), () => this.#sail(), () => this.#shelter(), () => this.#flock(), () => this.#haunt()]) {
       if (this.started) await this.#calm
       await run().catch((error) => console.warn('sea', error))
     }

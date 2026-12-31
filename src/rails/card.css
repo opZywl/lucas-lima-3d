@@ -1,0 +1,37 @@
+.rail {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--edge) + var(--safe-top));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  transform: translateX(-50%);
+  pointer-events: none;
+  contain: layout style;
+}
+.rail-card { display: flex; align-items: center; gap: 14px; padding: 8px 20px 8px 12px; }
+.rail-map { display: block; flex: none; width: 52px; height: 58px; overflow: visible; }
+.rail-loop { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: 0.5; stroke-linejoin: round; }
+.rail-stop { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.rail-dot { fill: currentColor; }
+.rail-text { display: grid; gap: 2px; min-width: 0; }
+.rail-name { font-size: 22px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.rail-hint { font: 400 15px/20px var(--sans); text-wrap: balance; }
+.rail-hint:empty { display: none; }
+.ui[data-screen='panel'] .rail, .ui[data-screen='photo'] .rail, .ui[data-happening] .rail { visibility: hidden; }
+
+@media (max-width: 640px) {
+  .rail { top: calc(var(--edge) + var(--safe-top) + 52px); }
+  .rail-card { gap: 10px; padding: 6px 14px 6px 10px; }
+  .rail-map { width: 38px; height: 42px; }
+  .rail-name { font-size: 18px; line-height: 22px; }
+  .rail-hint { font-size: 14px; line-height: 18px; }
+  .ui[data-device='touch'] .rail { top: calc(var(--edge) + var(--safe-top) + 168px); }
+}
+@media (max-height: 480px) {
+  .ui[data-device] .rail { top: calc(var(--edge) + var(--safe-top)); left: calc(50% + 72px); max-width: calc(100% - 390px); }
+  .rail-card { gap: 10px; padding: 5px 12px 5px 9px; }
+  .rail-map { width: 32px; height: 36px; }
+  .rail-name { font-size: 16px; line-height: 20px; }
+  .rail-hint { font-size: 13px; line-height: 16px; }
+}

@@ -40,11 +40,11 @@ const unzip = async (data: ArrayBuffer) => {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 
-export async function loadMoulds(assets: Assets) {
-  const data = await unzip(await assets.binary(SOURCE))
+export async function loadMoulds<T extends string = PartName>(assets: Assets, source = SOURCE) {
+  const data = await unzip(await assets.binary(source))
   const bytes = new Uint8Array(data)
   const size = new DataView(data).getUint32(0, true)
-  const { parts, inks } = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + size))) as { parts: [PartName, number, number, number][]; inks: [number, number, number][] }
+  const { parts, inks } = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + size))) as { parts: [T, number, number, number][]; inks: [number, number, number][] }
   let at = 4 + size
   const vertices = parts.reduce((sum, [, count]) => sum + count, 0)
   const corners = parts.reduce((sum, [, , count]) => sum + count, 0)
@@ -70,7 +70,7 @@ export async function loadMoulds(assets: Assets) {
   const [u, v] = [small(vertices, true), small(vertices, true)]
   const [ink, shade] = [small(vertices, false), small(vertices, false)]
   const index = wide(corners)
-  const moulds = new Map<PartName, Mould>()
+  const moulds = new Map<T, Mould>()
   let first = 0
   let corner = 0
   for (const [name, count, sides, reach] of parts) {
@@ -107,8 +107,13 @@ export async function loadMoulds(assets: Assets) {
     first += count
     corner += sides
   }
-  moulds.set('dash', leaf())
+  if (source === SOURCE) moulds.set('dash' as T, leaf())
   return moulds
+}
+
+interface Sheet {
+  readonly data: Float32Array
+  moved: boolean
 }
 
 export class Piece {
@@ -117,10 +122,10 @@ export class Piece {
   readonly row: number
   readonly first: number
   readonly count: number
-  #stage: Stage
+  #stage: Sheet
   #at: number
 
-  constructor(stage: Stage, row: number, first: number, count: number, reach: number) {
+  constructor(stage: Sheet, row: number, first: number, count: number, reach: number) {
     this.#stage = stage
     this.row = row
     this.first = first
@@ -186,13 +191,13 @@ export class Piece {
   }
 }
 
-export class Stage {
+export class Stage<T extends string = PartName> {
   readonly mesh: Mesh
   readonly data: Float32Array<ArrayBuffer>
   moved = true
   triangles = 0
   #pieces: Piece[] = []
-  #free = new Map<PartName, Piece[]>()
+  #free = new Map<T, Piece[]>()
   #whole: Uint16Array | Uint32Array
   #live: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>
   #index: BufferAttribute
@@ -203,7 +208,7 @@ export class Stage {
   #ball = new Sphere()
   #eye = new Vector3()
 
-  constructor(moulds: Map<PartName, Mould>, cast: readonly (readonly [PartName, number])[]) {
+  constructor(moulds: Map<T, Mould>, cast: readonly (readonly [T, number])[], name = 'shores') {
     let vertices = 0
     let corners = 0
     let rows = 0
@@ -261,14 +266,14 @@ export class Stage {
     this.#texture.wrapS = this.#texture.wrapT = ClampToEdgeWrapping
     this.#texture.generateMipmaps = false
     this.#texture.needsUpdate = true
-    this.mesh = new Mesh(geometry, this.#material())
-    this.mesh.name = 'shores'
+    this.mesh = new Mesh(geometry, this.#material(name))
+    this.mesh.name = name
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
     this.mesh.castShadow = this.mesh.receiveShadow = true
   }
 
-  take(name: PartName) {
+  take(name: T) {
     const piece = this.#free.get(name)?.pop()
     if (!piece) throw new Error(`no more ${name}`)
     return piece
@@ -332,9 +337,9 @@ export class Stage {
     this.moved = true
   }
 
-  #material() {
+  #material(name: string) {
     const material: any = painted({ rough: 0.58 })
-    material.name = 'shores'
+    material.name = name
     const bone: any = attribute('bone', 'vec2')
     const ink: any = attribute('color', 'vec4')
     const read = (column: number): any => (textureLoad as any)(this.#texture, ivec2(int(column), int(bone.x.add(0.25))))
