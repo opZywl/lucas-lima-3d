@@ -255,9 +255,9 @@ class Glb:
 
 
 class Biome:
-    def __init__(self, name, center, half=128, chunk=96, lit=False, seed=1):
+    def __init__(self, name, center, half=128, chunk=96, lit=False, seed=1, mood=None):
         self.scene = reset(seed)
-        self.name, self.center, self.half, self.chunk, self.lit = name, center, half, chunk, lit
+        self.name, self.center, self.half, self.chunk, self.lit, self.mood = name, center, half, chunk, lit, mood or name
         self.terrain = Terrain()
         self.rng = random.Random(seed)
         self.statics, self.protos, self.lamps = [], {}, []
@@ -619,12 +619,12 @@ class Biome:
             pz = np.clip((-centers[:, 1] + SIZE / 2).round().astype(int), 0, SIZE)
             g.data.polygons.foreach_set('material_index', code[pz, px].astype('i4'))
             suns = json.load(open(os.path.join(ROOT, 'shared', 'layout.json')))['suns']
-            tone = {'lucas': ('#c9d2ea', 0.25), 'natal': ('#ffa776', 0.5), 'praia': ('#fff1da', 4.2), 'serra': ('#ffc48a', 3.4)}.get(self.name, ('#fff4e2', 3.5))
-            s = suns.get(self.name, {'elevation': 40, 'azimuth': 140})
+            tone = {'lucas': ('#c9d2ea', 0.25), 'natal': ('#ffa776', 0.5), 'praia': ('#fff1da', 4.2), 'serra': ('#ffc48a', 3.4), 'mistico': ('#b4c4ff', 1.1)}.get(self.mood, ('#fff4e2', 3.5))
+            s = suns.get(self.mood, {'elevation': 40, 'azimuth': 140})
             li = sun(s['elevation'], 0, tone[1], tone[0], 0.6)
             a, e = math.radians(s['azimuth']), math.radians(s['elevation'])
             li.rotation_euler = (P(math.sin(a) * math.cos(e), math.sin(e), -math.cos(a) * math.cos(e))).to_track_quat('Z', 'Y').to_euler()
-            sky({'lucas': 'night', 'natal': 'dusk'}.get(self.name, 'day'), sky_strength)
+            sky({'lucas': 'night', 'natal': 'dusk', 'mistico': 'dusk'}.get(self.mood, 'day'), sky_strength)
             if night:
                 for i, lamp in enumerate(self.lamps):
                     pl = bpy.data.lights.new(f'previa{i}', 'POINT')

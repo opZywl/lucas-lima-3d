@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Engine } from '../src/core/engine.ts'
-import type { BiomeId, Tier } from '../src/types.ts'
+import { BIOMES, type BiomeId, type Tier } from '../src/types.ts'
 
 const query = new URLSearchParams(location.search)
 const ids = (query.get('id') ?? '').split(',').filter(Boolean)
@@ -18,7 +18,7 @@ ctx.camera.position.copy(lift(eye))
 ctx.camera.fov = Number(query.get('fov') ?? 45)
 ctx.camera.lookAt(lift(at))
 ctx.camera.updateProjectionMatrix()
-await Promise.all((['lucas', 'natal', 'praia', 'serra'] as BiomeId[]).map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null)))
+await Promise.all(BIOMES.map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null)))
 for (const id of ids) await engine.addBiome(id)
 if (query.has('plants')) {
   const [{ Vegetation }, { loadPlacements }] = await Promise.all([import('../src/vegetation/vegetation.ts'), import('../src/vegetation/placements.ts')])
@@ -56,7 +56,7 @@ const look = async (from: number[], to: number[], near?: number[], fov = 45) => 
   const place = near ?? [to[0], to[2]]
   engine.focus.set(place[0], engine.ground.height(place[0], place[1]), place[1])
   engine.climate.settle(place[0], place[1])
-  await Promise.all((['lucas', 'natal', 'praia', 'serra'] as BiomeId[]).map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null)))
+  await Promise.all(BIOMES.map((id) => (engine.climate.weights[id] > 0 ? engine.sky.load(id) : null)))
   ctx.camera.position.set(from[0], from[1], from[2])
   ctx.camera.fov = fov
   ctx.camera.updateProjectionMatrix()

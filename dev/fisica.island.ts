@@ -5,6 +5,7 @@ import { Events } from '../src/core/events.ts'
 import { Vehicle } from '../src/physics/vehicle.ts'
 import { decodeHeights } from '../src/terrain/heights.ts'
 import { riverLevel } from '../src/water/flow.ts'
+import { flooded } from '../src/water/meres.ts'
 import { bodiesOf, type SolidPack } from '../src/physics/solids.ts'
 import { Physics, type DynamicSpec, type StaticSpec } from '../src/physics/world.ts'
 import type { Ground, Surface } from '../src/types.ts'
@@ -14,12 +15,13 @@ import { createCarState } from './fisica.rig.ts'
 const root = new URL('../', import.meta.url)
 const file = (path: string) => readFileSync(new URL(path, root))
 
-export const REGIONS = ['caminhos', 'costa', 'lucas', 'natal', 'praia', 'serra']
+export const REGIONS = JSON.parse(file('public/assets/biomes/index.json').toString()) as string[]
 
 interface Layout {
   samples: number
   height: { min: number; max: number }
   lake: { x: number; z: number; rx: number; rz: number; level: number }
+  meres: { name: string; level: number; shore: [number, number][] }[]
   river: [number, number, number, number][]
   roads: Record<string, { points: number[][]; width: number; surface: string }>
 }
@@ -29,6 +31,7 @@ export const layout = JSON.parse(file('shared/layout.json').toString()) as Layou
 const HALF = 512
 const CELLS = 512
 const DRY = -Infinity
+const PAVING: Surface[] = ['asphalt', 'dirt', 'stone']
 
 const decode = () => {
   let bytes: Uint8Array = file('public/assets/terrain/relief.bin')
@@ -79,18 +82,19 @@ export const createIsland = async ({ regions = REGIONS, loose = false, solids = 
   const n = layout.samples
   const water = new Float32Array(CELLS * CELLS).fill(DRY)
   const roads = new Uint8Array(CELLS * CELLS)
+  const cellOf = (x: number, z: number) => {
+    const i = Math.floor((x + HALF) / 2)
+    const j = Math.floor((z + HALF) / 2)
+    return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i
+  }
   const stamp = (x: number, z: number, radius: number, write: (at: number) => void) => {
     const low = (v: number) => Math.max(0, Math.floor((v - radius + HALF) / 2))
     const high = (v: number) => Math.min(CELLS - 1, Math.ceil((v + radius + HALF) / 2))
     for (let j = low(z); j <= high(z); j++) for (let i = low(x); i <= high(x); i++) if (((i + 0.5) * 2 - HALF - x) ** 2 + ((j + 0.5) * 2 - HALF - z) ** 2 <= radius * radius) write(j * CELLS + i)
   }
   for (const [x, y, z, width] of layout.river) if (y > 0.05) stamp(x, z, width + 1.6, (at) => (water[at] = Math.max(water[at], y)))
-  for (const road of Object.values(layout.roads)) for (const [x, , z] of road.points) stamp(x, z, road.width / 2 + 0.2, (at) => roads[at] !== 1 && (roads[at] = road.surface === 'asphalt' ? 1 : 2))
-  const cellOf = (x: number, z: number) => {
-    const i = Math.floor((x + HALF) / 2)
-    const j = Math.floor((z + HALF) / 2)
-    return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i
-  }
+  flooded(layout.meres, 2, (x, z, level) => (water[cellOf(x, z)] = level))
+  for (const road of Object.values(layout.roads)) for (const [x, , z] of road.points) stamp(x, z, road.width / 2 + 0.2, (at) => roads[at] !== 1 && (roads[at] = 1 + PAVING.indexOf(road.surface as Surface)))
   const height = heightOf(heights)
   const river = riverLevel(layout)
   const ground: Ground = {
@@ -99,14 +103,18 @@ export const createIsland = async ({ regions = REGIONS, loose = false, solids = 
     water(x, z) {
       const at = cellOf(x, z)
       if (at < 0) return 0
-      return water[at] > DRY ? river(x, z) : height(x, z) < 0.35 ? 0 : DRY
+      if (water[at] > DRY) {
+        const flow = river(x, z)
+        return flow > DRY ? flow : water[at]
+      }
+      return height(x, z) < 0.35 ? 0 : DRY
     },
     surface(x, z) {
       const { lake } = layout
       if (Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 0.96) return 'ice'
       const at = cellOf(x, z)
       const lane = at < 0 ? 0 : roads[at]
-      return surface?.(x, z) ?? (lane === 1 ? 'asphalt' : lane === 2 ? 'dirt' : z < -180 ? 'snow' : height(x, z) < 6 ? 'sand' : 'grass')
+      return surface?.(x, z) ?? (lane ? PAVING[lane - 1] : z < -180 ? 'snow' : height(x, z) < 6 ? 'sand' : 'grass')
     }
   }
   const events = new Events()

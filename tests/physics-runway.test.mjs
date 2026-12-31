@@ -6,7 +6,7 @@ import { clearLanes, runways } from '../src/physics/runway.ts'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url))
 const { species } = JSON.parse(read('shared/vegetation.json').toString())
-const regions = ['caminhos', 'costa', 'lucas', 'natal', 'praia', 'serra'].map((name) => JSON.parse(read(`public/assets/biomes/${name}.json`).toString()))
+const regions = JSON.parse(read('public/assets/biomes/index.json').toString()).map((name) => JSON.parse(read(`public/assets/biomes/${name}.json`).toString()))
 const ramps = regions.flatMap(({ points = [] }) => points.filter(({ name }) => name === 'ramp'))
 const zones = regions.flatMap(({ clear = [] }) => clear)
 

@@ -1,4 +1,4 @@
-import type { BiomeId, Lang, Tier } from '../src/types.ts'
+import { BIOMES, type BiomeId, type Lang, type Tier } from '../src/types.ts'
 
 const query = new URLSearchParams(location.search)
 const lang = (query.get('lang') as Lang) ?? 'en'
@@ -132,7 +132,7 @@ async function world() {
     content.update(frame)
     busy += (performance.now() - start - busy) * 0.05
   })
-  await Promise.all((['lucas', 'natal', 'praia', 'serra'] as BiomeId[]).map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
+  await Promise.all(BIOMES.map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
   await engine.warm(ctx.scene)
   const timer = new THREE.Timer()
   let frames = 0
@@ -167,7 +167,7 @@ async function world() {
     free = true
     engine.focus.set(place[0], ground.height(place[0], place[1]), place[1])
     climate.settle(place[0], place[1])
-    await Promise.all((['lucas', 'natal', 'praia', 'serra'] as BiomeId[]).map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
+    await Promise.all(BIOMES.map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
     ctx.camera.position.set(from[0], from[1], from[2])
     target.set(to[0], to[1], to[2])
     ctx.camera.fov = fov

@@ -2,14 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Quaternion, Vector3 } from 'three'
-import { createIsland, layout } from '../dev/fisica.island.ts'
+import { createIsland, layout, REGIONS } from '../dev/fisica.island.ts'
 import { createRig } from '../dev/fisica.rig.ts'
 import { runways } from '../src/physics/runway.ts'
 import { rotationOf } from '../src/physics/shapes.ts'
 import { bodiesOf, stampOf, unpackSolid } from '../src/physics/solids.ts'
 
 const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url))
-const REGIONS = ['lucas', 'praia', 'natal', 'serra', 'caminhos', 'costa']
 const packs = REGIONS.map((name) => JSON.parse(file(`public/assets/biomes/${name}.json`).toString()))
 const made = JSON.parse(file('src/physics/solids.json').toString())
 const rows = Object.values(made).flatMap(({ rows }) => rows)

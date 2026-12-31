@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Engine } from '../src/core/engine.ts'
 import { PAINT } from '../src/terrain/maps.ts'
-import type { BiomeId, Tier } from '../src/types.ts'
+import { BIOMES, type BiomeId, type Tier } from '../src/types.ts'
 import { Grass } from '../src/vegetation/grass.ts'
 import { loadPlacements } from '../src/vegetation/placements.ts'
 import { Vegetation } from '../src/vegetation/vegetation.ts'
@@ -22,7 +22,7 @@ export async function world(query: URLSearchParams) {
   camera.position.set(ex, ground.height(ex, ez) + ey, ez)
   camera.lookAt(ax, base + ay, az)
   camera.updateProjectionMatrix()
-  await Promise.all((['lucas', 'natal', 'praia', 'serra'] as BiomeId[]).map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
+  await Promise.all(BIOMES.map((id) => (climate.weights[id] > 0 ? engine.sky.load(id) : null)))
   engine.focus.set(fx, base, fz)
   car.position.copy(engine.focus).setY(500)
   const weights = { lucas: 0, natal: 0, praia: 0, serra: 0, mistico: 0 }
