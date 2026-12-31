@@ -8,7 +8,7 @@ const { meres } = JSON.parse(fs.readFileSync(new URL('../shared/layout.json', im
 const DAY = { lucas: 1, natal: 0, praia: 0, serra: 0, mistico: 0 }
 const NIGHT = { ...DAY, lucas: 0, mistico: 1 }
 
-const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunnel = 0, woods = 0, before = () => {} } = {}) => {
+const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunnel = 0, woods = 0, places = [], before = () => {} } = {}) => {
   const heard = []
   const others = []
   let now = 0
@@ -18,7 +18,7 @@ const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunne
   magic.update(ear, ear, weights, tunnel, woods, 60)
   before()
   heard.length = 0
-  const life = new Life(meres[0])
+  const life = new Life(meres[0], places)
   for (const dt = 0.1; now < seconds; now += dt) {
     magic.update(ear, ear, weights, tunnel, woods, dt)
     life.update(weights, tunnel, woods, ear, dt, (name) => others.push(name))
@@ -55,4 +55,12 @@ test('life: the forest is emptier, and everything holds its breath after a howl'
   const { heard } = live(60, { before: () => assert.equal(magic.play('howl', { volume: 1 }), true) })
   assert.ok(heard.every(({ now }) => now > 13), JSON.stringify(heard[0]))
   assert.ok(heard.length > 0)
+})
+
+test('life: a cauldron bubbles for whoever stands close to it', () => {
+  const places = [{ kind: 'wind', at: [200, 16, 5] }, { kind: 'cauldron', at: [205, 16, 5] }, { kind: 'cauldron', at: [180, 16, 5] }]
+  const { of } = live(120, { places })
+  assert.ok(of('bubbles').length > 25, `${of('bubbles').length}`)
+  assert.ok(of('bubbles').every(({ x }) => x === 205))
+  assert.equal(live(60, { places, ear: { x: 193, y: 16, z: 90 } }).of('bubbles').length, 0)
 })

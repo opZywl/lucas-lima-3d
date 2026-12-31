@@ -1,6 +1,7 @@
 import type { Mere } from '../core/layout.ts'
 import type { BiomeId } from '../types.ts'
 import { magic, type MagicName } from './magic.ts'
+import type { Place } from './place.ts'
 import type { ClipName } from './shelf.ts'
 import type { PlayOptions, Point } from './voices.ts'
 
@@ -23,6 +24,7 @@ interface Call {
   high: Span
   volume: Span
   ashore?: boolean
+  kind?: string
 }
 
 const HABITS: Habit[] = [
@@ -34,7 +36,8 @@ const HABITS: Habit[] = [
 const NIGHT: Call[] = [
   { name: 'hoot', wait: [15, 36], far: [24, 75], high: [7, 15], volume: [0.5, 0.95] },
   { name: 'hootFar', wait: [32, 80], far: [140, 260], high: [18, 45], volume: [0.6, 1] },
-  { name: 'frog', wait: [2.4, 8], far: [4, 46], high: [0.1, 0.3], volume: [0.4, 0.9], ashore: true }
+  { name: 'frog', wait: [2.4, 8], far: [4, 46], high: [0.1, 0.3], volume: [0.4, 0.9], ashore: true },
+  { name: 'bubbles', wait: [1.7, 3.4], far: [0, 32], high: [0.2, 0.5], volume: [0.6, 1], kind: 'cauldron' }
 ]
 const HELD = 14
 
@@ -45,9 +48,11 @@ export class Life {
   #dark = NIGHT.map(({ wait }) => pick(wait))
   #spot: Point = { x: 0, y: 0, z: 0 }
   #mere: Mere | undefined
+  #places: Place[]
 
-  constructor(mere?: Mere) {
+  constructor(mere?: Mere, places: Place[] = []) {
     this.#mere = mere
+    this.#places = places
   }
 
   update(weights: Record<BiomeId, number>, tunnel: number, woods: number, ear: Point, dt: number, play: (name: ClipName, options: PlayOptions) => unknown) {
@@ -69,10 +74,9 @@ export class Life {
     for (let i = 0; i < NIGHT.length; i++) {
       this.#dark[i] -= dt
       if (this.#dark[i] > 0) continue
-      const { name, wait, far, high, volume, ashore } = NIGHT[i]
+      const { name, wait, far, high, volume, ashore, kind } = NIGHT[i]
       this.#dark[i] = pick(wait)
-      if (!ashore) this.#around(ear, far, high)
-      else if (!this.#bank(ear, far, high)) continue
+      if (kind ? !this.#beside(ear, kind, far, high) : ashore ? !this.#bank(ear, far, high) : !this.#around(ear, far, high)) continue
       magic.play(name, { position: this.#spot, volume: pick(volume) * presence, rate: 0.94 + Math.random() * 0.12 })
     }
   }
@@ -83,6 +87,21 @@ export class Life {
     this.#spot.x = ear.x + Math.cos(turn) * away
     this.#spot.y = ear.y + pick(high)
     this.#spot.z = ear.z + Math.sin(turn) * away
+    return true
+  }
+
+  #beside(ear: Point, wanted: string, [near, far]: Span, high: Span) {
+    let gap = far
+    for (const { at, kind } of this.#places) {
+      if (kind !== wanted) continue
+      const away = Math.hypot(at[0] - ear.x, at[1] - ear.y, at[2] - ear.z)
+      if (away < near || away >= gap) continue
+      gap = away
+      this.#spot.x = at[0]
+      this.#spot.y = at[1] + pick(high)
+      this.#spot.z = at[2]
+    }
+    return gap < far
   }
 
   #bank(ear: Point, [near, far]: Span, high: Span) {

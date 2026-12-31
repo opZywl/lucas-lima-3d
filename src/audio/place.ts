@@ -1,3 +1,9 @@
+export interface Place {
+  at: readonly [number, number, number]
+  kind?: unknown
+  radius?: number
+}
+
 export const createPlace = (context: BaseAudioContext, near: number, out: AudioNode) => {
   const panner = context.createPanner()
   panner.panningModel = 'equalpower'

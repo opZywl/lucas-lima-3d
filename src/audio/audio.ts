@@ -4,11 +4,12 @@ import type { Mere } from '../core/layout.ts'
 import type { BiomeId, CarState, Climate, Frame } from '../types.ts'
 import { CarVoice } from './car.ts'
 import { Decks } from './decks.ts'
+import { Falls } from './falls.ts'
 import { Life } from './life.ts'
 import { type Channel, Mixer } from './mixer.ts'
 import { type Hollow, Hollows } from './hollow.ts'
 import { magic } from './magic.ts'
-import { face } from './place.ts'
+import { face, type Place } from './place.ts'
 import { Reactions } from './reactions.ts'
 import { type ClipName, type Load, type Sheet, Shelf } from './shelf.ts'
 import { type PlayOptions, type Point, Voices } from './voices.ts'
@@ -21,6 +22,7 @@ export interface GameAudioOptions {
   hollows?: Hollow[]
   woods?: (x: number, z: number) => number
   mere?: Mere
+  sounds?: Place[]
   context?: BaseAudioContext
   load?: Load
 }
@@ -32,6 +34,7 @@ interface Rig {
   decks: Decks
   voices: Voices
   car: CarVoice
+  falls: Falls
 }
 
 const GESTURES = ['pointerdown', 'touchend', 'keydown'] as const
@@ -95,7 +98,7 @@ export class GameAudio {
   constructor(options: GameAudioOptions) {
     this.#options = options
     this.#hollows = new Hollows(options.hollows)
-    this.#life = new Life(options.mere)
+    this.#life = new Life(options.mere, options.sounds)
     const self = this
     this.#reactions = new Reactions(options.events, {
       play: (name, more) => this.play(name, more),
@@ -151,7 +154,8 @@ export class GameAudio {
     const decks = new Decks(context, shelf, mixer.music, mixer.air)
     const voices = new Voices(context, shelf, mixer.scene, mixer.signal)
     const car = new CarVoice(context, mixer.scene)
-    this.#rig = { context, mixer, shelf, decks, voices, car }
+    const falls = new Falls(context, mixer.scene, this.#options.sounds)
+    this.#rig = { context, mixer, shelf, decks, voices, car, falls }
     mixer.setVolume('music', this.#volume.music)
     mixer.setVolume('effects', this.#volume.effects)
     mixer.mute(this.#muted)
@@ -189,6 +193,7 @@ export class GameAudio {
     this.#ear.z = elements[14]
     magic.update(this.#ear, car.position, climate.weights, tunnel, this.#woods, dt)
     rig.mixer.heed(magic.told)
+    rig.falls.update(this.#ear, dt)
     this.#reactions.update(car, dt, this.#play)
     this.#life.update(climate.weights, tunnel, this.#woods, car.position, dt, this.#play)
   }
@@ -221,6 +226,7 @@ export class GameAudio {
     rig.voices.dispose()
     rig.decks.dispose()
     rig.car.dispose()
+    rig.falls.dispose()
     rig.mixer.dispose()
     if (rig.context !== this.#options.context) void (rig.context as AudioContext).close().catch(() => {})
   }
