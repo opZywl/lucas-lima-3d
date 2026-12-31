@@ -15,6 +15,7 @@ import { hueAt, tint, type Tint } from './draw/tones.ts'
 import { Trail } from './draw/trail.ts'
 import { Wood, type Mould, type Part, type Plan, type Stem } from './draw/wood.ts'
 import { Dye } from './dye.ts'
+import { Mirrors } from './mirrors/mirrors.ts'
 import { Charm } from './rules/charm.ts'
 import type { Pedals } from './rules/hold.ts'
 import { spellOf, TALL, Wand, type Crew, type Spot, type Visitor, type WandId } from './wands.ts'
@@ -49,6 +50,7 @@ export class Spells {
   readonly charm: Charm
   readonly act: Act
   readonly posts: Post[] = []
+  readonly mirrors: Mirrors | null
   milliseconds = 0
   awake = false
   #world: World
@@ -71,11 +73,13 @@ export class Spells {
   }
 
   static async create(world: World) {
-    return new Spells(world, await loadMoulds<Part>(world.engine.ctx.assets, 'spells/wands.bin'))
+    const [moulds, mirrors] = await Promise.all([loadMoulds<Part>(world.engine.ctx.assets, 'spells/wands.bin'), Mirrors.create(world)])
+    return new Spells(world, moulds, mirrors)
   }
 
-  private constructor(world: World, moulds: Map<Part, Mould>) {
+  private constructor(world: World, moulds: Map<Part, Mould>, mirrors: Mirrors | null) {
     this.#world = world
+    this.mirrors = mirrors
     this.group.name = 'spells'
     const points = world.regions.points('wand').map((point) => ({ id: (point as unknown as { spell: WandId }).spell, region: point.region, at: point.at as Spot, yaw: point.yaw ?? 0 })) as Point[]
     const plans = points.map(planOf)
@@ -97,6 +101,7 @@ export class Spells {
     this.act = new Act(world, this.charm, this.#wood.stems[row], this.#trail, this.#ghosts, new Dye(car, () => wardrobe.get(wardrobe.worn.paint)), this.#card, this.#sparks)
     for (const { wand } of this.posts) wand.asleep = wand.id === 'storm'
     this.group.add(this.#wood.mesh, this.#ribbon.mesh, this.#trail.mesh, this.#glow.mesh, this.#sparks.mesh, this.#ghosts.group)
+    if (mirrors) this.group.add(mirrors.group)
     this.#listen()
   }
 
@@ -159,7 +164,7 @@ export class Spells {
     const { camera, car } = world.engine.ctx
     const eye = camera.position
     const gap = Math.hypot(Math.max(0, LAND.west - eye.x, eye.x - LAND.east), Math.max(0, LAND.north - eye.z, eye.z - LAND.south))
-    this.awake = gap < REACH || this.charm.id !== null
+    this.awake = gap < REACH || this.charm.id !== null || this.mirrors?.passage.stage === 'away'
     this.group.visible = this.awake
     if (!this.awake) return
     const dt = Math.min(frame.dt, 0.1)
@@ -177,6 +182,7 @@ export class Spells {
     const { ready } = world.regions
     for (const post of this.posts) this.#tend(post, dt, visitor, ready.has(post.region))
     this.act.update(dt, this.#time, this.#glow)
+    this.mirrors?.update(dt, eye, this.#sight)
     this.#ribbon.update(dt)
     this.#sparks.step(dt)
     this.#glow.end()
@@ -208,6 +214,7 @@ export class Spells {
   dispose() {
     for (const off of this.#off) off()
     this.charm.dispose()
+    this.mirrors?.dispose()
     this.#card.dispose()
     for (const part of [this.#wood, this.#ribbon, this.#trail, this.#glow, this.#ghosts]) part.dispose()
     this.group.removeFromParent()
