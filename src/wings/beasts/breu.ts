@@ -40,6 +40,7 @@ const PICKY = 24
 const NEAR = 12 + 36 * M
 const RETURN = 9
 const LEAVE = 5
+const ABOVE = 17
 const WIDE = 38 + 92 * M
 const SPARE = [40, 64] as const
 const DRY = 22
@@ -357,8 +358,10 @@ export class Breu implements Prey {
   }
 
   #turned() {
-    const { me } = this
-    return !HOMELY.has(this.name) && this.name !== 'spurn' && this.name !== 'snared' && !(me.guarded && me.parting) && (barred(me) || facing(me))
+    const { me, body } = this
+    if (HOMELY.has(this.name) || this.name === 'spurn' || this.name === 'snared' || (me.guarded && me.parting)) return false
+    const [x, y, z] = this.flyer.spot
+    return facing(me) || (barred(me) && (body.standing > 0.5 || me.realm.away(x, y, z) > ABOVE))
   }
 
   #overlooked() {

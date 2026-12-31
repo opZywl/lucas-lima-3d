@@ -189,7 +189,7 @@ test('if he is after the car when it goes in, he turns away in a big curve, roar
     assert.ok(roars < 2, `${where}: ${roars} roars`)
   }
   const whole = all.filter(({ last, roars, from, far }) => last > 4 && roars === 1 && far > from + 20)
-  assert.ok(whole.length >= all.length * 0.6, `${whole.length} whole curves of ${all.length}`)
+  assert.ok(whole.length >= all.length * 0.75, `${whole.length} whole curves of ${all.length}`)
 })
 
 test('parked at the border, inside or outside, with the horn going: they stay on their side', () => {

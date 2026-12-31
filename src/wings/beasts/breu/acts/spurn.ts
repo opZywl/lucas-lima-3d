@@ -12,8 +12,8 @@ const PACE = 26
 const TURN = 0.8
 const SWING = 1.5
 const REACH = 60
-const LIFT = 14
-const RISE = 5
+const LIFTS = [14, 34]
+const CLIMB = 0.36
 const DONE = 0.35
 const LONGEST = 6
 const CRY = 0.7
@@ -47,14 +47,15 @@ const swing = (yaw: number, out: number, side: number) => {
   return Math.sign(rest) === side || Math.abs(rest) < SWING ? clamp(rest, -SWING, SWING) : side * SWING
 }
 
-function price(me: Self, x: number, y: number, z: number, yaw: number, out: number, side: number) {
+function price(me: Self, yaw: number, out: number, side: number, lift: number) {
   const { field, car, realm } = me
   const { position: eye } = realm.ctx.camera
-  let cost = 0
+  let [x, y, z] = me.spot
+  let cost = lift > LIFTS[0] ? 0.5 : 0
   for (let t = STEP; t <= TRY; t += STEP) {
     yaw += clamp(swing(yaw, out, side) * 2, -TURN, TURN) * STEP
     x -= Math.sin(yaw) * PACE * STEP
-    y += RISE * STEP
+    y += CLIMB * lift * STEP
     z -= Math.cos(yaw) * PACE * STEP
     const ex = eye.x + car.velocity.x * t
     const ez = eye.z + car.velocity.z * t
@@ -67,7 +68,7 @@ function price(me: Self, x: number, y: number, z: number, yaw: number, out: numb
   return cost
 }
 
-function* bank(me: Self, out: number, side: number): Script {
+function* bank(me: Self, out: number, side: number, lift: number): Script {
   const { body } = me
   const { flyer, wish } = body
   const { spot } = flyer
@@ -79,7 +80,7 @@ function* bank(me: Self, out: number, side: number): Script {
     const go = swing(flyer.yaw, out, side)
     const face = flyer.yaw + go
     flyer.haste = 1.2
-    flyer.steer(spot[0] - Math.sin(face) * REACH, spot[1] + LIFT, spot[2] - Math.cos(face) * REACH, PACE, me.dt)
+    flyer.steer(spot[0] - Math.sin(face) * REACH, spot[1] + lift, spot[2] - Math.cos(face) * REACH, PACE, me.dt)
     if (!called && t > CRY) {
       called = true
       me.roar(1, 0.92)
@@ -107,10 +108,11 @@ export function* spurn(me: Self): Script {
   me.grand = me.parting = true
   if (body.standing > 0.5) yield* leap(me, 0.7)
   const out = outwards(spot[0], spot[2])
-  const [left, right] = [1, -1].map((side) => price(me, spot[0], spot[1], spot[2], body.flyer.yaw, out, side))
-  if (Math.min(left, right) > WORST) {
+  const ways = LIFTS.flatMap((lift) => [1, -1].map((side) => ({ side, lift, cost: price(me, body.flyer.yaw, out, side, lift) })))
+  const best = ways.reduce((a, b) => (b.cost < a.cost ? b : a))
+  if (best.cost > WORST) {
     me.roar(1, 0.92)
     return yield* me.vanish()
   }
-  return yield* bank(me, out, left < right ? 1 : -1)
+  return yield* bank(me, out, best.side, best.lift)
 }
