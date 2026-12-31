@@ -32,6 +32,7 @@ const GRAB = 0.3
 const TIP = 7
 const ROUNDTRIP = 600
 const WONDER = 'nighttrain'
+const LEAVE: Prompt = { id: 'rails', label: SAYS.leave }
 const DIM = new Color('#8f7ad6')
 const LIT = new Color('#9dffe0')
 const MINT = toneOf('#9dffe0')
@@ -76,13 +77,18 @@ export class Boarding {
     this.halt = halt
     this.#mark = stage.take('mark')
     this.view = new RideView(world, train, line)
+    breath.foresee = (sight) => this.view.forecast(sight)
     this.card = new Card(world.ui, line, run.table.stop - middleOf(FLAT))
     run.decked = () => this.board(true)
-    this.#off = [world.input.on('interact', () => this.#press()), world.engine.ctx.events.on('horn', () => this.#ask(0))]
+    this.#off = [world.input.on('interact', () => this.#press()), world.engine.ctx.events.on('horn', () => this.#touch || this.#ask(0))]
   }
 
   get riding() {
     return this.journey?.phase === 'sit'
+  }
+
+  get #touch() {
+    return this.#world.ui.device === 'touch'
   }
 
   board(short = false) {
@@ -110,7 +116,7 @@ export class Boarding {
   #press() {
     const world = this.#world
     if (!world.started || world.paused || world.input.mode !== 'drive') return
-    if (this.journey) return
+    if (this.journey) return this.#ask(0)
     if (!this.#offer) return
     const { table } = this.#run
     if (this.#ready()) {
@@ -149,6 +155,7 @@ export class Boarding {
       this.#breath.whistle(true)
     } else if (phase === 'set') {
       this.card.hide()
+      this.view.land(this.halt)
       this.#charm(at)
     } else if (phase === 'done') {
       if (this.view.on) {
@@ -221,6 +228,13 @@ export class Boarding {
     ui.prompt(this.#offer)
   }
 
+  #exit(on: boolean) {
+    const offer = on ? LEAVE : null
+    if (offer === this.#offer) return
+    this.#offer = offer
+    this.#world.ui.prompt(offer)
+  }
+
   #wait(dt: number) {
     const world = this.#world
     const { vehicle, input } = world
@@ -269,8 +283,8 @@ export class Boarding {
     if (journey && vehicle.ride !== journey) this.#drop()
     const ready = this.journey ? false : this.#wait(raw)
     if (this.journey) {
-      if (this.#offer) this.#propose(false, false)
       const { phase, time, want } = this.journey
+      const touch = this.#touch
       if (phase === 'lift' || phase === 'set') this.#sparkle(dt)
       if (phase === 'sit') {
         this.#aboard += dt
@@ -280,9 +294,10 @@ export class Boarding {
           audio.play('close', { position: engine.ctx.car.position, volume: 0.8, rate: 1.25 })
           audio.play('metal', { position: engine.ctx.car.position, volume: 0.35, rate: 1.5 })
         }
-        const tip = want ? SAYS.wait : this.#aboard < TIP ? (ui.element.dataset.device === 'touch' ? SAYS.offTouch : SAYS.off) : this.#run.table.express() ? SAYS.express : null
+        const tip = want ? SAYS.wait : this.#aboard < TIP ? (touch ? SAYS.around : SAYS.off) : this.#run.table.express() ? SAYS.express : null
         this.card.update(s - middleOf(FLAT), tip)
       }
+      this.#exit(touch && phase === 'sit' && !want && this.#aboard >= 1)
       if (phase === 'lift' || phase === 'set') {
         const { x, y, z } = engine.ctx.car.position
         glow.add(HALO, x, y + 0.8, z, 4.2, LILAC[0] * 0.5, LILAC[1] * 0.5, LILAC[2] * 0.5)

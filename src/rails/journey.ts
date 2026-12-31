@@ -41,6 +41,7 @@ const NOD = new Vector3(1, 0, 0)
 const TIP = new Vector3(0, 0, 1)
 
 export class Journey implements Ride {
+  readonly tour = true
   phase: Phase = 'lift'
   time = 0
   gone = 0

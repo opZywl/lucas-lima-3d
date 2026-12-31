@@ -4,8 +4,8 @@ import { DECK } from './timetable.ts'
 export type Shot = readonly [s: number, angle: number, lift: number, far: number, lead: number, fov: number]
 
 export const SHOTS: readonly Shot[] = [
-  [10, 54, 0.45, 13.5, 1, 52],
-  [22, 38, 0.32, 12.5, 1, 52],
+  [10, 52, 0.56, 14, 1, 52],
+  [24, 36, 0.36, 12.5, 1, 52],
   [46, 14, 0.32, 12.5, 1, 54],
   [68, 12, 0.32, 13, 1, 54],
   [106, 62, 0.06, 22, 3, 48],
@@ -15,26 +15,34 @@ export const SHOTS: readonly Shot[] = [
   [296, 74, 0.18, 16, 0, 52],
   [322, 120, 0.1, 22, -2, 50],
   [354, 94, 0.09, 21, 0, 50],
-  [390, 52, 0.16, 14.5, 1, 52],
-  [430, 30, 0.28, 12.5, 1, 54],
-  [476, 31, 0.26, 13, 1, 54],
-  [506, 8, 0.32, 12.5, 1, 55],
-  [534, -16, 0.32, 12, 1, 54],
-  [549, -42, 0.24, 11, 1, 52],
-  [563, -100, 0.2, 10, 0, 53],
-  [577, -152, 0.24, 10, -1, 57],
-  [642, -162, 0.28, 12, -2, 55],
-  [664, -186, 0.24, 13, -2, 53],
-  [686, -218, 0.33, 14, 0, 52],
-  [698, -242, 0.36, 14, 1, 52]
+  [390, 58, 0.22, 15, 1, 52],
+  [428, 36, 0.44, 13.5, 1, 54],
+  [454, 36, 0.58, 13, 1, 54],
+  [474, 62, 0.74, 13, 1, 54],
+  [493, 108, 0.72, 13, 0, 53],
+  [510, 149, 0.48, 13, 0, 53],
+  [527, 174, 0.3, 12.5, -1, 53],
+  [549, 201, 0.27, 12, -1, 53],
+  [560, 190, 0.27, 11.7, -1, 53],
+  [570, 188, 0.27, 11.2, -1, 55],
+  [582, 190, 0.26, 10.5, -1, 57],
+  [642, 196, 0.28, 12, -2, 55],
+  [664, 174, 0.32, 13, -2, 53],
+  [686, 140, 0.6, 14, 0, 52],
+  [699, 106, 0.72, 14, 1, 52]
 ]
-export const STEADY: Shot = [0, 24, 0.36, 9.8, 3, 55]
+export const STEADY: Shot = [0, -7, 0.44, 9.8, 3, 55]
 
-const LAP = -360
+const SLIM = 0.62
+const MORE = 1 / SLIM - 1
+
+export const tallness = (aspect: number) => (1 / Math.min(1, Math.max(SLIM, aspect)) - 1) / MORE
+
+export const widen = (far: number, angle: number, aspect: number) => far * (1 + tallness(aspect) * MORE * (0.3 + 0.7 * Math.abs(Math.sin((angle * Math.PI) / 180))))
 
 const read = (i: number, k: number, long: number) => {
   const turn = Math.floor(i / SHOTS.length)
-  return SHOTS[i - turn * SHOTS.length][k] + (k === 0 ? turn * long : k === 1 ? turn * LAP : 0)
+  return SHOTS[i - turn * SHOTS.length][k] + (k === 0 ? turn * long : 0)
 }
 
 export function shotAt(s: number, long: number, out: number[]) {
