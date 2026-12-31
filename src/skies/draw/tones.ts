@@ -1,7 +1,7 @@
 import { TONES } from '../../life/draw/board.ts'
 import { tone } from '../../people/draw/tone.ts'
 
-export const PROPS = ['post', 'judge', 'owlet', 'broom', 'cape', 'hat', 'picnic', 'wares', 'cat', 'books', 'quilt', 'glass', 'mug', 'camp'] as const
+export const PROPS = ['post', 'judge', 'owlet', 'broom', 'cape', 'hat', 'picnic', 'wares', 'cat', 'books', 'quilt', 'glass', 'mug', 'camp', 'letter'] as const
 export type Prop = (typeof PROPS)[number]
 
 const ZONES = ['fur', 'soft', 'dark', 'ink', 'white', 'blush', 'gear', 'bell', 'mark', 'horn'] as const
@@ -39,7 +39,8 @@ export const GOODS = {
   quilt: { fur: '#6f82f0', soft: '#ffe0a0', dark: '#4a4fb0', ink: '#3a2f6a', white: '#fff8ee', blush: '#ff8fa8', gear: '#3fb0a4', bell: ['#ffe07a', 0.8], mark: '#b08af0', horn: ['#ffc74e', 0.15] },
   glass: { fur: '#ffffff', dark: '#3f4a9a', gear: '#e0507e', bell: ['#a8f0ff', 0.7], horn: ['#ffc74e', 0.15] },
   mug: { white: '#fff8ee', gear: '#ff7f6a', bell: ['#ffc05a', 1.1], horn: ['#ffc74e', 0.15] },
-  camp: { fur: '#6f4ad0', soft: '#ffd97a', dark: '#4a4fb0', white: '#fff4e0', blush: '#e0507e', gear: '#2fa59a', bell: ['#c8ff8a', 1.7], mark: '#b87ad0', horn: ['#ffc74e', 0.15] }
+  camp: { fur: '#6f4ad0', soft: '#ffd97a', dark: '#4a4fb0', white: '#fff4e0', blush: '#e0507e', gear: '#2fa59a', bell: ['#c8ff8a', 1.7], mark: '#b87ad0', horn: ['#ffc74e', 0.15] },
+  letter: { fur: ['#fff0d6', 0.42], soft: ['#ffdba6', 0.36], dark: '#6a5ac8', ink: '#3a2f7a', white: ['#fffaf0', 0.5], blush: ['#ff4f72', 0.3], gear: ['#27b3a4', 0.25], bell: ['#ffdf7e', 1.9], mark: ['#b9a0ff', 0.4], horn: ['#ffc74e', 0.4] }
 } satisfies Partial<Record<Prop, Coat>>
 
 const CLOTHS: readonly (readonly [string, string, string])[] = [

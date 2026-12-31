@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../dev/dragoes.hook.mjs'
+import { appetite } from '../dev/apetite.mjs'
 import { openAir, pointsOf, readWays } from '../dev/voo.air.mjs'
 
 globalThis.self ??= globalThis
@@ -158,13 +159,6 @@ test('a frame of carpets leaves no rubbish', async () => {
     caravan.update(1 / 60, scene)
     void paint
   }
-  for (let i = 0; i < 6000; i++) frame()
-  const rubbish = Array.from({ length: 5 }, () => {
-    globalThis.gc?.()
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < 300; i++) frame()
-    return (process.memoryUsage().heapUsed - before) / 300
-  })
-  const each = rubbish.sort((a, b) => a - b)[2]
+  const each = appetite(frame, 300, 9000)
   assert.ok(each < 9000, `${each.toFixed(0)} bytes per frame`)
 })

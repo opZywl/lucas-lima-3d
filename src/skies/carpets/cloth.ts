@@ -27,6 +27,7 @@ export const drapeOf = (wide: number, long: number, side: number, end: number): 
 const per = (key: keyof Drape): any => (uniform(new Vector4()) as any).onObjectUpdate(({ object }: any) => object.userData[key])
 
 export const CHILL = [0.6, 0.66, 0.94] as const
+const EMBER = [0.34, 0.03, 0.12] as const
 
 export function createCloth(glass = false) {
   const half = per('half')
@@ -81,8 +82,9 @@ export function createCloth(glass = false) {
     normalLocal.assign(normalize(mix(across.mul(n.x).add(up.mul(n.y)).add(along.mul(n.z)), u.mul(n.x).add(way.mul(n.y)).add(v.mul(n.z)), tuft.select(float(1), float(0)))))
     return at.add(up.mul(spot.y)).add(u.mul(tie.x)).add(way.mul(tie.y)).add(v.mul(tie.z))
   })()
-  material.colorNode = vec4(glass ? dye.rgb.mul(vec3(...CHILL)).mul(dye.a.add(1)) : dye.rgb, 1)
-  if (!glass) material.emissiveNode = dye.rgb.mul(dye.a)
+  const ember = vec3(...EMBER).mul(dye.r.sub(dye.g.mul(0.6)).sub(dye.b.mul(0.4)).max(0))
+  material.colorNode = vec4(glass ? dye.rgb.mul(vec3(...CHILL)).mul(dye.a.add(1)).add(ember.mul(0.6)) : dye.rgb.sub(ember.mul(0.75)).max(0), 1)
+  if (!glass) material.emissiveNode = dye.rgb.mul(dye.a).add(ember)
   return material
 }
 

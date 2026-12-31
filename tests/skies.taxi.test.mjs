@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { appetite } from '../dev/apetite.mjs'
 import { openTrip, plan, upright } from '../dev/voo.viagem.mjs'
 import { openAir } from '../dev/voo.air.mjs'
 
@@ -180,14 +181,7 @@ test('the cloth is light and a frame of flight leaves no rubbish', () => {
     flight.carry(1 / 60, at, turn)
     taxi.update(1 / 60, scene)
   }
-  for (let i = 0; i < 600; i++) frame()
-  const rubbish = Array.from({ length: 14 }, () => {
-    globalThis.gc?.()
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < 130; i++) frame()
-    return (process.memoryUsage().heapUsed - before) / 130
-  })
-  const each = Math.min(...rubbish.filter((bytes) => bytes > 0))
+  const each = appetite(frame, 130, 5000)
   assert.ok(each < 5000, `${each.toFixed(0)} bytes per frame`)
   vehicle.respawn({ x: 193, y: undefined, z: 5.4, yaw: 0 })
   step()

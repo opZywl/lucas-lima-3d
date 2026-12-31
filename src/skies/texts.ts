@@ -12,6 +12,8 @@ export const SAYS = {
     shore: text('or just stop on it: next stop, the lake shore', 'ou só pare em cima: próxima parada, a beira do lago'),
     ward: text('or just stop on it: next stop, the castle ward', 'ou só pare em cima: próxima parada, o pátio do castelo')
   },
+  letter: text('A LETTER FOR YOU.', 'CARTA PARA VOCÊ.'),
+  letterHint: text('open it, or just stop beside it', 'abra, ou é só parar do lado'),
   off: text('or simply drive off', 'ou é só sair dirigindo'),
   wave: text('Carpet taxi', 'Tapete-táxi'),
   waveHint: text('honk and it waves back', 'buzine, ele responde com uma onda')

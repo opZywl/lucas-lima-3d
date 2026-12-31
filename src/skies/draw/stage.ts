@@ -14,7 +14,7 @@ import { PROPS, dye, type Coat, type Prop } from './tones.ts'
 const ROWS: Record<Tier, number> = { low: 72, medium: 92, high: 112, ultra: 128 }
 const FINE: Record<Tier, number> = { low: 0.45, medium: 0.75, high: 1, ultra: 1.5 }
 const SHADE: Record<Tier, number> = { low: 0, medium: 30, high: 46, ultra: 70 }
-const REACH: Record<Prop, number> = { post: 230, judge: 250, owlet: 150, broom: 420, cape: 260, hat: 420, picnic: 170, wares: 190, cat: 70, books: 150, quilt: 190, glass: 60, mug: 60, camp: 170 }
+const REACH: Record<Prop, number> = { post: 230, judge: 250, owlet: 150, broom: 420, cape: 260, hat: 420, picnic: 170, wares: 190, cat: 70, books: 150, quilt: 190, glass: 60, mug: 60, camp: 170, letter: 210 }
 const STEPS: Record<Prop, readonly [number, number, number]> = {
   post: [9, 26, 62],
   judge: [11, 32, 74],
@@ -29,9 +29,10 @@ const STEPS: Record<Prop, readonly [number, number, number]> = {
   quilt: [14, 30, 80],
   glass: [6, 12, 30],
   mug: [6, 12, 30],
-  camp: [12, 26, 60]
+  camp: [12, 26, 60],
+  letter: [17, 40, 90]
 }
-const WIDE: Partial<Record<Prop, number>> = { broom: 6, picnic: 0.7, books: 0.4 }
+const WIDE: Partial<Record<Prop, number>> = { broom: 6, picnic: 0.7, books: 0.4, letter: 2.6 }
 const REST = 24
 const NOTHING = -1e5
 const EMPTY: Run = [0, 0]
@@ -94,6 +95,7 @@ export class Stage {
     const { species } = zoo.meta
     for (const prop of PROPS) {
       const beast = species[prop]
+      if (!beast) continue
       const { box, parts } = beast
       const small = species[`${prop}2`]?.parts ?? { body: [parts.body[1], parts.body[1]], crown: [parts.crown[1], parts.crown[1]], plain: [parts.plain[1], parts.plain[1]] }
       this.casts.set(prop, {

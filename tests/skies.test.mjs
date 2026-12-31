@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
 import '../dev/dragoes.hook.mjs'
+import { appetite } from '../dev/apetite.mjs'
 import { inside, openAir, pointsOf, readWays, signature } from '../dev/voo.air.mjs'
 
 globalThis.self ??= globalThis
@@ -180,13 +181,6 @@ test('one draw for owls and brooms, one for people, inside the budget', async ()
 
 test('a frame of sky leaves no rubbish', async () => {
   const { step } = await open()
-  for (let i = 0; i < 4000; i++) step()
-  const rubbish = Array.from({ length: 5 }, () => {
-    globalThis.gc?.()
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < 300; i++) step()
-    return (process.memoryUsage().heapUsed - before) / 300
-  })
-  const each = rubbish.sort((a, b) => a - b)[2]
+  const each = appetite(() => step(), 300, 23000)
   assert.ok(each < 23000, `${each.toFixed(0)} bytes per frame`)
 })

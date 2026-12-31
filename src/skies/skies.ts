@@ -9,6 +9,7 @@ import { Taxi } from './carpets/taxi.ts'
 import { Crew } from './draw/crew.ts'
 import { Stage } from './draw/stage.ts'
 import { Roost, type Scene } from './owls/roost.ts'
+import { Post } from './post/post.ts'
 import { span } from './ways.ts'
 
 const LAND = { west: 134, east: 368, north: -216, south: 206 }
@@ -24,6 +25,7 @@ export class Skies {
   readonly fleet: Fleet
   readonly caravan: Caravan
   readonly taxi: Taxi | null
+  readonly post: Post
   readonly scene: Scene
   milliseconds = 0
   awake = false
@@ -51,6 +53,7 @@ export class Skies {
     const cloth = createCloth()
     this.caravan = new Caravan(stage, cloth, group)
     this.taxi = Taxi.open(world, cloth, group)
+    this.post = new Post(world, stage, group)
     const { car, camera, events } = world.engine.ctx
     this.scene = { car: car.position, pace: 0, eye: camera.position, train: null, gate: null, calm: false, here: world.regions.ready, say: (name, options) => magic.play(name, options) }
     stage.warm()
@@ -63,12 +66,14 @@ export class Skies {
         this.fleet.horn(x, y, z, this.scene.calm)
         this.caravan.horn(x, y, z)
         this.taxi?.honk(x, y, z)
+        this.post.horn(x, y, z)
       }),
       events.on('boom', ({ position: { x, y, z } }) => {
         if (!this.awake) return
         this.roost.startle(x, y, z, 48)
         this.fleet.boom(x, y, z, this.scene.calm)
         this.caravan.boom(x, y, z)
+        this.post.boom(x, y, z)
       })
     ]
   }
@@ -95,6 +100,7 @@ export class Skies {
     if (jump < LEAP || span(x - DOOR.x, z - DOOR.z) > DOOR.near) return
     this.fleet.welcome()
     this.caravan.welcome()
+    this.post.welcome()
   }
 
   update(frame: Frame) {
@@ -114,11 +120,13 @@ export class Skies {
     this.roost.update(dt, scene)
     this.fleet.update(dt, scene)
     this.caravan.update(dt, scene)
+    this.post.update(dt, scene)
     stage.begin()
     crew.begin()
     this.roost.paint(stage, scene.here)
     this.fleet.paint(stage, crew, dt)
     this.caravan.paint(stage, crew, dt)
+    this.post.paint(stage)
     crew.end()
     stage.end()
     this.milliseconds += (performance.now() - began - this.milliseconds) * 0.04
@@ -128,6 +136,7 @@ export class Skies {
     for (const off of this.#off) off()
     this.caravan.dispose()
     this.taxi?.dispose()
+    this.post.dispose()
     this.crew.dispose()
     this.stage.dispose()
     this.group.removeFromParent()
