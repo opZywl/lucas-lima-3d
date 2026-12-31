@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { appetite } from '../dev/apetite.mjs'
 import '../dev/santuario.hook.mjs'
 
 globalThis.self ??= globalThis
@@ -185,11 +186,6 @@ test('spells: a wand allocates nothing but its own numbers while it lives', () =
   const wand = new Wand('feather', [0, 0, 0], 0, look())
   const visitor = { x: 0, y: 0.5, z: 12, speed: 4, able: true }
   const callbacks = crew([])
-  const windows = Array.from({ length: 9 }, () => {
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < 4000; i++) wand.step(DT, i * DT, visitor, callbacks, false)
-    return (process.memoryUsage().heapUsed - before) / 4000
-  })
-  const each = windows.sort((a, b) => a - b)[4]
+  const each = appetite((i) => wand.step(DT, i * DT, visitor, callbacks, false), 4000, 400)
   assert.ok(each < 400, `${each.toFixed(0)} bytes a frame`)
 })
