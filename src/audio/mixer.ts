@@ -28,6 +28,7 @@ export class Mixer {
   #wet = 0
   #open = false
   #calm = 0
+  #told = 0
   #monitor: AnalyserNode | null = null
 
   constructor(context: BaseAudioContext) {
@@ -102,6 +103,13 @@ export class Mixer {
     this.#lay(0.15)
   }
 
+  heed(amount: number) {
+    if (Math.abs(amount - this.#told) < 0.01) return
+    const rising = amount > this.#told
+    this.#told = amount
+    this.#lay(rising ? 0.12 : 0.6)
+  }
+
   prepareTunnel() {
     if (this.#hall) return
     this.#hall = new Hall(this.#context, this.#sceneTone)
@@ -123,7 +131,7 @@ export class Mixer {
 
   #lay(time: number) {
     const calm = this.#calm
-    this.#glide(this.#musicDuck.gain, (this.#open ? 0.5 : 1) * (1 - 0.42 * calm), time)
+    this.#glide(this.#musicDuck.gain, (this.#open ? 0.5 : 1) * (1 - 0.42 * calm) * (1 - 0.38 * this.#told), time)
     this.#glide(this.#musicTone.frequency, this.#open ? 1100 : OPEN_TONE * (DEEP_TONE / OPEN_TONE) ** calm, time)
     this.#glide(this.air.gain, LEVELS.air * (1 - 0.25 * calm), time)
   }

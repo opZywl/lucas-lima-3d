@@ -93,6 +93,24 @@ test('magic: a flock never takes all the voices, a story sound still gets throug
   assert.equal(magic.play('frog', { position: EAR }), true)
 })
 
+test('magic: a story sound asks the music for room while it lasts, a small or far one does not', () => {
+  const { magic, step } = setup()
+  step()
+  magic.play('chainClink', { position: EAR })
+  assert.equal(magic.told, 0)
+  magic.play('howl', { position: EAR, take: 0 })
+  assert.equal(magic.told, 1)
+  assert.equal(magic.since('howl'), 0)
+  step(magic.seconds('howl', 0) * 0.7)
+  assert.equal(magic.told, 1)
+  step(magic.seconds('howl', 0) * 0.2)
+  assert.equal(magic.told, 0)
+  step(20)
+  assert.ok(magic.since('howl') > 20)
+  magic.play('howl', { position: spot(193, 330) })
+  assert.equal(magic.told, 0)
+})
+
 test('magic: takes change from one call to the next', () => {
   const { magic, heard, step } = setup()
   step()

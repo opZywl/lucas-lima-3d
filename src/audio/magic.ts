@@ -99,6 +99,7 @@ const CLEAR = 20000
 const HAZE = 60
 const HUSH = 25
 const EDGE = 0.35
+const HEED = 0.25
 
 export class Magic {
   #stage: Stage | null = null
@@ -109,7 +110,9 @@ export class Magic {
   #asked = false
   #ends = new Float64Array(ROOM)
   #busy = new Int16Array(ROOM).fill(-1)
-  #said = new Float64Array(NAMES.length).fill(-9)
+  #said = new Float64Array(NAMES.length).fill(-1e3)
+  #until = 0
+  #told = 0
   #last = new Int8Array(NAMES.length).fill(-1)
   #say: PlayOptions = {}
 
@@ -125,6 +128,14 @@ export class Magic {
 
   get awake() {
     return this.#asked
+  }
+
+  get told() {
+    return this.#now < this.#until ? this.#told : 0
+  }
+
+  since(name: MagicName) {
+    return this.#now - this.#said[NAMES.indexOf(name)]
   }
 
   fetch() {
@@ -179,7 +190,14 @@ export class Magic {
     this.#said[id] = this.#now
     this.#busy[slot] = id
     this.#ends[slot] = this.#now + takes[take][1] / pace
+    if (nature.story) this.#tell(Math.min(1, (1.5 * say.volume * nature.near) / Math.max(nature.near, away)), takes[take][1] / pace)
     return true
+  }
+
+  #tell(weight: number, seconds: number) {
+    if (weight < Math.max(HEED, this.told)) return
+    this.#told = weight
+    this.#until = this.#now + seconds * 0.8
   }
 
   #slot(id: number, { many = MANY, gap = GAP, story = false }: Nature) {

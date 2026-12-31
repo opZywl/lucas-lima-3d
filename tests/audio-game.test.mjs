@@ -302,6 +302,22 @@ test('the forest makes the music quieter and deeper, and gives it back outside',
   audio.dispose()
 })
 
+test('a howl close by makes the music step back until it is over', async () => {
+  const { events, audio, car, climate, run, context } = await setup()
+  events.emit('travel', { biome: 'mistico' })
+  Object.assign(climate.weights, { lucas: 0, mistico: 1 })
+  Object.assign(car.position, { x: 193, z: 5 })
+  await run(0.5)
+  const level = () => context.sources.find((source) => source.loop).outs[0].outs[0].outs[0].outs[0].gain.value
+  assert.equal(level(), 1)
+  assert.equal(magic.play('howl', { take: 0 }), true)
+  await run(0.2)
+  assert.ok(Math.abs(level() - 0.62) < 0.01, `${level()}`)
+  await run(magic.seconds('howl', 0))
+  assert.equal(level(), 1)
+  audio.dispose()
+})
+
 test('muting puts the context to sleep and unmuting wakes it', async () => {
   const { audio, context } = await setup()
   audio.mute(true)

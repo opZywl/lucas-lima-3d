@@ -1,5 +1,6 @@
 import type { Camera } from 'three/webgpu'
 import type { Events } from '../core/events.ts'
+import type { Mere } from '../core/layout.ts'
 import type { BiomeId, CarState, Climate, Frame } from '../types.ts'
 import { CarVoice } from './car.ts'
 import { Decks } from './decks.ts'
@@ -19,6 +20,7 @@ export interface GameAudioOptions {
   camera: Camera
   hollows?: Hollow[]
   woods?: (x: number, z: number) => number
+  mere?: Mere
   context?: BaseAudioContext
   load?: Load
 }
@@ -74,7 +76,7 @@ export class GameAudio {
   #rig: Rig | null = null
   #job: Promise<void> | null = null
   #reactions: Reactions
-  #life = new Life()
+  #life: Life
   #hollows: Hollows
   #car: CarState | null = null
   #volume: Record<Channel, number> = { music: 0.6, effects: 0.8 }
@@ -93,6 +95,7 @@ export class GameAudio {
   constructor(options: GameAudioOptions) {
     this.#options = options
     this.#hollows = new Hollows(options.hollows)
+    this.#life = new Life(options.mere)
     const self = this
     this.#reactions = new Reactions(options.events, {
       play: (name, more) => this.play(name, more),
@@ -185,8 +188,9 @@ export class GameAudio {
     this.#ear.y = elements[13]
     this.#ear.z = elements[14]
     magic.update(this.#ear, car.position, climate.weights, tunnel, this.#woods, dt)
+    rig.mixer.heed(magic.told)
     this.#reactions.update(car, dt, this.#play)
-    this.#life.update(climate.weights, tunnel, car.position, dt, this.#play)
+    this.#life.update(climate.weights, tunnel, this.#woods, car.position, dt, this.#play)
   }
 
   setVolume(channel: Channel, value: number) {
