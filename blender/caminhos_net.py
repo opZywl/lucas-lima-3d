@@ -154,7 +154,7 @@ class Net:
         soft = np.convolve(np.pad(widths, 6, mode='edge'), np.ones(13) / 13, mode='valid')
         self.roads['coast'] = Road('coast', points, soft, 'asphalt', terrain, spans.get('ring_sw', []) + spans.get('beach', []) + spans.get('ring_e', []))
         self.group = group
-        self.others = [Road(name, r['points'], [r['width']] * len(r['points']), r['surface'], terrain) for name, r in roads.items() if name in ('castle', 'row', 'grove', 'shore')]
+        self.others = [Road(name, r['points'], [r['width']] * len(r['points']), r['surface'], terrain) for name, r in roads.items() if name in ('castle', 'row', 'grove', 'haven', 'shore')]
         g = self.roads
         self.range = {
             'north': (g['north'].crossing(*HUB), g['north'].crossing(*NATAL, start=False)),
