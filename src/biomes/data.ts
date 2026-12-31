@@ -1,4 +1,5 @@
 import type { ImpactKind, BiomeId, PanelRequest, Surface } from '../types'
+import type { Near } from './near'
 
 export type Vec3 = [number, number, number]
 
@@ -98,4 +99,5 @@ export interface BiomeData {
   mown?: [x: number, z: number, halfX: number, halfZ: number, yaw: number][]
   clear?: [x: number, z: number, radius: number][]
   light?: { center: [number, number]; half: number; gain: number }
+  near?: Near
 }

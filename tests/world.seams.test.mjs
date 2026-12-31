@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three'
-import { read } from '../dev/fisica.glb.mjs'
+import { piecesOf } from '../dev/fisica.glb.mjs'
 import { REGIONS } from '../dev/fisica.island.ts'
 import { fuse } from '../src/biomes/fuse.ts'
 import { FULL, RULE, notch, onRule } from '../src/biomes/ruler.ts'
 
-const nodesOf = (region) => {
-  const file = read(`public/assets/biomes/${region}.glb`)
-  return JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()).nodes.filter(({ name = '' }) => name.startsWith('static/'))
-}
+const nodesOf = (region) => piecesOf(region).flatMap((file) => JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()).nodes.filter(({ name = '' }) => name.startsWith('static/')))
 
 const piece = (points) => {
   const low = [0, 1, 2].map((k) => Math.min(...points.map((p) => p[k])))

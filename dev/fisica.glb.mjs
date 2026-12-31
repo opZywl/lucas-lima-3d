@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { filesOf } from '../src/biomes/near.ts'
 
 const root = new URL('../', import.meta.url)
 const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
@@ -11,8 +12,9 @@ await MeshoptDecoder.ready
 export const read = (path) => readFileSync(new URL(path, root))
 export const regionOf = (region) => JSON.parse(read(`public/assets/biomes/${region}.json`).toString())
 
-const open = (region) => {
-  const file = read(`public/assets/biomes/${region}.glb`)
+export const piecesOf = (region) => filesOf(region, regionOf(region).near).map((name) => read(`public/assets/biomes/${name}.glb`))
+
+const open = (file) => {
   const size = file.readUInt32LE(12)
   const gltf = JSON.parse(file.subarray(20, 20 + size).toString())
   const bin = file.subarray(28 + size)
@@ -39,10 +41,9 @@ const open = (region) => {
   return { gltf, accessor }
 }
 
-export const triangles = (region, instances, takes, each) => {
-  const { gltf, accessor } = open(region)
+const sweep = ({ gltf, accessor, nodes }, instances, takes, each) => {
   const corners = new Float64Array(9)
-  for (const node of gltf.nodes) {
+  for (const node of nodes) {
     const [kind, name, material = ''] = node.name?.split('/') ?? []
     if (node.mesh === undefined || (kind !== 'static' && kind !== 'proto')) continue
     const stands = kind === 'proto' ? (instances[name] ?? []) : HERE
@@ -68,5 +69,13 @@ export const triangles = (region, instances, takes, each) => {
         }
       }
     }
+  }
+}
+
+export const triangles = (region, instances, takes, each) => {
+  const met = new Set()
+  for (const { gltf, accessor } of piecesOf(region).map(open)) {
+    const fresh = gltf.nodes.filter(({ name }) => !met.has(name) && met.add(name))
+    sweep({ gltf, accessor, nodes: fresh }, instances, takes, each)
   }
 }

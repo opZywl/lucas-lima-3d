@@ -3,6 +3,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
+import { filesOf } from '../src/biomes/near.ts'
 import { decodeHeights } from '../src/terrain/heights.ts'
 
 const layout = JSON.parse(fs.readFileSync('shared/layout.json', 'utf8'))
@@ -33,7 +34,9 @@ const names = (Array.isArray(packs) ? packs : (packs.biomes ?? packs.regions ?? 
 const REACH = 0.45
 const ROADS = /^asphalt/
 
-for (const id of names) {
+const files = names.flatMap((id) => filesOf(id, JSON.parse(fs.readFileSync(`public/assets/biomes/${id}.json`, 'utf8')).near))
+
+for (const id of files) {
   const doc = await io.read(`public/assets/biomes/${id}.glb`)
   let area = 0
   let above = 0

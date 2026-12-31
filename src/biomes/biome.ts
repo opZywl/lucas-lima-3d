@@ -8,6 +8,7 @@ import { Batch } from './batch'
 import { Corral, type Slab } from './corral'
 import type { BiomeData } from './data'
 import type { Part } from './instances'
+import { filesOf, ringOf } from './near'
 
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -54,27 +55,39 @@ export class Biome {
   readonly group = new THREE.Group()
   readonly protos = new Map<string, Part[]>()
   readonly batches: Batch[] = []
+  readonly files: string[]
 
-  static async create(ctx: Ctx, id: string, materials: Materials, maps: WorldMaps, rest: Rest) {
-    const { assets } = ctx
-    const model = `biomes/${id}.glb`
-    const [{ scene }, data] = await Promise.all([assets.gltf(model), assets.json<BiomeData>(`biomes/${id}.json`)])
-    if (data.light) await maps.addLight({ id, ...data.light })
-    const biome = new Biome(id, data)
-    await biome.#build(scene, materials, rest)
-    assets.forget(model)
-    return biome
+  static async create({ assets }: Ctx, id: string) {
+    return new Biome(id, await assets.json<BiomeData>(`biomes/${id}.json`))
   }
 
   private constructor(id: string, data: BiomeData) {
     this.id = id
     this.data = data
+    this.files = filesOf(id, data.near)
     this.group.name = `biome ${id}`
     this.group.matrixAutoUpdate = false
   }
 
+  async grow({ assets }: Ctx, materials: Materials, maps: WorldMaps, rest: Rest) {
+    const { id, data, files } = this
+    const model = `biomes/${files[0]}.glb`
+    const { scene } = await assets.gltf(model)
+    if (data.light) await maps.addLight({ id, ...data.light })
+    const batches = await this.#build(scene, materials, rest)
+    const piece = new THREE.Group()
+    piece.matrixAutoUpdate = false
+    for (const batch of batches) piece.add(batch as unknown as THREE.Object3D)
+    this.batches.push(...batches)
+    assets.forget(model)
+    files.shift()
+    return piece
+  }
+
   async #build(scene: THREE.Object3D, materials: Materials, rest: Rest) {
-    const { id, data } = this
+    const { id, data, files } = this
+    const { near } = data
+    const ring = filesOf(id, near).length - files.length
     const lit = !!data.light
     const corral = new Corral(materials, id)
     const cells = new Map<string, Slab[]>()
@@ -108,19 +121,18 @@ export class Biome {
     const turn = new THREE.Quaternion()
     const size = new THREE.Vector3()
     for (const [name, list] of parts) {
-      const rows = data.instances[name]
+      const rows = data.instances[name]?.filter(([x, , z]) => !near || ringOf(near, x, z) === ring)
       if (rows?.length && !moving.has(name)) {
         const reach = (data.protos[name]?.reach ?? 0) * Batch.thrift
         const seats = rows.map(([x, y, z, yaw, scale, tint]) => ({ matrix: new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromAxisAngle(UP, yaw), size.setScalar(scale)), tint, reach, flat: !list[0].shadow }))
         corral.seat(name, corral.cast(name, list.map(({ geometry, name: material, local }) => ({ geometry, name: material, matrix: local }))), seats)
       }
-      if (!wanted.has(name)) continue
+      if (files.length > 1 || !wanted.has(name)) continue
       this.protos.set(name, list.map((part) => ({ ...part, geometry: compact(part.geometry) })))
       const pause = rest()
       if (pause) await pause
     }
-    this.batches.push(...(await corral.close(id, { fine: false, snowy: id === 'natal', rest })))
-    for (const batch of this.batches) this.group.add(batch as unknown as THREE.Object3D)
+    return corral.close(id, { fine: false, snowy: id === 'natal', rest })
   }
 
   release(renderer: THREE.WebGPURenderer) {

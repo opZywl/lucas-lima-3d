@@ -240,9 +240,13 @@ export class Physics {
     this.scope.veil(handles)
   }
 
-  reveal(handles: readonly number[]) {
+  fills(handles: readonly number[], point: Vec) {
+    return handles.some((handle) => this.world.getCollider(handle)?.containsPoint(point))
+  }
+
+  reveal(handles: readonly number[], wary = true) {
     this.#stale = true
-    this.scope.reveal(handles, this.focus)
+    this.scope.reveal(handles, this.focus, wary)
   }
 
   addDynamics(list: DynamicSpec[]): number[] {

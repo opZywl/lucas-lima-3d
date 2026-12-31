@@ -142,9 +142,8 @@ export class Engine {
     this.materials = materials
     materials.coat = (name, shade) => terrain.coat(name, shade)
     this.climate = climate
-    const { scene, quality, events } = ctx
+    const { scene, quality } = ctx
     this.skyline = Batch.skyline = new Skyline(ground, layout.river, terrain.cells)
-    events.on('start', () => void this.skyline.prepare(rest))
     this.sun = new THREE.DirectionalLight(0xffffff, 1)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize)
@@ -164,10 +163,17 @@ export class Engine {
     this.#tasks.push(task)
   }
 
-  async addBiome(id: string, rank?: number) {
-    const biome = await Biome.create(this.ctx, id, this.materials, this.maps, rest)
-    await this.enter(biome.group, rank)
-    this.biomes.set(id, biome)
+  async addBiome(id: string, rank?: number, seen: (left: number) => void = () => {}) {
+    const { ctx, biomes, materials, maps } = this
+    const biome = biomes.get(id) ?? (await Biome.create(ctx, id))
+    biomes.set(id, biome)
+    ctx.scene.add(biome.group)
+    while (biome.files.length) {
+      const piece = await biome.grow(ctx, materials, maps, rest)
+      await this.warm(piece, rank)
+      biome.group.add(piece)
+      seen(biome.files.length)
+    }
     return biome
   }
 

@@ -110,8 +110,8 @@ test('o que o mundo ja pediu nao e pedido de novo pelo adiantado', async () => {
 
 test('tudo que e pedido adiantado existe e nada e pedido duas vezes', () => {
   for (const first of ['lucas', 'natal', 'praia', 'serra']) {
-    const { land, home, soon, crowd, after } = needs(first)
-    const all = [...land, ...home, ...soon, ...crowd, ...after]
+    const { land, home, soon, crowd, near, after } = needs(first)
+    const all = [...land, ...home, ...soon, ...crowd, ...near, ...after]
     assert.ok(land.includes(`biomes/${first}.json`) && !land.includes(home[0]))
     assert.deepEqual(all.filter((path) => !existsSync(new URL(`../public/assets/${path}`, import.meta.url))), [])
     assert.equal(new Set(all).size, all.length)

@@ -2,6 +2,8 @@ import type { Biome } from '../biomes/biome'
 import type { BiomeData, PointData } from '../biomes/data'
 import type { Engine } from '../core/engine'
 import { rest } from '../core/rest'
+import { sidesOf } from '../physics/sides'
+import type { StaticSpec } from '../physics/shapes'
 import { bodiesOf, loadSolids, type SolidPack } from '../physics/solids'
 import type { Physics } from '../physics/world'
 
@@ -19,7 +21,7 @@ export class Regions {
   readonly data = new Map<string, BiomeData>()
   readonly #guests: Guest[] = []
   readonly #open: Biome[] = []
-  readonly #solid = new Map<string, Promise<number[]>>()
+  readonly #solid = new Map<string, Promise<number[]>[]>()
   readonly #packs: Record<string, SolidPack>
   readonly ready = new Set<string>()
   arriving: Promise<unknown> | null = null
@@ -56,19 +58,20 @@ export class Regions {
     focus.x = x
     focus.z = z
     this.#physics.attend()
-    for (const handles of await Promise.all(this.around(x, z).map((id) => this.#pile(id)))) this.#physics.reveal(handles)
+    for (const handles of await Promise.all(this.around(x, z).flatMap((id) => this.#pile(id)))) this.#physics.reveal(handles)
   }
 
   #pile(id: string) {
     const known = this.#solid.get(id)
     if (known) return known
-    const job = this.#heap(id)
-    this.#solid.set(id, job)
-    return job
+    const data = this.data.get(id)!
+    const piles: Promise<number[]>[] = []
+    for (const list of sidesOf(bodiesOf(data, this.#packs), data.near)) piles.push(Promise.resolve(piles.at(-1)).then(() => this.#heap(list)))
+    this.#solid.set(id, piles)
+    return piles
   }
 
-  async #heap(id: string) {
-    const list = bodiesOf(this.data.get(id)!, this.#packs)
+  async #heap(list: StaticSpec[]) {
     const handles: number[] = []
     for (let i = 0; i < list.length; i += HANDFUL) {
       const some = this.#physics.addStatics(list.slice(i, i + HANDFUL))
@@ -84,11 +87,11 @@ export class Regions {
     return [...this.data.values()].flatMap((data) => data.points.filter((point) => !name || point.name === name).map((point) => ({ ...point, region: data.id })))
   }
 
-  load(id: string, rank?: number): Promise<Biome | null> {
+  load(id: string, rank?: number, shown?: (left: number, handles: readonly number[]) => boolean): Promise<Biome | null> {
     if (!this.data.has(id)) return Promise.resolve(null)
     let job = this.#jobs.get(id)
     if (!job) {
-      job = this.#enter(id, rank).catch((error) => {
+      job = this.#enter(id, rank, shown).catch((error) => {
         console.warn(`region ${id}`, error)
         this.#jobs.delete(id)
         return null
@@ -104,10 +107,15 @@ export class Regions {
     for (const biome of open) await guest(biome)
   }
 
-  async #enter(id: string, rank?: number) {
-    const [biome, handles] = await Promise.all([this.#engine.addBiome(id, rank), this.#pile(id)])
+  async #enter(id: string, rank?: number, shown = (_left: number, _handles: readonly number[]) => false) {
+    const piles = this.#pile(id)
+    const solid: Promise<void>[] = []
+    const biome = await this.#engine.addBiome(id, rank, (left) => {
+      const pile = piles[piles.length - 1 - left]
+      solid.push(pile.then((handles) => this.#physics.reveal(handles, !shown(left, handles))))
+    })
+    await Promise.all(solid)
     this.#open.push(biome)
-    this.#physics.reveal(handles)
     for (const guest of [...this.#guests]) await guest(biome)
     this.ready.add(id)
     return biome

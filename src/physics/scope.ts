@@ -81,9 +81,9 @@ export class Scope {
     }
   }
 
-  reveal(handles: readonly number[], focus: Vec) {
+  reveal(handles: readonly number[], focus: Vec, wary = true) {
     for (const item of this.#pick(handles)) {
-      item.late = item.veiled
+      item.late = item.veiled && wary
       item.veiled = false
     }
     if (Number.isFinite(this.#x)) this.#stand(focus)

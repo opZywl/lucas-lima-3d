@@ -46,6 +46,7 @@ import { clearVerge } from '../vegetation/verge'
 import { riverCurrent } from '../water/flow'
 import type { Weather } from '../weather/weather'
 import type { Wings } from '../wings/wings'
+import { deckOver } from './deck'
 import { Pace } from './pace'
 import { Regions } from './regions'
 import { arrival } from './travel/arrivals'
@@ -93,6 +94,8 @@ const LATE = 0.62
 const GLIDE = 2.7
 const FREE = 420
 const PATIENCE = 12000
+const HOLD = 400
+const DEEP = 0.15
 const SOON = 60
 const EAGER = 40
 const LEAD = 4
@@ -144,6 +147,7 @@ export class World {
   #first: BiomeId = 'lucas'
   #tell: (share: number, label: Text) => void = () => {}
   #full = false
+  #unpaved = 0
   #close = () => {}
   #calm: Promise<void> = Promise.resolve()
   #view: CameraRig['view'] = 'chase'
@@ -379,8 +383,8 @@ export class World {
   #following(): Job[] {
     const { engine, regions, audio } = this
     return [
-      { label: { en: 'tuning the engine', pt: 'afinando o motor' }, weight: 1, run: async () => (await rest(), audio.prepare()) },
       { label: { en: 'opening the roads', pt: 'abrindo as estradas' }, weight: 2, run: () => regions.load('caminhos') },
+      { label: { en: 'tuning the engine', pt: 'afinando o motor' }, weight: 1, run: async () => (await rest(), audio.prepare()) },
       { label: { en: 'calling the wind', pt: 'chamando o vento' }, weight: 3, run: () => this.#breathe() },
       { label: { en: 'waking the animals', pt: 'acordando os bichos' }, weight: 2, run: () => this.#wake() },
       { label: { en: 'hiding the prizes', pt: 'escondendo os prêmios' }, weight: 2, run: () => this.#play() },
@@ -390,6 +394,37 @@ export class World {
       { label: { en: 'mixing the paints', pt: 'misturando as tintas' }, weight: 2, run: () => Promise.all([engine.rehearse(), engine.rehearse(this.content?.rehearse())]) },
       { label: { en: 'drawing the map', pt: 'desenhando o mapa' }, weight: 1, run: () => readyMap(this.ui, this.ui.element) }
     ]
+  }
+
+  #pave() {
+    this.#unpaved = Infinity
+    return new Promise<void>((close) => {
+      const paved = (left: number, handles: readonly number[] = []) => {
+        close()
+        if (!this.#unpaved) return false
+        this.#unpaved = left
+        if (!left) {
+          this.audio.music = true
+          if (this.started) this.#cruise()
+        }
+        return this.started && this.#mount(handles)
+      }
+      void this.regions.load('caminhos', 0, paved).then(() => paved(0))
+    })
+  }
+
+  #mount(handles: readonly number[]) {
+    const { engine, vehicle, rig, physics } = this
+    const deck = deckOver(engine.layout.bridges, engine.ctx.car)
+    if (!deck || !physics.fills(handles, { x: deck.x, y: deck.y - DEEP, z: deck.z })) return false
+    vehicle.respawn(deck)
+    rig.glide(0.6)
+    return true
+  }
+
+  #cruise() {
+    workDuring('driving')
+    void this.engine.skyline.prepare(rest)
   }
 
   async #trail(jobs: Job[]) {
@@ -412,7 +447,8 @@ export class World {
     const hurry = engine.quality.mobile || performance.now() > PATIENCE
     await this.#share(LATE, 1, hurry ? this.#gathering(gates, crowd) : [...this.#gathering(gates, crowd), ...this.#following()])
     await engine.pipeline.rehearse()
-    this.audio.music = true
+    if (hurry) await Promise.race([this.#pave(), new Promise((done) => setTimeout(done, HOLD))])
+    else this.audio.music = true
     opening.ready()
     this.#close()
     void ui.chart?.pictures.load('top')
@@ -477,8 +513,9 @@ export class World {
     const { ui, input, rig, vehicle, engine } = this
     events.on('start', () => {
       this.started = true
-      workDuring('driving')
       hush(3)
+      if (this.#unpaved) workDuring('rush')
+      else this.#cruise()
       const { opening } = this
       if (this.#staged) opening.at(LETTERS, () => this.#name())
       this.#calm = opening.release()
@@ -631,7 +668,7 @@ export class World {
     for (const part of this.parts) part.update(frame)
     ui.update(frame, car)
     const { position, velocity } = car
-    if (this.#full || this.started) regions.update(frame.dt, position.x + velocity.x * LEAD, position.z + velocity.z * LEAD, this.#full ? undefined : SOON)
+    if (this.#full || (this.started && this.#unpaved < 2)) regions.update(frame.dt, position.x + velocity.x * LEAD, position.z + velocity.z * LEAD, this.#full ? undefined : SOON)
     if (this.started) this.pace.update(frame.dt)
   }
 

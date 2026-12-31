@@ -1,8 +1,9 @@
 export type Rest = () => Promise<void> | null
 
-const BUDGET = { loading: 24, hold: 17, title: 7, driving: 3 }
+const BUDGET = { loading: 24, hold: 17, rush: 6, title: 7, driving: 3 }
 const STUCK = 250
 const SHARE = 2.4
+const HASTE = 0.3
 const LONGEST = 120
 const world = globalThis as any
 
@@ -31,7 +32,10 @@ const next = () =>
 
 const silent = () => (tempo === 'title' || tempo === 'driving') && performance.now() < hushed
 
-const allowed = () => (tempo === 'hold' ? Math.min(LONGEST, Math.max(BUDGET.hold, drawn * SHARE)) : BUDGET[tempo])
+const allowed = () => {
+  if (tempo === 'hold') return Math.min(LONGEST, Math.max(BUDGET.hold, drawn * SHARE))
+  return tempo === 'rush' ? Math.max(BUDGET.rush, drawn * HASTE) : BUDGET[tempo]
+}
 
 const spent = () => silent() || performance.now() - opened >= allowed()
 

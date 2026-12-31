@@ -13,6 +13,7 @@ export const needs = (first: BiomeId) => ({
   home: [`biomes/${first}.glb`, ...(LIT.includes(first) ? [`biomes/light_${first}.webp`] : [])],
   soon: LIFE,
   crowd: ['people/folk.json', 'people/folk.bin', 'fx/emblem.webp'],
+  near: ['biomes/caminhos_1.glb', 'biomes/caminhos_2.glb'],
   after: ['biomes/caminhos.glb']
 })
 
@@ -36,7 +37,7 @@ const foresee = (chunks: string[]) => {
 }
 
 export async function early(first: BiomeId, tell: (share: number) => void = () => {}, engine: () => Promise<unknown> = () => Promise.resolve(), later: string[] = []) {
-  const { land, home, soon, crowd, after } = needs(first)
+  const { land, home, soon, crowd, near, after } = needs(first)
   let motor: Promise<unknown> | null = null
   const start = () => (motor ??= engine().catch(() => null))
   await grab(land, 'high', (share) => {
@@ -46,6 +47,7 @@ export async function early(first: BiomeId, tell: (share: number) => void = () =
   await start()
   await Promise.all([grab(home, 'high'), grab(soon, 'low')])
   await grab(crowd, 'high')
-  foresee(later)
+  for (const path of near) await grab([path], 'high')
   await grab(after, 'low')
+  foresee(later)
 }
