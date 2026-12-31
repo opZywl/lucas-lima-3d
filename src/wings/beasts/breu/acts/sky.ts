@@ -11,6 +11,7 @@ const DEPTH = 3.6 * M
 const ROUND = 16
 const BRISK = 42
 const SLIM = 4.4 * M
+const EXIT = 40
 
 interface Line {
   along: number
@@ -150,17 +151,25 @@ const behind = (me: Self, back: number, lat: number, high: number, girth = 9 * M
 }
 
 export function* omen(me: Self, time = 1.3): Script {
-  const { body, car, realm, field } = me
+  const { body, car, realm, field, soon } = me
   const { flyer, wish } = body
   const { position, velocity } = car
   const sun = uSunDirection.value
   const lit = realm.ctx.climate.night < 0.45 && realm.dark < 0.4 && sun.y > 0.32 && !car.afloat
   const ground = me.earth(position.x, position.z)
-  let high = 34 * M + 8
-  for (let d = -44 * M - 12; lit && d < 74 * M + 24; d += 7) {
-    const lean = high / sun.y
-    high = Math.max(high, field.lowest(position.x + me.ux * d + sun.x * lean, position.z + me.uz * d + sun.z * lean, GIRTH, DEPTH) - ground)
+  const back = 44 * M + 12
+  const pace = (back + 74 * M + 22) / time
+  const free = (up: number) => {
+    for (let t = 0; t <= time; t += 0.06) {
+      const { x, z, yaw } = soon.at(t)
+      const d = pace * t - back
+      if (field.hits(x - Math.sin(yaw) * d + (sun.x * up) / sun.y, ground + up, z - Math.cos(yaw) * d + (sun.z * up) / sun.y, GIRTH, DEPTH)) return false
+    }
+    return true
   }
+  soon.look()
+  let high = 34 * M + 8
+  while (lit && high <= 60 * M + 20 && !free(high)) high += 4
   me.parting = true
   me.alert(position.x + me.ux * 12, position.z + me.uz * 12, 16, 1.7)
   me.sound('soft', 1, 0.3, 90)
@@ -170,8 +179,6 @@ export function* omen(me: Self, time = 1.3): Script {
     return true
   }
   const lean = high / sun.y
-  const back = 44 * M + 12
-  const pace = (back + 74 * M + 22) / time
   let along = -back
   const at = (out: number[]) => {
     out[0] = position.x + me.ux * along + sun.x * lean
@@ -478,6 +485,8 @@ export function* sweep(me: Self, pour = false): Script {
     for (let d = -half - 22 * M; d <= half && top <= most; d += 8 * M + 2) top = Math.max(top, field.lowest(cx + dx * d, cz + dz * d, GIRTH, DEPTH))
     if (top > most) continue
     let shown = true
+    for (let d = 6; d <= EXIT && shown; d += 6) shown = !field.hits(cx + dx * (half + d), top + d * 0.3, cz + dz * (half + d), GIRTH, DEPTH)
+    if (!shown) continue
     for (const own of [0, -0.4, 0.4]) shown &&= soon.at(time + own * lead).open(cx + dx * own * half, top, cz + dz * own * half, 4 + 4 * M)
     if (!shown) continue
     found = !pour
@@ -726,7 +735,7 @@ export function* tempest(me: Self): Script {
       cz += (z - cz) * keep
       const over = field.lowest(cx, cz, wheeling + 8 * M, 5 * M, car.position.y + 13 * M + 4)
       if (over > car.position.y + 40 * M + 6) shut = true
-      y += (over - y) * keep
+      else y += (over - y) * keep
     }
     flyer.join(cx + Math.cos(turn) * wheeling, y + Math.sin(me.clock * 0.9) * 2 * M, cz + Math.sin(turn) * wheeling, car.velocity.x * 0.8 - Math.sin(turn) * 6, 0, car.velocity.z * 0.8 + Math.cos(turn) * 6, Math.atan2(cx - car.position.x, cz - car.position.z), me.dt, 0.7)
     me.hum = Math.max(me.hum, 0.4)
@@ -736,7 +745,9 @@ export function* tempest(me: Self): Script {
     yield* hold(me, 1.3, () => {
       wheel()
       me.watch(4, 0.8)
+      return shut
     })
+    if (shut) break
     const sx = spot[0] + me.dice(-24, 24)
     const sz = spot[2] + me.dice(-24, 24)
     const sy = spot[1] + 90

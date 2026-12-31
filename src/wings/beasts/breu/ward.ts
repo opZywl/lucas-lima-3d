@@ -1,3 +1,4 @@
+import { closed } from '../../closed.ts'
 import { HEART } from '../crown.ts'
 import type { Realm } from '../realm.ts'
 
@@ -28,14 +29,15 @@ export class Ward {
   }
 
   hits(x: number, y: number, z: number, radius: number, above = radius) {
-    return this.#inside(x, y - above, z, radius) || this.#realm.field.hits(x, y, z, radius, above)
+    return closed(x, z, radius) || this.#inside(x, y - above, z, radius) || this.#realm.field.hits(x, y, z, radius, above)
   }
 
   cover(x: number, z: number, radius: number) {
-    return this.#inside(x, 0, z, radius) ? FAR : this.#realm.field.cover(x, z, radius)
+    return closed(x, z, radius) || this.#inside(x, 0, z, radius) ? FAR : this.#realm.field.cover(x, z, radius)
   }
 
   lowest(x: number, z: number, radius: number, room: number, from = 0) {
+    if (closed(x, z, radius)) return FAR
     const y = this.#realm.field.lowest(x, z, radius, room, from)
     return this.#inside(x, y - room, z, radius) ? TALL + room : y
   }

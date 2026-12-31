@@ -14,6 +14,7 @@ const NEST = OUT - 1.4
 const DOOR = 20
 const LIP = 57
 const LAND = 43
+const SIDE = -1
 const PORCH = 50
 const CLIMB = 60
 const ROOM = 24
@@ -535,19 +536,12 @@ export function* bed(me: Self): Script {
 }
 
 function* alight(me: Self): Script {
-  const { soon } = me
-  soon.look()
-  const [near, off] = [1, -1].map((side) => {
-    const [x, z] = outward(side * 44, 168)
-    return Math.abs(wrapAngle(Math.atan2(soon.x - x, soon.z - z) - soon.yaw))
-  })
-  const side = near < off ? 1 : -1
-  const [sx, sz] = outward(side * 44, 168)
-  const [px, pz] = outward(side * 5 - 3, 96)
+  const [sx, sz] = outward(SIDE * 44, 168)
+  const [px, pz] = outward(SIDE * 5 - 3, 96)
   me.enter('landing')
   me.grand = true
   yield* me.arrive(sx, 146, sz, Math.atan2(sx - px, sz - pz), { standing: 0, speed: 24 })
-  yield* descend(me, side)
+  yield* descend(me, SIDE)
   yield* bed(me)
   return true
 }

@@ -24,7 +24,7 @@ const TIGHT = 60
 const WIDE = 5.6 * M
 const DEEP = 3 * M
 const TIPS = 14 * M
-const LOOP = [[-2, 77, 112, 10.5, 8, 18], [28, 95, 162, 20, 6, 1], [39, 110, 117, -18, 2, -9]] as const
+const LOOP = [[-2, 77, 112, 10.5, 8, 18], [28, 95, 162, 20, 6, 1], [30, 110, 104, -17, 2, -8]] as const
 const PALM = [0, -1.95 / SIZE, -1.2 / SIZE] as const
 const WITHERS = 0.3
 const SAG = 0.6
@@ -38,7 +38,7 @@ const FLING = { slow: 19, fast: 25, up: 2.5 }
 const HELD = 2.2
 const DARK = 24
 const REACH = 10.5
-const PASS = { pace: 18, near: 34, far: 165, turn: 1.95, climb: 9, dip: 2.5, run: [48, 34, 0], wide: 92, on: [16, 40, 64], up: [102, 118, 134], call: 50 }
+const PASS = { pace: 18, near: 34, far: 165, turn: 1.95, climb: 9, dip: 2.5, run: [48, 34, 0], wide: [92, 72], on: [16, 40, 64], up: [102, 118, 134], call: 50 }
 const GLIDE = 21.5
 const BEFORE = 90
 const OVER = [13.5, 16, 20, 26] as const
@@ -423,10 +423,10 @@ function around(me: Self, [x, y, z, ...pull]: Aim) {
   const door: Aim = [gx, 113, gz, (hx - gx) * 19, -9, (hz - gz) * 19]
   let turn: Aim | null = null
   let least: number = PASS.turn
-  for (const own of [1, -1]) for (const on of PASS.on) for (const up of PASS.up) {
-    const next: Aim = [x + ux * on - uz * own * PASS.wide, up, z + uz * on + ux * own * PASS.wide, -ux * 21, 3, -uz * 21]
-    const veer = Math.abs(wrapAngle(Math.atan2(gx - next[0], gz - next[2]) - Math.atan2(-ux, -uz))) + on * 0.005
-    if (veer >= least || !free(me, [x, y, z], pull, next, (Math.hypot(on, PASS.wide) * Math.PI) / 2 / GLIDE, BANK) || !free(me, next, next.slice(3), door, Math.hypot(gx - next[0], gz - next[2]) / 21, BANK)) continue
+  for (const wide of PASS.wide) for (const own of [1, -1]) for (const on of PASS.on) for (const up of PASS.up) {
+    const next: Aim = [x + ux * on - uz * own * wide, up, z + uz * on + ux * own * wide, -ux * 21, 3, -uz * 21]
+    const veer = Math.abs(wrapAngle(Math.atan2(gx - next[0], gz - next[2]) - Math.atan2(-ux, -uz))) + on * 0.005 + (PASS.wide[0] - wide) * 0.005
+    if (veer >= least || !free(me, [x, y, z], pull, next, (Math.hypot(on, wide) * Math.PI) / 2 / GLIDE, BANK) || !free(me, next, next.slice(3), door, Math.hypot(gx - next[0], gz - next[2]) / 21, BANK)) continue
     least = veer
     turn = next
   }
@@ -561,7 +561,7 @@ export function* snatch(me: Self): Script {
   if (got) me.tell('prey')
   const bear = () => cargo.bear(me)
   const pass = got ? over(me) : null
-  const [aside, ahead] = pass ? inward(pass.turn[0], pass.turn[2]) : [1, 0]
+  const [aside, ahead] = pass ? inward(pass.turn[0], pass.turn[2]) : [-1, 0]
   const loop = LOOP.map(([u, high, v, du, up, dv]) => {
     const side = Math.sign(aside)
     const [x, z] = outward(u * side, v)

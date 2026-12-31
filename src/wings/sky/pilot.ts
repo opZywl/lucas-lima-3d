@@ -1,3 +1,4 @@
+import { around } from '../closed.ts'
 import { clamp, damp, wrapAngle } from '../math.ts'
 
 export interface Manner {
@@ -10,6 +11,9 @@ export interface Manner {
 }
 
 export const GENTLE: Manner = { cruise: 15.5, slow: 11, fast: 23, turn: 0.42, climb: 0.55, bank: 0.98 }
+
+const ROOM = 12
+const way = [0, 0, 0]
 
 export class Pilot {
   readonly spot = new Float32Array(3)
@@ -38,9 +42,12 @@ export class Pilot {
   steer(x: number, y: number, z: number, wanted: number, dt: number) {
     const { spot } = this
     const manner = this.#manner
-    const dx = x - spot[0]
+    way[0] = x
+    way[2] = z
+    around(spot[0], spot[2], this.yaw, way, ROOM)
+    const dx = way[0] - spot[0]
     const dy = y - spot[1]
-    const dz = z - spot[2]
+    const dz = way[2] - spot[2]
     const flat = Math.hypot(dx, dz)
     const swing = wrapAngle(Math.atan2(-dx, -dz) - this.yaw)
     const slope = clamp(Math.atan2(dy, flat), -manner.climb, manner.climb)

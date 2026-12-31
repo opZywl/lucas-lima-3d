@@ -9,6 +9,7 @@ const { readTrees } = await import('../dev/balao.ceiling.mjs')
 const { clearPeak } = await import('../src/lair/woods.ts')
 const { Field } = await import('../src/wings/beasts/field.ts')
 const { BINS, Lanes, SHUT, pack } = await import('../src/wings/beasts/lanes.ts')
+const { closed, MARGIN } = await import('../src/wings/closed.ts')
 const { ground } = await createIsland({ regions: [], solids: false })
 const field = await Field.open(assets, ground)
 const BAKE = 'run: node --experimental-strip-types --no-warnings dev/dragoes.field.mjs'
@@ -26,10 +27,11 @@ test('the flight map knows the roads, the trees and the lamps of today', () => {
   assert.deepEqual([...new Lanes(layout.roads, field.rest).strange], [], `roads that changed after the map was made, ${BAKE}`)
   const missed = (spots) => spots.filter(([x, y, z]) => !field.hits(x, y, z, 1.2)).length / spots.length
   const planted = ({ x, z, tall }) => !clearPeak({ tree: Float32Array.of(x, ground.height(x, z), z, 0, 1, 0) }, { tree: { kind: 'tree', height: tall } })
-  const trees = readTrees().filter(planted).map(({ x, z, tall }) => [x, ground.height(x, z) + tall * 0.66, z])
+  const reached = (x, z) => !closed(x, z, -MARGIN)
+  const trees = readTrees().filter(({ x, z }) => reached(x, z)).filter(planted).map(({ x, z, tall }) => [x, ground.height(x, z) + tall * 0.66, z])
   assert.ok(missed(trees) < 0.005, `${(100 * missed(trees)).toFixed(1)}% of the trees are not in the map, ${BAKE}`)
   for (const region of REGIONS) {
-    const lamps = Object.entries(regionOf(region).instances ?? {}).flatMap(([name, all]) => (/^(lamp|lantern)/.test(name) ? all : [])).filter(([x, y, z]) => y - Math.max(0, ground.height(x, z)) > -0.5).map(([x, y, z]) => [x, y + 1.6, z])
+    const lamps = Object.entries(regionOf(region).instances ?? {}).flatMap(([name, all]) => (/^(lamp|lantern)/.test(name) ? all : [])).filter(([x, y, z]) => reached(x, z) && y - Math.max(0, ground.height(x, z)) > -0.5).map(([x, y, z]) => [x, y + 1.6, z])
     if (lamps.length > 8) assert.ok(missed(lamps) < 0.1, `${region}: ${(100 * missed(lamps)).toFixed(0)}% of the lamps are not in the map, ${BAKE}`)
   }
 })

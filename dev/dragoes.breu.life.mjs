@@ -7,6 +7,7 @@ const { SIZE, TALL } = await import('../src/wings/beasts/breu/body.ts')
 const { Route } = await import('../src/wings/sky/route.ts')
 const { Eye } = await import('./dragoes.breu.eye.mjs')
 const { inward } = await import('../src/lair/plan.ts')
+const { closed } = await import('../src/wings/closed.ts')
 
 const { roads } = layout
 const FAR = 300
@@ -17,13 +18,14 @@ const sail = (points, n = 420) => {
   return Array.from({ length: n }, (_, i) => [...route.at((route.length * i) / (n - 1), [0, 0, 0])])
 }
 const inside = (points, test) => points.filter(([x, , z]) => test(x, z))
+const west = inside(roads.west.points, (x) => x > -205)
 const SQUARE = [[-60, -326], [-44, -326], [-27, -321], [-22, -310], [-12, -302], [0, -298], [12, -302], [22, -310], [29, -321], [44, -326], [60, -326]]
 
 export const LIVES = {
-  lucas: { points: [...back(roads.north.points), ...inside(roads.east.points, () => true)], speed: 14, region: 'lucas' },
+  lucas: { points: [...back(roads.north.points), ...west, ...back(west), ...roads.south.points], speed: 14, region: 'lucas' },
   praia: { points: [...inside(roads.ring_sw.points, (x, z) => z > 180), ...roads.beach.points, ...roads.lighthouse.points], speed: 13, region: 'praia' },
   serra: { points: [...back(roads.west.points), ...roads.west.points, ...back(inside(roads.ring_nw.points, (x) => x < -190)), ...inside(roads.ring_nw.points, (x) => x < -190), ...roads.summit.points], speed: 13, region: 'serra' },
-  natal: { points: [...back(inside(roads.ring_nw.points, (x, z) => z < -205)), ...SQUARE.map(([x, z]) => [x, 0, z]), ...back(inside(roads.ring_e.points, (x, z) => z < -205))], speed: 11, region: 'natal' },
+  natal: { points: [...back(inside(roads.ring_nw.points, (x, z) => z < -205)), ...SQUARE.map(([x, z]) => [x, 0, z]), ...back(inside(roads.ring_e.points, (x, z) => z < -205 && !closed(x, z, 20)))], speed: 11, region: 'natal' },
   norte: { points: sail([[120, 0, -545], [-60, 0, -530], [-200, 0, -535], [-330, 0, -490], [-430, 0, -400], [-505, 0, -300], [-545, 0, -240]]), speed: 13, afloat: true, region: 'natal' },
   sul: { points: sail([[-60, 0, 510], [106, 0, 510], [190, 0, 505], [270, 0, 490], [360, 0, 400], [451, 0, 309]]), speed: 13, afloat: true, region: 'praia' },
   oeste: { points: sail([[-430, 0, 400], [-500, 0, 330], [-545, 0, 250], [-546, 0, 205], [-562, 0, 165], [-580, 0, 110], [-578, 0, 72], [-556, 0, 48], [-528, 0, 28], [-512, 0, 0], [-510, 0, -40], [-518, 0, -80], [-544, 0, -108], [-560, 0, -135], [-542, 0, -200], [-526, 0, -260]]), speed: 12, afloat: true, region: 'serra', home: true }

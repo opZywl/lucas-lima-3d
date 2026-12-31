@@ -1,3 +1,4 @@
+import { around, closed, fence, veer } from '../closed.ts'
 import { TAU, clamp, damp, wrapAngle } from '../math.ts'
 import type { Field } from './field.ts'
 
@@ -27,6 +28,8 @@ const LEANS = [0, 0.35, -0.35, 0.75, -0.75, 1.25, -1.25, 1.9, -1.9]
 const LIFTS = [0, 0.3, 0.65, -0.3]
 const SOFT = 1.7
 const THINK = 0.14
+
+const goal = [0, 0, 0]
 
 export class Flyer {
   readonly spot = new Float32Array(3)
@@ -93,9 +96,15 @@ export class Flyer {
     velocity[2] = velocity[2] * keep - Math.cos(this.yaw) * flat * (1 - keep)
   }
 
+  #go(dt: number) {
+    const { spot, velocity } = this
+    for (let i = 0; i < 3; i++) spot[i] += velocity[i] * dt
+    fence(spot, velocity, dt)
+  }
+
   #bumped(x: number, y: number, z: number, t: number, wide: number) {
     const { span, belly } = this.agility
-    if (this.#field.hits(x, y, z, span * wide, belly * wide)) return true
+    if (closed(x, z) || this.#field.hits(x, y, z, span * wide, belly * wide)) return true
     for (const rover of this.rovers) {
       const reach = rover.r + span * wide
       const dx = x - rover.x
@@ -160,11 +169,14 @@ export class Flyer {
     if (this.#figure) return this.#perform(dt)
     if (this.#joined) this.release()
     const { spot, agility } = this
-    const dx = x - spot[0]
+    goal[0] = x
+    goal[2] = z
+    around(spot[0], spot[2], this.yaw, goal, agility.span)
+    const dx = goal[0] - spot[0]
     const dy = y - spot[1]
-    const dz = z - spot[2]
+    const dz = goal[2] - spot[2]
     const flat = Math.hypot(dx, dz)
-    const yaw = Math.atan2(-dx, -dz)
+    const yaw = veer(spot[0], spot[2], this.yaw, Math.atan2(-dx, -dz), this.speed / agility.turn)
     const pitch = clamp(Math.atan2(dy, flat), -agility.climb, agility.climb)
     this.#wait -= dt
     if (this.trusted) this.#leanYaw = this.#leanPitch = 0
@@ -180,14 +192,14 @@ export class Flyer {
     this.climbing += (lift - this.climbing) * damp(4.6, dt)
     this.yaw = wrapAngle(this.yaw + this.turning * dt)
     this.pitch = clamp(this.pitch + this.climbing * dt, -agility.climb, agility.climb)
-    const goal = clamp(wanted - Math.sin(this.pitch) * 8 - Math.abs(this.turning) * 1.2 - (this.blocked ? 5 : 0), agility.slow, agility.fast * this.haste)
-    const change = clamp((goal - this.speed) * 1.5, -agility.push * 1.2, agility.push)
+    const fit = clamp(wanted - Math.sin(this.pitch) * 8 - Math.abs(this.turning) * 1.2 - (this.blocked ? 5 : 0), agility.slow, agility.fast * this.haste)
+    const change = clamp((fit - this.speed) * 1.5, -agility.push * 1.2, agility.push)
     this.pressed = change
     this.speed += change * dt
     const bank = clamp(Math.atan((this.speed * this.turning) / GRAVITY) * 1.12, -agility.bank, agility.bank)
     this.roll += (bank - this.roll) * damp(5, dt)
     this.#aim(dt)
-    for (let i = 0; i < 3; i++) spot[i] += this.velocity[i] * dt
+    this.#go(dt)
   }
 
   clearing(reach: number, up: number) {
@@ -235,7 +247,7 @@ export class Flyer {
       }
     }
     this.#aim(dt)
-    for (let i = 0; i < 3; i++) spot[i] += this.velocity[i] * dt
+    this.#go(dt)
   }
 
   join(x: number, y: number, z: number, vx: number, vy: number, vz: number, face: number, dt: number, keen = 1) {
@@ -258,7 +270,7 @@ export class Flyer {
     const rush = Math.hypot(velocity[0], velocity[1], velocity[2])
     const limit = agility.fast * 1.35 * this.haste
     if (rush > limit) for (let i = 0; i < 3; i++) velocity[i] *= limit / rush
-    for (let i = 0; i < 3; i++) spot[i] += velocity[i] * dt
+    this.#go(dt)
     const flat = Math.hypot(velocity[0], velocity[2])
     const own = flat > 0.5 ? Math.atan2(-velocity[0], -velocity[2]) : this.yaw
     const free = clamp((flat - 2) / 6, 0, 1)
@@ -297,7 +309,7 @@ export class Flyer {
     velocity[0] += this.#ax * dt
     velocity[1] += this.#ay * dt
     velocity[2] += this.#az * dt
-    for (let i = 0; i < 3; i++) spot[i] += velocity[i] * dt
+    this.#go(dt)
     this.#face(dt, this.#ax, this.#az, agility.turn * 2.6, 2.4)
   }
 

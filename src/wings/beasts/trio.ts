@@ -1,4 +1,5 @@
 import type { Prey, Quarry, Spot as Point } from '../../hunt/pact.ts'
+import { closed, nearest, nears, outside } from '../closed.ts'
 import PERCHES from '../data/perches.json' with { type: 'json' }
 import { clamp, damp, ease, lerp, wrapAngle } from '../math.ts'
 import { BRASA_BONES, BRISK, Brasa, FEET } from './brasa.ts'
@@ -86,6 +87,8 @@ const VISITING: Pastime[] = ['car', 'mirror', 'sniff', 'car', 'wing', 'mirror', 
 const LONG = 6.3
 const AIRY: Act[] = ['roam', 'flee', 'come', 'side', 'race', 'show', 'raid']
 const RAID = { from: 64, high: 25, near: 21, up: 8.5, reach: 270 }
+const CLOSED = { soon: 1.5, room: 10, post: 70, aim: 14, away: 30, fear: 3.4 }
+const TIED: Act[] = ['come', 'side', 'race', 'show']
 
 const aim = [0, 0, 0]
 const pace = [0, 0, 0]
@@ -156,6 +159,8 @@ export class Trio {
   #visited = 20
   #answered = 0
   #begun = false
+  #shut = false
+  #post = [0, 0, 0]
   #taken = new Set<number>()
   #off: () => void
 
@@ -176,7 +181,10 @@ export class Trio {
   settle() {
     const { car } = this.#realm.ctx
     const { x, y, z } = car.position
-    this.#anchor = [x, y, z]
+    this.#post = [x, y, z]
+    this.#shut = closed(x, z, CLOSED.room)
+    if (this.#shut) outside(this.#post, CLOSED.post)
+    this.#anchor = [...this.#post]
     this.#view = this.#realm.view
     this.#begun = true
     for (const rider of this.riders) this.#scatter(rider)
@@ -191,6 +199,7 @@ export class Trio {
       const away = 150 + ((i * 37) % 60)
       const px = x - Math.sin(turn) * away
       const pz = z - Math.cos(turn) * away
+      if (closed(px, pz, CLOSED.aim)) continue
       const py = field.lowest(px, pz, 5, 4, this.#anchor[1] + 22 + rider.seed * 20)
       if (py > 110 || (!this.#realm.hidden(px, py, pz, 6) && i < 18 && this.#begun)) continue
       flyer.place(px, py, pz, wrapAngle(turn + Math.PI + 0.7))
@@ -445,8 +454,9 @@ export class Trio {
     }
     if (!best) return
     this.#answered = 3
-    best.called = true
+    best.called = !this.#shut
     this.#chirp(best, 1)
+    if (this.#shut) return
     if (best.act === 'perch') this.#enter(best, 'leap')
     else this.#call(best)
   }
@@ -589,10 +599,18 @@ export class Trio {
     const { car } = ctx
     const { position, velocity } = car
     const soft = damp(1.4, dt)
-    this.#anchor[0] += (position.x + velocity.x * 1.1 - this.#anchor[0]) * soft
-    this.#anchor[1] += (position.y - this.#anchor[1]) * soft
-    this.#anchor[2] += (position.z + velocity.z * 1.1 - this.#anchor[2]) * soft
-    this.#view += wrapAngle(view - this.#view) * damp(0.7, dt)
+    const post = this.#post
+    const was = this.#shut
+    this.#shut = nears(position.x, position.z, velocity.x, velocity.z, CLOSED.soon, CLOSED.room)
+    if (!this.#shut || !was) {
+      post[0] = position.x + velocity.x * (this.#shut ? 0 : 1.1)
+      post[2] = position.z + velocity.z * (this.#shut ? 0 : 1.1)
+      if (this.#shut) outside(post, CLOSED.post)
+    }
+    post[1] = position.y
+    for (let i = 0; i < 3; i++) this.#anchor[i] += (post[i] - this.#anchor[i]) * soft
+    const wall = this.#shut ? nearest(post[0], post[2]) : null
+    this.#view += wrapAngle((wall ? Math.atan2(-wall.x, -wall.z) : view) - this.#view) * damp(0.7, dt)
     const flat = Math.hypot(velocity.x, velocity.z)
     const want = flat > 3 ? Math.atan2(-velocity.x, -velocity.z) : Math.atan2(-car.forward.x, -car.forward.z)
     const turn = clamp(wrapAngle(want - this.#heading) * 4, -1.6, 1.6)
@@ -705,6 +723,7 @@ export class Trio {
         aim[2] = spot[2] - Math.cos(flyer.yaw + 0.5) * 20
       }
     }
+    outside(aim, CLOSED.aim)
     flyer.steer(aim[0], aim[1], aim[2], speed, dt)
     body.wish.fan = clamp(0.35 + Math.abs(flyer.turning) * 0.4 - flyer.pressed * 0.04, 0.2, 1)
     const push = clamp(0.55 + flyer.pitch * 1.4 + flyer.pressed * 0.05, 0.06, 1.15)
@@ -726,7 +745,7 @@ export class Trio {
     rider.next -= dt
     rider.tired = Math.max(0, rider.tired - dt)
     if (rider.next < 0 && !flyer.busy) this.#idea(rider, gap)
-    if (gap > LOST && this.#realm.hidden(spot[0], spot[1], spot[2], 6)) this.#scatter(rider)
+    if ((this.#shut ? Math.hypot(ax - spot[0], az - spot[2]) : gap) > LOST && this.#realm.hidden(spot[0], spot[1], spot[2], 6)) this.#scatter(rider)
   }
 
   #idea(rider: Rider, gap: number) {
@@ -734,14 +753,15 @@ export class Trio {
     const { ctx, wild, raid } = this.#realm
     const { car } = ctx
     rider.next = 3 + body.random() * 6
+    if (this.#shut) rider.called = false
     if (rider.called) return this.#call(rider)
     if (raid) return
-    if (this.#still > 5 && this.#visited < 0 && gap < 260 && !car.afloat && this.#beside(rider)) {
+    if (!this.#shut && this.#still > 5 && this.#visited < 0 && gap < 260 && !car.afloat && this.#beside(rider)) {
       this.#visited = 55
       this.#enter(rider, 'land')
       return
     }
-    if (this.#cruising > 2.5 && this.#raced < 0 && gap < 170 && car.speed < 34) {
+    if (!this.#shut && this.#cruising > 2.5 && this.#raced < 0 && gap < 170 && car.speed < 34) {
       this.#raced = 38 + body.random() * 25
       this.#enter(rider, 'race')
       rider.rise = car.position.y + LANE.up
@@ -1082,12 +1102,20 @@ export class Trio {
     }
   }
 
+  #part(rider: Rider) {
+    const { spot } = rider.body.flyer
+    const { x, z } = nearest(spot[0], spot[2])
+    rider.called = false
+    this.scare(rider, spot[0] - x * CLOSED.away, spot[2] - z * CLOSED.away, CLOSED.fear)
+  }
+
   update(dt: number, time: number) {
     if (!this.#begun) this.settle()
     this.#watch(dt)
     for (const rider of this.riders) {
-      const { body, rover } = rider
+      const { body, rover, act, spot: seat } = rider
       rider.clock += dt
+      if (this.#shut && (TIED.includes(act) || (seat.ground && (act === 'land' || act === 'perch')))) this.#part(rider)
       body.easy()
       switch (rider.act) {
         case 'gate':

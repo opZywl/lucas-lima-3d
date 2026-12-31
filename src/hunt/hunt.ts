@@ -2,6 +2,7 @@ import { Group } from 'three/webgpu'
 import { rest } from '../core/rest.ts'
 import { tempo } from '../core/tempo.ts'
 import type { Frame } from '../types.ts'
+import { closed } from '../wings/closed.ts'
 import type { World } from '../world/world.ts'
 import { Camp } from './camp/camp.ts'
 import { Crew } from './crew/hand.ts'
@@ -239,6 +240,7 @@ export class Hunt {
   }
 
   #menace(x: number, z: number) {
+    if (closed(x, z)) return 0
     let most = DREAD.barge * (1 - ease((Math.hypot(MOORED.x - x, MOORED.z - z) - 100) / 165))
     const chase = this.skirmish.on || this.pursuit.state === 'run'
     for (const { ship } of this.vessels.list) {

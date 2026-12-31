@@ -1,3 +1,4 @@
+import { closed } from '../closed.ts'
 import { clamp } from '../math.ts'
 
 export const GAP = 4
@@ -82,6 +83,7 @@ export class Lanes {
   readonly count: number
   readonly roads: readonly (readonly [string, number])[]
   readonly strange = new Set<string>()
+  shut = 0
   low: Uint8Array
   high: Uint8Array
   base: Uint8Array
@@ -108,7 +110,8 @@ export class Lanes {
       const [seat, long] = known?.seats.get(name) ?? [0, 0]
       for (const [i, own] of line.entries()) {
         const [x, y, z, yaw] = own
-        if (known && i < long && !known.moved(seat + i, own)) {
+        if (known && closed(x, z)) this.shut++
+        else if (known && i < long && !known.moved(seat + i, own)) {
           for (const [k, rows] of [this.low, this.high, this.base].entries()) {
             const row = known.row + (known.count * k + seat + i) * BINS
             rows.set(table.subarray(row, row + BINS), at * BINS)

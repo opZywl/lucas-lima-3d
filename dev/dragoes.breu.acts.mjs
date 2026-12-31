@@ -6,6 +6,7 @@ const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { IDEAS } = await import('../src/wings/beasts/breu/plan.ts')
 const { TALL } = await import('../src/wings/beasts/breu/body.ts')
 const { Route } = await import('../src/wings/sky/route.ts')
+const { closed } = await import('../src/wings/closed.ts')
 
 export const DT = 1 / 60
 export const kit = await openWorld()
@@ -33,8 +34,6 @@ export const sail = (points, n = 160) => {
   const route = new Route(points, false, 4)
   return Array.from({ length: n }, (_, i) => [...route.at((route.length * i) / (n - 1), [0, 0, 0])])
 }
-
-const mystic = ({ x, z }) => x > 109 && x < 397 && z > -241 && z < 233
 
 export const TRACKS = {
   ...Object.fromEntries(Object.entries(layout.roads).map(([name, { points }]) => [name, { points, speed: 13 }])),
@@ -66,7 +65,7 @@ export function play(breu, name, track, { from = 0.3, seconds = 60, still = fals
   realm.update(DT, 10)
   breu.wait = 1e9
   breu.update(DT)
-  if (mystic(car.position) || !breu.perform(name)) {
+  if (closed(car.position.x, car.position.z) || !breu.perform(name)) {
     off?.()
     return stats
   }

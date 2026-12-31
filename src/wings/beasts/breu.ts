@@ -6,6 +6,7 @@ import { raid } from './breu/acts/ships.ts'
 import { race } from './breu/acts/sky.ts'
 import { cling } from './breu/acts/snatch.ts'
 import { FLIGHTS, soar } from './breu/acts/soar.ts'
+import { barred, facing, leads, spurn } from './breu/acts/spurn.ts'
 import { debut } from './breu/acts/strike.ts'
 import { BREU_BONES } from './breu/body.ts'
 import { IDEAS, Plan, type Idea } from './breu/plan.ts'
@@ -29,6 +30,10 @@ const LOST = 1.3
 const HOMELY = new Set(['home', 'raid', 'lair', 'launch', 'landing', 'snatch'])
 const NEARBY = new Set(['debut', 'block', 'loom'])
 const RESERVE = new Set<string>(FLIGHTS)
+const AFAR = ['launch', 'landing'] as const
+const RARE = 240
+const PEEK = 2
+const RETURNS = 6
 const MIEN = { grin: 0, slant: 1, squint: 0.35, pupil: 0, lids: 0.1, glow: 1, perk: -0.2, brow: 0 }
 const TRIED = 120
 const PICKY = 24
@@ -65,6 +70,7 @@ export class Breu implements Prey {
   #dry = -1
   #last = 0
   #round = 0
+  #peek = 0
   #off: () => void
 
   constructor(realm: Realm) {
@@ -271,6 +277,7 @@ export class Breu implements Prey {
     const { vehicle } = (me.realm.joined ?? {}) as any
     if (me.car.afloat || ++this.tried > TRIED) return false
     this.wait = 0.25
+    if (leads(me)) return true
     if (me.car.airborne || vehicle?.ride || me.pace > 30 || !this.#begin('debut', debut(me, this.tried > PICKY))) return true
     this.fresh = false
     me.hush(10)
@@ -279,9 +286,12 @@ export class Breu implements Prey {
 
   #choose() {
     const { me, plan } = this
-    const { vehicle, wings } = (me.realm.joined ?? {}) as any
-    if (me.car.airborne || vehicle?.ride || wings?.beasts?.clash?.on) {
+    if (this.#tied) {
       this.wait = 1.5
+      return
+    }
+    if (leads(me)) {
+      this.wait = 1
       return
     }
     if (this.#dry < 0) this.#dry = me.age
@@ -297,6 +307,27 @@ export class Breu implements Prey {
     }
     this.wait = 0.12
     if (this.#begin(idea.name, idea.run(me))) this.#chosen(idea.name)
+  }
+
+  #afar() {
+    const { me, plan } = this
+    this.wait = Math.max(this.wait, RETURNS)
+    if (this.fresh || me.age < this.#peek || this.#tied) return
+    this.#peek = me.age + PEEK
+    for (const name of AFAR) {
+      const idea = IDEAS.find((one) => one.name === name)!
+      if (!this.#rare(name) || idea.keen(me, plan.now) <= 0 || !this.#begin(name, idea.run(me))) continue
+      return this.#chosen(name)
+    }
+  }
+
+  get #tied() {
+    const { vehicle, wings } = (this.me.realm.joined ?? {}) as any
+    return this.me.car.airborne || vehicle?.ride || wings?.beasts?.clash?.on
+  }
+
+  #rare(name: string) {
+    return this.me.age - (this.plan.done.get(name) ?? -RARE) >= RARE
   }
 
   #soar() {
@@ -323,6 +354,11 @@ export class Breu implements Prey {
     if (!this.home && this.wait > 0) return
     this.wait = Math.max(this.wait, 0.5)
     if (this.home || !(me.realm.joined as any)?.vehicle?.ride) this.#begin('lair', lair(me, this.home))
+  }
+
+  #turned() {
+    const { me } = this
+    return !HOMELY.has(this.name) && this.name !== 'spurn' && this.name !== 'snared' && !(me.guarded && me.parting) && (barred(me) || facing(me))
   }
 
   #overlooked() {
@@ -359,13 +395,17 @@ export class Breu implements Prey {
       if (visits(me)) return this.#host()
       this.#taken = false
       if (climbs(me) && this.#rested > RETURN) this.wait = Math.max(this.wait, LEAVE + 1)
+      if (barred(me)) return this.#afar()
       if (this.wait > 0 || (this.fresh && this.#open())) return
       return this.#choose()
     }
     const gap = me.distance()
     if (gap > GONE && this.about && !HOMELY.has(this.name) && !me.bolting) return this.#over()
     if (!me.bolting) {
-      if ((me.guarded && this.#pressed()) || this.#overlooked()) this.#play(this.name, me.vanish())
+      if (this.#turned()) {
+        if (body.fade >= 1) return this.#over()
+        this.#play('spurn', spurn(me))
+      } else if ((me.guarded && this.#pressed()) || this.#overlooked()) this.#play(this.name, me.vanish())
       else if (this.#lost()) this.#play(this.name, me.pace > 6 ? race(me) : me.vanish())
     }
     body.easy()
