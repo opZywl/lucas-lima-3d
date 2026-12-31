@@ -294,6 +294,27 @@ def flute(notes, count, rng):
     return high(out * 0.6 + air * (0.010 * level + 0.05 * onset * np.minimum(1, level * 3)), 180)
 
 
+REED = np.array([
+    [0, -36, -6, -35, -11, -30, -15, -27, -20, -29, -25, -33, -30, -37],
+    [0, -32, -9, -29, -17, -27, -25, -31, -32, -38, -40, -45, -48, -53],
+    [0, -22, -14, -25, -27, -34, -40, -47, -53, -59, -65, -70, -75, -80],
+    [0, -19, -20, -30, -36, -44, -52, -60, -67, -74, -80, -85, -90, -95]
+], dtype=float)
+
+
+def clarinet(notes, count, rng):
+    f, level, wave = contour(notes, count, 0.010, 0.042, 0.050, 0.40, 0.30, 4.7, 5.0, 0.42, rng)
+    phase = np.cumsum(f) / SR
+    height = np.clip((69 + 12 * np.log2(f / 440) - 52) / 12, 0, 2.5)
+    out = np.zeros(count)
+    for k in range(1, 15):
+        weight = np.interp(height, [0, 1, 2, 2.5], REED[:, k - 1])
+        out += db(weight) * level ** (1 + 0.22 * (k - 1) ** 0.8) * (1 + 0.05 * wave) * np.sin(TAU * k * phase + k * 0.9)
+    onset = np.maximum(0, low(np.clip(np.gradient(level) * SR / 11.0, 0, 1), 30, 1))
+    air = band(rng.standard_normal(count), 1100, 5200, 1)
+    return high(out * 0.6 + air * (0.005 * level + 0.035 * onset * np.minimum(1, level * 3)), 100)
+
+
 def cello(notes, count, rng):
     f, level, wave = contour(notes, count, 0.026, 0.11, 0.16, 0.22, 0.35, 5.3, 15.0, 0.20, rng)
     phase = np.cumsum(f) / SR

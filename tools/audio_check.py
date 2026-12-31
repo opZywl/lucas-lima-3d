@@ -7,12 +7,13 @@ from scipy import signal
 
 import audio_voices as voices
 from audio_dsp import SR, frames, high, load, loudness, note, to_db, true_peak
+from audio_ambience import LEVEL, STILL
 from audio_pack import AIR, BUDGET, LEAD, MUSIC, OUT, decode, weld
 from audio_score import ROOT, STEMS, chord
 from audio_view import partials, sheet, spectrum
 
 NOTES = ROOT / 'notes' / 'audio'
-PITCHED = {'bells', 'lead', 'celesta', 'box', 'whistle', 'vibes', 'flute', 'cello', 'rhodes', 'guitar', 'strings', 'pad', 'choir', 'bass', 'harp', 'pizz', 'thumb'}
+PITCHED = {'bells', 'clarinet', 'glass', 'lead', 'celesta', 'box', 'whistle', 'vibes', 'flute', 'cello', 'rhodes', 'guitar', 'strings', 'pad', 'choir', 'bass', 'harp', 'pizz', 'thumb'}
 faults = []
 
 
@@ -59,11 +60,11 @@ def files(names):
         played = np.concatenate([body[:, -SR * 2:], body[:, :SR * 2]], axis=1)
         _, noise, rank, over = seam_noise(played, master, SR * 2, 0)
         level, peak, dc = loudness(body), true_peak(body), float(np.abs(body.mean(axis=1)).max())
-        target = -16 if name in MUSIC else -22
+        target = -16 if name in MUSIC else STILL if name == 'air-mistico' else LEVEL
         verdict = judge(abs(level - target) < 1 and peak < -0.3 and dc < 1e-3 and over < 14, name)
         print(f'{name:12s} {path.stat().st_size / 1000:8.1f}  {level:5.1f}  {peak:5.1f}  {dc:.0e}   {noise:5.1f} dB  +{over:.1f} dB sobre a mediana (percentil {rank:.0f})  {verdict}')
-    total += sum((OUT / f'{name}.m4a').stat().st_size for name in ('world', 'signal'))
-    print(f'total {total / 1e6:.2f} MB de {BUDGET / 1e6:.0f}  {judge(total <= BUDGET, "orcamento")}')
+    total += sum((OUT / f'{name}.m4a').stat().st_size for name in ('world', 'signal', 'magic'))
+    print(f'total {total / 1e6:.2f} MB de {BUDGET / 1e6:.1f}  {judge(total <= BUDGET, "orcamento")}')
 
 
 def scores(names):
@@ -92,14 +93,14 @@ def tuning():
     rng = np.random.default_rng(3)
     plucked = lambda kind: lambda pitch: voices.pluck(kind, pitch, 0.6, 1.2, rng)
     struck = lambda kind: lambda pitch: voices.struck(kind, pitch, 0.6, rng)
-    benches = {'nylon': ('E2 A2 G3 E4', plucked('nylon')), 'steel': ('D2 A2 G3 E4', plucked('steel')), 'upright': ('A1 D2 A2', plucked('upright')), 'rhodes': ('C3 G4 G5', lambda pitch: voices.rhodes(pitch, 0.6, 1.2, rng)), 'box': ('C5 C6 G6', struck('box')), 'celesta': ('C4 C5 G5', struck('celesta')), 'vibes': ('F3 C4 A5', struck('vibes'))}
+    benches = {'nylon': ('E2 A2 G3 E4', plucked('nylon')), 'steel': ('D2 A2 G3 E4', plucked('steel')), 'upright': ('A1 D2 A2', plucked('upright')), 'rhodes': ('C3 G4 G5', lambda pitch: voices.rhodes(pitch, 0.6, 1.2, rng)), 'box': ('C5 C6 G6', struck('box')), 'celesta': ('C4 C5 G5', struck('celesta')), 'vibes': ('F3 C4 A5', struck('vibes')), 'clarinet': ('E3 G4 C#5 G5', lambda pitch: voices.clarinet([(0.1, 1.2, note(pitch), 0.6)], frames(1.6), rng))}
     for name, (pitches, make) in benches.items():
         cents = [partials(make(pitch), note(pitch), 1)[0][0] for pitch in pitches.split()]
         print(f'{name:8s} {pitches:12s} desvio da afinacao', ' '.join(f'{c:+.2f}' for c in cents), 'cents ', judge(max(map(abs, cents)) < 5, name))
 
 
 def ask(expression):
-    run = subprocess.run(['node', 'tools/shot.mjs', 'dev/audio.html', str(NOTES / 'check.jpg'), '--eval', expression, '--settle', '50'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=170)
+    run = subprocess.run(['node', 'tools/shot.mjs', 'dev/audio.html', str(NOTES / 'check.jpg'), '--eval', expression, '--settle', '50'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=560)
     for line in run.stdout.splitlines():
         if line.startswith('[eval] '):
             return json.loads(line[7:])

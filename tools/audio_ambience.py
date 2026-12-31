@@ -3,10 +3,10 @@ import time
 import numpy as np
 from scipy import fft
 
-from audio_dsp import SR, TAU, band, circular, clock, convolve, db, drift, fade, frames, high, lay, limit, loudness, modes, pan, room, save, true_peak
+from audio_dsp import SR, TAU, band, circular, clock, convolve, db, drift, fade, frames, high, hz, lay, limit, loudness, modes, pan, room, save, true_peak
 from audio_score import STEMS
 
-LEVEL = -22.0
+LEVEL, STILL = -22.0, -25.0
 
 
 def layer(count, rng, lo, hi, slope=-3.0, shared=0.25, steep=1.6):
@@ -122,7 +122,7 @@ def bubbles(count, rng, rate, lo, hi, size):
     return out
 
 
-def cricket(count, rng, carrier, period, pulses, rate, where, size):
+def cricket(count, rng, carrier, period, pulses, rate, where, size, glass=0.0):
     seconds = count / SR
     out = np.zeros(count)
     chirps = int(round(seconds / period))
@@ -131,10 +131,13 @@ def cricket(count, rng, carrier, period, pulses, rate, where, size):
         if rng.random() < 0.12:
             continue
         for pulse in range(pulses):
-            length = frames(0.62 / rate)
+            length = frames(glass * 5 or 0.62 / rate)
             t = clock(length)
-            f = carrier * (1 + 0.012 * np.sin(np.pi * t / t[-1]))
-            clip = (np.sin(TAU * f * t) + 0.12 * np.sin(TAU * 2 * f * t)) * np.sin(np.pi * t / t[-1]) ** 0.8
+            if glass:
+                clip = fade((np.sin(TAU * carrier * t) + 0.35 * np.sin(TAU * 1.0024 * carrier * t) + 0.14 * np.sin(TAU * 2.756 * carrier * t)) * np.exp(-t / glass), 0.002, 0.01)
+            else:
+                f = carrier * (1 + 0.012 * np.sin(np.pi * t / t[-1]))
+                clip = (np.sin(TAU * f * t) + 0.12 * np.sin(TAU * 2 * f * t)) * np.sin(np.pi * t / t[-1]) ** 0.8
             lay(out, clip * (0.65 + 0.35 * pulse / pulses), start + pulse / rate, size)
     return pan(out, where)
 
@@ -151,6 +154,36 @@ def forest(count, rng):
     return out + insects + haze
 
 
+def shimmer(count, rng, pitches, centers):
+    seconds, t = count / SR, clock(count)
+    out = np.zeros((2, count))
+    tide = sum(bump(count, center, 3.4, 4.6) for center in centers)
+    for index, pitch in enumerate(pitches):
+        f = round(float(hz(pitch)) * seconds) / seconds
+        for channel in range(2):
+            glint = np.clip(drift(count, rng, 0.15, 1.1), 0, 2.2) ** 1.6
+            out[channel] += np.sin(TAU * (f + channel / seconds) * t + rng.uniform(0, TAU)) * glint * 0.84 ** index
+    return out * tide
+
+
+def lake(count, rng):
+    seconds = count / SR
+    sway = np.clip(0.5 + 0.28 * drift(count, rng, 1 / seconds, 0.12), 0, 1)
+    out = layer(count, rng, 110, 300, -4, 0.4) * breath(count, rng, 1 / seconds, 0.2, 1.8) * 0.22
+    out += gust(count, rng, (250, 330, 430, 560, 730), sway, 0.30, 3.0) * breath(count, rng, 1 / seconds, 0.3, 3.0) * 0.10
+    out += bubbles(count, rng, 4.0, 380, 1300, 0.22)
+    far = np.zeros((2, count))
+    for at, pitch, where, size in ((1.7, 'E6', -.5, .30), (4.4, 'A5', .6, .42), (5.1, 'D6', .5, .22), (9.8, 'F#6', -.7, .26), (13.2, 'B5', .1, .40), (17.6, 'E6', .7, .24), (18.15, 'A6', .6, .16), (22.9, 'D6', -.3, .36), (27.3, 'A5', -.8, .34)):
+        t = clock(frames(0.30))
+        path = float(hz(pitch)) * (1 - 0.20 * np.exp(-t / 0.012))
+        lay(far, fade(np.sin(TAU * np.cumsum(path) / SR) * np.exp(-t / 0.045), 0.0015, 0.05) * size, at, 1, where)
+    far += cricket(count, rng, float(hz('F#7')), 1.88, 3, 9.0, -.65, .050, 0.030)
+    far += cricket(count, rng, float(hz('B7')), 2.73, 4, 11.5, .70, .034, 0.024)
+    far += cricket(count, rng, float(hz('A7')), 4.29, 2, 6.5, .10, .030, 0.034)
+    far += shimmer(count, rng, ('A5', 'D6', 'E6', 'A6', 'B6', 'E7'), (8.5, 23.0)) * 0.024
+    return out + far * 0.95 + convolve(far, room(rng, ring=3.0, bass=0.9, air=0.4, predelay=0.03, early=0.25, dark=4600)) * 0.85
+
+
 def tunnel(count, rng):
     seconds = count / SR
     out = layer(count, rng, 30, 240, -6, 0.5) * breath(count, rng, 1 / seconds, 0.3, 1.2) * 0.55
@@ -165,7 +198,7 @@ def tunnel(count, rng):
     return out + convolve(drips, room(rng, ring=3.4, bass=1.3, air=0.3, early=0.5, dark=3800)) * 0.30 + drips * 0.05
 
 
-PLACES = {'lucas': (city, 26, 41), 'natal': (snow, 28, 42), 'praia': (sea, 30, 43), 'serra': (forest, 28, 44), 'tunnel': (tunnel, 20, 45)}
+PLACES = {'lucas': (city, 26, 41), 'natal': (snow, 28, 42), 'praia': (sea, 30, 43), 'serra': (forest, 28, 44), 'mistico': (lake, 30, 46), 'tunnel': (tunnel, 20, 45)}
 
 
 def main(names):
@@ -175,7 +208,7 @@ def main(names):
         start = time.time()
         out = make(seconds * SR, np.random.default_rng(seed))
         out = circular(lambda x: high(x, 42, 2), out - out.mean(axis=1, keepdims=True))
-        out *= db(LEVEL - loudness(out))
+        out *= db((STILL if name == 'mistico' else LEVEL) - loudness(out))
         wide = np.concatenate([out[:, -SR:], out, out[:, :SR]], axis=1)
         out = limit(wide, -3.0)[:, SR:-SR]
         save(STEMS / f'air-{name}.wav', out)

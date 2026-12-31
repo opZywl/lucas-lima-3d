@@ -6,7 +6,7 @@ import time
 sys.dont_write_bytecode = True
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
-MUSIC = ('lucas', 'natal', 'praia', 'serra')
+MUSIC = ('lucas', 'natal', 'praia', 'serra', 'mistico')
 
 
 def render(name):
@@ -24,7 +24,7 @@ def main():
     elif job in ('ambience', 'effects', 'pack', 'check'):
         importlib.import_module(f'audio_{job}').main(names)
     else:
-        print('uso: python tools/audio.py music [lucas natal praia serra] | ambience [nomes] | effects [nomes] | pack | check [nomes]')
+        print('uso: python tools/audio.py music [lucas natal praia serra mistico] | ambience [nomes] | effects [nomes] | pack | check [nomes]')
 
 
 main()

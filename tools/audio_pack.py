@@ -10,8 +10,8 @@ from audio_score import ROOT, STEMS
 
 OUT = ROOT / 'public' / 'assets' / 'audio'
 BOOK = ROOT / 'src' / 'audio' / 'bank.json'
-MUSIC = {'lucas': 91.43, 'natal': 103.0, 'praia': 90.0, 'serra': 83.48}
-AIR = {'lucas': 26, 'natal': 28, 'praia': 30, 'serra': 28, 'tunnel': 20}
+MUSIC = {'lucas': 91.43, 'natal': 103.0, 'praia': 90.0, 'serra': 83.48, 'mistico': 90.0}
+AIR = {'lucas': 26, 'natal': 28, 'praia': 30, 'serra': 28, 'mistico': 30, 'tunnel': 20}
 LEAD, MARK, FIRST, GAP = 0.35, 0.05, 0.35, 0.06
 BUDGET = 7_800_000
 

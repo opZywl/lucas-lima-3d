@@ -18,8 +18,8 @@
       "seconds": 83.48
     },
     "mistico": {
-      "file": "lucas.m4a",
-      "seconds": 91.43
+      "file": "mistico.m4a",
+      "seconds": 90.0
     }
   },
   "air": {
@@ -40,8 +40,8 @@
       "seconds": 28
     },
     "mistico": {
-      "file": "air-lucas.m4a",
-      "seconds": 26
+      "file": "air-mistico.m4a",
+      "seconds": 30
     },
     "tunnel": {
       "file": "air-tunnel.m4a",
