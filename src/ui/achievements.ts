@@ -19,7 +19,7 @@ export interface Tally {
   speed: number
 }
 
-const REGIONS: Partial<Record<BiomeId, string>> = { natal: 'winterAll', praia: 'beachAll', serra: 'peaksAll' }
+const REGIONS: Partial<Record<BiomeId, string>> = { natal: 'winterAll', praia: 'beachAll', serra: 'peaksAll', mistico: 'etherAll' }
 
 export class Achievements {
   onUnlock: (achievement: Reading) => void = () => {}

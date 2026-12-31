@@ -39,7 +39,7 @@ class Bus {
 }
 
 test('the catalogue is complete, bilingual and dry', () => {
-  assert.ok(goals.length >= 60 && goals.length <= 110, String(goals.length))
+  assert.ok(goals.length >= 60 && goals.length <= 124, String(goals.length))
   assert.equal(new Set(goals.map((goal) => goal.id)).size, goals.length)
   const ids = new Set(groups.map((group) => group.id))
   for (const goal of goals) {
@@ -240,7 +240,7 @@ test('a dragon that somebody else frees far away is not the work of the player',
 })
 
 test('places are unique, inside the world and well spread', () => {
-  assert.ok(places.length >= 38 && places.length <= 48, String(places.length))
+  assert.ok(places.length >= 52 && places.length <= 64, String(places.length))
   assert.equal(new Set(places.map((place) => place.id)).size, places.length)
   for (const place of places) {
     for (const key of ['name', 'line', 'hint']) for (const lang of ['en', 'pt']) assert.ok(place[key][lang].length > 3 && place[key][lang].length <= 52, `${place.id} ${key} ${place[key][lang].length}`)

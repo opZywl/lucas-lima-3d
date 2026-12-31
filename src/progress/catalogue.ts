@@ -1,6 +1,6 @@
 import type { Text } from '../types'
 
-export type GroupId = 'explore' | 'drive' | 'stunts' | 'havoc' | 'events' | 'folio' | 'winter' | 'beach' | 'peaks' | 'dragons' | 'secrets'
+export type GroupId = 'explore' | 'drive' | 'stunts' | 'havoc' | 'events' | 'folio' | 'winter' | 'beach' | 'peaks' | 'ether' | 'dragons' | 'secrets'
 
 export interface Group {
   id: GroupId
@@ -31,6 +31,7 @@ export const groups: Group[] = [
   { id: 'winter', name: { en: 'Winter', pt: 'Inverno' }, icon: 'snow' },
   { id: 'beach', name: { en: 'Beach', pt: 'Praia' }, icon: 'sun' },
   { id: 'peaks', name: { en: 'Highlands', pt: 'Serra' }, icon: 'peak' },
+  { id: 'ether', name: { en: 'Mystic', pt: 'Místico' }, icon: 'wand' },
   { id: 'dragons', name: { en: 'Dragons', pt: 'Dragões' }, icon: 'wing' },
   { id: 'secrets', name: { en: 'Secrets', pt: 'Segredos' }, icon: 'question' }
 ]
@@ -41,7 +42,7 @@ type More = Partial<Pick<Goal, 'icon' | 'hidden' | 'unit' | 'tell'>>
 const goal = (group: GroupId, id: string, stat: string, total: number, en: Words, pt: Words, more: More = {}): Goal => ({ id, group, stat, total, title: { en: en[0], pt: pt[0] }, hint: { en: en[1], pt: pt[1] }, ...more })
 
 export const goals: Goal[] = [
-  goal('explore', 'tour', 'tour', 4, ['FOUR CORNERS.', 'Drive into all four biomes.'], ['QUATRO CANTOS.', 'Passe pelos quatro biomas.']),
+  goal('explore', 'tour', 'tour', 5, ['FIVE POINTS.', 'Drive into all five biomes.'], ['CINCO PONTAS.', 'Passe pelos cinco biomas.']),
   goal('explore', 'places10', 'places', 10, ['TOURIST.', 'Find 10 places.'], ['TURISTA.', 'Ache 10 lugares.'], { icon: 'pin' }),
   goal('explore', 'places25', 'places', 25, ['LOCAL.', 'Find 25 places.'], ['MORADOR.', 'Ache 25 lugares.'], { icon: 'pin' }),
   goal('explore', 'placesAll', 'places', 40, ['NO QUESTION MARKS.', 'Find every place on the map.'], ['SEM INTERROGAÇÃO.', 'Ache todos os lugares do mapa.'], { icon: 'pin' }),
@@ -90,7 +91,7 @@ export const goals: Goal[] = [
 
   goal('events', 'witness', 'seen', 1, ['WHAT IS THAT NOISE.', 'Be there when an event starts.'], ['QUE BARULHO É ESSE.', 'Esteja lá quando um evento começar.']),
   goal('events', 'won', 'won', 1, ['BEGINNER’S LUCK.', 'Win an event.'], ['SORTE DE PRINCIPIANTE.', 'Vença um evento.'], { icon: 'trophy' }),
-  goal('events', 'wonAll', 'won', 14, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
+  goal('events', 'wonAll', 'won', 15, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
   goal('events', 'wins10', 'wins', 10, ['RESERVED SEAT.', 'Win 10 events.'], ['LUGAR MARCADO.', 'Vença 10 eventos.'], { icon: 'trophy', tell: [5] }),
 
   goal('folio', 'gallery1', 'gallery', 1, ['KNOCK, KNOCK.', 'Open a project.'], ['TOC, TOC.', 'Abra um projeto.']),
@@ -127,6 +128,13 @@ export const goals: Goal[] = [
   goal('peaks', 'descent', 'descent', 1, ['DOWNSTREAM.', 'Ride the river from the snow to the sea.'], ['RIO ABAIXO.', 'Desça o rio da neve até o mar.'], { icon: 'wave' }),
   goal('peaks', 'mud', 'mud', 100, ['I WILL WASH IT LATER.', 'Drive 100 meters on dirt.'], ['DEPOIS EU LAVO.', 'Ande 100 metros na terra.'], { unit: 'm' }),
   goal('peaks', 'peaksAll', 'places:serra', 8, ['BOOTS WORN OUT.', 'Find every place in the highlands.'], ['SOLA GASTA.', 'Ache todos os lugares da serra.'], { icon: 'pin' }),
+
+  goal('ether', 'nighttrain', 'nighttrain', 1, ['MIND THE GAP.', 'Ride the night train all the way around.'], ['OLHE O VÃO.', 'Dê uma volta inteira no trem noturno.'], { icon: 'timer' }),
+  goal('ether', 'carpettaxi', 'carpettaxi', 1, ['KEEP THE CHANGE.', 'Let the carpet taxi carry the car.'], ['PODE FICAR COM O TROCO.', 'Deixe o tapete-táxi levar o carro.'], { icon: 'locate' }),
+  goal('ether', 'underaether', 'underaether', 1, ['MIND THE STARS.', 'Pass under the guardian of the ether.'], ['CÉU DE QUATRO PATAS.', 'Passe por baixo do guardião do éter.'], { icon: 'star' }),
+  goal('ether', 'wands', 'wands', 6, ['READ THE MANUAL FIRST.', 'Try all six wands.'], ['LEIA O MANUAL ANTES.', 'Experimente as seis varinhas.'], { icon: 'wand', tell: [3] }),
+  goal('ether', 'otherside', 'otherside', 1, ['THE OTHER SIDE.', 'Drive through a magic mirror.'], ['DO LADO DE LÁ.', 'Atravesse um espelho mágico.'], { icon: 'globe' }),
+  goal('ether', 'etherAll', 'places:mistico', 8, ['LOGIC ENDS HERE.', 'Find every place in the mystic land.'], ['A LÓGICA ACABOU.', 'Ache todos os lugares do bioma místico.'], { icon: 'pin' }),
 
   goal('dragons', 'dragon', 'kin', 1, ['THAT WAS NO CLOUD.', 'Meet a dragon.'], ['NÃO ERA NUVEM.', 'Encontre um dragão.']),
   goal('dragons', 'dragons', 'kin', 8, ['FAMILY PHOTO.', 'Meet every dragon and every giant.'], ['FOTO DE FAMÍLIA.', 'Encontre todos os dragões e gigantes.'], { icon: 'photo', tell: [3] }),

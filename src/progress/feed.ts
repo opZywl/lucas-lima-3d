@@ -31,6 +31,7 @@ export function feed(events: Events, board: Board, now: () => number = () => per
       if (request.kind === 'stack') ledger.reach('tools', 1)
       if (request.kind === 'about' || request.kind === 'now') ledger.mark('about', request.kind)
     }),
+    events.on('wonder', ({ id, part }) => (part ? ledger.mark(id, part) : ledger.reach(id, 1))),
     events.on('collect', ({ found, total }) => {
       board.setTotal('gems', total)
       ledger.reach('gems', found)
