@@ -5,10 +5,11 @@ import { lateness, weld } from '../src/audio/weld.ts'
 
 const folder = new URL('../public/assets/audio/', import.meta.url)
 const bank = JSON.parse(fs.readFileSync(new URL('../src/audio/bank.json', import.meta.url), 'utf8'))
+const magic = JSON.parse(fs.readFileSync(new URL('../src/audio/magic.json', import.meta.url), 'utf8'))
 const RATE = 48000
 
-test('bank: every file exists, is an m4a and the whole set stays under 6 MB', () => {
-  const files = [...new Set([...Object.values(bank.music), ...Object.values(bank.air), ...Object.values(bank.clips)].map(({ file }) => file))]
+test('bank: every file exists, is an m4a and the whole set stays under 7.8 MB', () => {
+  const files = [...new Set([...Object.values(bank.music), ...Object.values(bank.air), ...Object.values(bank.clips), magic].map(({ file }) => file))]
   assert.deepEqual(files.toSorted(), fs.readdirSync(folder).toSorted())
   let total = 0
   for (const file of files) {
@@ -16,7 +17,7 @@ test('bank: every file exists, is an m4a and the whole set stays under 6 MB', ()
     assert.equal(data.toString('latin1', 4, 8), 'ftyp', file)
     total += data.length
   }
-  assert.ok(total <= 6_000_000, `${total} bytes`)
+  assert.ok(total <= 7_800_000, `${total} bytes`)
 })
 
 test('bank: loops have the asked lengths and whole samples at 44.1 and 48 kHz', () => {

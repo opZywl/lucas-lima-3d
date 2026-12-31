@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GameAudio } from '../src/audio/audio.ts'
 import bank from '../src/audio/bank.json' with { type: 'json' }
+import { magic } from '../src/audio/magic.ts'
+import book from '../src/audio/magic.json' with { type: 'json' }
 import { Events } from '../src/core/events.ts'
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -123,10 +125,10 @@ const createCar = () => ({
 const createClimate = () => ({ weights: { lucas: 1, natal: 0, praia: 0, serra: 0, mistico: 0 }, biome: 'lucas', night: 1, wet: 0 })
 const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 9, 1] } }
 
-const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = []) => {
+const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = [], woods = undefined) => {
   globalThis.AudioContext = FakeContext
   const events = new Events()
-  const audio = new GameAudio({ events, camera, load, hollows })
+  const audio = new GameAudio({ events, camera, load, hollows, woods })
   const car = createCar()
   const climate = createClimate()
   await audio.unlock()
@@ -252,6 +254,51 @@ test('the echo of a tunnel is built once and only runs inside', async () => {
     await run(3)
     assert.ok(!reach(context.halls[0]).has(context.destination))
   }
+  audio.dispose()
+})
+
+test('the sounds of the mystic biome only come when somebody goes there', async () => {
+  const asked = []
+  const load = async (file) => (asked.push(file), new ArrayBuffer(48000 * 2))
+  const { events, audio, car, climate, run, shots } = await setup(load)
+  await run(0.3)
+  assert.equal(magic.play('hoot'), false)
+  assert.ok(!asked.includes('magic.m4a'))
+  events.emit('travel', { biome: 'mistico' })
+  await run(0.3)
+  assert.equal(asked.filter((file) => file === 'magic.m4a').length, 1)
+  Object.assign(climate.weights, { lucas: 0, mistico: 1 })
+  Object.assign(car.position, { x: 193, z: 5 })
+  await run(0.3)
+  const before = shots().length
+  assert.equal(magic.play('hoot', { take: 1 }), true)
+  assert.equal(shots().length, before + 1)
+  const [at, long] = book.clips.hoot[1]
+  assert.ok(Math.abs(shots().at(-1).offset - at) < 0.05 && shots().at(-1).duration === long)
+  assert.equal(shots().at(-1).playbackRate.value, book.pace.hoot)
+  assert.equal(asked.filter((file) => file === 'magic.m4a').length, 1)
+  audio.dispose()
+  assert.equal(magic.play('hoot'), false)
+})
+
+test('the forest makes the music quieter and deeper, and gives it back outside', async () => {
+  const { audio, car, run, context } = await setup(undefined, [], (x) => (x > 100 ? 40 : -40))
+  await run(0.5)
+  const heard = () => {
+    const music = context.sources.find((source) => source.loop).outs[0].outs[0]
+    const [tone] = music.outs
+    return { tone: tone.frequency.value, level: tone.outs[0].gain.value }
+  }
+  const outside = heard()
+  assert.deepEqual(outside, { tone: 19000, level: 1 })
+  car.position.x = 200
+  await run(4)
+  const inside = heard()
+  assert.ok(inside.tone < 3000 && inside.level > 0.45 && inside.level < 0.7, JSON.stringify(inside))
+  car.position.x = 0
+  await run(6)
+  const back = heard()
+  assert.ok(back.tone > 18900 && back.level > 0.99, JSON.stringify(back))
   audio.dispose()
 })
 

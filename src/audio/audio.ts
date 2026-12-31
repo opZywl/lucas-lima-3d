@@ -6,10 +6,11 @@ import { Decks } from './decks.ts'
 import { Life } from './life.ts'
 import { type Channel, Mixer } from './mixer.ts'
 import { type Hollow, Hollows } from './hollow.ts'
+import { magic } from './magic.ts'
 import { face } from './place.ts'
 import { Reactions } from './reactions.ts'
 import { type ClipName, type Load, type Sheet, Shelf } from './shelf.ts'
-import { type PlayOptions, Voices } from './voices.ts'
+import { type PlayOptions, type Point, Voices } from './voices.ts'
 
 export type { Channel, ClipName, Hollow, PlayOptions, Sheet }
 
@@ -17,6 +18,7 @@ export interface GameAudioOptions {
   events: Events
   camera: Camera
   hollows?: Hollow[]
+  woods?: (x: number, z: number) => number
   context?: BaseAudioContext
   load?: Load
 }
@@ -33,6 +35,10 @@ interface Rig {
 const GESTURES = ['pointerdown', 'touchend', 'keydown'] as const
 const IGNITION = 1.05
 const DOZE = 260
+const BARE = -1e3
+const EDGE = 8
+const DEEP = 24
+const SETTLE = 2
 
 const fetched: Load = async (file) => {
   const response = await fetch(`${import.meta.env.BASE_URL}assets/audio/${file}`)
@@ -53,6 +59,11 @@ const open = (): BaseAudioContext | null => {
 }
 
 export const openEarly = () => void (device ??= open())
+
+const smooth = (value: number, span: number) => {
+  const t = Math.min(1, Math.max(0, value / span))
+  return t * t * (3 - 2 * t)
+}
 
 const thrifty = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
@@ -76,6 +87,8 @@ export class GameAudio {
   #doze: ReturnType<typeof setTimeout> | undefined
   #offs: (() => void)[] = []
   #sheets = new Set<Sheet>()
+  #woods = 0
+  #ear: Point = { x: 0, y: 0, z: 0 }
 
   constructor(options: GameAudioOptions) {
     this.#options = options
@@ -94,8 +107,12 @@ export class GameAudio {
         this.#started = true
         void this.unlock()
       }),
-      options.events.on('travel', ({ biome }) => this.#rig?.decks.prepare(biome))
+      options.events.on('travel', ({ biome }) => {
+        this.#rig?.decks.prepare(biome)
+        if (biome === 'mistico') magic.fetch()
+      })
     )
+    magic.bind(this)
   }
 
   get running() {
@@ -163,6 +180,11 @@ export class GameAudio {
     rig.car.update(car, climate)
     if (this.music) rig.decks.update(climate.weights, tunnel, dt)
     rig.mixer.tunnel(tunnel)
+    this.#hush(rig, car.position, dt)
+    this.#ear.x = elements[12]
+    this.#ear.y = elements[13]
+    this.#ear.z = elements[14]
+    magic.update(this.#ear, car.position, climate.weights, tunnel, this.#woods, dt)
     this.#reactions.update(car, dt, this.#play)
     this.#life.update(climate.weights, tunnel, car.position, dt, this.#play)
   }
@@ -179,12 +201,13 @@ export class GameAudio {
   }
 
   play(name: ClipName, options?: PlayOptions) {
-    if (this.#rig && this.#awake(this.#rig)) this.#rig.voices.play(name, options)
+    return !!this.#rig && this.#awake(this.#rig) && this.#rig.voices.play(name, options)
   }
 
   dispose() {
     clearTimeout(this.#doze)
     this.#silent = true
+    magic.leave(this)
     for (const off of this.#offs) off()
     this.#offs.length = 0
     this.#reactions.dispose()
@@ -208,6 +231,13 @@ export class GameAudio {
 
   #awake({ context }: Rig) {
     return context.state === 'running' || context === this.#options.context
+  }
+
+  #hush(rig: Rig, { x, z }: Point, dt: number) {
+    const target = smooth((this.#options.woods?.(x, z) ?? BARE) + EDGE, EDGE + DEEP)
+    this.#woods += (target - this.#woods) * (1 - Math.exp(-dt * SETTLE))
+    if (target === 0 && this.#woods < 0.004) this.#woods = 0
+    rig.mixer.hush(this.#woods)
   }
 
   #ignite(rig: Rig, dt: number) {

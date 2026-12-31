@@ -31,6 +31,7 @@ import { clearPeak } from '../lair/woods'
 import type { Sanctuary } from '../sanctuary/sanctuary'
 import { CLEARINGS, LAWNS } from '../shores/rules/lawns'
 import type { Shores } from '../shores/shores'
+import { depthOf } from '../sky/woods'
 import { BIOMES, type BiomeId, type Frame, type Portfolio, type Text, type Tier } from '../types'
 import { leafTone } from '../core/palette'
 import { PAINT } from '../terrain/maps'
@@ -223,7 +224,7 @@ export class World {
     physics.roads = Object.values(layout.roads).map(({ points }) => points)
     this.rig.tide = (x, z) => physics.water.height(x, z)
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
-    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels })
+    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels, woods: (x, z) => depthOf(layout.woods, x, z) })
     this.audio.music = false
     this.parts.push(this.game, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
     this.#listen(ctx.events)

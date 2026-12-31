@@ -3,6 +3,7 @@ import { Hall } from './hall.ts'
 export type Channel = 'music' | 'effects'
 
 const OPEN_TONE = 19000
+const DEEP_TONE = 2300
 const LEVELS = { music: 1, air: 0.5, scene: 1, signal: 1 }
 
 const curve = (value: number) => Math.min(1, Math.max(0, value)) ** 2
@@ -25,6 +26,8 @@ export class Mixer {
   #master: GainNode
   #limiter: DynamicsCompressorNode
   #wet = 0
+  #open = false
+  #calm = 0
   #monitor: AnalyserNode | null = null
 
   constructor(context: BaseAudioContext) {
@@ -87,10 +90,16 @@ export class Mixer {
   }
 
   duck(open: boolean) {
-    this.#glide(this.#musicDuck.gain, open ? 0.5 : 1, open ? 0.12 : 0.35)
-    this.#glide(this.#musicTone.frequency, open ? 1100 : OPEN_TONE, open ? 0.12 : 0.3)
+    this.#open = open
     this.#glide(this.#sceneDuck.gain, open ? 0.16 : 1, open ? 0.12 : 0.35)
     this.#glide(this.#sceneTone.frequency, open ? 700 : OPEN_TONE, open ? 0.12 : 0.3)
+    this.#lay(open ? 0.12 : 0.32)
+  }
+
+  hush(amount: number) {
+    if (Math.abs(amount - this.#calm) < 0.01 && (amount > 0 || this.#calm === 0)) return
+    this.#calm = amount
+    this.#lay(0.15)
   }
 
   prepareTunnel() {
@@ -110,6 +119,13 @@ export class Mixer {
   dispose() {
     this.#limiter.disconnect()
     this.#master.disconnect()
+  }
+
+  #lay(time: number) {
+    const calm = this.#calm
+    this.#glide(this.#musicDuck.gain, (this.#open ? 0.5 : 1) * (1 - 0.42 * calm), time)
+    this.#glide(this.#musicTone.frequency, this.#open ? 1100 : OPEN_TONE * (DEEP_TONE / OPEN_TONE) ** calm, time)
+    this.#glide(this.air.gain, LEVELS.air * (1 - 0.25 * calm), time)
   }
 
   #glide(param: AudioParam, value: number, time: number) {

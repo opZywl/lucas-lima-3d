@@ -6,10 +6,11 @@ const at = (path) => new URL(`../${path}`, import.meta.url)
 const json = (path) => JSON.parse(fs.readFileSync(at(path), 'utf8'))
 const { clips } = json('src/audio/bank.json')
 const extra = { wings: json('src/wings/data/voice.json'), hunt: json('src/hunt/voice.json'), peak: json('src/hunt/peak/voice.json') }
+const magic = json('src/audio/magic.json')
 
 test('extra sheets: no sound takes the name of another one', () => {
   const owner = new Map(Object.values(clips).flatMap((sheet) => Object.keys(sheet.clips).map((name) => [name, 'bank'])))
-  for (const [who, sheet] of Object.entries(extra))
+  for (const [who, sheet] of Object.entries({ ...extra, magic }))
     for (const name of Object.keys(sheet.clips)) {
       assert.equal(owner.get(name), undefined, `${who} repeats ${name} from ${owner.get(name)}`)
       owner.set(name, who)

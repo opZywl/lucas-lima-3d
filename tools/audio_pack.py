@@ -13,7 +13,7 @@ BOOK = ROOT / 'src' / 'audio' / 'bank.json'
 MUSIC = {'lucas': 91.43, 'natal': 103.0, 'praia': 90.0, 'serra': 83.48}
 AIR = {'lucas': 26, 'natal': 28, 'praia': 30, 'serra': 28, 'tunnel': 20}
 LEAD, MARK, FIRST, GAP = 0.35, 0.05, 0.35, 0.06
-BUDGET = 6_000_000
+BUDGET = 7_800_000
 
 
 def encoders():
@@ -101,24 +101,28 @@ def sprite(group, book, channels):
     return dict(file=f'{group}.m4a', mark=MARK, clips=clips)
 
 
-def bundle(name, voice, book, recipe):
+def bundle(name, voice, book, recipe, folder='sky', chosen=(), **more):
     global OUT
     FOLDER.mkdir(parents=True, exist_ok=True)
     lengths = {}
     for clip, (make, count, level) in voice.items():
         lengths[clip] = []
         for index in range(count):
+            path = FOLDER / f'{clip}-{index}.wav'
+            if chosen and clip not in chosen and path.exists():
+                lengths[clip].append(0)
+                continue
             x = high(np.asarray(make(np.random.default_rng(sum(map(ord, clip)) * 131 + index), index), dtype=float), 30, 2)
             x = fade(trim(x, -52), 0.0003, 0.02)
             x *= db(level - loudness(x, gated=False))
             x = limit(np.atleast_2d(np.pad(x, (0, 480))), -1.6, 0.0015, 0.04)
-            save(FOLDER / f'{clip}-{index}.wav', x)
+            save(path, x)
             lengths[clip].append(round(x.shape[1] / SR, 3))
             print(f'{clip}-{index}: {x.shape[1] / SR:.2f}s  max {loudness(x, gated=False):.1f} LUFS  pico {true_peak(x):.1f}')
-    OUT = ROOT / 'public' / 'assets' / 'sky'
+    OUT = ROOT / 'public' / 'assets' / folder
     RECIPES[name] = recipe
     sheet = sprite(name, {clip: dict(group=name, lengths=spots) for clip, spots in lengths.items()}, 1)
-    book.write_text(json.dumps(sheet, separators=(',', ':')) + '\n', encoding='utf8', newline='\n')
+    book.write_text(json.dumps({**sheet, **more}, separators=(',', ':')) + '\n', encoding='utf8', newline='\n')
 
 
 def main(names):
