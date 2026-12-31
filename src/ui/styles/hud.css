@@ -168,7 +168,7 @@
 .ui[data-device='touch'] .speed {
   top: calc(var(--edge) + var(--safe-top) + 52px);
   bottom: auto;
-  width: 94px;
+  width: 104px;
   padding: 8px 11px 11px;
 }
 .ui[data-device='touch'] .speed-value { font-size: 26px; line-height: 28px; }
@@ -195,11 +195,21 @@
   .lap { top: calc(var(--edge) + var(--safe-top) + 52px); padding: 0 14px; flex-direction: column; gap: 0; height: auto; padding-block: 8px; }
   .photo-bar .mono { display: none; }
 }
+@media (max-width: 379px) and (min-height: 481px) {
+  .ui[data-device='touch'] .lap { top: calc(var(--edge) + var(--safe-top) + 176px); flex-direction: row; gap: 12px; height: 40px; padding-block: 0; }
+  .ui[data-device='touch'] .hud:has(.lap:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 224px); }
+}
 @media (max-height: 480px) {
   .ui[data-device='touch'] .minimap { width: 100px; height: 100px; }
+  .ui[data-device='touch'] .speed { top: calc(var(--edge) + var(--safe-top)); right: calc(var(--edge) + var(--safe-right) + 100px); height: 44px; padding: 5px 12px; }
+  .ui[data-device='touch'] .speed-value { line-height: 25px; }
+  .ui[data-device='touch'] .speed-line { margin-top: 4px; }
+  .ui[data-device='touch'] .lap { top: calc(var(--edge) + var(--safe-top)); justify-content: center; height: 44px; padding-block: 0; }
   .ui[data-device='touch'] .hud-bottom { left: 50%; bottom: calc(var(--edge) + var(--safe-bottom)); justify-items: center; max-width: calc(100% - 2 * (var(--edge) + var(--cluster) + 10px + max(var(--safe-left), var(--safe-right)))); transform: translateX(-50%); }
   .ui[data-device] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top)); }
-  .ui[data-device='touch'] .shelf { right: 50%; width: min(330px, calc(100% - 420px)); transform: translateX(50%); }
+  .ui[data-device='touch'] { --between: calc(100% - 2 * (var(--edge) + 210px + max(var(--safe-left), var(--safe-right)))); }
+  .ui[data-device='touch'] .toasts { width: min(420px, var(--between)); }
+  .ui[data-device='touch'] .shelf { right: 50%; width: min(330px, var(--between)); transform: translateX(50%); }
   .hud:has(.lap:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 52px); }
   .ui[data-device='touch'] .hud { --name: 46px; }
   .ui[data-device='touch'] .arrival { top: 0; }
