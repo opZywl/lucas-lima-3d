@@ -10,6 +10,7 @@ interface Plan {
   links: number[][]
   docks: Record<string, number[]>
   letters?: number[][]
+  race?: { points: number[][]; gates: number[][]; yard: number[] }
   rides: Record<string, { from: string; to: string; points: number[][]; drops: number[][]; gates: number[][] }>
 }
 

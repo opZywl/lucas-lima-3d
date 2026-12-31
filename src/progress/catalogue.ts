@@ -91,7 +91,7 @@ export const goals: Goal[] = [
 
   goal('events', 'witness', 'seen', 1, ['WHAT IS THAT NOISE.', 'Be there when an event starts.'], ['QUE BARULHO É ESSE.', 'Esteja lá quando um evento começar.']),
   goal('events', 'won', 'won', 1, ['BEGINNER’S LUCK.', 'Win an event.'], ['SORTE DE PRINCIPIANTE.', 'Vença um evento.'], { icon: 'trophy' }),
-  goal('events', 'wonAll', 'won', 16, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
+  goal('events', 'wonAll', 'won', 17, ['NOTHING ON TV.', 'Win every kind of event.'], ['NADA NA TV.', 'Vença todos os eventos.'], { icon: 'trophy' }),
   goal('events', 'wins10', 'wins', 10, ['RESERVED SEAT.', 'Win 10 events.'], ['LUGAR MARCADO.', 'Vença 10 eventos.'], { icon: 'trophy', tell: [5] }),
 
   goal('folio', 'gallery1', 'gallery', 1, ['KNOCK, KNOCK.', 'Open a project.'], ['TOC, TOC.', 'Abra um projeto.']),
@@ -136,9 +136,9 @@ export const goals: Goal[] = [
   goal('ether', 'etherrain', 'etherrain', 1, ['RETURN TO SENDER.', 'Give the guardian of the ether his fallen stars back.'], ['DEVOLVA AO REMETENTE.', 'Devolva ao guardião do éter as estrelas que caíram.'], { icon: 'star' }),
   goal('ether', 'safemode', 'safemode', 1, ['SAFE MODE.', 'Enter the castle where no monster gets in.'], ['MODO SEGURO.', 'Entre no castelo onde monstro não entra.'], { icon: 'haven' }),
   goal('ether', 'flowerbomb', 'flowerbomb', 1, ['FLOWER POWER.', 'Let a bomb go off inside the safe castle.'], ['BOMBA DE CHEIRO.', 'Deixe uma bomba explodir no castelo seguro.'], { icon: 'gift' }),
-  goal('ether', 'nobody', 'nobody', 1, ['NOBODY SAW HIM.', 'Find the man with the cloak in the vanished forest.'], ['NINGUÉM VIU.', 'Ache o homem da capa na floresta desaparecida.'], { icon: 'question' }),
   goal('ether', 'wands', 'wands', 6, ['READ THE MANUAL FIRST.', 'Try all six wands.'], ['LEIA O MANUAL ANTES.', 'Experimente as seis varinhas.'], { icon: 'wand', tell: [3] }),
   goal('ether', 'otherside', 'otherside', 1, ['THE OTHER SIDE.', 'Drive through a magic mirror.'], ['DO LADO DE LÁ.', 'Atravesse um espelho mágico.'], { icon: 'globe' }),
+  goal('ether', 'nobody', 'nobody', 1, ['NOBODY SAW HIM.', 'Find the man with the cloak in the vanished forest.'], ['NINGUÉM VIU.', 'Ache o homem da capa na floresta desaparecida.'], { icon: 'question' }),
   goal('ether', 'etherAll', 'places:mistico', 8, ['LOGIC ENDS HERE.', 'Find every place in the mystic land.'], ['A LÓGICA ACABOU.', 'Ache todos os lugares do bioma místico.'], { icon: 'pin' }),
 
   goal('dragons', 'dragon', 'kin', 1, ['THAT WAS NO CLOUD.', 'Meet a dragon.'], ['NÃO ERA NUVEM.', 'Encontre um dragão.']),

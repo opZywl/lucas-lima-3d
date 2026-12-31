@@ -52,7 +52,7 @@ const turned = new Float32Array(4)
 export class Rider {
   readonly role: Role
   readonly way: string
-  readonly route: Route
+  route: Route
   readonly guest: Guest
   readonly broom: Part
   readonly cape: Part
@@ -82,8 +82,15 @@ export class Rider {
   gap = 0
   hold = Infinity
   hatless = 0
+  grip = HARD
+  haste = 1
+  nose = 0
+  fresh = true
+  face = 0
   #bones: Bones
   #rate = 0
+  #way = 0
+  #facing = 0
   #lean: number
   #rear: number
   #swing = 0
@@ -98,7 +105,6 @@ export class Rider {
   #act: Act
   #waving = 0
   #seen = false
-  #fresh = true
 
   constructor(seat: Seat, route: Route, bones: Bones, seed: number) {
     this.role = seat.role
@@ -122,6 +128,10 @@ export class Rider {
     this.guest.actor.play(this.#act)
   }
 
+  look(x: number, z: number) {
+    this.face = wrapAngle(Math.atan2(this.x - x, this.z - z) - this.#way)
+  }
+
   greet(seconds = 1.7) {
     this.wave = Math.max(this.wave, seconds)
   }
@@ -136,33 +146,39 @@ export class Rider {
     route.at(this.along + 5 + this.speed * 0.7, later)
     const dx = next[0] - here[0]
     const dz = next[2] - here[2]
-    const flat = span(dx, dz) || 1
-    const heading = Math.atan2(-dx, -dz)
-    const bend = Math.abs(wrapAngle(Math.atan2(next[0] - later[0], next[2] - later[2]) - heading)) / (span(later[0] - next[0], later[2] - next[2]) || 1)
-    const most = Math.sqrt(HARD / Math.max(0.01, bend))
+    const long = span(dx, dz)
+    const flat = long || 1
+    const heading = long > 0.05 ? Math.atan2(-dx, -dz) : this.#way
+    const reach = span(later[0] - next[0], later[2] - next[2])
+    const bend = reach > 0.05 ? Math.abs(wrapAngle(Math.atan2(next[0] - later[0], next[2] - later[2]) - heading)) / reach : 0
+    const most = Math.sqrt(this.grip / Math.max(0.01, bend))
     const climb = (next[1] - here[1]) / flat
     const goal = Math.min(Math.max(1.2, Math.min(cruise * this.wish * (1 - clamp(climb, -0.4, 0.4) * 0.35), most)), Math.sqrt(Math.max(0, this.hold) * 6))
     this.brake += (clamp((this.speed - goal) * 0.55, 0, 1) - this.brake) * damp(7, dt)
-    this.speed += clamp(goal - this.speed, -5 * dt, 3.2 * dt)
+    this.speed += clamp(goal - this.speed, -5 * this.haste * dt, 3.2 * this.haste * dt)
     this.along += this.speed * dt
     if (this.ahead) this.#keep(this.ahead)
-    if (this.along > route.length) this.along -= route.length
-    if (this.along < 0) this.along += route.length
-    if (this.#fresh) {
-      this.yaw = heading
-      this.#fresh = false
+    if (!route.closed) this.along = clamp(this.along, 0, route.length)
+    else if (this.along > route.length) this.along -= route.length
+    else if (this.along < 0) this.along += route.length
+    if (this.fresh) {
+      this.#way = heading
+      this.#facing = this.face
+      this.fresh = false
     }
-    const before = this.yaw
-    this.yaw = wrapAngle(this.yaw + wrapAngle(heading - this.yaw) * damp(6, dt))
-    const rate = dt > 0 ? wrapAngle(this.yaw - before) / dt : 0
+    const before = this.#way
+    this.#way = wrapAngle(this.#way + wrapAngle(heading - this.#way) * damp(6, dt))
+    this.#facing = wrapAngle(this.#facing + wrapAngle(this.face - this.#facing) * damp(3.4, dt))
+    this.yaw = wrapAngle(this.#way + this.#facing)
+    const rate = dt > 0 ? wrapAngle(this.#way - before) / dt : 0
     this.#rate += (rate - this.#rate) * damp(6, dt)
     this.pitch += (Math.atan(climb) * 0.8 - this.pitch) * damp(4, dt)
     this.roll += (clamp(this.#rate * this.speed * 0.13, -0.95, 0.95) - this.roll) * damp(4.5, dt)
     const { clock } = this
     const side = this.side + Math.sin(clock * 0.83) * 0.16
     const up = this.up + Math.sin(clock * 1.9) * 0.09 + Math.sin(clock * 0.7) * 0.08
-    const c = Math.cos(this.yaw)
-    const s = Math.sin(this.yaw)
+    const c = Math.cos(this.#way)
+    const s = Math.sin(this.#way)
     this.x = here[0] + c * side
     this.y = here[1] + up
     this.z = here[2] - s * side
@@ -190,7 +206,7 @@ export class Rider {
     this.extra += (hanging + 0.34 * Math.sin(clock * 3.1) + 0.2 * Math.sin(clock * 5.3) - this.extra) * damp(hanging ? 5 : 3.4, dt)
     this.wish = hanging ? 0.35 : 0.8 + 0.45 * Math.sin(clock * 0.9)
     this.y += 0.16 * Math.sin(clock * 2.7)
-    this.yaw += 0.02 * Math.sin(clock * 4.3)
+    this.#way += 0.02 * Math.sin(clock * 4.3)
   }
 
   #flip(dt: number) {
@@ -226,7 +242,7 @@ export class Rider {
 
   paint(stage: Stage, crew: Crew, dt: number) {
     const { guest, yaw, size, x, y, z } = this
-    const pitch = this.pitch
+    const pitch = this.pitch + this.nose
     const roll = this.roll + this.extra
     const cr = Math.cos(roll) * SEAT * size
     const sr = -Math.sin(roll) * SEAT * size

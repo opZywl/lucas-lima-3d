@@ -3,6 +3,7 @@ import { magic } from '../audio/magic.ts'
 import type { Frame } from '../types.ts'
 import type { World } from '../world/world.ts'
 import { Fleet } from './brooms/fleet.ts'
+import { Race } from './brooms/race.ts'
 import { Caravan } from './carpets/caravan.ts'
 import { createCloth } from './carpets/cloth.ts'
 import { Taxi } from './carpets/taxi.ts'
@@ -23,6 +24,7 @@ export class Skies {
   readonly crew: Crew
   readonly roost: Roost
   readonly fleet: Fleet
+  readonly race: Race | null
   readonly caravan: Caravan
   readonly taxi: Taxi | null
   readonly post: Post
@@ -50,6 +52,7 @@ export class Skies {
     this.crew = crew
     this.roost = new Roost(world.regions.points('perch'), stage)
     this.fleet = new Fleet(stage)
+    this.race = Race.open(stage)
     const cloth = createCloth()
     this.caravan = new Caravan(stage, cloth, group)
     this.taxi = Taxi.open(world, cloth, group)
@@ -64,6 +67,7 @@ export class Skies {
         const { x, y, z } = car.position
         this.roost.horn(x, y, z)
         this.fleet.horn(x, y, z, this.scene.calm)
+        this.race?.horn(x, y, z)
         this.caravan.horn(x, y, z)
         this.taxi?.honk(x, y, z)
         this.post.horn(x, y, z)
@@ -119,11 +123,13 @@ export class Skies {
     this.taxi?.update(dt, scene)
     this.roost.update(dt, scene)
     this.fleet.update(dt, scene)
+    this.race?.update(dt, scene)
     this.caravan.update(dt, scene)
     this.post.update(dt, scene)
     stage.begin()
     crew.begin()
     this.roost.paint(stage, scene.here)
+    this.race?.paint(stage, crew, dt)
     this.fleet.paint(stage, crew, dt)
     this.caravan.paint(stage, crew, dt)
     this.post.paint(stage)

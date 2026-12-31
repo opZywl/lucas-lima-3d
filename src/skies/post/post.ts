@@ -231,7 +231,7 @@ export class Post {
     const { courier, letter } = this
     const { car, eye, pace, calm } = scene
     this.#glance(dt, scene)
-    if (!courier.out && !letter.out && this.home && this.spots.length && this.#free()) {
+    if (!courier.out && !letter.out && this.home && this.spots.length && this.#free() && !this.#world.happenings?.active) {
       this.waiting -= dt
       if (this.waiting <= 0 && pace < QUICK) {
         const spot = this.choose(scene)

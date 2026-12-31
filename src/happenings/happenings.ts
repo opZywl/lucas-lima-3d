@@ -31,7 +31,8 @@ const PLAYS: Partial<Record<HappeningId, () => Promise<{ default: Maker }>>> = {
   hunt: () => import('./plays/hunt'),
   books: () => import('./plays/books'),
   lesson: () => import('./plays/lesson'),
-  ether: () => import('../ether/rain/rain')
+  ether: () => import('../ether/rain/rain'),
+  brooms: () => import('./plays/brooms')
 }
 const NOTICE: Record<Caller, number> = { director: 9, bell: 5, call: 5 }
 const TRAVEL = 8

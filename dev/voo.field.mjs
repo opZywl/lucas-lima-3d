@@ -5,6 +5,7 @@ const { Route } = await import('../src/wings/sky/route.ts')
 const { seeded, wrapAngle } = await import('../src/wings/math.ts')
 const { DRAFTS, FINE, blinds, docks, drops, weaveRide } = await import('./voo.ride.mjs')
 const { mail } = await import('./voo.mail.mjs')
+const { race } = await import('./voo.race.mjs')
 const air = await openAir({ fine: FINE })
 const { layout, floor, free, woods } = air
 const road = (name) => layout.roads[name].points
@@ -243,7 +244,7 @@ for (const [name, { points }] of Object.entries(rides)) {
   for (let s = 0; s < route.length; s += 1) claim(route.at(s, [0, 0, 0]), TAXI, name)
 }
 for (const [name, plan] of Object.entries(CARPETS)) lay(name, plan, slip)
-const out = { made: signature(), ways, perches: perches.map(({ pack, at, yaw }) => [pack, ...at, yaw]), links, docks: docks(), rides, letters: mail(air, say) }
+const out = { made: signature(), ways, perches: perches.map(({ pack, at, yaw }) => [pack, ...at, yaw]), links, docks: docks(), rides, letters: mail(air, say), race: race(air, Object.values(ways).map(({ points }) => new Route(points, true, 1)), say) }
 const text = JSON.stringify(out)
 writeFileSync(new URL(process.argv.includes('--dry') ? '../notes/voo/ways.json' : '../src/skies/ways.json', import.meta.url), text)
 say('ways.json', (text.length / 1024).toFixed(1), 'KB', out.made)

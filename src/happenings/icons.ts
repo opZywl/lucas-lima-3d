@@ -16,7 +16,8 @@ const PATHS: Record<HappeningId, string> = {
   hunt: '<circle cx="15" cy="4.4" r="1.7"/><path d="M15 6.1v8.4a4.9 4.9 0 0 1-9.8 0v-3.2"/><path d="m5.2 11.3 3 2.9"/>',
   books: '<path d="M12 6.5c-2-1.6-4.6-2-7.5-2V15c2.9 0 5.5.4 7.5 2 2-1.6 4.6-2 7.5-2V4.5c-2.9 0-5.5.4-7.5 2ZM12 6.5V17M8.5 16.6l-1.7 4M15.5 16.6l1.7 4"/>',
   lesson: '<circle cx="12" cy="12" r="8.6" stroke-dasharray="3.4 2.6"/><path d="m8.8 15.2 6.4-6.4M15.2 8.8v4M15.2 8.8h-4"/>',
-  ether: '<path d="M12 8.6c.6 3.8 2.6 5.8 6.4 6.4-3.8.6-5.8 2.6-6.4 6.4-.6-3.8-2.6-5.8-6.4-6.4 3.8-.6 5.8-2.6 6.4-6.4Z"/><path d="M12 5.2V2.6M5.6 8.2V4.4M18.4 8.2V4.4"/>'
+  ether: '<path d="M12 8.6c.6 3.8 2.6 5.8 6.4 6.4-3.8.6-5.8 2.6-6.4 6.4-.6-3.8-2.6-5.8-6.4-6.4 3.8-.6 5.8-2.6 6.4-6.4Z"/><path d="M12 5.2V2.6M5.6 8.2V4.4M18.4 8.2V4.4"/>',
+  brooms: '<path d="M21 3l-8.500 8.500"/><path d="m9.600 9.900 4.500 4.500c-.4 3.500-4 6-10.900 6.100.1-6.900 2.900-10.200 6.400-10.600Z"/><path d="m6.500 17.500 3.300-3.300"/>'
 }
 
 export const happeningIcon = (id: HappeningId, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[id]}</svg>`
