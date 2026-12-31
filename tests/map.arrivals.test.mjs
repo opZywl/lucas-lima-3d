@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { createJudge, packs, species, targets, yawTo } from '../dev/mapa.juiz.mjs'
 import { createSight, greenOf } from '../dev/mapa.mira.mjs'
 import { createStage } from '../dev/mapa.quadro.mjs'
+import { blocked } from '../tools/doorsteps.mjs'
 
 const arrivals = JSON.parse(readFileSync(new URL('../shared/arrivals.json', import.meta.url), 'utf8'))
 const byId = new Map(arrivals.map((one) => [one.id, one]))
@@ -13,6 +14,10 @@ test('every mark of the map has one place to arrive', () => {
   assert.deepEqual(targets.filter(({ id }) => !byId.has(id)).map(({ id }) => id), [])
   assert.deepEqual(arrivals.filter(({ id }) => !targets.some((target) => target.id === id)).map(({ id }) => id), [])
   for (const { id, at } of targets) assert.ok(Math.hypot(byId.get(id).at[0] - at[0], byId.get(id).at[1] - at[1]) < 0.2, `${id} moved, run dev/mapa.chegadas.mjs`)
+})
+
+test('no plant stands between the camera and the car where the trip ends', () => {
+  assert.deepEqual(blocked(), [], 'run node tools/doorsteps.mjs')
 })
 
 const judge = await createJudge()
