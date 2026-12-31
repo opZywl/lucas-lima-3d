@@ -126,6 +126,18 @@ const stream = () => {
   return material
 }
 
+const pond = (maps: World['engine']['maps']) => {
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 })
+  material.colorNode = (Fn as any)(() => {
+    const sunk = positionWorld.y.sub((maps as any).heightAt(positionWorld.xz)).toVar()
+    const colour = mix(paint(SEA.foam), paint(SEA.shore), smoothstep(0.12, 0.2, sunk)).toVar()
+    colour.assign(mix(colour, paint(SEA.shallow), smoothstep(0.75, 0.9, sunk)))
+    colour.assign(mix(colour, paint(SEA.middle), smoothstep(1.7, 1.95, sunk)))
+    return colour
+  })()
+  return material
+}
+
 const ROADS = { asphalt: { body: '#7663bd', edge: '#f3ecff' }, dirt: { body: '#dd9a5c', edge: '#ffe6ba' }, stone: { body: '#c08fe6', edge: '#ffe9b8' } }
 const WIDER = 1.18
 const LIFT = 0.45
@@ -372,8 +384,15 @@ class Studio {
     world.car.group.visible = false
     engine.clouds.mesh.visible = sky.dome.visible = false
     for (const child of scene.children) if (HIDDEN.includes(child.name)) child.visible = false
-    const [ocean, river, wake] = engine.water.group.children as THREE.Mesh[]
-    ocean.visible = wake.visible = false
+    const waters = engine.water.group.children as THREE.Mesh[]
+    const river = waters.find(({ name }) => name === 'river')!
+    for (const sheet of waters) {
+      const still = sheet.name.startsWith('mere')
+      sheet.visible = still || sheet === river
+      if (!still) continue
+      sheet.material = pond(engine.maps)
+      sheet.receiveShadow = true
+    }
     world.physics.water.waves = () => SWELL
     this.#river = river
     river.material = stream()
@@ -395,7 +414,7 @@ class Studio {
   }
 
   #quiet() {
-    const { wings, sanctuary, hunt, blast, shores, engine, lair } = this.world
+    const { wings, sanctuary, hunt, blast, shores, engine, lair, ether, gloam, skies, rails } = this.world
     const { position } = engine.ctx.car
     for (const part of shores ? [shores.park, shores.leaps, shores.slalom] : []) {
       const play = part.update.bind(part)
@@ -413,6 +432,11 @@ class Studio {
       beasts?.ilheu.update(dt)
       beasts?.ilheu.show()
       Object.getPrototypeOf(stage).end.call(stage)
+    }
+    for (const show of [ether, gloam, skies, rails]) {
+      if (!show) continue
+      show.update = () => {}
+      show.group.visible = false
     }
     if (sanctuary) for (const child of [...sanctuary.group.children]) if (child.name !== 'abrolhos') sanctuary.group.remove(child)
     if (lair) {
