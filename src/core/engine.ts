@@ -141,6 +141,7 @@ export class Engine {
     this.clouds = clouds
     this.materials = materials
     materials.coat = (name, shade) => terrain.coat(name, shade)
+    water.warm = (object, stage) => this.pipeline.compileFor(object, stage)
     this.climate = climate
     const { scene, quality } = ctx
     this.skyline = Batch.skyline = new Skyline(ground, layout.river, terrain.cells)
@@ -152,6 +153,7 @@ export class Engine {
     scene.add(this.sun, this.sun.target, new LampLight(maps), sky.dome, terrain.group, water.group, clouds.mesh)
     ;(scene as any).environmentNode = sky.environment
     this.pipeline = new Pipeline(ctx.renderer, scene, ctx.camera, quality, sky, maps, this.shadows)
+    this.pipeline.before = (renderer, camera) => water.reflect(renderer, camera)
     if (import.meta.env.DEV) Object.assign(globalThis, { __engine: this })
   }
 

@@ -11,6 +11,7 @@ import { blendOf, type WorldMaps } from '../terrain/maps'
 import { BIOMES, type BiomeId, type CarState } from '../types'
 import { glade } from './glade'
 import { MARGIN, swell } from './meres'
+import { Mirror, type Pool, type Warm } from './mirror'
 import { Surf, pixelsOf } from './surf'
 import { Wake } from './wake'
 import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SURF_RISE, SWASH, SWELLS, calmness, waveHeight } from './waves'
@@ -27,12 +28,15 @@ interface Look {
   depth: any
   touch?: number
   glow?: any
+  glass?: (slope: any, view: any, away: any) => any
 }
 
 export class Water {
   readonly group = new THREE.Group()
   readonly center = shared(new THREE.Vector2())
   readonly wake: Wake
+  readonly mirrors: Mirror[]
+  warm: Warm = async () => {}
   readonly lee = shared(new THREE.Vector4(0, 0, -2, -1)) as any
   #ctx: Ctx
   #maps: WorldMaps
@@ -74,7 +78,8 @@ export class Water {
         return this.#waves(under, float(0), calm).push.y.add(this.#surf(under, coast).x.mul(SURF_RISE)).add(this.#swash(under, coast)).mul(step(level, 0.05))
       }
     })
-    this.group.add(this.#ocean(), this.#river(layout), ...layout.meres.map((mere) => this.#mere(mere)), this.wake.mesh)
+    this.mirrors = layout.meres.map((mere) => new Mirror(this.#pool(mere), ctx.quality.tier))
+    this.group.add(this.#ocean(), this.#river(layout), ...layout.meres.map((mere, i) => this.#mere(mere, this.mirrors[i])), this.wake.mesh)
   }
 
   height(x: number, z: number, time: number) {
@@ -209,10 +214,12 @@ export class Water {
       cover.assign(clamp(max(cover, touch), 0, 1))
       const lace = this.#lace(positionWorld.xz, cover, uTime).toVar()
       const white = light.mul(0.94 / Math.PI)
-      const surface = mix(under, mirrored, fresnel.mul(0.62)).add(glint.min(3).mul(lace.oneMinus())).add(look.glow ?? vec3(0))
+      const glass = look.glass?.(slope, view, distance) ?? null
+      const plain = mix(under, mirrored, fresnel.mul(0.62))
+      const surface = (glass ? mix(plain, glass.rgb, glass.a) : plain).add(glint.min(3).mul(lace.oneMinus())).add(look.glow ?? vec3(0))
       const colour = mix(surface, white, lace).toVar()
       const film = smoothstep(0, 0.09, deep).toVar()
-      const solidity = max(max(clear.g.oneMinus(), fresnel), lace).mul(film)
+      const solidity = max(max(clear.g.oneMinus(), fresnel), glass ? max(lace, glass.a) : lace).mul(film)
       return vec4(max(colour, 0), solidity)
     })()
   }
@@ -318,7 +325,24 @@ export class Water {
     return { gust, slope: this.#ripples(xz, uTime, mix(float(0.018), float(0.075), gust)) }
   }
 
-  #mere({ name, level, shore }: Mere) {
+  #pool({ name, level, shore }: Mere): Pool {
+    const xs = shore.map(([x]) => x)
+    const zs = shore.map(([, z]) => z)
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2
+    const z = (Math.min(...zs) + Math.max(...zs)) / 2
+    return {
+      name,
+      level,
+      x,
+      z,
+      reach: Math.max(...shore.map(([a, b]) => Math.hypot(a - x, b - z))) + 6,
+      depth: (xz) => float(level).sub(this.#maps.heightAt(xz)),
+      slope: (xz) => this.#still(xz).slope,
+      glow: (xz) => glade(this.#noise, xz)
+    }
+  }
+
+  #mere({ name, level, shore }: Mere, mirror: Mirror) {
     const maps = this.#maps
     const look = (): Look => {
       const xz = positionWorld.xz
@@ -326,7 +350,7 @@ export class Water {
       const { gust, slope } = this.#still(xz)
       const lap = sin(depth.mul(9).sub(uTime.mul(0.9)).add((texture as any)(this.#noise, xz.div(27)).g.mul(9))).mul(0.5).add(0.5)
       const foam = smoothstep(0.34, 0.06, depth).mul(lap).mul(0.26)
-      return { slope, loose: float(0.0005).add(gust.mul(0.001)), foam, depth, lift: float(0), touch: 0.1, glow: glade(this.#noise, xz) }
+      return { slope, loose: float(0.0005).add(gust.mul(0.001)), foam, depth, lift: float(0), touch: 0.1, glow: glade(this.#noise, xz), glass: (slope, view, away) => mirror.look(xz, slope, view, away) }
     }
     const sheet = new THREE.ShapeGeometry(new THREE.Shape(swell(shore, MARGIN * 2).map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, level, 0)
     const mesh = new THREE.Mesh(sheet, this.#material(positionLocal, look))
@@ -335,9 +359,14 @@ export class Water {
     return mesh
   }
 
+  reflect(renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera) {
+    for (const mirror of this.mirrors) mirror.render(renderer, camera)
+  }
+
   update(eye: THREE.Vector3, car: CarState, time: number, dt: number) {
     this.center.value.set(eye.x, eye.z)
     this.wake.update(car, time, dt)
+    for (const mirror of this.mirrors) mirror.update(eye, this.#ctx.assets, this.warm)
   }
 
   dispose() {

@@ -38,6 +38,7 @@ export class Pipeline {
   readonly #shadows: RingShadows
   readonly wave = new Wave()
   readonly scenePass: any
+  before: ((renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera) => void) | null = null
   #rehearsal: { frames: number; done: () => void } | null = null
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality, sky: Sky, maps: WorldMaps, shadows: RingShadows) {
@@ -118,6 +119,7 @@ export class Pipeline {
     const { mask } = camera.layers
     const rehearsal = this.#rehearsal
     this.#calm.active = true
+    if (!alone) this.before?.(this.#renderer, camera)
     if (rehearsal) {
       this.#pipeline.render()
       ;(this.#renderer as any)._nodes.nodeFrame.update()
@@ -148,6 +150,11 @@ export class Pipeline {
     for (const { dress } of shades) (dress as any).colorNode = (shades[0].dress as any).colorNode
     this.#shadows.sweep(object)
     await this.#warmer.warm(object, [main, ...shades], rank)
+  }
+
+  compileFor(object: THREE.Object3D, stage: Pick<Stage, 'camera' | 'target' | 'scene'>, rank?: number) {
+    ;(stage.scene as any).fogNode = this.#haze.node
+    return this.#warmer.warm(object, [{ ...stage, context: (this.#renderer as any).contextNode, depth: 0 }], rank)
   }
 
   set scale(value: number) {

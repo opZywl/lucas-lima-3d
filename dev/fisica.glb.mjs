@@ -14,7 +14,7 @@ export const regionOf = (region) => JSON.parse(read(`public/assets/biomes/${regi
 
 export const piecesOf = (region) => filesOf(region, regionOf(region).near).map((name) => read(`public/assets/biomes/${name}.glb`))
 
-const open = (file) => {
+export const open = (file) => {
   const size = file.readUInt32LE(12)
   const gltf = JSON.parse(file.subarray(20, 20 + size).toString())
   const bin = file.subarray(28 + size)

@@ -9,6 +9,7 @@ export interface Stage {
   depth: number
   mrt?: unknown
   dress?: THREE.Material
+  scene?: THREE.Scene
 }
 
 interface Item {
@@ -89,9 +90,8 @@ export class Warmer {
     })
   }
 
-  #list(object: THREE.Object3D, { camera, target, context, depth, mrt = null, dress }: Stage): Item[] {
+  #list(object: THREE.Object3D, { camera, target, context, depth, mrt = null, dress, scene = this.#scene }: Stage): Item[] {
     const engine = this.#engine
-    const scene = this.#scene
     const before = { target: engine.getRenderTarget(), mrt: engine.getMRT(), context: engine.contextNode, depth: engine._callDepth, dress: scene.overrideMaterial }
     engine.setRenderTarget(target)
     engine.setMRT(mrt)
