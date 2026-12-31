@@ -11,7 +11,7 @@ from audio_score import ROOT
 from audio_voices import hiss, struck
 
 BOOK = ROOT / 'src' / 'audio' / 'magic.json'
-RECIPE = ['-c:a', 'aac', '-b:a', '24k', '-ar', '24000', '-cutoff', '11000']
+RECIPE = ['-c:a', 'aac', '-b:a', '24k', '-ar', '22050', '-cutoff', '10000']
 
 MOUTH = {
     'w': [(290, 80, 0), (640, 110, -8), (2100, 300, -26)],
@@ -23,15 +23,23 @@ MOUTH = {
     'n': [(240, 60, 0), (930, 240, -18), (2100, 320, -25)]
 }
 SONG = {
-    'u': [(350, 90, 0), (720, 120, -10), (2300, 260, -34)],
-    'o': [(470, 100, 0), (860, 130, -6), (2450, 260, -27)],
-    'a': [(690, 120, 0), (1100, 150, -4), (2550, 280, -20)]
+    'u': [(350, 150, 0), (720, 220, -9), (2300, 300, -34)],
+    'o': [(470, 210, 0), (860, 240, -5), (2450, 300, -27)],
+    'a': [(660, 330, 0), (1100, 300, -4), (2550, 320, -20)]
 }
 
 
 def yard(x, tail=0.3, ring=0.9, wet=0.18, dark=3800, seed=5):
     out = np.concatenate([x, np.zeros(frames(tail))])
     return out + signal.fftconvolve(out, room(np.random.default_rng(seed), ring=ring, early=0.5, dark=dark)[0])[:len(out)] * wet
+
+
+def afar(x, *place):
+    whole = valley(x, *place)
+    dry = np.pad(x, (0, max(0, len(whole) - len(x))))[:len(whole)]
+    window = np.hanning(frames(0.09))
+    power = lambda part: signal.fftconvolve(part ** 2, window / window.sum(), 'same').clip(0) + 1e-9
+    return whole * np.clip(np.sqrt((power(dry) + power(whole - dry)) / power(whole)), 0.5, 2.4)
 
 
 def settle(x, share=0.30, longest=0.9):
@@ -105,7 +113,7 @@ def hoot(rng, index):
 def hoot_far(rng, _):
     calls = ((0, 0.34, [(0, 330), (0.1, 372), (0.34, 350)], 0.8), (0.86, 0.14, [(0, 360), (0.05, 385), (0.14, 372)], 0.6), (1.04, 0.14, [(0, 360), (0.05, 385), (0.14, 372)], 0.75), (1.24, 0.85, [(0, 330), (0.1, 376), (0.5, 372), (0.85, 300)], 1.0))
     out = join(2.1, *((hoo(rng, line, long, 0.012), at, size) for at, long, line, size in calls))
-    return low(valley(out, 2.9, [(0.43, -11, 900), (0.88, -16, 700)], 2.3, 1500, 0.40, 61), 1700, 1)
+    return low(afar(out, 2.9, [(0.43, -11, 900), (0.88, -16, 700)], 2.3, 1500, 0.40, 61), 1700, 1)
 
 
 def owl_wings(rng, index):
@@ -134,7 +142,7 @@ def letter(rng, index):
 
 
 def whistle(rng, index):
-    calls = (((0.0, 0.30, -2.0, 0.85), (0.56, 1.32, 0.0, 1.0)), ((0.0, 0.15, 0.0, 0.85), (0.33, 0.38, -2.0, 1.0)))[index]
+    calls = (((0.0, 0.30, -3.0, 0.85), (0.56, 1.32, 0.0, 1.0)), ((0.0, 0.15, 0.0, 0.85), (0.33, 0.38, -3.0, 1.0)))[index]
     seconds = (2.15, 0.95)[index]
     parts = []
     for at, long, step, size in calls:
@@ -145,14 +153,14 @@ def whistle(rng, index):
         level = np.clip(t / 0.050, 0, 1) ** 0.8 * np.clip((long + last - t) / last, 0, 1) ** 1.4
         sway = 1 + 0.0042 * np.sin(TAU * 5.3 * t) * np.clip((t - 0.35) / 0.4, 0, 1)
         voice = np.zeros(count)
-        for base, share in ((293.66, 1.0), (440.0, 0.60), (659.25, 0.26)):
+        for base, share in ((293.66, 1.0), (440.0, 0.74), (659.25, 0.42)):
             phase = np.cumsum(base * 2 ** (bend / 12) * sway * (1 + 0.0014 * drift(count, rng, 2, 9))) / SR
-            voice += share * (np.sin(TAU * phase) + 0.10 * level * np.sin(TAU * 2 * phase + 0.5) + 0.22 * np.sin(TAU * 3 * phase + 0.4) + 0.06 * level * np.sin(TAU * 5 * phase + 0.9))
+            voice += share * (np.sin(TAU * phase) + 0.26 * level * np.sin(TAU * 2 * phase + 0.5) + 0.30 * np.sin(TAU * 3 * phase + 0.4) + 0.08 * level * np.sin(TAU * 5 * phase + 0.9))
         steam = band(rng.standard_normal(count), 700, 4600, 1)
         chiff = band(rng.standard_normal(count), 1200, 6000, 1) * np.exp(-t / 0.035) * np.clip(t / 0.006, 0, 1)
         parts.append((soften(voice * level * 0.75, 1.5) + steam * level * 0.055 + chiff * 0.20, at, size))
     out = join(seconds, *parts)
-    return valley(tone(out, ('low', 260, 2), ('high', 3500, -3)), seconds + (0.75, 0.5)[index], [(0.71, -16, 1500), (1.23, -21, 1000)], 1.5, 2600, 0.13, 62)
+    return afar(tone(high(out, 105, 2), ('high', 3500, -3)), seconds + (0.75, 0.5)[index], [(0.71, -16, 1500), (1.23, -21, 1000)], 1.5, 2600, 0.13, 62)
 
 
 def chuff(rng, index):
@@ -258,10 +266,10 @@ def bark_finally(rng, index):
     line = [(0, 74), (0.07 * slow, 112), (0.22 * slow, 118), (0.34 * slow, 92), (0.44 * slow, 98), (0.58 * slow, 80), (0.72 * slow, 74), (0.95 * slow, 52)]
     moments = [at * slow for at in (0.0, 0.08, 0.24, 0.34, 0.45, 0.60, 0.80)]
     level = [(0, 0), (0.03, 0.8), (0.14 * slow, 1), (0.30 * slow, 0.75), (0.35 * slow, 0.5), (0.45 * slow, 0.85), (0.56 * slow, 0.55), (0.68 * slow, 0.62), (0.95 * slow, 0)]
-    voice = bark(rng, line, ('w', 'a', 'i', 'n', 'a', 'n', 'i'), moments, level, 0.9, 0.3, 0.70, 0.30, 0.9)
+    voice = tone(bark(rng, line, ('w', 'a', 'i', 'n', 'a', 'n', 'i'), moments, level, 0.9, 0.4, 0.80, 0.30, 0.55), ('high', 800, 5))
     puff = burst(rng, 0.10, 900, 4800, 0.040, 0.02, 1)
     sigh = even(noise(frames(0.55), rng, -3.5, 180, 2200)) * arch(frames(0.55), 0.12, 0.42, 1.4)
-    out = join(1.6 * slow, (puff, 0, 0.7), (voice, 0.055, 1.0), (air_ring(rng, 1.0), 0.07, 1.0), (sigh, 0.98 * slow, 0.16))
+    out = join(1.6 * slow, (puff, 0, 0.7), (voice, 0.055, 1.0), (air_ring(rng, 0.8), 0.07, 1.0), (sigh, 0.98 * slow, 0.16))
     return yard(out, 0.1, 1.0, 0.22, 2400, 65)
 
 
@@ -294,11 +302,15 @@ def dog_whimper(rng, _):
     return yard(join(1.5, *parts), 0.2, 0.9, 0.2, 3400, 66)
 
 
+def throaty(rng, phase, lo, hi):
+    return even(band(rng.standard_normal(len(phase)), lo, hi, 1)) * np.clip(np.sin(TAU * phase / 2), 0, 1) ** 1.5
+
+
 def dog_growl(rng, _):
     seconds = 1.6
     count = frames(seconds)
-    voice, _ = beast(rng, [(0, 72), (0.6, 88), (1.1, 82), (seconds, 66)], [(0, 0.05), (0.8, 0.35), (seconds, 0.1)], count, (0.6, [(0, 20), (seconds, 25)]), 0.36, 0.45, 0.0, 1.8, 0.5, 0.35, 0.8)
-    return voice * swell(count, 0.22, 0.45)
+    voice, phase = beast(rng, [(0, 72), (0.6, 88), (1.1, 82), (seconds, 66)], [(0, 0.05), (0.8, 0.35), (seconds, 0.1)], count, (0.6, [(0, 20), (seconds, 25)]), 0.36, 0.45, 0.0, 1.8, 0.5, 0.35, 0.8)
+    return (voice + throaty(rng, phase, 620, 2600) * 0.42) * swell(count, 0.22, 0.45)
 
 
 def link(rng, base, size):
@@ -325,7 +337,7 @@ def chain_taut(rng, _):
     return yard(join(1.15, *parts), 0.05, 0.8, 0.14, 3600)
 
 
-def howling(rng, line, level, moments, shapes, scale=1.0, ghost=0.24, shake=0.0075):
+def howling(rng, line, level, moments, shapes, scale=1.0, ghost=0.18, shake=0.0075):
     seconds = line[-1][0]
     count = frames(seconds)
     t = clock(count)
@@ -336,28 +348,29 @@ def howling(rng, line, level, moments, shapes, scale=1.0, ghost=0.24, shake=0.00
     phase = np.cumsum(f) / SR
     source = np.zeros(count)
     for k in range(1, 15):
-        source += np.sin(TAU * k * phase + 0.4 * k * k) * k ** -1.35 * np.clip(0.35 + size, 0, 1.2) ** (0.5 * (k - 1)) * np.clip((9000 - k * f) / 2000, 0, 1)
+        source += np.sin(TAU * k * phase + 0.4 * k * k) * k ** -1.05 * np.clip(0.35 + size, 0, 1.2) ** (0.5 * (k - 1)) * np.clip((9000 - k * f) / 2000, 0, 1)
     source += even(band(rng.standard_normal(count), 250, 3800, 1)) * 0.035 * (1 + np.sin(TAU * phase))
     voice = even(speak(source, [SONG[name] for name in shapes], moments, scale))
     pure = np.sin(TAU * phase)
     shadow = np.sin(TAU * phase / 2 + 0.5) * np.clip(1 + 0.4 * drift(count, rng, 4, 18), 0, 2) + hiss(count, rng, 45) * np.sin(TAU * phase / 2) * 0.5
-    return (voice * 0.62 + pure * 0.60 + shadow * ghost) * size
+    return (voice * 0.70 + pure * 0.62 + shadow * ghost) * size
 
 
 def howl(rng, index):
     line, level, moments = (
-        ([(0, 172), (0.30, 204), (0.95, 326), (1.35, 349), (2.35, 341), (2.95, 330), (3.45, 268), (3.85, 188)], [(0, 0), (0.22, 0.32), (0.9, 0.86), (1.6, 1), (2.8, 0.82), (3.4, 0.36), (3.85, 0)], (0, 0.7, 1.5, 2.6, 3.7)),
-        ([(0, 196), (0.35, 246), (0.80, 292), (1.42, 294), (1.52, 392), (2.45, 387), (3.05, 370), (3.55, 292), (4.05, 174)], [(0, 0), (0.25, 0.4), (0.8, 0.8), (1.40, 0.74), (1.56, 0.92), (2.4, 1), (3.1, 0.7), (3.6, 0.32), (4.05, 0)], (0, 0.6, 1.7, 2.9, 3.9))
+        ([(0, 162), (0.30, 193), (0.95, 310), (1.35, 332), (2.35, 327), (2.95, 314), (3.45, 254), (3.85, 176)], [(0, 0), (0.22, 0.32), (0.9, 0.86), (1.6, 1), (2.8, 0.88), (3.4, 0.58), (3.85, 0)], (0, 0.7, 1.5, 2.6, 3.7)),
+        ([(0, 196), (0.35, 246), (0.80, 292), (1.42, 294), (1.52, 393), (2.45, 389), (3.05, 372), (3.55, 292), (4.05, 174)], [(0, 0), (0.25, 0.4), (0.8, 0.8), (1.40, 0.74), (1.56, 0.92), (2.4, 1), (3.1, 0.78), (3.6, 0.50), (4.05, 0)], (0, 0.6, 1.7, 2.9, 3.9)),
+        ([(0, 220), (0.25, 294), (0.95, 330), (1.30, 432), (1.75, 440), (2.05, 405), (2.30, 371), (2.95, 368), (3.45, 292), (3.95, 196)], [(0, 0), (0.18, 0.45), (0.9, 0.72), (1.35, 1), (1.8, 0.94), (2.2, 0.70), (2.6, 0.80), (3.1, 0.62), (3.55, 0.42), (3.95, 0)], (0, 0.5, 1.45, 2.5, 3.8))
     )[index]
-    out = howling(rng, line, level, moments, ('u', 'o', 'a', 'o', 'u'), (0.92, 0.90)[index])
-    return valley(out, line[-1][0] + 1.35, [(0.52, -11, 1300), (1.08, -15, 900)], 3.1, 2000, 0.42, 67 + index)
+    out = howling(rng, line, level, moments, ('u', 'o', 'a', 'o', 'u'), (0.92, 0.90, 0.95)[index])
+    return afar(out, line[-1][0] + 1.35, [(0.62, -10, 1600), (1.27, -15, 1100)], 3.1, 2400, 0.25, 67 + index)
 
 
 def howl_far(rng, _):
-    first = howling(rng, [(0, 190), (0.8, 322), (1.7, 311), (2.4, 214)], [(0, 0), (0.6, 0.9), (1.6, 0.9), (2.4, 0)], (0, 0.8, 2.3), ('u', 'o', 'u'), 0.95, 0.1)
-    second = howling(rng, [(0, 150), (0.9, 245), (2.0, 233), (2.9, 150)], [(0, 0), (0.7, 0.9), (1.9, 0.9), (2.9, 0)], (0, 0.9, 2.7), ('u', 'o', 'u'), 0.85, 0.1)
+    first = howling(rng, [(0, 196), (0.8, 331), (1.7, 322), (2.4, 220)], [(0, 0), (0.6, 0.9), (1.6, 0.9), (2.4, 0)], (0, 0.8, 2.3), ('u', 'a', 'u'), 0.95, 0.05)
+    second = howling(rng, [(0, 150), (0.9, 247), (2.0, 239), (2.9, 150)], [(0, 0), (0.7, 0.9), (1.9, 0.9), (2.9, 0)], (0, 0.9, 2.7), ('u', 'a', 'u'), 0.85, 0.05)
     out = join(4.1, (first, 0, 0.9), (second, 1.2, 0.8))
-    return low(valley(out, 5.0, [(0.61, -8, 800), (1.22, -12, 600)], 3.6, 1200, 0.9, 69), 1500, 1)
+    return high(low(afar(out, 5.0, [(0.61, -8, 1300), (1.22, -12, 900)], 3.6, 1700, 0.55, 69), 2300, 1), 130, 2)
 
 
 def wolf_growl(rng, _):
@@ -365,7 +378,7 @@ def wolf_growl(rng, _):
     count = frames(seconds)
     t = clock(count)
     voice, phase = beast(rng, [(0, 54), (0.6, 66), (1.2, 74), (seconds, 58)], [(0, 0.05), (0.9, 0.55), (seconds, 0.2)], count, (0.5, [(0, 24), (seconds, 33)]), 0.30, 0.65, 0.35, 2.2, 0.6, 0.5, 1.0)
-    teeth = even(band(rng.standard_normal(count), 1700, 5200, 1)) * np.clip(np.sin(TAU * phase / 2), 0, 1) * np.clip((t - 0.4) / 0.5, 0, 1)
+    teeth = throaty(rng, phase, 1700, 5200) * np.clip((t - 0.4) / 0.5, 0, 1)
     return (voice + teeth * 0.22) * swell(count, 0.25, 0.5)
 
 
@@ -391,22 +404,26 @@ def wolf_snap(rng, index):
 
 
 def aether_call(rng, index):
-    seconds, bend, peaks = (
-        (3.9, [(0, -5.0), (0.75, -0.2), (1.1, 0), (2.5, 0.2), (3.2, -1.6), (3.9, -5.5)], [(0, 0), (0.7, 0.8), (1.6, 1), (2.6, 0.85), (3.9, 0)]),
-        (2.1, [(0, -4.0), (0.4, 0), (1.0, 0), (1.5, 2.0), (2.1, 2.2)], [(0, 0), (0.35, 0.9), (1.2, 1), (2.1, 0)])
+    seconds, bend, peaks, tune, crest = (
+        (3.9, [(0, -5.0), (0.75, -0.2), (1.1, 0), (2.5, 0.2), (3.2, -1.6), (3.9, -5.5)], [(0, 0), (0.7, 0.8), (1.6, 1), (2.6, 0.85), (3.9, 0)], [(0, -5), (0.6, 0), (1.05, 7), (1.55, 9), (2.6, 9), (3.2, 7), (3.9, 0)], [(0.4, 0), (1.1, 0.7), (1.8, 1), (2.7, 0.8), (3.8, 0)]),
+        (2.1, [(0, -4.0), (0.4, 0), (1.0, 0), (1.5, 2.0), (2.1, 2.2)], [(0, 0), (0.35, 0.9), (1.2, 1), (2.1, 0)], [(0, 0), (0.35, 5), (0.9, 7), (1.35, 12), (2.1, 14)], [(0.1, 0), (0.6, 0.8), (1.5, 1), (2.1, 0)])
     )[index]
     count = frames(seconds)
     slide, level = curve(bend, count, 0.06), curve(peaks, count, 0.08)
     out = np.zeros(count)
-    for order, (pitch, size) in enumerate((('D3', 0.95), ('A3', 1.0), ('E4', 0.75), ('B4', 0.42), ('F#5', 0.20))):
+    for order, (pitch, size) in enumerate((('D3', 0.62), ('A3', 0.95), ('E4', 1.0), ('B4', 0.72), ('F#5', 0.44), ('C#6', 0.16))):
         late = 0.055 * order
         own = np.interp(clock(count) - late, clock(count), level, left=0)
         path = np.interp(clock(count) - late, clock(count), slide, left=slide[0])
         for side in (-1, 1):
             f = hz(pitch) * 2 ** ((path + side * 0.045) / 12) * (1 + 0.0035 * np.sin(TAU * (4.3 + 0.25 * order) * clock(count) + side) * own)
             out += bowl(rng, f, own, 0.13 * order + 0.31 * side, 1.3 + 0.35 * order) * size * 0.5
-    chest = howling(rng, [(at, 73.4 * 2 ** (step / 12)) for at, step in bend], peaks, (0, seconds * 0.4, seconds), ('u', 'o', 'u'), 0.7, 0.0, 0.004)
-    return valley(tone(out + chest * 0.40, ('peak', 420, 2, 0.8)), seconds + 1.2, [(0.55, -13, 1900)], 3.2, 3400, 0.40, 71)
+    choir = howling(rng, [(at, 146.8 * 2 ** (step / 12)) for at, step in bend], peaks, (0, seconds * 0.4, seconds), ('u', 'a', 'u'), 0.95, 0.30, 0.004)
+    song = curve(tune, count, 0.07)
+    lead = bowl(rng, 440 * 2 ** (song / 12) * (1 + 0.004 * np.sin(TAU * 4.8 * clock(count)) * level), np.interp(clock(count), *zip(*crest)), 0.3, 1.1, 0.05)
+    taps = [(ring('glass', pitch, 0.4, rng, 1.6, 0.9), 0.12 + 0.17 * order, 0.30 - 0.03 * order) for order, pitch in enumerate(('D5', 'A5', 'E6', 'B6'))]
+    whole = join(seconds, (out + choir * 0.34 + lead * 0.55, 0, 1.0), *taps)
+    return afar(high(whole, 100, 2), seconds + 1.2, [(0.55, -13, 2600)], 3.2, 4200, 0.30, 71)
 
 
 def aether_step(rng, index):
@@ -445,7 +462,7 @@ def griffin_cry(rng, index):
     voice = even(formant(source + even(band(rng.standard_normal(count), 900, 5200, 1)) * 0.30, [(980, 260, 0), (1950, 380, -2), (3100, 520, -7)])) * rasp
     chest, _ = beast(rng, [(0, 88), (0.25, 126), (seconds, 70)], [(0, 0.2), (0.3, 1), (seconds, 0.2)], count, (0.5, [(0, 28), (seconds, 20)]), 0.35, 0.3, 0.3, 1.8)
     level = np.clip(t / 0.03, 0, 1) * np.clip((seconds - t) / (seconds * 0.55), 0, 1) ** 1.1
-    return valley(soften((voice * 0.62 + chest * 0.5) * level, 1.4), seconds + 0.85, [(0.33, -12, 2400), (0.70, -17, 1500)], 2.0, 3000, 0.24, 75)
+    return afar(soften((voice * 0.62 + chest * 0.5) * level, 1.4), seconds + 0.85, [(0.33, -12, 2400), (0.70, -17, 1500)], 2.0, 3000, 0.24, 75)
 
 
 def griffin_purr(rng, _):
@@ -453,8 +470,8 @@ def griffin_purr(rng, _):
     count = frames(seconds)
     voice, _ = beast(rng, [(0, 58), (0.8, 70), (seconds, 60)], [(0, 0), (0.8, 0.18), (seconds, 0)], count, (0.88, [(0, 21), (0.9, 25), (seconds, 21)]), 0.28, 0.4, 0.0, 1.5, 0.6, 0.3, 0.4)
     t = clock(count)
-    trill = np.sin(TAU * np.cumsum(np.interp(t, [0, 0.9, seconds], [420, 520, 430])) / SR) * np.clip(np.sin(TAU * np.cumsum(np.interp(t, [0, 0.9, seconds], [21, 25, 21])) / SR), 0, 1) ** 2
-    return (voice + trill * 0.12) * swell(count, 0.3, 0.6)
+    trill = np.sin(TAU * np.cumsum(np.interp(t, [0, 0.9, seconds], [587, 740, 659])) / SR) * np.clip(np.sin(TAU * np.cumsum(np.interp(t, [0, 0.9, seconds], [21, 25, 21])) / SR), 0, 1) ** 2
+    return (voice + trill * 0.26) * swell(count, 0.3, 0.6)
 
 
 def wing_beat(rng, index):
@@ -464,7 +481,7 @@ def wing_beat(rng, index):
     push = (0.13, 0.15, 0.11)[index]
     air = even(noise(count, rng, -4.0, 38, 760)) * np.clip(t / push, 0, 1) ** 2.2 * np.exp(-np.maximum(0, t - push) / 0.085)
     feather = even(noise(count, rng, -2.0, 700, 5200)) * np.clip(t / push, 0, 1) ** 2 * np.exp(-np.maximum(0, t - push) / 0.11) * np.clip(1 + 0.8 * drift(count, rng, 22, 70), 0, 2.4)
-    return join(long, (air, 0, 1.2), (feather, 0, 0.20), (drum(76, 40, 0.05, 0.09, 0.4), push - 0.02, 0.9))
+    return join(long, (air, 0, 1.1), (feather, 0, 0.42), (drum(76, 40, 0.05, 0.09, 0.4), push - 0.02, 0.6))
 
 
 def claws(rng, index):
@@ -508,7 +525,7 @@ def lantern(rng, _):
     count = frames(seconds)
     t = clock(count)
     hum = sum(size * np.sin(TAU * f * t + f) for f, size in ((220, 1.0), (220.9, 0.7), (330.2, 0.45), (440.6, 0.22), (660.9, 0.10)))
-    glow = bowl(rng, np.full(count, 659.3), np.full(count, 0.5), 0.2, 2.1) * 0.10
+    glow = bowl(rng, np.full(count, 659.3), np.full(count, 0.5), 0.2, 2.1) * 0.34
     flame = even(noise(count, rng, -5, 60, 700)) * np.clip(1 + 0.7 * drift(count, rng, 5, 16), 0, 2.4) * 0.22
     return (hum + glow + flame) * np.sin(np.pi * np.clip(t / seconds, 0, 1)) ** 0.5
 
@@ -548,10 +565,10 @@ def spell_hue(rng, _):
             place = (octave + shift + turn) % 8
             f = 55 * 2 ** place
             out += np.sin(TAU * np.cumsum(f) / SR + octave) * np.exp(-((place - 3.6) / 1.25) ** 2) * size
-    out *= arch(count, 0.12, 0.45, 1.2)
-    comb = sweep(even(noise(count, rng, -2.5, 300, 8000)), 0.0012 + 0.0009 * np.sin(TAU * 1.4 * t)) * arch(count, 0.3, 0.8, 1.4)
-    wheel = [(ring('glass', pitch, 0.4, rng, 0.4, 0.25), 0.05 + 0.13 * step, 0.26) for step, pitch in enumerate(('D6', 'F#6', 'A6', 'B6', 'E6', 'F#6', 'A6', 'D7'))]
-    return yard(join(1.6, (even(out) * arch(count, 0.12, 0.45, 1.0), 0, 0.62), (even(comb) * arch(count, 0.3, 0.8, 1.4), 0, 0.10), *wheel), 0.15, 1.4, 0.2, 6500, 79)
+    comb = sweep(even(noise(count, rng, -2.5, 300, 8000)), 0.0012 + 0.0009 * np.sin(TAU * 1.4 * t))
+    wheel = [(ring(kind, pitch, 0.7, rng, 0.45, 0.25), 0.04 + 0.13 * step, 0.62) for step, (pitch, kind) in enumerate(zip(('D5', 'F#5', 'A5', 'B5', 'E5', 'F#5', 'A5', 'D6'), ('glass', 'box', 'vibes', 'steelbar') * 2))]
+    dry = [(ring('glass', pitch, 0.6, rng, 0.75, 0.5), 1.08, size) for pitch, size in (('D5', 0.5), ('A5', 0.55), ('F#6', 0.45))]
+    return yard(join(1.75, (even(out) * arch(count, 0.12, 0.55, 1.1), 0, 0.30), (even(comb) * arch(count, 0.3, 0.8, 1.4), 0, 0.07), *wheel, *dry), 0.15, 1.4, 0.2, 6500, 79)
 
 
 def spell_jump(rng, _):
@@ -591,7 +608,7 @@ def spell_turbo(rng, _):
     jet = even(noise(count, rng, -3.2, 70, 5200)) * fire * np.clip(1 + 0.35 * drift(count, rng, 14, 60), 0.2, 2)
     roar = soften(even(flow(turns(np.interp(t, [0, 0.45, seconds], [90, 146, 98]), rng, 0.03), rng, 0.2, 0.2)) * fire, 1.6)
     parts = [(ring('steelbar', pitch, 0.6, rng, 0.6, 0.35), 0.42 + 0.03 * step, 0.24) for step, pitch in enumerate(('E5', 'B5', 'E6', 'F#6'))]
-    return yard(join(seconds, (wind_up, 0, 0.34), (jet, 0, 0.75), (low(roar, 900, 1), 0, 0.5), (drum(140, 44, 0.05, 0.14, 0.6), 0.42, 1.7), (burst(rng, 0.2, 500, 7000, 0.02, 0.001, 1), 0.42, 0.9), *parts), 0.12, 0.9, 0.14, 4600, 82)
+    return yard(join(seconds, (wind_up, 0, 0.62), (jet, 0, 0.75), (low(roar, 900, 1), 0, 0.5), (drum(140, 44, 0.05, 0.14, 0.6), 0.42, 1.7), (burst(rng, 0.2, 500, 7000, 0.02, 0.001, 1), 0.42, 0.9), *parts), 0.12, 0.9, 0.14, 4600, 82)
 
 
 def zaps(rng, seconds, count, lo=900, hi=1900):
@@ -613,7 +630,7 @@ def spell_storm(rng, _):
     boom = even(noise(count, rng, -4.6, 28, 260)) * np.clip((t - hit) / 0.012, 0, 1) * np.exp(-np.maximum(0, t - hit) / 0.42) * np.clip(1 + 0.5 * drift(count, rng, 4, 13), 0.1, 2.4)
     rip = even(band(rng.standard_normal(count), 600, 7500, 1)) * np.clip((t - hit) / 0.001, 0, 1) * np.exp(-np.maximum(0, t - hit) / 0.075) * np.clip(0.6 + 0.6 * drift(count, rng, 30, 150), 0, 2)
     parts = [(ring('steelbar', pitch, 0.8, rng, 1.5, 0.8), hit + 0.02 + 0.045 * step, 0.34) for step, pitch in enumerate(('E5', 'B5', 'F#6', 'B6', 'E6'))]
-    return yard(join(seconds, (gather, 0, 0.55), (zaps(rng, hit, 9), 0, 0.42), (rip, 0, 1.1), (boom, 0, 1.2), (drum(128, 38, 0.05, 0.22, 0.9), hit, 2.0), (zaps(rng, 0.7, 12), hit + 0.08, 0.38), *parts), 0.1, 1.9, 0.22, 4200, 83)
+    return yard(join(seconds, (gather, 0, 0.95), (zaps(rng, hit, 9), 0, 0.55), (rip, 0, 1.1), (boom, 0, 1.2), (drum(128, 38, 0.05, 0.22, 0.9), hit, 2.0), (zaps(rng, 0.7, 12), hit + 0.08, 0.38), *parts), 0.1, 1.9, 0.22, 4200, 83)
 
 
 def mage_volt(rng, _):
@@ -775,7 +792,7 @@ VOICE = {
     'hoot': (hoot, 3, -16, 1.5), 'hootFar': (hoot_far, 1, -18, 1.6), 'owlWings': (owl_wings, 2, -21, 1.0), 'letter': (letter, 2, -19, 1.0),
     'whistle': (whistle, 2, -13, 1.25), 'chuff': (chuff, 4, -16, 1.0), 'brakes': (brakes, 1, -18, 1.0), 'steam': (steam, 2, -19, 1.0), 'stationBell': (station_bell, 1, -16, 1.25), 'crossingBell': (crossing_bell, 1, -17, 1.0), 'railClack': (rail_clack, 3, -18, 1.0),
     'barkTry': (bark_try, 2, -12, 1.2), 'barkCatch': (bark_catch, 2, -12, 1.2), 'barkFinally': (bark_finally, 2, -12, 1.4), 'dogSnore': (dog_snore, 1, -18, 1.5), 'dogWhimper': (dog_whimper, 1, -15, 1.25), 'dogGrowl': (dog_growl, 1, -16, 1.5), 'chainClink': (chain_clink, 3, -19, 1.0), 'chainTaut': (chain_taut, 1, -14, 1.0),
-    'howl': (howl, 2, -12.5, 1.6), 'howlFar': (howl_far, 1, -16, 2.0), 'wolfGrowl': (wolf_growl, 1, -15, 1.3), 'wolfBreath': (wolf_breath, 1, -20, 1.0), 'wolfSnap': (wolf_snap, 2, -13, 1.0),
+    'howl': (howl, 3, -12.5, 1.6), 'howlFar': (howl_far, 1, -16, 2.0), 'wolfGrowl': (wolf_growl, 1, -15, 1.3), 'wolfBreath': (wolf_breath, 1, -20, 1.0), 'wolfSnap': (wolf_snap, 2, -13, 1.0),
     'aetherCall': (aether_call, 2, -13, 1.5), 'aetherStep': (aether_step, 3, -15, 1.25), 'starfall': (starfall, 2, -19, 1.0),
     'griffinCry': (griffin_cry, 2, -13, 1.2), 'griffinPurr': (griffin_purr, 1, -18, 1.6), 'wingBeat': (wing_beat, 3, -15, 1.4), 'claws': (claws, 2, -17, 1.0),
     'cloakOpen': (cloak_open, 1, -16, 1.0), 'cloakClose': (cloak_close, 1, -17, 1.0), 'lantern': (lantern, 1, -22, 2.0),
