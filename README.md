@@ -1,6 +1,6 @@
 <div align="center">
 <h3>My portfolio as an open 3D world you drive through in the browser.</h3>
-<p>Four biomes, the sea around them and a small car with real physics. Modeled in Blender and built in the open.</p>
+<p>Five biomes, the sea around them and a small car with real physics. Modeled in Blender and built in the open.</p>
 
 <a href="https://github.com/opZywl/lucas-lima-3d/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/opZywl/lucas-lima-3d/ci.yml?branch=main&style=flat-square&labelColor=110f10&color=fafafa&label=build" alt="Build"></a>
 <a href="https://opzywl.github.io/lucas-lima-3d/"><img src="https://img.shields.io/badge/play-online-9333ea?style=flat-square&labelColor=110f10" alt="Play online"></a>
@@ -19,11 +19,23 @@ Leia em <a href="README.pt-BR.md">português</a><br>
 | <img src="docs/assets/christmas.webp" alt="A snowy village with a giant tree and a clock tower"> | <img src="docs/assets/beach.webp" alt="A sandy beach with a castle arch, umbrellas and rock towers in the sea"> | <img src="docs/assets/highlands.webp" alt="A long wooden house, a mill and carved stones on a green hill"> |
 | Snow, a frozen lake to skid on and a village around the tree | Sun, ramps, a football pitch and plenty to knock over | A river, a forest and a trail that climbs through my career |
 
-You start in the **LUCAS LIMA** plaza, with my name in 3D, the project gallery and my links. Roads lead to the other three, and the sea goes all the way around.
+You start in the **LUCAS LIMA** plaza, with my name in 3D, the project gallery and my links. Roads lead to the other four, and the sea goes all the way around.
 
 Press `M` for the map: choose a place and follow the route, or go straight there.
 
 <img src="docs/assets/map.webp" width="100%" alt="The world map: a colorful island seen from above, with a route from the plaza to the mountain shaped like a skull">
+
+## MÍSTICO
+The east side is always a full moon night. There is a castle over the lake, a street turned inside out, three good wizards and a night train that goes around everything.
+
+<img src="docs/assets/mystic.webp" width="100%" alt="A castle with wizard hats for roofs under a huge moon, and a giant stag made of starry sky with planets in its antlers">
+
+| The night train | The mirrors | The forest |
+|:--:|:--:|:--:|
+| <img src="docs/assets/mystic-train.webp" alt="A night train crossing a stone viaduct over the lake"> | <img src="docs/assets/mystic-mirrors.webp" alt="People in wizard clothes looking into tall mirrors that show them dressed for the snow and for the beach"> | <img src="docs/assets/mystic-forest.webp" alt="A huge dark wolf facing a sleepy three-headed dog in a purple forest"> |
+| It runs over the lake and through the castle. The car can come too | See yourself dressed for another biome. Push the glass and you come out there | A three-headed dog, and the wolf that brings him home when he runs away |
+
+The water belongs to **Aetherion**, a stag made of starry sky, 22 meters tall. Breu stays out of here.
 
 ## The sea
 | The sanctuary | The Hook Fleet | The deep duel |
@@ -50,8 +62,10 @@ His home is out in the snow. You can go up by balloon and drive in through the m
 - Drive into the sea: the car turns into a boat. Ramps and hot-air balloons bring it back to land.
 - Jump, boost and crash. The car gets dents, catches fire and explodes, then comes back whole.
 - Look for the hidden bombs, and run.
+- Pick up a wand. `sudo jump` and `git clone` do exactly what they say.
+- Fly on a carpet to the terrace of the castle.
 - Wait for the surprises: a storm, shooting stars, a sleigh, lost sheep that need a lift home.
-- Go after 109 achievements and earn hats and paint jobs for the car.
+- Go after 116 achievements and earn hats and paint jobs for the car.
 
 ## Controls
 | Key | What it does |
