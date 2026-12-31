@@ -48,13 +48,13 @@ def spa(v):
     s.point('animal', (0, SOUP - 0.62, -0.14), kind='capybara', pose='rest', radius=0.5, crown=True)
     s.point('sound', (0, 1.4, 0), kind='cauldron')
     s.point('smoke', (-0.3, SOUP + 0.7, -0.5), size=0.45)
-    s.lamp((0.2, 2.6, 0.9), 34, MINTLIGHT, 0.4)
-    s.lamp((0, 0.7, 2.1), 14, AMBERLIGHT, 0.3)
+    s.lamp((0.2, 2.6, 0.9), 26, MINTLIGHT, 0.4)
+    s.lamp((0, 0.8, 2.1), 7, AMBERLIGHT, 0.3)
     s.drum(1.24, 1.5, (0, -0.02, 0), 'metal')
     s.clear(2.6)
     s.mown(1.9, 1.9)
     s.done()
-    for px, pz, pose in ((261.6, -85.0, 'photo'), (259.9, -84.9, 'watch')):
+    for px, pz, pose in ((262.0, -85.2, 'photo'), (260.4, -84.7, 'watch')):
         v.spot((px, v.terrain.height(px, pz), pz), facing_to(px, pz, x, z) + math.pi, pose)
 
 

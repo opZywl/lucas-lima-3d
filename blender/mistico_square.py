@@ -94,7 +94,7 @@ def book(v):
     for x, z in ((-2.5, 1.6), (2.5, 1.6)):
         c.lathe_at((x, y0, z), [(0.2, 0), (0.24, 0.05), (0.1, 0.1), (0.09, 0.34), (0.02, 0.36)], CREAM, 9)
         ball_(c, (x, y0 + 0.46, z), 0.1, 'glow_fire', 7, 5)
-        s.lamp((x, y0 + 0.95, z + 0.1), 24, AMBERLIGHT, 0.25)
+        s.lamp((x, y0 + 0.95, z + 0.1), 13, AMBERLIGHT, 0.25)
     with c.at(2.35, y0, 0.6, yaw=0.4):
         c.lathe([(0.02, 0), (0.24, 0.0), (0.27, 0.12), (0.16, 0.3), (0.1, 0.34), (0.13, 0.4)], INDIGO, 10)
         c.tube(smooth_path([(0, 0.3, 0), (0.1, 0.9, 0.0), (0.36, 1.4, 0.04), (0.72, 1.62, 0.02)], 3), [0.03, 0.06, 0.1, 0.13, 0.15, 0.14, 0.12, 0.08, 0.05, 0.02], 'cloth_blue', 5)
@@ -173,8 +173,8 @@ def hatstall(v, name, x, z, seed, tones, title, goods, panel=None):
     hat.tassel(c, 'star', 0.3, 0.4)
     goods(c, half)
     lantern_(c, (0, high - 0.62, -0.95), 0.22, ring=0.3)
-    s.lamp((0, 1.95, -0.95), 50, AMBERLIGHT, 0.35)
-    s.lamp((0, 2.2, 1.0), 34, AMBERLIGHT, 0.35)
+    s.lamp((0, 1.95, -0.95), 18, AMBERLIGHT, 0.35)
+    s.lamp((0, 2.2, 1.0), 12, AMBERLIGHT, 0.35)
     plaque(s, title, 0, high + 0.04, 0.66, 2.5, 0.5, INKWOOD, BRASS, size=0.3, tilt=-0.08)
     s.solid((half * 2 + 0.2, 3.0, deep + 0.2), (0, -0.4, -deep / 2))
     s.spot((0.35, 0, -1.25), 0.0, 'talk')
@@ -290,7 +290,7 @@ def square(v):
     seat(v, 266.4, -62.9, 285.0, 0.0, ('sit',))
     seat(v, 250.3, -65.3, 254.0, -73.0, ('read',))
     for x, z in ((247.4, -77.9), (271.2, -69.8), (273.9, -79.6), (258.9, -63.3), (247.6, -66.2)):
-        post(v, x, z, *SQUARE, power=70, scale=1.05)
+        post(v, x, z, *SQUARE, power=54, scale=1.05)
     for q, (x, z) in enumerate(((248.4, -64.6), (271.6, -67.6), (266.0, -86.6), (270.6, -84.0))):
         v.loose('abobora', (x, v.terrain.height(x, z) + 0.05, z), facing_to(x, z, *SQUARE), 1.0 + 0.12 * (q % 3))
     for q, (x, z) in enumerate(((252.6, -63.9), (266.5, -87.7), (274.6, -83.0))):

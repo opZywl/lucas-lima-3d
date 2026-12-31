@@ -298,6 +298,19 @@ class Avesso(Village):
                 out[f] = True
                 gone += 1
         log(f'mais {gone} faces que ninguem ve')
+        back = []
+        for f in np.nonzero(out)[0]:
+            face = me.polygons[int(f)]
+            if face.area < 0.04:
+                continue
+            n = face.normal
+            if any(seen(p + n * 0.006, n) for p in grains([solid[v] for v in face.vertices])):
+                out[f] = False
+                back.append((face.area, face.center.copy(), n.z))
+        back.sort(key=lambda q: -q[0])
+        log(f'{len(back)} faces grandes devolvidas porque uma beirada aparece, {sum(q[0] for q in back):.1f} m2, {sum(q[2] > 0.7 for q in back)} de piso')
+        for area, p, up in back[:60]:
+            log(f'  devolvida {area:.2f} m2 em ({p.x:.1f}; {p.z:.1f}; {-p.y:.1f}) {"piso" if up > 0.7 else "lado"}')
         return out
 
     def carved(self, clay, name, at, yaw=0.0, **kw):
@@ -337,6 +350,16 @@ def moon(c, at, r, m=STARRY, deep=0.16, yaw=0.0, roll=0.0, bite=0.62):
             c.sheet(np.stack([np.c_[outer, np.full(n, s * deep * r * 0.4)], np.c_[(outer + inner) / 2, np.full(n, s * deep * r)], np.c_[inner, np.full(n, s * deep * r * 0.4)]]), m, (0, 0, s))
         c.sheet(np.stack([np.c_[outer, np.full(n, -deep * r * 0.4)], np.c_[outer, np.full(n, deep * r * 0.4)]]), m, lambda g: g[0, n // 2] * (1, 0, 0) + (-1e-3, 0, 0))
         c.sheet(np.stack([np.c_[inner, np.full(n, -deep * r * 0.4)], np.c_[inner, np.full(n, deep * r * 0.4)]]), m, (1, 0, 0))
+
+
+def grains(corners, step=0.1):
+    for q in range(1, len(corners) - 1):
+        a, b, c = corners[0], corners[q], corners[q + 1]
+        n = max(2, min(24, int(max((b - a).length, (c - a).length, (c - b).length) / step) + 1))
+        for i in range(n):
+            for j in range(n - i):
+                u, w = (i + 1 / 3) / n, (j + 1 / 3) / n
+                yield a + (b - a) * u + (c - a) * w
 
 
 def dome(n):

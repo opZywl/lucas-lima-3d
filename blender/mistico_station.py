@@ -321,9 +321,9 @@ def hall_(v):
                 star(s.k, (sx, 4.34, z + 0.06), 0.42, STARRY, 0.3)
         n = (math.sin(yaw), math.cos(yaw))
         s.text('INSIDE-OUT\nSTATION||ESTAÇÃO\nDO AVESSO', (0, 4.33, z * n[1] + 0.09 * n[1]), yaw, size=0.62, color='#ffe9c0', width=6.4, glow=1.5)
-        s.lamp((0, 3.3, (z + 1.3) * n[1]), 60, AMBERLIGHT, 0.5, aim=(0, 4.3, z * n[1]))
+        s.lamp((0, 3.3, (z + 1.3) * n[1]), 44, AMBERLIGHT, 0.5, aim=(0, 4.3, z * n[1]))
         for sx in (-2.4, 2.4):
-            s.lamp((sx, 2.2, 4.0 * n[1]), 34, AMBERLIGHT, 0.4)
+            s.lamp((sx, 2.2, 4.0 * n[1]), 20, AMBERLIGHT, 0.4)
     s.lamp((0, 8.2, 5.4), 60, '#ff8fc0', 0.8)
     s.lamp((0, 8.2, -5.4), 60, '#ff8fc0', 0.8)
     s.solid((6.2, 5.2, 4.8), (0, 0, 0))
@@ -452,8 +452,8 @@ def east_side(v):
         for i in range(16):
             b = i * TAU / 16
             c.face([(math.sin(b) * 0.4, 2.93, math.cos(b) * 0.4), (math.sin(b + 0.05) * 2.1, 2.72, math.cos(b + 0.05) * 2.1), (math.sin(b - 0.05) * 2.1, 2.72, math.cos(b - 0.05) * 2.1)], PINKY if q else STARRY, (0, -1, 0))
-        s.lamp((0, 2.2, 0.8), 60, AMBERLIGHT, 0.6)
-        s.lamp((0, 2.2, -1.4), 40, AMBERLIGHT, 0.6)
+        s.lamp((0, 2.2, 0.8), 36, AMBERLIGHT, 0.6)
+        s.lamp((0, 2.2, -1.4), 24, AMBERLIGHT, 0.6)
         s.drum(0.42, 3.0, (0, 0, 0), 'wood')
         s.point('perch', (0.3, 4.16, 0), kind='owl')
         s.done()
@@ -513,7 +513,7 @@ def station(v):
     for q, (x, z) in enumerate(((224.2, -93.0), (229.4, -92.2), (236.0, -91.6), (228.0, -84.5), (236.4, -83.0), (246.0, -81.9))):
         y = DECK if x < TOP_X + 0.5 or z < -90 else lerp(DECK, float(foot.mean()), (x - TOP_X) / (FOOT_X - TOP_X))
         v.place('lanterna_solta', (x, y + 5.6 + 0.4 * (q % 2), z), q, 1.1)
-        v.lamp((x, y + 4.6, z), AMBERLIGHT, 26, 0.35)
+        v.lamp((x, y + 4.6, z), AMBERLIGHT, 19, 0.35)
     for q, (x, z) in enumerate(((223.4, -88.6), (224.3, -88.9), (232.8, -80.4))):
         v.loose('barrica' if q < 2 else 'engradado', (x, DECK + 0.02, z), q, 1.0)
     for q, (x, z) in enumerate(((233.2, -87.2), (238.0, -90.3), (244.2, -90.3))):

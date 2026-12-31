@@ -174,7 +174,7 @@ def pier(v):
         c.lathe_at((x, tall - 0.2, z), [(0.15, -0.05), (0.17, 0), (0.15, 0.05)], BRASS, 8)
         if q % 2 == 0 or q > 7:
             lantern_(c, (x, tall + 0.34, z), 0.21)
-            s.lamp((x * 0.8, tall + 0.5, z), 28, AMBERLIGHT, 0.3)
+            s.lamp((x * 0.8, tall + 0.5, z), 12, AMBERLIGHT, 0.3)
     s.solid((2.9, 0.5, long + 0.8), (0, -0.5, long / 2 - 0.2))
     s.solid((6.2, 0.5, 4.1), (0, -0.5, long + 2.0))
     for q, (x, z, yaw) in enumerate(((x0 - 3.1, z0 + 7.6, 0.2), (x0 + 3.0, z0 + 10.4, -0.25), (x0 + 5.0, z1 + 2.2, 1.0))):

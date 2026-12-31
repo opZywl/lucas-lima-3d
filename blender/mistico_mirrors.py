@@ -5,6 +5,8 @@ FOOT, HEAD = (250.95, -10.6), (253.72, -26.2)
 RING = 9.9
 WIDE, TALL, DEEP = 5.4, 7.0, 4.0
 ORDER = (('natal', 350.0), ('serra', 36.0), ('praia', 82.0), ('lucas', 128.0))
+BESIDE = {'natal': (-1.3, 'clap'), 'serra': (1.3, 'idle'), 'praia': (-1.3, 'cheer'), 'lucas': (1.3, 'dance')}
+VAIN = {'fat': 'dance', 'thin': 'cheer', 'flip': 'wave', 'crack': 'photo'}
 
 
 def spot_at(az, r):
@@ -83,7 +85,7 @@ def natal_frame(s):
     star(c, (0, 8.55, 0.15), 0.62, STARRY, 0.35)
     for sx, k in ((-1, 0.72), (1, 0.6)):
         ball_(c, (sx * (WIDE / 2 + 1.35), 0.4 * k / 0.72, 0.5), k * 0.72, 'snow_fresh', 11, 7)
-    s.lamp((0, 6.0, 1.6), 26, '#bfe4ff', 0.6, aim=(0, 7.0, 0))
+    s.lamp((0, 6.0, 1.6), 18, '#bfe4ff', 0.6, aim=(0, 7.0, 0))
 
 
 def fir(c, x, y, z, high, m=LEAF, tiers=5, snow='snow_fresh', r=1.0):
@@ -125,7 +127,7 @@ def natal_stage(s):
         star(c, (x, y, -3.5 if abs(x) < 1.6 else -2.9), 0.09 + 0.05 * (q % 3), 'cloth_white', 0.2, points=6, inner=0.35, back=False)
     moon(c, (1.2, 5.6, -3.7), 0.62, STARRY, 0.2, roll=0.3)
     for sx, y in ((-1.2, 6.4), (1.2, 6.4), (0, 3.4)):
-        s.lamp((sx, y, -2.1), 40, '#dfeaff', 0.5)
+        s.lamp((sx, y, -2.1), 18, '#dfeaff', 0.5)
 
 
 def serra_frame(s):
@@ -141,7 +143,7 @@ def serra_frame(s):
         fir(c, sx * (WIDE / 2 + 1.75), -0.1, 0.3, 2.6 + 0.5 * (sx > 0), snow=None, r=0.72, tiers=4)
         lantern_(c, (x - sx * 0.1, 3.35, 0.74), 0.24)
         c.tube([(x, 3.95, 0.4), (x - sx * 0.1, 3.98, 0.74)], 0.045, IRONS, 5)
-        s.lamp((x - sx * 0.3, 3.2, 1.3), 17, AMBERLIGHT, 0.3)
+        s.lamp((x - sx * 0.3, 3.2, 1.3), 9, AMBERLIGHT, 0.3)
     c.tube([(-WIDE / 2 - 1.3, 7.22, 0.05), (0, 7.42, 0.05), (WIDE / 2 + 1.3, 7.26, 0.05)], 0.44, 'log_wall', 10, caps=(True, True))
     for sx in (-1, 1):
         c.disc(0.38, (sx * (WIDE / 2 + 1.31), 7.26, 0.05), PALEWOOD, 10, (sx, 0, 0))
@@ -191,7 +193,7 @@ def serra_stage(s):
         c.tube([(math.sin(a) * 0.42, 0.24, -3.2 + math.cos(a) * 0.35), (math.sin(a + 2.6) * 0.12, 0.42, -3.2 + math.cos(a + 2.6) * 0.1)], 0.075, EARTH, 6, caps=(True, True))
     c.lathe_at((0, 0.26, -3.2), [(0.2, 0), (0.24, 0.14), (0.12, 0.4), (0.01, 0.66)], 'glow_fire', 8)
     for sx, y in ((-1.2, 6.3), (1.2, 6.3), (0, 2.6)):
-        s.lamp((sx, y, -2.1), 38, '#ffd9b8', 0.5)
+        s.lamp((sx, y, -2.1), 18, '#ffd9b8', 0.5)
 
 
 def board_(c, x, y0, z, long, wide, m, stripe, roll=0.0, thick=0.16):
@@ -301,7 +303,7 @@ def praia_stage(s):
     for q in range(3):
         c.tube(np.stack([0.5 + np.cos(np.linspace(0, TAU, 15)) * 0.302 * math.cos(q), 0.34 + np.sin(np.linspace(0, TAU, 15)) * 0.302, -3.15 + np.cos(np.linspace(0, TAU, 15)) * 0.302 * math.sin(q)], 1), 0.035, ('cloth_red', AMBER, 'cloth_blue')[q], 4)
     for sx, y in ((-1.2, 6.4), (1.2, 6.4), (0, 2.8)):
-        s.lamp((sx, y, -2.1), 42, '#fff4dc', 0.5)
+        s.lamp((sx, y, -2.1), 26, '#fff4dc', 0.5)
 
 
 def lucas_frame(s):
@@ -357,7 +359,7 @@ def lucas_stage(s):
         c.box((0.34, 1.35, 0.34), (x, 0.02, -3.12), CREAM, c=0.03)
         c.box((0.92, 0.34, 0.34), (x + 0.28, 0.02, -3.1), CREAM, c=0.03)
     for sx, y in ((-1.2, 6.4), (1.2, 6.4), (0, 2.6)):
-        s.lamp((sx, y, -2.1), 40, '#ffe2f4', 0.5)
+        s.lamp((sx, y, -2.1), 26, '#ffe2f4', 0.5)
 
 
 FRAMES = {'natal': (natal_frame, natal_stage), 'serra': (serra_frame, serra_stage), 'praia': (praia_frame, praia_stage), 'lucas': (lucas_frame, lucas_stage)}
@@ -382,6 +384,9 @@ def big(v, biome, az, seed):
             f.sheet(np.stack([np.stack([np.cos(a) * r, np.full(25, 0.022), 2.3 + np.sin(a) * r], 1) for r in (r0, r1)]), m, (0, 1, 0))
     star(f, (0, 0.02, 2.3), 0.5, STARRY, 0.05, pitch=-math.pi / 2)
     s.point('perch', (0, 9.1 if biome != 'praia' else 8.1, 0.1), kind='owl')
+    s.mown(3.6, 2.8, (0, 0, -DEEP / 2))
+    side, pose = BESIDE[biome]
+    s.spot((side, 0, 2.9), math.pi, pose)
     s.done()
     return s
 
@@ -427,7 +432,10 @@ def funny(v, kind, x, z, tx, tz, seed):
         c.tube(smooth_path([(sx * 0.5, y0 + 0.5, -0.1), (sx * 0.6, 0.2, -0.5), (sx * 0.7, -0.15, -0.8)], 3), 0.06, BRASS, 6)
     s.point('mirror', (0, y0, 0), biome=kind, width=w, height=h, deep=0.0)
     s.solid((2.0, 2.8, 0.3), (0, 0, -0.05), surface='metal')
-    s.lamp((0, 2.6, 1.4), 28, AMBERLIGHT, 0.35, aim=(0, 1.2, 0))
+    s.lamp((0, 2.6, 1.4), 18, AMBERLIGHT, 0.35, aim=(0, 1.2, 0))
+    x, _, z = s.to(0, 0, 1.5)
+    ground = (climb if kind == 'crack' else drape_on)(v, np.array((x, z)), 0.04)
+    v.spot((x, float(ground[1]), z), s.yaw, VAIN[kind])
     s.done()
 
 
@@ -529,7 +537,7 @@ def garden(v):
         t = q * TAU / 7
         x, z = mx + math.sin(t) * 6.4, mz + math.cos(t) * 6.4
         v.place('lanterna_solta', (x, GARDEN + 6.4 + 0.7 * (q % 3), z), q, 1.0)
-        v.lamp((x, GARDEN + 5.4, z), AMBERLIGHT, 24, 0.35)
+        v.lamp((x, GARDEN + 5.4, z), AMBERLIGHT, 14, 0.35)
     v.point('spark', (float(spot_at(105.0, 15.8)[0]), v.terrain.height(*spot_at(105.0, 15.8)) + 1.0, float(spot_at(105.0, 15.8)[1])))
     for az, pose, r in ((350.0, 'photo', 2.3), (36.0, 'wave', 2.3), (82.0, 'dance', 5.3), (128.0, 'cheer', 4.4)):
         x, z = spot_at(az, RING - r)
