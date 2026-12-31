@@ -134,6 +134,7 @@
   width: min(330px, calc(100% - 2 * var(--edge)));
   pointer-events: none;
 }
+.ui:has(> .spell:not([hidden])) .toasts { top: calc(var(--edge) + var(--safe-top) + 82px); }
 .ui:not([data-device='touch']) .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + clamp(44px, min(8.4vw, 15vh), 112px) * 0.86 + 84px); }
 .toast { display: flex; align-items: center; gap: 14px; min-width: 260px; max-width: 100%; min-height: 56px; padding: 10px 20px 10px 16px; }
 .toast-text { display: grid; gap: 1px; min-width: 0; }
@@ -189,18 +190,30 @@
 .ui[data-device='touch'] .hud { --name: clamp(36px, 11vw, 84px); }
 .ui[data-device='touch'] .arrival-card { max-width: 100%; padding: 14px 22px 15px 18px; gap: 7px; }
 .ui[data-device='touch'][data-screen='drive'] .hud:has(.arrival:not([hidden])) ~ :is(.toasts, .shelf) { opacity: 0; visibility: hidden; transition: opacity 150ms var(--ease), visibility 150ms; }
+.ui[data-device='touch']:has(> .spell:not([hidden])) :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 228px); }
+.ui[data-device='touch'] :is(.speed, .gems) { transition: opacity 180ms var(--ease), visibility 180ms; }
+.ui[data-device='touch'][data-riding] :is(.speed, .gems) { opacity: 0; visibility: hidden; }
+.ui[data-device='touch'][data-riding] .hud-bottom { bottom: calc(var(--edge) + var(--safe-bottom)); max-width: calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right) - 108px); }
+.ui[data-device='touch'][data-screen='drive'][data-riding] :is(.toasts, .shelf) { top: auto; bottom: calc(var(--edge) + var(--safe-bottom) + 72px); }
 
 @media (max-width: 640px) {
   .badge, .gems { height: 44px; }
   .lap { top: calc(var(--edge) + var(--safe-top) + 52px); padding: 0 14px; flex-direction: column; gap: 0; height: auto; padding-block: 8px; }
   .photo-bar .mono { display: none; }
 }
-@media (max-width: 640px) and (min-height: 481px) {
+@media (max-width: 640px), (max-height: 480px) {
   .arrival-card .mono { max-width: 36ch; white-space: normal; }
 }
 @media (max-width: 379px) and (min-height: 481px) {
   .ui[data-device='touch'] .lap { top: calc(var(--edge) + var(--safe-top) + 176px); flex-direction: row; gap: 12px; height: 40px; padding-block: 0; }
   .ui[data-device='touch'] .hud:has(.lap:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 224px); }
+}
+@media (min-width: 641px) and (max-width: 1000px) and (min-height: 481px) {
+  .ui[data-device='touch'][data-screen='drive'] > :is(.hap, .rail, .spell) { top: calc(var(--edge) + var(--safe-top) + 52px); max-width: calc(100% - 2 * (var(--edge) + 126px)); }
+  .ui[data-device='touch'][data-screen='drive']:not([data-riding]) :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 168px); }
+}
+@media (max-width: 640px) and (max-height: 480px) {
+  .ui[data-device='touch'][data-screen='drive'][data-happening='run'] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 100px); }
 }
 @media (max-height: 480px) {
   .ui[data-device='touch'] .minimap { width: 100px; height: 100px; }
@@ -210,10 +223,17 @@
   .ui[data-device='touch'] .lap { top: calc(var(--edge) + var(--safe-top)); justify-content: center; height: 44px; padding-block: 0; }
   .ui[data-device='touch'] .hud-bottom { left: 50%; bottom: calc(var(--edge) + var(--safe-bottom)); justify-items: center; max-width: calc(100% - 2 * (var(--edge) + var(--cluster) + 10px + max(var(--safe-left), var(--safe-right)))); transform: translateX(-50%); }
   .ui[data-device] :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top)); }
-  .ui[data-device='touch'] { --between: calc(100% - 2 * (var(--edge) + 210px + max(var(--safe-left), var(--safe-right)))); }
+  .ui[data-device='touch'] { --between: calc(100% - 2 * (var(--edge) + 222px + max(var(--safe-left), var(--safe-right)))); }
   .ui[data-device='touch'] .toasts { width: min(420px, var(--between)); }
   .ui[data-device='touch'] .shelf { right: 50%; width: min(330px, var(--between)); transform: translateX(50%); }
   .hud:has(.lap:not([hidden])) ~ :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 52px); }
   .ui[data-device='touch'] .hud { --name: 46px; }
-  .ui[data-device='touch'] .arrival { top: 0; }
+  .ui[data-device='touch'] .arrival { top: 0; justify-items: start; }
+  .ui[data-device='touch'] .hud-place:has(.arrival:not([hidden])) .gems { visibility: hidden; }
+  .ui[data-device='touch'][data-screen='drive'] > :is(.hap, .rail, .spell) { left: 50%; max-width: var(--between); transform: translateX(-50%); }
+  .ui[data-device='touch'][data-screen='drive'][data-riding] > .rail, .ui[data-device='touch'][data-screen='drive']:is([data-happening='soon'], [data-happening='done']) > .hap { top: calc(var(--edge) + var(--safe-top)); left: calc(50% + 20px); max-width: calc(100% - 2 * (var(--edge) + max(var(--safe-left), var(--safe-right))) - 240px); }
+  .ui[data-device='touch']:is([data-happening='soon'], [data-happening='done']) :is(.speed, .gems) { opacity: 0; visibility: hidden; }
+  .ui[data-device='touch']:has(> .spell:not([hidden])) :is(.toasts, .shelf) { top: calc(var(--edge) + var(--safe-top) + 52px); }
+  .ui[data-device='touch'][data-riding] .hud-bottom { left: auto; right: calc(var(--edge) + var(--safe-right) + 108px); justify-items: end; max-width: 40%; transform: none; }
+  .ui[data-device='touch'][data-screen='drive'][data-riding] :is(.toasts, .shelf) { bottom: calc(var(--edge) + var(--safe-bottom)); left: calc(var(--edge) + var(--safe-left)); right: auto; justify-items: start; width: min(330px, 42%); transform: none; }
 }

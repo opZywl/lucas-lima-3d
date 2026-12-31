@@ -144,6 +144,7 @@ const DOWN = vec(0, -1, 0)
 const calmly = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export interface Ride {
+  readonly tour?: boolean
   readonly hang: boolean
   readonly leave: Vec
   carry(real: number, position: Vec, rotation: Quat): boolean

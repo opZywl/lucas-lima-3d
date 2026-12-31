@@ -61,6 +61,7 @@ export class Ui implements Shell {
   #photo: PhotoBar
   #toasts: Toasts
   #shooting = false
+  #riding = false
   #paused = false
   #awaited: Promise<unknown> | null = null
   #eager = false
@@ -197,6 +198,12 @@ export class Ui implements Shell {
       return
     }
     if (this.started || !this.#hud.element.hidden) this.#hud.update(frame.dt, car)
+  }
+
+  carry(on: boolean) {
+    if (this.#riding === on) return
+    this.#riding = this.#hud.riding = on
+    this.element.toggleAttribute('data-riding', on)
   }
 
   prompt(prompt: Prompt | null) {

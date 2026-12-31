@@ -63,6 +63,7 @@ export class Hud {
   #tricksIn = TRICKS_AFTER
   #lesson: Written = hints
   #sailed = false
+  #riding = false
   #stuck = 0
   #stuckShown = 0
   #lap = h('div', { class: 'lap frame', hidden: true })
@@ -185,6 +186,11 @@ export class Hud {
     return !this.#arrival.hidden
   }
 
+  set riding(on: boolean) {
+    this.#riding = on
+    if (on && this.arriving) void this.#arrive()
+  }
+
   #greet() {
     const { t } = this.#locale
     const id = this.#biome
@@ -270,11 +276,11 @@ export class Hud {
         this.#hintTime = 0
         this.#writeHints()
       }
-    } else if (this.#tricksIn > 0 && kmh > 20) {
+    } else if (this.#tricksIn > 0 && kmh > 20 && !this.#riding) {
       this.#tricksIn -= dt
       if (this.#tricksIn <= 0) this.#teach(tricks)
     }
-    if (car.afloat && !this.#sailed) {
+    if (car.afloat && !this.#sailed && !this.#riding) {
       this.#sailed = true
       this.#teach(sailing)
     }
@@ -294,7 +300,7 @@ export class Hud {
   }
 
   #watch(dt: number, kmh: number, car: CarState) {
-    this.#stuck = kmh < 4 && car.throttle > 0.5 ? this.#stuck + dt : 0
+    this.#stuck = kmh < 4 && car.throttle > 0.5 && !this.#riding ? this.#stuck + dt : 0
     const before = this.#stuckShown
     this.#stuckShown = this.#stuck > STUCK_SECONDS ? STUCK_SHOWS : kmh > 25 ? 0 : Math.max(0, before - dt)
     if (!this.#shown && before > 0 !== this.#stuckShown > 0) this.#writePrompt()
@@ -349,7 +355,7 @@ export class Hud {
     const card = this.#card
     const badge = this.#badge
     badge.hidden = false
-    const crowded = this.#lapSeconds !== null && innerHeight <= 480
+    const crowded = (this.#lapSeconds !== null && innerHeight <= 480) || (this.#riding && this.#device === 'touch')
     if (crowded || this.#reduced() || this.element.hidden) {
       this.#arrival.hidden = true
       badge.style.opacity = ''

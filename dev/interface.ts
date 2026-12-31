@@ -170,7 +170,7 @@ async function page() {
     ui.start()
     await started
     events.emit('biome', { id: biome })
-    ui.counter(7, 24)
+    ui.counter(54, 55)
   }
   const prompt = { id: 'p1', label: { en: 'View project', pt: 'Ver projeto' }, hint: { en: 'lucas-lima.xyz', pt: 'lucas-lima.xyz' } }
   const open = async (request: Request) => {
@@ -186,7 +186,7 @@ async function page() {
     for (let i = 0; i <= 10; i++) setTimeout(() => (i < 10 ? ui.progress(i / 10, { en: 'forest and river', pt: 'mata e rio' }) : ui.ready()), i * 200)
     events.on('start', () => {
       events.emit('biome', { id: biome })
-      ui.counter(7, 24)
+      ui.counter(54, 55)
       setTimeout(() => {
         ui.prompt(prompt)
         input.on('interact', () => events.emit('panel', { request: { kind: 'project', index: 2 } }))
