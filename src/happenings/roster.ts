@@ -1,6 +1,6 @@
 import type { BiomeId, Text } from '../types.ts'
 
-export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep' | 'hunt'
+export type HappeningId = 'balloons' | 'meteors' | 'bombs' | 'tornado' | 'storm' | 'fireworks' | 'sleigh' | 'blizzard' | 'treasure' | 'boulder' | 'party' | 'sheep' | 'hunt' | 'books'
 
 export interface Entry {
   id: HappeningId
@@ -149,6 +149,16 @@ export const ROSTER: readonly Entry[] = [
     reach: 240,
     name: { en: 'LOST SHEEP.', pt: 'OVELHAS SOLTAS.' },
     task: { en: 'Drive close to 6 sheep, take them to the pen', pt: 'Passe perto de 6 ovelhas e leve ao cercado' }
+  },
+  {
+    id: 'books',
+    biomes: ['mistico'],
+    seconds: 90,
+    goal: 15,
+    weight: 1.3,
+    reach: 260,
+    name: { en: 'RUNAWAY BOOKS.', pt: 'LIVROS FUJÕES.' },
+    task: { en: 'Catch 15. Honk and they play dead', pt: 'Pegue 15. Buzina e eles se fingem de mortos' }
   }
 ]
 

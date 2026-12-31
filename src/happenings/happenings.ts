@@ -28,7 +28,8 @@ const PLAYS: Partial<Record<HappeningId, () => Promise<{ default: Maker }>>> = {
   boulder: () => import('./plays/boulder'),
   party: () => import('./plays/party'),
   sheep: () => import('./plays/sheep'),
-  hunt: () => import('./plays/hunt')
+  hunt: () => import('./plays/hunt'),
+  books: () => import('./plays/books')
 }
 const NOTICE: Record<Caller, number> = { director: 9, bell: 5, call: 5 }
 const TRAVEL = 8
