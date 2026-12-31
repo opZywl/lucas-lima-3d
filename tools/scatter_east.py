@@ -73,22 +73,32 @@ ascent = soft(18, 34, height)
 grove = np.clip(soft(0.42, 0.56, clump) + soft(-70, -120, Z) * 0.55 + ascent * 0.35, 0, 1)
 open_view = 1 - soft(26, 12, near_lake) * 0.75
 bank = soft(16, 5, near_lake) * soft(0.2, 1.2, near_lake)
+dusk = np.zeros_like(height, np.uint8)
+cv2.fillPoly(dusk, [np.round((np.array(layout['woods'], float) + SIZE / 2)).astype(np.int32)], 1)
+dusk = soft(-5, 7, cv2.distanceTransform(dusk, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - dusk, cv2.DIST_L2, 5))
+light = 1 - dusk
+for pad in layout['pads']:
+    if pad['name'] in ('haven', 'den', 'hut', 'mages', 'mirrors'):
+        free *= soft(pad['radius'] - 3, pad['radius'] + 1.5, np.hypot(X - pad['x'], Z - pad['z']))
+        low *= soft(pad['radius'] - 5, pad['radius'] - 1, np.hypot(X - pad['x'], Z - pad['z']))
 
 RULES = [
-    ('fir_a', 6.6, grove * climb * open_view * 0.8),
-    ('fir_b', 6.2, soft(0.36, 0.52, thicket) * grove * climb * open_view * 0.8),
+    ('fir_a', 6.6, np.maximum(grove * open_view * 0.8, dusk * 0.95) * climb),
+    ('fir_b', 6.2, np.maximum(soft(0.36, 0.52, thicket) * grove * open_view * 0.8, dusk * 0.6) * climb),
     ('fir_c', 7.4, soft(0.42, 0.6, 1 - clump) * climb * open_view * 0.55),
-    ('fir_small', 3.7, soft(0.5, 0.64, thicket) * climb * open_view * 0.45),
-    ('leafy_a', 9.6, soft(0.46, 0.6, meadow) * gentle * 0.75),
-    ('leafy_b', 9.0, soft(0.44, 0.58, 1 - meadow) * gentle * 0.7),
-    ('birch_bare', 7.0, soft(0.52, 0.64, 1 - thicket) * gentle * 0.75),
+    ('fir_small', 3.7, soft(0.5, 0.64, thicket) * climb * open_view * 0.45 * (1 - dusk * 0.6)),
+    ('leafy_a', 9.6, np.maximum(soft(0.46, 0.6, meadow) * 0.75, dusk * 0.4) * gentle),
+    ('leafy_b', 9.0, soft(0.44, 0.58, 1 - meadow) * gentle * 0.7 * light),
+    ('birch_bare', 7.0, soft(0.52, 0.64, 1 - thicket) * gentle * 0.75 * light),
     ('bush_a', 3.2, soft(0.5, 0.64, thicket) * gentle * 0.6),
     ('bush_b', 3.2, soft(0.54, 0.68, 1 - thicket) * gentle * 0.55),
-    ('bush_flower', 3.4, (soft(0.52, 0.66, meadow) * 0.6 + bank * 0.35) * gentle),
-    ('fern', 1.8, (grove * soft(0.48, 0.6, thicket) * 0.5 + bank * 0.55) * gentle),
+    ('bush_flower', 3.4, (soft(0.52, 0.66, meadow) * 0.6 + bank * 0.35) * gentle * light),
+    ('fern', 1.8, (grove * soft(0.48, 0.6, thicket) * 0.5 + bank * 0.55 + dusk * 0.12) * gentle),
     ('reed', 1.2, soft(3.2, 1.0, near_lake) * soft(0.44, 0.56, clump)),
 ]
 
+DARK = {'fir_a': 0.6, 'fir_b': 0.6, 'fir_c': 0.6, 'fir_small': 0.55, 'leafy_a': 0.74, 'fern': 0.35}
+TALL = {'fir_a': 0.32, 'fir_b': 0.32, 'leafy_a': 0.15}
 names = json.load(open(os.path.join(DATA, 'plants.json')))
 rows = np.fromfile(os.path.join(DATA, 'plants.bin'), dtype=ROW)
 stay, at = {}, 0
@@ -114,14 +124,15 @@ for name, gap, density in sorted(RULES, key=lambda rule: -rule[1]):
         if any((ox - x) ** 2 + (oz - z) ** 2 < limit(og) ** 2 for ox, oz, og in near) or taken(x, z) or below(x, z):
             continue
         grid.setdefault((cx, cz), []).append((x, z, gap))
-        kinds.append((x, z, rng.random(), rng.normal(1, 0.14), rng.normal(1, 0.1)))
+        shade = 1 - dusk[iz, ix] * DARK.get(name, 0.5)
+        kinds.append((x, z, rng.random(), rng.normal(1, 0.14) * (1 + dusk[iz, ix] * TALL.get(name, 0)), rng.normal(1, 0.1) * shade))
     fresh = np.zeros(len(kinds), dtype=ROW)
     if kinds:
         table = np.array(kinds)
         fresh['x'], fresh['z'] = (np.round((table[:, k] + SIZE / 2) / SIZE * 65535) for k in (0, 1))
         fresh['yaw'] = np.floor(table[:, 2] * 256)
-        fresh['scale'] = np.round(np.clip(table[:, 3], 0.7, 1.4) * 128)
-        fresh['tint'] = np.round(np.clip(table[:, 4], 0.75, 1.25) * 128)
+        fresh['scale'] = np.round(np.clip(table[:, 3], 0.7, 1.75) * 128)
+        fresh['tint'] = np.round(np.clip(table[:, 4], 0.2, 1.25) * 128)
     made[name] = fresh
 
 whole = {name: np.concatenate([part, made.pop(name, part[:0])]) for name, part in stay.items()}
