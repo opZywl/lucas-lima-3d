@@ -1,0 +1,35 @@
+.spell {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--edge) + var(--safe-top));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  transform: translateX(-50%);
+  pointer-events: none;
+  contain: layout style;
+}
+.spell-card { display: grid; justify-items: center; gap: 1px; min-width: 196px; padding: 9px 20px 15px; }
+.spell-name { font: 700 19px/24px var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
+.spell-hint { font: 400 15px/20px var(--sans); white-space: nowrap; }
+.spell-line { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 3px; border-radius: 3px; background: var(--outer); overflow: hidden; }
+.spell-line i { display: block; height: 100%; border-radius: 3px; background: var(--ink); transform-origin: 0 50%; }
+.ui[data-happening] .spell { top: calc(var(--edge) + var(--safe-top) + 58px); }
+.ui:is([data-happening='soon'], [data-happening='done']) .spell { top: calc(var(--edge) + var(--safe-top) + 94px); }
+.ui[data-screen='panel'] .spell, .ui[data-screen='photo'] .spell { visibility: hidden; }
+
+@media (max-width: 640px) {
+  .spell { top: calc(var(--edge) + var(--safe-top) + 52px); }
+  .spell-card { min-width: 160px; padding: 7px 14px 13px; }
+  .spell-name { font-size: 16px; line-height: 20px; }
+  .spell-hint { font-size: 14px; line-height: 18px; }
+  .ui[data-device='touch'] .spell { top: calc(var(--edge) + var(--safe-top) + 168px); }
+  .ui[data-device='touch'][data-happening] .spell { top: calc(var(--edge) + var(--safe-top) + 268px); }
+}
+@media (max-height: 480px) {
+  .ui[data-device] .spell { top: calc(var(--edge) + var(--safe-top)); left: calc(50% + 72px); max-width: calc(100% - 390px); }
+  .ui[data-device][data-happening] .spell { top: calc(var(--edge) + var(--safe-top) + 58px); }
+  .spell-card { min-width: 0; padding: 5px 12px 11px; }
+  .spell-name { font-size: 15px; line-height: 18px; }
+  .spell-hint { font-size: 13px; line-height: 16px; }
+}

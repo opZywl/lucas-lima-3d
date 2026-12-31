@@ -29,6 +29,7 @@ import type { Rails } from '../rails/rails'
 import { CLEARINGS as GLADE, LAWNS as YARD } from '../hunt/camp/site'
 import type { Gloam } from '../gloam/gloam'
 import type { Skies } from '../skies/skies'
+import type { Spells } from '../spells/spells'
 import type { Hunt } from '../hunt/hunt'
 import type { Lair } from '../lair/lair'
 import { clearPeak } from '../lair/woods'
@@ -139,6 +140,7 @@ export class World {
   ether: Ether | null = null
   lair: Lair | null = null
   gloam: Gloam | null = null
+  spells: Spells | null = null
   skies: Skies | null = null
   rails: Rails | null = null
   blast: Blast | null = null
@@ -236,7 +238,7 @@ export class World {
     this.rig.tide = (x, z) => physics.water.height(x, z)
     this.#mirror = new Mirror(ctx.camera, ground, (from, to, filter) => physics.clearance(from, to, filter))
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
-    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: [...layout.tunnels, ...boresOf(layout.rails)], woods: (x, z) => depthOf(layout.woods, x, z), mere: layout.meres[0], sounds: [...regions.points('sound'), ...regions.points('dome')] })
+    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: [...layout.tunnels, ...boresOf(layout.rails)], woods: (x, z) => depthOf(layout.woods, x, z), mere: layout.meres[0], sounds: [...regions.points('sound'), ...regions.points('dome')], carried: () => this.vehicle.ride !== null })
     this.audio.music = false
     this.parts.push(this.game, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
     this.#listen(ctx.events)
@@ -379,13 +381,18 @@ export class World {
     this.skies = await this.#join(Skies.create(this))
   }
 
+  async #charm() {
+    const { Spells } = await again(() => import('../spells/spells'))
+    this.spells = await this.#join(Spells.create(this))
+  }
+
   async #loom() {
     const { Lair } = await again(() => import('../lair/lair'))
     this.lair = await this.#join(Lair.create(this), 0)
   }
 
   async #voyage() {
-    for (const run of [async () => this.lair?.open(), () => this.#lay(), () => this.#dream(), () => this.#sail(), () => this.#shelter(), () => this.#flock(), () => this.#haunt()]) {
+    for (const run of [async () => this.lair?.open(), () => this.#lay(), () => this.#dream(), () => this.#sail(), () => this.#shelter(), () => this.#flock(), () => this.#haunt(), () => this.#charm()]) {
       if (this.started) await this.#calm
       await run().catch((error) => console.warn('sea', error))
     }
@@ -652,6 +659,7 @@ export class World {
     const free = started && !paused && !this.#busy && input.mode === 'drive'
     if (free) vehicle.setInput(input)
     else vehicle.setInput({ throttle: 0, brake: 0, steer: 0, handbrake: 1, boost: false })
+    this.spells?.steer(vehicle.input, free)
   }
 
   #rescue() {
