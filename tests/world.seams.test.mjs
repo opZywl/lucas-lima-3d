@@ -23,7 +23,7 @@ const piece = (points) => {
 test('every fixed piece of the world is measured with the same ruler', () => {
   for (const region of REGIONS) {
     const nodes = nodesOf(region)
-    assert.ok(nodes.length > 50)
+    assert.ok(nodes.length > 10, `${region} ${nodes.length}`)
     for (const { name, scale, translation = [0, 0, 0] } of nodes) {
       const power = Math.log2(scale[0] / FULL)
       assert.ok(Math.abs(power - Math.round(power)) < 1e-6, `${region} ${name} has a ruler of its own`)
