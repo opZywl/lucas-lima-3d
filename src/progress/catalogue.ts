@@ -134,6 +134,8 @@ export const goals: Goal[] = [
   goal('ether', 'griffinlift', 'griffinlift', 1, ['RIDE SHARE.', 'Get carried by the griffin.'], ['CARONA DE BICO.', 'Pegue carona com o grifo.'], { icon: 'wing' }),
   goal('ether', 'underaether', 'underaether', 1, ['MIND THE STARS.', 'Pass under the guardian of the ether.'], ['CÉU DE QUATRO PATAS.', 'Passe por baixo do guardião do éter.'], { icon: 'star' }),
   goal('ether', 'etherrain', 'etherrain', 1, ['RETURN TO SENDER.', 'Give the guardian of the ether his fallen stars back.'], ['DEVOLVA AO REMETENTE.', 'Devolva ao guardião do éter as estrelas que caíram.'], { icon: 'star' }),
+  goal('ether', 'safemode', 'safemode', 1, ['SAFE MODE.', 'Enter the castle where no monster gets in.'], ['MODO SEGURO.', 'Entre no castelo onde monstro não entra.'], { icon: 'haven' }),
+  goal('ether', 'flowerbomb', 'flowerbomb', 1, ['FLOWER POWER.', 'Let a bomb go off inside the safe castle.'], ['BOMBA DE CHEIRO.', 'Deixe uma bomba explodir no castelo seguro.'], { icon: 'gift' }),
   goal('ether', 'wands', 'wands', 6, ['READ THE MANUAL FIRST.', 'Try all six wands.'], ['LEIA O MANUAL ANTES.', 'Experimente as seis varinhas.'], { icon: 'wand', tell: [3] }),
   goal('ether', 'otherside', 'otherside', 1, ['THE OTHER SIDE.', 'Drive through a magic mirror.'], ['DO LADO DE LÁ.', 'Atravesse um espelho mágico.'], { icon: 'globe' }),
   goal('ether', 'etherAll', 'places:mistico', 8, ['LOGIC ENDS HERE.', 'Find every place in the mystic land.'], ['A LÓGICA ACABOU.', 'Ache todos os lugares do bioma místico.'], { icon: 'pin' }),
