@@ -2,25 +2,21 @@ import * as THREE from 'three/webgpu'
 import { Fn, If, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionLocal, positionView, positionWorld, reflect, screenUV, sin, smoothstep, step, texture, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { PATCHES, solid } from '../core/assets'
 import type { Ctx } from '../core/context'
-import type { Layout } from '../core/layout'
+import type { Layout, Mere } from '../core/layout'
 import { linear, WATER } from '../core/palette'
 import { uShadeHigh } from '../core/paint'
 import { shared, uSunColor, uSunDirection, uTime } from '../core/uniforms'
 import type { Sky } from '../sky/sky'
-import type { WorldMaps } from '../terrain/maps'
+import { blendOf, type WorldMaps } from '../terrain/maps'
 import { BIOMES, type BiomeId, type CarState } from '../types'
+import { MARGIN, swell } from './meres'
 import { Surf, pixelsOf } from './surf'
 import { Wake } from './wake'
 import { GRAVITY, SURF_LENGTH, SURF_PERIOD, SURF_RISE, SWASH, SWELLS, calmness, waveHeight } from './waves'
 
-const MURK = { lucas: [0.5, 0.2, 0.1], natal: [0.5, 0.15, 0.09], praia: [0.42, 0.07, 0.05], serra: [0.9, 0.34, 0.3] } as const
+const MURK = { lucas: [0.5, 0.2, 0.1], natal: [0.5, 0.15, 0.09], praia: [0.42, 0.07, 0.05], serra: [0.9, 0.34, 0.3], mistico: [0.62, 0.2, 0.12] } as const
 const BODY = Object.fromEntries(BIOMES.map((id) => [id, linear(WATER[id].body)])) as unknown as Record<BiomeId, number[]>
 const ABYSS = Object.fromEntries(BIOMES.map((id) => [id, linear(WATER[id].deep)])) as unknown as Record<BiomeId, number[]>
-
-const blend = (table: Record<BiomeId, readonly number[]>, place: any) => {
-  const [lucas, natal, praia, serra] = BIOMES.map((id) => vec3(...(table[id] as [number, number, number])))
-  return lucas.mul(place.x).add(natal.mul(place.y)).add(praia.mul(place.z)).add(serra.mul(place.w)) as any
-}
 
 interface Look {
   slope: any
@@ -28,6 +24,7 @@ interface Look {
   lift: any
   foam: any
   depth: any
+  touch?: number
 }
 
 export class Water {
@@ -75,7 +72,7 @@ export class Water {
         return this.#waves(under, float(0), calm).push.y.add(this.#surf(under, coast).x.mul(SURF_RISE)).add(this.#swash(under, coast)).mul(step(level, 0.05))
       }
     })
-    this.group.add(this.#ocean(), this.#river(layout), this.wake.mesh)
+    this.group.add(this.#ocean(), this.#river(layout), ...layout.meres.map((mere) => this.#mere(mere)), this.wake.mesh)
   }
 
   height(x: number, z: number, time: number) {
@@ -165,9 +162,9 @@ export class Water {
       const look = build()
       const half2 = maps.size / 2 - 1
       const place = maps.climate((clamp as any)(positionWorld.xz, -half2, half2)).toVar()
-      const body = blend(BODY, place)
-      const abyss = blend(ABYSS, place)
-      const murk = blend(MURK, place)
+      const body = blendOf(BODY, place)
+      const abyss = blendOf(ABYSS, place)
+      const murk = blendOf(MURK, place)
       const eye = cameraPosition.sub(positionWorld).toVar()
       const distance = length(eye).toVar()
       const view = eye.div(distance).toVar()
@@ -206,7 +203,7 @@ export class Water {
       const under = glowing.mul(vec3(1).sub(exp(thick.mul(-0.3)))).toVar()
 
       const cover = look.foam.toVar()
-      const touch = smoothstep(0.75, 0, deep).mul(0.72)
+      const touch = smoothstep(0.75, 0, deep).mul(look.touch ?? 0.72)
       cover.assign(clamp(max(cover, touch), 0, 1))
       const lace = this.#lace(positionWorld.xz, cover, uTime).toVar()
       const white = light.mul(0.94 / Math.PI)
@@ -310,6 +307,23 @@ export class Water {
     const material = this.#material(positionLocal, look)
     const mesh = new THREE.Mesh(ribbon(layout.river), material)
     mesh.name = 'river'
+    mesh.renderOrder = -19
+    return mesh
+  }
+
+  #mere({ name, level, shore }: Mere) {
+    const maps = this.#maps
+    const look = (): Look => {
+      const xz = positionWorld.xz
+      const depth = max(positionWorld.y.sub(maps.heightAt(xz)), 0)
+      const gust = smoothstep(0.42, 0.62, (texture as any)(this.#noise, xz.div(190).add(uTime.mul(0.0035))).r).toVar()
+      const lap = sin(depth.mul(9).sub(uTime.mul(0.9)).add((texture as any)(this.#noise, xz.div(27)).g.mul(9))).mul(0.5).add(0.5)
+      const foam = smoothstep(0.34, 0.06, depth).mul(lap).mul(0.26)
+      return { slope: this.#ripples(xz, uTime, mix(float(0.018), float(0.075), gust)), loose: float(0.0005).add(gust.mul(0.001)), foam, depth, lift: float(0), touch: 0.1 }
+    }
+    const sheet = new THREE.ShapeGeometry(new THREE.Shape(swell(shore, MARGIN * 2).map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, level, 0)
+    const mesh = new THREE.Mesh(sheet, this.#material(positionLocal, look))
+    mesh.name = `mere ${name}`
     mesh.renderOrder = -19
     return mesh
   }
