@@ -101,6 +101,23 @@ export const LINES: Record<string, { ink?: string; chalk?: string }> = {
   sand_wet: { ink: '#b97e54', chalk: '#f4d3a0' }
 }
 
+const MYSTIC = {
+  concrete_light: '#f4e8f6',
+  concrete_dark: '#8f86c0',
+  concrete_floor: '#d8cce4',
+  cobble: '#a99cd0',
+  plaster_white: '#f6ecf2',
+  planks_dark: '#4a4488',
+  planks_brown: '#7d5c94',
+  planks_weathered: '#8a84b8',
+  wood_plain: '#b08ac0',
+  roof_shingles: '#1f6f86',
+  roof_planks: '#3a4f9a',
+  stone_wall: '#d4c8e6',
+  stone_blocks: '#e2d6ee',
+  bark: '#5a4a80'
+}
+
 export const OWN: Record<string, Record<string, string>> = {
   lucas: {
     granite_rough: '#f0b494',
@@ -149,22 +166,38 @@ export const OWN: Record<string, Record<string, string>> = {
     cobble: '#d8ac90'
   },
   mistico: {
-    concrete_light: '#f4e8f6',
-    concrete_dark: '#8f86c0',
-    concrete_floor: '#d8cce4',
-    cobble: '#a99cd0',
-    plaster_white: '#f6ecf2',
-    planks_dark: '#4a4488',
-    planks_brown: '#7d5c94',
-    planks_weathered: '#8a84b8',
-    wood_plain: '#b08ac0',
-    roof_shingles: '#1f6f86',
-    roof_planks: '#3a4f9a',
-    stone_wall: '#d4c8e6',
-    stone_blocks: '#e2d6ee',
-    bark: '#5a4a80'
+    ...MYSTIC,
+    plaster_white: '#f3e6f4',
+    plaster_warm: '#ffdba8',
+    metal_rust: '#f0a0bc',
+    asphalt: '#9fdccb',
+    concrete_dark: '#8f9be6',
+    paint_blue: '#1f7383',
+    paint_red: '#8a3f8c',
+    paint_green: '#2c8a76',
+    rubber: '#3c4da6',
+    matte_black: '#1d2c66',
+    paint_yellow: '#f2b04c',
+    metal_gold: '#e8b04e',
+    metal_black: '#2a3578',
+    planks_brown: '#6b4a7c',
+    planks_weathered: '#a88cc4',
+    wood_plain: '#c79ad0',
+    cloth_red: '#e0507e',
+    cloth_green: '#35b096',
+    cloth_blue: '#5468e0',
+    cloth_black: '#2a2f70',
+    planks_red: '#c9486f',
+    planks_green: '#2f9a86',
+    planks_blue: '#4f74dc',
+    planks_yellow: '#f2b956',
+    brick_red: '#b06a9a',
+    roof_clay: '#9a4f9e',
+    thatch: '#e8bc5a',
+    hedge: '#3a9f86'
   },
   vesper: {
+    ...MYSTIC,
     plaster_white: '#efe4fb',
     plaster_warm: '#f6dcea',
     stone_blocks: '#dccff0',
@@ -195,6 +228,7 @@ export const OWN: Record<string, Record<string, string>> = {
     cloth_blue: '#5a62d0'
   },
   trilhos: {
+    ...MYSTIC,
     rock_moss: '#2f8f86',
     metal_black: '#2a3578',
     metal_gold: '#e8b04e',
@@ -202,10 +236,9 @@ export const OWN: Record<string, Record<string, string>> = {
     planks_weathered: '#8f7ab0',
     gravel: '#a79bd0',
     bark: '#6b4a7c'
-  }
+  },
+  arcano: MYSTIC
 }
-
-for (const id of ['vesper', 'trilhos', 'arcano']) OWN[id] = { ...OWN.mistico, ...OWN[id] }
 
 export const GROUND: Record<BiomeId, string[]> = {
   lucas: ['#aca83e', '#a0743e', '#8d7ccb', '#efe6ff', '#ffc98e', '#cf8f7c', '#efa256', '#6a589a'],
