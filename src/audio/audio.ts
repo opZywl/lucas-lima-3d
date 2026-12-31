@@ -75,7 +75,6 @@ const thrifty = () => typeof matchMedia === 'function' && matchMedia('(pointer: 
 
 export class GameAudio {
   tunnel = 0
-  calm = 0
   music = true
   #options: GameAudioOptions
   #rig: Rig | null = null
@@ -96,12 +95,14 @@ export class GameAudio {
   #sheets = new Set<Sheet>()
   #woods = 0
   #soft = 0
+  #domes: Place[]
   #ear: Point = { x: 0, y: 0, z: 0 }
 
   constructor(options: GameAudioOptions) {
     this.#options = options
     this.#hollows = new Hollows([...(options.hollows ?? []), ...hallsOf(options.sounds)])
     this.#life = new Life(options.mere, options.sounds)
+    this.#domes = (options.sounds ?? []).filter(({ name }) => name === 'dome')
     const self = this
     this.#reactions = new Reactions(options.events, {
       play: (name, more) => this.play(name, more),
@@ -252,9 +253,14 @@ export class GameAudio {
     return context.state === 'running' || context === this.#options.context
   }
 
-  #hush(rig: Rig, { x, z }: Point, dt: number) {
-    this.#woods = ease(this.#woods, smooth((this.#options.woods?.(x, z) ?? BARE) + EDGE, EDGE + DEEP), dt, SETTLE)
-    this.#soft = ease(this.#soft, this.calm * SOFT, dt, SETTLE)
+  #sheltered({ x, y, z }: Point) {
+    for (const { at, radius = 0, height = radius } of this.#domes) if (Math.hypot((x - at[0]) / radius, Math.max(0, y - at[1]) / height, (z - at[2]) / radius) < 1) return true
+    return false
+  }
+
+  #hush(rig: Rig, at: Point, dt: number) {
+    this.#woods = ease(this.#woods, smooth((this.#options.woods?.(at.x, at.z) ?? BARE) + EDGE, EDGE + DEEP), dt, SETTLE)
+    this.#soft = ease(this.#soft, this.#sheltered(at) ? SOFT : 0, dt, SETTLE)
     rig.mixer.hush(Math.max(this.#woods, this.#soft))
   }
 

@@ -236,7 +236,7 @@ export class World {
     this.rig.tide = (x, z) => physics.water.height(x, z)
     this.#mirror = new Mirror(ctx.camera, ground, (from, to, filter) => physics.clearance(from, to, filter))
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
-    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: [...layout.tunnels, ...boresOf(layout.rails)], woods: (x, z) => depthOf(layout.woods, x, z), mere: layout.meres[0], sounds: regions.points('sound') })
+    this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: [...layout.tunnels, ...boresOf(layout.rails)], woods: (x, z) => depthOf(layout.woods, x, z), mere: layout.meres[0], sounds: [...regions.points('sound'), ...regions.points('dome')] })
     this.audio.music = false
     this.parts.push(this.game, { update: (frame) => this.audio.update(frame, ctx.car, climate), dispose: () => this.audio.dispose() })
     this.#listen(ctx.events)

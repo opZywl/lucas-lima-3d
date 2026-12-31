@@ -125,10 +125,10 @@ const createCar = () => ({
 const createClimate = () => ({ weights: { lucas: 1, natal: 0, praia: 0, serra: 0, mistico: 0 }, biome: 'lucas', night: 1, wet: 0 })
 const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 9, 1] } }
 
-const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = [], woods = undefined) => {
+const setup = async (load = async () => new ArrayBuffer(48000 * 2), hollows = [], woods = undefined, sounds = []) => {
   globalThis.AudioContext = FakeContext
   const events = new Events()
-  const audio = new GameAudio({ events, camera, load, hollows, woods })
+  const audio = new GameAudio({ events, camera, load, hollows, woods, sounds })
   const car = createCar()
   const climate = createClimate()
   await audio.unlock()
@@ -282,7 +282,7 @@ test('the sounds of the mystic biome only come when somebody goes there', async 
 })
 
 test('the forest makes the music quieter and deeper, a safe place only softer, and both give it back outside', async () => {
-  const { audio, car, run, context } = await setup(undefined, [], (x) => (x > 100 ? 40 : -40))
+  const { audio, car, run, context } = await setup(undefined, [], (x) => (x > 100 ? 40 : -40), [{ name: 'dome', at: [-331, 0, 0], radius: 27, height: 28 }])
   await run(0.5)
   const heard = () => {
     const music = context.sources.find((source) => source.loop).outs[0].outs[0]
@@ -299,11 +299,11 @@ test('the forest makes the music quieter and deeper, a safe place only softer, a
   await run(6)
   const back = heard()
   assert.ok(back.tone > 18900 && back.level > 0.99, JSON.stringify(back))
-  audio.calm = 1
+  car.position.x = -331
   await run(4)
   const safe = heard()
   assert.ok(safe.tone > 5000 && safe.tone < 7500 && safe.level > 0.7 && safe.level < 0.85, JSON.stringify(safe))
-  audio.calm = 0
+  car.position.y = 29
   await run(6)
   assert.ok(heard().level > 0.99)
   audio.dispose()

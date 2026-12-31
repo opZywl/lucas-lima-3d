@@ -1,4 +1,5 @@
 export interface Place {
+  name?: string
   at: readonly [number, number, number]
   kind?: unknown
   radius?: number
