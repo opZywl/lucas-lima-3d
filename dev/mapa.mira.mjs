@@ -63,6 +63,20 @@ export const SIGHTS = {
   'place halfway': { look: [-385, -71], wide: 15 },
   'place summit': { look: [-455, -108], wide: 24, side: [0, 1] },
   'place westbridge': { look: [-224, 0], base: 23, wide: 26, side: [1, 0] },
+  'place nightarch': { look: [150, 3], wide: 26, tall: 20, side: [-1, 0] },
+  'place mages': { look: [180, -20], wide: 36, tall: 26, side: [0, 1] },
+  'place street': { look: [216, -52], wide: 20, side: [-0.4, 0.92] },
+  'place mirrors': { look: [259, -41], wide: 20, side: [-1, -0.2] },
+  'place nightstation': { look: [243, -87], wide: 18, fixed: { x: 249, z: -73.5, yaw: 0.178 } },
+  'place carpets': { look: [222, 19], wide: 16, flat: true, fixed: { x: 220, z: 12.5, yaw: -2.603 } },
+  'place starbridge': { look: [268, 35], wide: 26, side: [-0.58, -0.81] },
+  'place vesper': { look: [290, 98], base: 31, wide: 26, tall: 30, side: [-0.3, -0.95], far: 105 },
+  'place roost': { look: [258, 119], base: 31, wide: 14, tall: 22, fixed: { x: 292.5, z: 102.5, yaw: 1.897 } },
+  'place griffin': { look: [317, 100], base: 31, wide: 18, tall: 14, fixed: { x: 300, z: 110, yaw: -1.439 } },
+  'place alva': { look: [331, -82], wide: 40, tall: 26, side: [0.9, 0.44] },
+  'place vanished': { look: [252, -109], wide: 18, side: [0.1, 1] },
+  'place hut': { look: [271, -143], wide: 14, fixed: { x: 262, z: -144.5, yaw: -1.336 } },
+  'place den': { look: [219, -184], wide: 18, side: [0.85, 0.52] },
   ...Object.fromEntries([...EXITS, LIFT].map(({ id, dock, land }) => [`door ${id}`, { look: [...dock], base: land, ...BALLOON, side: SIDES[id], fixed: SPOTS[id], own: true }]))
 }
 

@@ -874,5 +874,271 @@
    "en": "in the fog, out at sea to the west",
    "pt": "na neblina, mar adentro a oeste"
   }
+ },
+ {
+  "id": "nightarch",
+  "biome": "mistico",
+  "x": 150,
+  "z": 8,
+  "r": 12,
+  "name": {
+   "en": "THE NIGHT ARCH.",
+   "pt": "O ARCO DA NOITE."
+  },
+  "line": {
+   "en": "the train runs above your head",
+   "pt": "o trem passa por cima da sua cabeça"
+  },
+  "hint": {
+   "en": "where the east road changes color",
+   "pt": "onde a estrada do leste muda de cor"
+  }
+ },
+ {
+  "id": "mages",
+  "biome": "mistico",
+  "x": 180,
+  "z": -18,
+  "r": 17,
+  "name": {
+   "en": "THE THREE MAGES.",
+   "pt": "OS TRÊS MAGOS."
+  },
+  "line": {
+   "en": "lightning, fire and ice, one yard",
+   "pt": "raio, fogo e gelo no mesmo quintal"
+  },
+  "hint": {
+   "en": "east road, first left after the night arch",
+   "pt": "estrada do leste, primeira à esquerda do arco"
+  }
+ },
+ {
+  "id": "street",
+  "biome": "mistico",
+  "x": 219,
+  "z": -57,
+  "r": 15,
+  "name": {
+   "en": "INSIDE-OUT STREET.",
+   "pt": "RUA DO AVESSO."
+  },
+  "line": {
+   "en": "one house sleeps upside down",
+   "pt": "uma casa dorme de cabeça para baixo"
+  },
+  "hint": {
+   "en": "east road, uphill by the crooked sign",
+   "pt": "estrada do leste, sobe na placa torta"
+  }
+ },
+ {
+  "id": "mirrors",
+  "biome": "mistico",
+  "x": 257,
+  "z": -41,
+  "r": 13,
+  "name": {
+   "en": "THE MIRROR GARDEN.",
+   "pt": "JARDIM DOS ESPELHOS."
+  },
+  "line": {
+   "en": "you, but from another biome",
+   "pt": "você, só que de outro bioma"
+  },
+  "hint": {
+   "en": "behind Inside-Out Street",
+   "pt": "atrás da Rua do Avesso"
+  }
+ },
+ {
+  "id": "nightstation",
+  "biome": "mistico",
+  "x": 243,
+  "z": -89,
+  "r": 11,
+  "name": {
+   "en": "INSIDE-OUT STATION.",
+   "pt": "ESTAÇÃO DO AVESSO."
+  },
+  "line": {
+   "en": "the next train is always now",
+   "pt": "o próximo trem é sempre agora"
+  },
+  "hint": {
+   "en": "at the top of Inside-Out Street",
+   "pt": "no alto da Rua do Avesso"
+  }
+ },
+ {
+  "id": "carpets",
+  "biome": "mistico",
+  "x": 222,
+  "z": 19,
+  "r": 11,
+  "name": {
+   "en": "THE CARPET TAXI.",
+   "pt": "O TAPETE-TÁXI."
+  },
+  "line": {
+   "en": "no meter, no seat belt",
+   "pt": "sem taxímetro e sem cinto"
+  },
+  "hint": {
+   "en": "at the lake, look for the green lamps",
+   "pt": "na beira do lago, procure as luzes verdes"
+  }
+ },
+ {
+  "id": "starbridge",
+  "biome": "mistico",
+  "x": 273,
+  "z": 47,
+  "r": 14,
+  "name": {
+   "en": "THE STAR BRIDGE.",
+   "pt": "A PONTE DA ESTRELA."
+  },
+  "line": {
+   "en": "the moon waits at the far end",
+   "pt": "a lua espera do outro lado"
+  },
+  "hint": {
+   "en": "east road, the long bridge over the lake",
+   "pt": "estrada do leste, a ponte comprida do lago"
+  }
+ },
+ {
+  "id": "vesper",
+  "biome": "mistico",
+  "x": 296,
+  "z": 110,
+  "r": 18,
+  "name": {
+   "en": "VESPER CASTLE.",
+   "pt": "CASTELO DE VÉSPER."
+  },
+  "line": {
+   "en": "the hats are the towers",
+   "pt": "os chapéus são as torres"
+  },
+  "hint": {
+   "en": "at the end of the star bridge",
+   "pt": "no fim da ponte da estrela"
+  }
+ },
+ {
+  "id": "roost",
+  "biome": "mistico",
+  "x": 258,
+  "z": 119,
+  "r": 11,
+  "name": {
+   "en": "THE ROOST.",
+   "pt": "O CORUJAL."
+  },
+  "line": {
+   "en": "the mail sleeps during the day",
+   "pt": "o correio dorme de dia"
+  },
+  "hint": {
+   "en": "the castle tower that looks at the lake",
+   "pt": "a torre do castelo que olha para o lago"
+  }
+ },
+ {
+  "id": "griffin",
+  "biome": "mistico",
+  "x": 258,
+  "z": 162,
+  "r": 15,
+  "name": {
+   "en": "THE GRIFFIN TERRACE.",
+   "pt": "O TERRAÇO DO GRIFO."
+  },
+  "line": {
+   "en": "he pretends not to have seen you",
+   "pt": "ele finge que não te viu"
+  },
+  "hint": {
+   "en": "up high: the carpet taxi knows the way",
+   "pt": "lá no alto: o tapete-táxi sabe o caminho"
+  }
+ },
+ {
+  "id": "alva",
+  "biome": "mistico",
+  "x": 331,
+  "z": -82,
+  "r": 26,
+  "name": {
+   "en": "DAYSTAR CASTLE.",
+   "pt": "CASTELO D'ALVA."
+  },
+  "line": {
+   "en": "safe mode on since forever",
+   "pt": "modo seguro ligado desde sempre"
+  },
+  "hint": {
+   "en": "the white castle on the east hill",
+   "pt": "o castelo branco no morro do leste"
+  }
+ },
+ {
+  "id": "vanished",
+  "biome": "mistico",
+  "x": 252,
+  "z": -111,
+  "r": 13,
+  "name": {
+   "en": "THE VANISHED FOREST.",
+   "pt": "FLORESTA DESAPARECIDA."
+  },
+  "line": {
+   "en": "nobody looks after it",
+   "pt": "ninguém cuida daqui"
+  },
+  "hint": {
+   "en": "past the level crossing, lights on",
+   "pt": "depois da linha do trem, farol aceso"
+  }
+ },
+ {
+  "id": "hut",
+  "biome": "mistico",
+  "x": 271,
+  "z": -143,
+  "r": 12,
+  "name": {
+   "en": "NOBODY'S HUT.",
+   "pt": "A CABANA DE NINGUÉM."
+  },
+  "line": {
+   "en": "knock: nobody answers",
+   "pt": "bata na porta: ninguém atende"
+  },
+  "hint": {
+   "en": "in the forest, where a light walks alone",
+   "pt": "na mata, onde uma luz anda sozinha"
+  }
+ },
+ {
+  "id": "den",
+  "biome": "mistico",
+  "x": 219,
+  "z": -184,
+  "r": 15,
+  "name": {
+   "en": "CERBERUS' DEN.",
+   "pt": "A TOCA DO CÉRBERO."
+  },
+  "line": {
+   "en": "three heads, one tail",
+   "pt": "três cabeças, um rabo só"
+  },
+  "hint": {
+   "en": "deep in the forest, follow the chain",
+   "pt": "no fundo da mata, siga a corrente"
+  }
  }
 ]
