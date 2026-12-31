@@ -48,6 +48,7 @@ import { riverCurrent } from '../water/flow'
 import type { Weather } from '../weather/weather'
 import type { Wings } from '../wings/wings'
 import { deckOver } from './deck'
+import { Mirror } from './mirror'
 import { Pace } from './pace'
 import { Regions } from './regions'
 import { arrival } from './travel/arrivals'
@@ -152,6 +153,7 @@ export class World {
   #close = () => {}
   #calm: Promise<void> = Promise.resolve()
   #view: CameraRig['view'] = 'chase'
+  #mirror: Mirror
 
   static async create(options: WorldOptions) {
     const { canvas, events, ui, input, webgl, tier, portfolio, progress } = options
@@ -223,6 +225,7 @@ export class World {
     physics.setWaves((x, z) => water.height(x, z, uTime.value) - ground.water(x, z), riverCurrent(layout))
     physics.roads = Object.values(layout.roads).map(({ points }) => points)
     this.rig.tide = (x, z) => physics.water.height(x, z)
+    this.#mirror = new Mirror(ctx.camera, ground, (from, to, filter) => physics.clearance(from, to, filter))
     this.game = new Game({ ctx, ui, input, physics, portfolio, points: (name) => regions.points(name) })
     this.audio = new GameAudio({ events: ctx.events, camera: ctx.camera, hollows: layout.tunnels, woods: (x, z) => depthOf(layout.woods, x, z), mere: layout.meres[0] })
     this.audio.music = false
@@ -489,7 +492,7 @@ export class World {
     audio.setVolume('effects', effects)
     audio.mute(muted)
     rig.stretch = STRETCH[camera]
-    rig.still = settings.reduced
+    rig.still = this.#mirror.still = settings.reduced
     this.opening.still = settings.reduced
     this.car.still = settings.reduced
     this.vehicle.calm = settings.reduced
@@ -541,6 +544,7 @@ export class World {
       rig.view = active ? 'photo' : this.#view
       rig.glide(0.7)
     }
+    ui.onStage = (stage) => this.#mirror.show(stage, engine.ctx.car)
     this.#adopt()
     ui.settings.on((values, key) => {
       this.#adopt()
@@ -632,6 +636,7 @@ export class World {
     if (this.started) {
       if (!this.paused) rig.look(input.lookX, input.lookY, input.zoom, frame.time)
       rig.update(frame, car)
+      this.#mirror.update(frame.dt, car)
       return
     }
     const { opening } = this

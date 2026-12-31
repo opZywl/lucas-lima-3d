@@ -9,7 +9,7 @@ import type { Locale } from './i18n'
 import type { SettingsStore } from './settings'
 import { sections, titles, type Section } from './labels'
 
-export type Request = PanelRequest | { kind: 'menu' } | { kind: 'map' } | { kind: 'settings' } | { kind: 'controls' } | { kind: 'achievements'; part?: 'wardrobe' }
+export type Request = PanelRequest | { kind: 'menu' } | { kind: 'map' } | { kind: 'settings' } | { kind: 'controls' } | { kind: 'achievements'; part?: 'wardrobe'; reward?: string }
 
 export interface Shell {
   readonly locale: Locale
@@ -27,6 +27,7 @@ export interface Shell {
   respawn(): void
   photo(): void
   setLang(lang: Lang): void
+  stage(panel: HTMLElement | null): void
   visit(link: HTMLAnchorElement): boolean
 }
 

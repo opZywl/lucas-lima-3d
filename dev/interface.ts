@@ -213,7 +213,10 @@ async function page() {
   else if (screen === 'jobs') await open({ kind: 'jobs', index: query.has('index') ? Number(get('index', '3')) : undefined })
   else if (screen === 'social') await open({ kind: 'social', id: get('id', 'gmail') })
   else if (screen === 'downloads') await open({ kind: 'downloads', id: query.get('id') ?? undefined })
-  else if (screen === 'early') {
+  else if (screen === 'wardrobe') {
+    await open({ kind: 'achievements' })
+    ui.open({ kind: 'achievements', part: 'wardrobe', reward: query.get('reward') ?? undefined })
+  } else if (screen === 'early') {
     ui.progress(0.3)
     ui.open({ kind: 'menu' })
   } else {

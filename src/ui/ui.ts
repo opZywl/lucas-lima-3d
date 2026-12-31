@@ -14,6 +14,7 @@ import { L, count as counted } from './labels'
 import { Loader } from './loader'
 import { Panel } from './panel'
 import { PhotoBar, savePicture } from './photo'
+import { stageBeside, type Stage } from './room'
 import { SettingsStore } from './settings'
 import type { Request, Shell } from './shell'
 import { Toasts } from './toasts'
@@ -49,6 +50,7 @@ export class Ui implements Shell {
   started = false
   onCapture: (() => Promise<Blob | null> | Blob | null) | null = null
   onPhotoMode: (active: boolean) => void = () => {}
+  onStage: (stage: Stage | null) => void = () => {}
   #portfolio: Portfolio
   #touch: boolean
   #events: Events
@@ -261,6 +263,10 @@ export class Ui implements Shell {
     this.#input?.setLang(lang)
     this.#panel.refresh()
     this.#events.emit('language', { lang })
+  }
+
+  stage(panel: HTMLElement | null) {
+    this.onStage(panel && stageBeside({ left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight }, innerWidth, innerHeight))
   }
 
   visit(link: HTMLAnchorElement) {

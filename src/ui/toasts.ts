@@ -43,7 +43,7 @@ export const rewardNote = (reward: Reward): Entry => ({
   detail: reward.kind === 'hat' ? { en: 'new hat in the wardrobe', pt: 'chapéu novo no guarda-roupa' } : { en: 'new paint in the wardrobe', pt: 'pintura nova no guarda-roupa' },
   icon: reward.kind === 'hat' ? 'hat' : 'paint',
   key: `reward ${reward.id}`,
-  open: { kind: 'achievements', part: 'wardrobe' }
+  open: { kind: 'achievements', part: 'wardrobe', reward: reward.id }
 })
 
 export const arrivalNote = (place: PlaceData): Entry => ({ text: { en: 'YOU MADE IT.', pt: 'CHEGOU.' }, detail: place.name, icon: 'locate', key: 'arrival' })

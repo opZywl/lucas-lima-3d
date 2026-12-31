@@ -69,6 +69,19 @@ const apart = async ({ page }) =>
     return out
   }, PARTS)
 
+const seen = async ({ page }) =>
+  page.evaluate(async () => {
+    const { scaleOf, stageBeside } = await import('/src/ui/room.ts')
+    const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = document.querySelector('.panel')
+    const stage = stageBeside({ left, top, width, height }, innerWidth, innerHeight)
+    const out = []
+    if (stage && scaleOf(stage.room) < 58) out.push(`o carro so tem ${stage.room.width}x${stage.room.height}`)
+    if (left < 0 || top < 0 || left + width > innerWidth || top + height > innerHeight) out.push(`o guarda-roupa sai da tela ${[left, top, width, height]}`)
+    const hidden = [...document.querySelectorAll('.garment')].filter((node) => node.getClientRects().length).length
+    if (hidden < 10) out.push(`so ${hidden} roupas aparecem`)
+    return out
+  })
+
 const notice = () => {
   window.__ui.prompt({ id: 'x', label: { en: 'View project', pt: 'Ver projeto' }, hint: { en: 'lucas-lima.xyz', pt: 'lucas-lima.xyz' } })
   window.__ui.toast({ en: 'UNWRAPPED.', pt: 'DESEMBRULHADO.' }, { en: 'achievement: Open a gift in the village.', pt: 'conquista: Abra um presente na vila.' }, 'trophy')
@@ -80,6 +93,7 @@ const FINGERS = ALL.filter((name) => SCREENS[name].touch)
 const DRIVE = { screen: 'drive', speed: '128' }
 const CHECKS = [
   { name: 'fechar e proximo ficam parados de projeto em projeto', on: ALL, query: { screen: 'project', index: '0' }, run: steady },
+  { name: 'o carro inteiro aparece ao lado do guarda-roupa', on: ALL, query: { screen: 'wardrobe' }, run: seen },
   { name: 'nada fica por cima de nada dirigindo', on: FINGERS, query: DRIVE, run: apart },
   { name: 'nada fica por cima de nada na volta cronometrada', on: FINGERS, query: DRIVE, act: lap, run: apart },
   { name: 'nada fica por cima de nada com aviso', on: FINGERS, query: DRIVE, act: notice, run: apart }

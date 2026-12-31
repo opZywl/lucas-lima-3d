@@ -43,7 +43,7 @@ const build = (shell: Shell, request: Request): View => {
     case 'controls':
       return controls(shell)
     case 'achievements':
-      return request.part === 'wardrobe' ? wardrobe(shell) : achievements(shell)
+      return request.part === 'wardrobe' ? wardrobe(shell, request.reward) : achievements(shell)
   }
 }
 

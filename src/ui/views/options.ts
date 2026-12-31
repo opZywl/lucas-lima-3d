@@ -10,20 +10,8 @@ import { icon, type IconName } from '../icons'
 import { same } from '../i18n'
 import { L, distances, motions, tiers } from '../labels'
 import { split, type Shell, type View } from '../shell'
+import { choice } from './choice'
 import { eraser } from './eraser'
-
-let serial = 0
-
-function choice<T extends string>(shell: Shell, label: string, options: Record<T, Text>, value: T, change: (value: T) => void) {
-  const name = `choice-${++serial}`
-  return h(
-    'div',
-    { class: 'choice', role: 'radiogroup', 'aria-label': label },
-    ...(Object.keys(options) as T[]).map((key) =>
-      h('label', null, h('input', { type: 'radio', name, value: key, checked: key === value, onchange: () => change(key) }), h('span', { text: shell.locale.t(options[key]) }))
-    )
-  )
-}
 
 const line = (label: string, control: Child, note?: string) => h('div', { class: 'option' }, h('span', { class: 'option-name', 'aria-hidden': 'true', text: label }), note && h('span', { class: 'mono option-note', text: note }), control)
 
