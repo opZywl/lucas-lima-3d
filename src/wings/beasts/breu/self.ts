@@ -1,5 +1,6 @@
 import PERCHES from '../../data/perches.json' with { type: 'json' }
 import type { Ride } from '../../../physics/vehicle.ts'
+import { closed } from '../../closed.ts'
 import { TAU, clamp, damp, ease, lerp, seeded, wrapAngle } from '../../math.ts'
 import { HEART } from '../crown.ts'
 import { Foresight } from '../foresight.ts'
@@ -39,6 +40,9 @@ export const ARRIVE = OMEN + LEAD + SETTLE
 export const COURT = 640
 export const NEVER = -1e4
 const HASTY = 17
+const BEYOND = 120
+const NARROW = 0.13
+const COARSE = 6
 const SOUND = 300
 const GUST = 3.2
 const DIM = 1.5
@@ -745,6 +749,32 @@ export class Self {
     if (!light || this.realm.calm) return
     light.place.value.set(x, y, z, 26)
     this.#glow = power
+  }
+
+  distant(x: number, y: number, z: number) {
+    const { realm, volt } = this
+    if (realm.calm) return false
+    const { x: ex, y: ey, z: ez } = realm.ctx.camera.position
+    const flat = Math.hypot(x - ex, z - ez) || 1
+    const far = flat + BEYOND
+    const own = Math.atan2(x - ex, z - ez)
+    for (const aside of FAN) {
+      const turn = own + aside * NARROW
+      const px = ex + Math.sin(turn) * far
+      const pz = ez + Math.cos(turn) * far
+      const mid = ey + ((y - ey) / flat) * far
+      if (closed(px, pz) || !realm.field.open(ex, ey, ez, px, mid, pz, COARSE)) continue
+      const lean = this.stray(-0.05, 0.05) * far
+      const top = [px + Math.cos(turn) * lean, mid + far * 0.3, pz - Math.sin(turn) * lean]
+      const foot = [px - Math.cos(turn) * lean, mid - far * 0.12, pz + Math.sin(turn) * lean]
+      const at = (from: number[]): Anchor => (out) => {
+        for (let i = 0; i < 3; i++) out[i] = from[i]
+      }
+      volt.bolt(at(top), at(foot), { wide: 0.14, life: 0.46, forks: 5, taper: 0.8 })
+      this.#rumble(0.8, px, mid, pz)
+      return true
+    }
+    return false
   }
 
   thrill(seconds: number) {

@@ -9,6 +9,7 @@ const { FLOOR, TURN, inward, outward } = await import('../src/lair/plan.ts')
 const { Breu } = await import('../src/wings/beasts/breu.ts')
 const { route } = await import('../src/wings/beasts/breu/acts/lair.ts')
 const { veil } = await import('../src/wings/beasts/breu/sight.ts')
+const { closed } = await import('../src/wings/closed.ts')
 const { CameraRig } = await import('../src/camera/rig.ts')
 const stone = await openRig({ regions: ['natal'] })
 assert.ok(await stone.ready())
@@ -232,6 +233,96 @@ test('from the roads around he is seen to leave the ledge and to come back to it
   assert.ok(back.tales.includes('landing'), String(back.tales))
   assert.ok(back.homes > 48, 'he does not go in')
   for (const log of [leap, back]) assert.ok(log.touch < 0.3 && log.sunk > 1.2 && log.pace < 60, `${log.touch} ${log.sunk} ${log.pace}`)
+})
+
+const gate = [[130, -311], [116, -317], [101, -320.6], [92, -321.8], [84, -322.2], [76, -323.4]].map(([x, z]) => () => stand(x, z, Math.atan2(x - 231, z + 301)))
+
+const ledge = (act, start, reduced = false) => {
+  const eye = new Vector3()
+  const end = new Vector3()
+  const free = (x, y, z) => {
+    eye.copy(studio.camera.position)
+    const long = eye.distanceTo(end.set(x, y, z))
+    return stone.physics.clearance(eye, end, 'camera') * long > long - 1.2
+  }
+  const sky = (x, y, z) => {
+    eye.copy(studio.camera.position)
+    end.set(x, y, z).sub(eye).setLength(420).add(eye)
+    return stone.physics.clearance(eye, end, 'camera') > 0.999
+  }
+  const all = { deep: 1e9, chest: 0, wings: 0, sky: 0, frames: 0, far: [], early: 0 }
+  let spied = false
+  let time = 0
+  realm.joined.ui = { settings: { reduced } }
+  const log = visit({
+    act,
+    start,
+    seconds: act === 'launch' ? 9 : 14,
+    drive: (now, breu) => {
+      time = now
+      const { me, body, flyer } = breu
+      const { spot, yaw } = flyer
+      if (!spied) {
+        const own = me.volt.bolt
+        me.volt.bolt = function (from, to, ...rest) {
+          const [a, b] = [[0, 0, 0], [0, 0, 0]]
+          from(a)
+          to(b)
+          if (Math.hypot(a[0] - spot[0], a[2] - spot[2]) > 90) all.far.push({ time, a, b })
+          return own.call(this, from, to, ...rest)
+        }
+        spied = true
+      }
+      if (breu.act !== act || body.standing < 0.9 || body.wish.jaw < 0.35) return
+      const [, v] = inward(spot[0], spot[2])
+      const s = Math.sin(yaw)
+      const c = Math.cos(yaw)
+      all.frames++
+      all.deep = Math.min(all.deep, v)
+      all.chest += free(spot[0], spot[1] + 1.6, spot[2]) ? 1 : 0
+      all.sky += sky(...me.skull) ? 1 / 3 : 0
+      for (const side of [-9, 9]) {
+        const tip = [spot[0] + c * side, spot[1] + 6, spot[2] - s * side]
+        all.wings += free(...tip) ? 0.5 : 0
+        all.sky += sky(...tip) ? 1 / 3 : 0
+      }
+    }
+  })
+  realm.joined.ui = undefined
+  return { ...all, tales: log.tales }
+}
+
+test('leaving and coming home he roars on the lip itself, whole in sight of the gate road and dark against the open sky', () => {
+  for (const act of ['launch', 'landing']) {
+    const seen = gate.map((start) => ledge(act, start)).filter(({ frames }) => frames > 0)
+    const mean = (key) => seen.reduce((sum, one) => sum + one[key] / one.frames, 0) / seen.length
+    assert.ok(seen.length >= 4, `${act}: only ${seen.length} places`)
+    for (const { deep } of seen) assert.ok(deep >= 49, `${act}: he stops at ${deep.toFixed(0)}`)
+    assert.ok(mean('chest') > 0.85 && mean('wings') > 0.85, `${act}: chest ${mean('chest').toFixed(2)}, wings ${mean('wings').toFixed(2)}`)
+    assert.ok(mean('sky') > (act === 'launch' ? 0.6 : 0.3), `${act}: open sky behind ${(100 * mean('sky')).toFixed(0)}% of him`)
+  }
+})
+
+test('while he stands there the sky lights up far behind him, in the open, and never for whoever asked for less motion', () => {
+  for (const act of ['launch', 'landing']) {
+    let lit = 0
+    for (const start of gate.slice(0, 5)) {
+      const { frames, far } = ledge(act, start)
+      if (!frames) continue
+      lit += far.length ? 1 : 0
+      assert.ok(far.length <= 3, `${act}: ${far.length} bolts`)
+      for (const { a, b } of far) {
+        const { x, y, z } = studio.camera.position
+        const mid = [0, 1, 2].map((i) => (a[i] + b[i]) / 2)
+        assert.ok(field.open(x, y, z, ...mid, 6), `${act}: a bolt behind something`)
+        assert.ok(!closed(mid[0], mid[2]), `${act}: a bolt over the closed sky`)
+      }
+    }
+    assert.ok(lit >= 4, `${act}: only ${lit} times`)
+    const { far, frames } = ledge(act, gate[4], true)
+    assert.ok(frames > 0)
+    assert.equal(far.length, 0, `${act}: bolts with reduced motion`)
+  }
 })
 
 test('from every corner of the cave the way out is free of stone, and the car lands whole on its wheels', () => {

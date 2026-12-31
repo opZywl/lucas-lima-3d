@@ -4,7 +4,7 @@ import type { Ride } from '../../../../physics/vehicle.ts'
 import { TAU, bend, clamp, damp, ease, lerp, wrapAngle } from '../../../math.ts'
 import { CLOAK, LOW, M, RISEN, TALL, type Floor, type Script, type Self } from '../self.ts'
 import { breathe } from './breath.ts'
-import { hold, overhead, wash } from './sky.ts'
+import { STEEP, hold, overhead, wash } from './sky.ts'
 import { answer } from './strike.ts'
 
 const OUT = TURN + Math.PI
@@ -14,6 +14,7 @@ const NEST = OUT - 1.4
 const DOOR = 20
 const LIP = 57
 const LAND = 43
+const BRINK = 52
 const SIDE = -1
 const PORCH = 50
 const CLIMB = 60
@@ -39,6 +40,8 @@ const stone: Floor = (x, z) => {
   if (v > LIP + 1.5 || v < -23 || Math.abs(u) > 21) return peakHeight(x, z)
   return FLOOR + SOFT * (1 - ease(0.85, 1.1, Math.hypot(u / 6.4, (v + 5) / 5)))
 }
+
+const brim: Floor = (x, z) => Math.max(stone(x, z), FLOOR)
 
 export const visits = ({ car }: Self) => {
   const { x, y, z } = car.position
@@ -359,8 +362,8 @@ function* plummet(me: Self, seconds = 2.5): Script {
   me.enter('plummet')
   me.parting = true
   me.inside = false
-  let pace = 4
-  let [u] = inward(spot[0], spot[2])
+  let [u, start] = inward(spot[0], spot[2])
+  let pace = start > LAND ? 11 : 4
   yield* hold(me, 7, () => {
     const [, v] = inward(spot[0], spot[2])
     const [car, ahead] = inward(me.car.position.x, me.car.position.z)
@@ -377,7 +380,7 @@ function* plummet(me: Self, seconds = 2.5): Script {
     me.turn(OUT, 2.4)
     Object.assign(wish, PROWL, { bow: 1 - ease(26, 42, v), spread: 0.35 * ease(40, 56, v), jaw: 0.25 })
     body.ahead(me.dt)
-    body.gallop(me.dt, stone, pace)
+    body.gallop(me.dt, brim, pace)
     return v > LIP - 1
   })
   me.flap(1, 1.1)
@@ -431,10 +434,11 @@ function* hunt(me: Self): Script {
   if (far > 170 || guest(me)) return yield* me.away(2.6)
   const [hx, hz] = [dx / far, dz / far]
   const time = clamp(far / 24, 1.5, 6)
+  const least = spot[1] - STEEP * time * time
   let beat = 0.3
   let called = false
   for (let left = time; left > 0; left -= me.dt) {
-    const high = Math.max(position.y + OVER, eye.y + 11.6, realm.field.floor(position.x, position.z) + OVER)
+    const high = Math.max(position.y + OVER, eye.y + 11.6, realm.field.floor(position.x, position.z) + OVER, least)
     flyer.trusted = true
     flyer.swoop(position.x + velocity.x * left, high, position.z + velocity.z * left, hx * 27, 2, hz * 27, left, me.dt, 64)
     beat -= me.dt
@@ -541,12 +545,12 @@ function* alight(me: Self): Script {
   me.enter('landing')
   me.grand = true
   yield* me.arrive(sx, 146, sz, Math.atan2(sx - px, sz - pz), { standing: 0, speed: 24 })
-  yield* descend(me, SIDE)
+  yield* descend(me, SIDE, BRINK - 1)
   yield* bed(me)
   return true
 }
 
-export function* descend(me: Self, side: number): Script {
+export function* descend(me: Self, side: number, edge = LAND): Script {
   const { body, realm } = me
   const { flyer, wish } = body
   const { spot, velocity } = flyer
@@ -572,7 +576,7 @@ export function* descend(me: Self, side: number): Script {
     wing(1.3)
     yield
   }
-  const [gx, gz] = outward(-5, LAND)
+  const [gx, gz] = outward(edge > LAND ? 0 : -5, edge)
   const down = 3.5
   for (let left = down; left > 0; left -= me.dt) {
     const k = 1 - left / down
@@ -602,6 +606,7 @@ export function* descend(me: Self, side: number): Script {
     me.stand()
   })
   me.roar(1, 0.95)
+  if (edge > LAND) me.distant(spot[0], FLOOR + 9, spot[2])
   yield* hold(me, 1.9, (k) => {
     const loud = Math.sin(clamp(k * 1.1, 0, 1) * Math.PI)
     Object.assign(wish, RISEN, { jaw: loud, rear: 0.9 * loud, spread: 1 - ease(0.8, 1, k) })
@@ -621,7 +626,7 @@ function* emerge(me: Self): Script {
   me.enter('launch')
   me.grand = true
   const quick = me.pace > STAGE.still
-  const [x, z] = outward(0, quick ? DOOR + 6 : DOOR - 4)
+  const [x, z] = outward(0, quick ? DOOR + 6 : DOOR)
   me.floor = stone
   me.begin(x, FLOOR + STANDING, z, OUT, 1)
   body.fade = 0
@@ -629,9 +634,10 @@ function* emerge(me: Self): Script {
   me.growl(1, 0.8, 260)
   const { car } = me
   me.alert(car.position.x + me.ux * 14, car.position.z + me.uz * 14, 30, 4)
-  yield* stride(me, LAND - 4, quick ? 12.5 : 9.5, PROWL)
+  yield* stride(me, BRINK, quick ? 13 : 10.5, PROWL)
   me.stamp(me.spot[0], FLOOR, me.spot[2], 0.4, false)
   me.sound('unfold', 1, 0.66, 200)
+  me.distant(me.spot[0], FLOOR + 9, me.spot[2])
   yield* hold(me, quick ? 0.4 : 0.7, (k) => {
     Object.assign(wish, RISEN, { spread: k, rear: 0.4 * k, jaw: 0.1 })
     me.watch(6)
@@ -639,15 +645,25 @@ function* emerge(me: Self): Script {
   })
   me.sound('roar', 1, 0.92, 330)
   me.tell('roar')
+  let lit = false
   yield* hold(me, quick ? 1.1 : 1.8, (k) => {
     const loud = Math.sin(clamp(k * 1.1, 0, 1) * Math.PI)
-    Object.assign(wish, RISEN, { jaw: loud, rear: 0.9 * loud, spread: 1 - 0.8 * ease(0.8, 1, k) })
+    if (!lit && k > 0.42) {
+      lit = true
+      me.distant(me.spot[0], FLOOR + 9, me.spot[2])
+    }
+    Object.assign(wish, RISEN, { jaw: loud, rear: 0.9 * loud })
     body.charge = 0.7 * loud
     me.hum = 0.7 * loud
     me.watch(6)
     me.stand()
   })
   me.hum = body.charge = 0
+  yield* hold(me, 0.38, (k) => {
+    Object.assign(wish, RISEN, { crouch: 1.2 * k, spread: 1 - 0.5 * k, snarl: 0.7, jaw: 0.1 })
+    me.watch(6)
+    me.stand()
+  })
   me.tell('launch')
   return yield* depart(me)
 }
