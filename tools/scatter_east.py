@@ -41,6 +41,16 @@ lanes = np.array([[p['at'][0], p['at'][2], -np.sin(p['yaw']), -np.cos(p['yaw'])]
 
 flights = np.array([[float(v) for v in found] for found in re.findall(r'dock: \[([-\d.]+), ([-\d.]+)\],\s*sea: [-\d.]+,\s*pad: \[([-\d.]+), [-\d.]+, ([-\d.]+)\]', open(os.path.join(ROOT, 'src', 'shores', 'rules', 'exits.ts'), encoding='utf8').read())])
 
+flora = json.load(open(os.path.join(ROOT, 'shared', 'vegetation.json'), encoding='utf8'))['species']
+rides = [np.array([spot[:3] for spot in ride['points']], float) for ride in json.load(open(os.path.join(ROOT, 'src', 'skies', 'ways.json')))['rides'].values()]
+trail = np.concatenate([a + (b - a) * np.linspace(0, 1, 2 + int(np.linalg.norm(b - a)))[:, None] for ride in rides for a, b in zip(ride, ride[1:])])
+
+
+def aloft(x, z, name, most=1.5, room=3.0):
+    tall, wide = flora[name]['height'] * most, flora[name]['crownRadius'] * most
+    over = trail[np.hypot(trail[:, 0] - x, trail[:, 2] - z) < wide + room, 1]
+    return tall > 4 and bool((over - room < height[index_of(z), index_of(x)] + tall).any())
+
 
 def below(x, z, room=11, long=75):
     for sx, sz, px, pz in flights:
@@ -123,7 +133,7 @@ for name, gap, density in sorted(RULES, key=lambda rule: -rule[1]):
         cx, cz, reach = int(x // CELL), int(z // CELL), int(np.ceil(gap / CELL))
         near = (spot for dz in range(-reach, reach + 1) for dx in range(-reach, reach + 1) for spot in grid.get((cx + dx, cz + dz), ()))
         limit = lambda other: max(gap * 0.6, other * 0.22) if other > gap * 1.6 else gap if other >= gap * 0.8 else max(gap * 0.9, other * 0.32)
-        if any((ox - x) ** 2 + (oz - z) ** 2 < limit(og) ** 2 for ox, oz, og in near) or taken(x, z) or below(x, z):
+        if any((ox - x) ** 2 + (oz - z) ** 2 < limit(og) ** 2 for ox, oz, og in near) or taken(x, z) or below(x, z) or aloft(x, z, name):
             continue
         grid.setdefault((cx, cz), []).append((x, z, gap))
         shade = 1 - dusk[iz, ix] * DARK.get(name, 0.5)
