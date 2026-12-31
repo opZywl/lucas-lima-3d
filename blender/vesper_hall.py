@@ -135,4 +135,5 @@ def lodgings(k):
         cs, sn = math.cos(yaw), math.sin(yaw)
         k.point('smoke', (x + cx * cs + cz * sn, WARD + cy, z - cx * sn + cz * cs), 0, size=0.5)
         k.collider('box', (x, WARD + tall / 2, z), half=(w / 2 + 0.15, tall / 2 + 0.5, long / 2 + 0.15), yaw=yaw)
+    c.names = [DARK if name == 'metal_black' else name for name in c.names]
     k.clay(c, 'casas')

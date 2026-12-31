@@ -1,6 +1,6 @@
 from vesper_rock import *
 
-PLINTHS = ((274.6, 111.4, 'jump'), (301.4, 104.6, 'feather'), (300.4, 121.0, 'turbo'))
+PLINTHS = ((274.6, 111.4, 'jump'), (312.0, 107.5, 'feather'), (300.4, 121.0, 'turbo'))
 BASTION = (316.8, 87.6)
 
 
@@ -244,5 +244,5 @@ def ward(k):
     seats(k, ((279.0, 101.6, 0.62, ('sit', 'read')), (268.4, 119.6, 1.35, ('sit',)), (305.6, 114.4, -1.5, ('read', 'sit')), (292.6, 126.0, math.pi, ('sit',)), (283.4, 126.0, math.pi, ('sit', 'sit'))))
     rack(k, 298.6, 95.6, -0.1)
     rack(k, 271.4, 126.2, math.pi - 0.05, 6)
-    notice(k, 303.6, 97.2, -0.35)
+    notice(k, 304.8, 96.7, -0.35)
     bastion(k)

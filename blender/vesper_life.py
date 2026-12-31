@@ -499,10 +499,10 @@ def climb(k):
 
 
 def colours(k, s):
-    teal, rose = '#1f8a99', '#b03468'
-    pennon(k, s['dome'][0], 66.8, towards(*DOME) - 0.34, 1.9, 8.4, rose)
-    for q, tone in ((10, rose), (12, teal), (14, rose)):
+    teal, aqua, pink = '#2aa3b3', '#5ad9e0', '#ff74aa'
+    pennon(k, s['dome'][0], 66.8, towards(*DOME) - 0.34, 1.9, 8.4, pink)
+    for q, tone in ((10, pink), (12, aqua), (14, pink)):
         pennon(k, s['drum'], 44.6, q * TAU / 16 + 0.1 + TAU / 32, 1.6, 6.8, tone)
-    pennon(k, s['east'][0], 46.2, 2.6, 1.5, 6.4, rose)
+    pennon(k, s['east'][0], 46.2, 2.6, 1.5, 6.4, pink)
     pennon(k, s['south'][0], 55.0, 1.2, 1.5, 7.6, teal)
-    pennon(k, s['plum'][0], 46.4, 1.2, 1.5, 6.4, rose)
+    pennon(k, s['plum'][0], 46.4, 1.2, 1.5, 6.4, pink)

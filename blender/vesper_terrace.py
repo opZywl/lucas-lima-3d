@@ -18,6 +18,7 @@ def plaza(k):
     c.sheet(np.stack([arc_at(q, HIGH, around) for q in (0.05, 1.8, 3.6, 5.2)]), SLAB, (0, 1, 0))
     c.sheet(np.stack([arc_at(q, HIGH, around) for q in (5.2, 5.6)]), BRASS, (0, 1, 0))
     c.sheet(np.stack([arc_at(q, HIGH, around) for q in (5.6, 7.7, 9.8, 11.6, 13.4)]), PAVE, (0, 1, 0))
+    c.sheet(np.stack([arc_at(q, HIGH + 0.03, around) for q in (13.5, 13.9)]), TRIM, (0, 1, 0))
     star(c, x, z, 5.0, 16, FOOT, HIGH + 0.02, 0.62, 0.0)
     star(c, x, z, 4.7, 8, TRIM, HIGH + 0.035, 0.36, 0.0)
     for q in range(12):
@@ -32,6 +33,8 @@ def plaza(k):
         parapet(c, arc_at(13.35, HIGH, q), thick=0.56, tall=1.04, wide=0.8)
         for i, v in enumerate(q[1:-1:3]):
             top = (x + math.sin(v) * 13.35, HIGH + 1.15, z + math.cos(v) * 13.35)
+            if math.hypot(top[0] - EYRIE[0], top[2] - EYRIE[1]) < 8.6:
+                continue
             chunk(c, (1.3, 0.85, 0.66), top, TRIM, v, e=0.24, grow=1.0)
             if i % 4 == 2:
                 seat(k, (top[0], HIGH + 2.0, top[2]), v, kind='owl')
@@ -167,7 +170,7 @@ def nest(k):
         feather(c, (cx + math.sin(a) * r, 51.08, cz + math.cos(a) * r), rng.random() * TAU, rng.uniform(0.7, 1.15), (NIGHT, SEA)[q % 2])
     dx, dz = DRUM[0] - x, DRUM[1] - z
     away = math.atan2(dx, dz)
-    tread = [(away - 1.25 + q * 0.155, HIGH + 0.02 + q * 0.272) for q in range(15)]
+    tread = [(away - 0.52 + q * 0.155, HIGH + 0.02 + q * 0.272) for q in range(15)]
     for a, y in tread:
         px, pz = t.spot(y, a, 1.05)[[0, 2]]
         r = math.hypot(px - x, pz - z)
@@ -181,6 +184,7 @@ def nest(k):
     c.tube(smooth_path([p + (0, 0.92, 0) for p in posts_], 2), 0.05, TRIM, 5)
     k.clay(c, 'terraco:ninho')
     k.collider('cylinder', (x, 31.0, z), radius=5.2, height=39.0)
+    k.collider('cylinder', (x, HIGH + 1.0, z), radius=7.4, height=2.0)
     seat(k, (cx, 51.1, cz), away, kind='griffin', home=True)
     for q in range(4):
         a = q * TAU / 4 + 0.8
