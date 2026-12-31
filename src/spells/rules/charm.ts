@@ -4,7 +4,7 @@ import type { PhysicsPart } from '../../physics/world.ts'
 import { BOOK, type SpellId } from '../book.ts'
 import { Feather } from './feather.ts'
 import { Float } from './float.ts'
-import { Footing } from './footing.ts'
+import { Footing, type Haven } from './footing.ts'
 import type { Pedals, Rule } from './hold.ts'
 import { Jump } from './jump.ts'
 import { Turbo } from './turbo.ts'
@@ -17,6 +17,8 @@ export interface Audience {
 }
 
 const FRESH = 0.3
+const GRACE = 0.25
+const TRIES = 2
 
 export class Charm implements PhysicsPart {
   readonly footing: Footing
@@ -30,11 +32,14 @@ export class Charm implements PhysicsPart {
   #audience: Audience
   #detach: () => void
   #next = 0
+  #tries = 0
+  #origin: Haven
 
   constructor(vehicle: Vehicle, audience: Audience = {}) {
     this.#vehicle = vehicle
     this.#audience = audience
     this.footing = new Footing(vehicle)
+    this.#origin = { ...this.footing.haven }
     this.watch = new Watch(vehicle, this.footing)
     this.#detach = vehicle.physics.attach(this)
   }
@@ -69,6 +74,7 @@ export class Charm implements PhysicsPart {
     const { safe } = this.#vehicle
     this.footing.keep(safe.x, safe.y, safe.z, safe.yaw, false)
     this.#mark()
+    Object.assign(this.#origin, this.footing.haven)
   }
 
   #mark() {
@@ -102,12 +108,14 @@ export class Charm implements PhysicsPart {
     const vehicle = this.#vehicle
     if (id === null && !this.watching) return
     if (vehicle.wrecked || (vehicle.ride && !this.watching)) return this.stop()
+    vehicle.spare(GRACE)
     const real = dt / PACE
     if (id !== null) this.#run(id, real, dt)
     if (!this.watching || vehicle.ride) return
     const verdict = this.watch.after(real)
     if (verdict === 'wait') return
-    if (verdict === 'home') {
+    if (verdict === 'home' && this.#tries < TRIES) {
+      if (this.#tries++) Object.assign(this.footing.haven, this.#origin)
       vehicle.carry(this.watch.ride())
       this.#audience.fetched?.()
       this.watch.begin()
@@ -127,6 +135,7 @@ export class Charm implements PhysicsPart {
     this.id = null
     this.left = 0
     this.watching = id !== 'clone' && id !== 'hue'
+    this.#tries = 0
     if (this.watching) this.watch.begin()
     this.#audience.ended?.(id)
   }

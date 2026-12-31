@@ -43,7 +43,7 @@ export class Watch {
     const floor = footing.floor(at.x, at.y + 0.8, at.z)
     const afloat = footing.under.depth > DEEP
     const free = footing.leads(at.x, floor, at.z)
-    if (free) footing.keep(at.x, floor, at.z, yaw, afloat)
+    if (free && (afloat || footing.even(at.x, at.y + 0.8, at.z, yaw))) footing.keep(at.x, floor, at.z, yaw, afloat)
     return free
   }
 

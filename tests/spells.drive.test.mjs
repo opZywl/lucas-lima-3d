@@ -39,6 +39,25 @@ test('spells: sudo jump is three hops, about three times as high', () => {
   charm.dispose()
 })
 
+test('spells: a shelter where the car cannot stand is tried once, then it goes back to where it was', () => {
+  const home = { x: 193, z: 5.4, yaw: -2.443 }
+  vehicle.respawn(home)
+  drive(idle, 1)
+  let trips = 0
+  const charm = new Charm(vehicle, { fetched: () => trips++ })
+  charm.cast('float', 0.4)
+  for (let t = 0; t < 8 && charm.id; t += STEP) drive(idle, STEP, charm)
+  assert.ok(charm.watching)
+  charm.footing.keep(256.7174, 15, 81.8029, 0.584, true)
+  vehicle.respawn({ x: 256.7174, y: 15.2, z: 81.8029, yaw: 0.584 })
+  let spent = 0
+  for (; spent < 30 && (charm.watching || vehicle.ride); spent += STEP) drive(idle, STEP, charm)
+  assert.ok(spent < 30, 'it went back and forth for ever')
+  assert.ok(trips <= 2, String(trips))
+  assert.ok(Math.hypot(state.position.x - home.x, state.position.z - home.z) < 4, `${state.position.x.toFixed(1)} ${state.position.z.toFixed(1)}`)
+  charm.dispose()
+})
+
 test('spells: a new spell takes the place of the old one, a ride or a wreck ends it', () => {
   vehicle.respawn({ x: 193, z: 5.4, yaw: -2.443 })
   drive(idle, 0.5)

@@ -296,6 +296,10 @@ export class Vehicle implements PhysicsPart {
     return this.#ride
   }
 
+  spare(seconds: number) {
+    this.#mercy = Math.max(this.#mercy, seconds)
+  }
+
   carry(ride: Ride | null) {
     if (ride && this.#wreck > 0) return false
     const { R } = this.physics
