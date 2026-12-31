@@ -235,3 +235,27 @@ export const MOODS: Record<BiomeId, Mood> = {
     shafts: 0.3
   }
 }
+
+export const GLOOM: Partial<Mood> = {
+  sun: tone('#a8c4ff', 1.35),
+  shadeLow: tone('#14246e', 0.5),
+  shadeHigh: tone('#33589c', 0.46),
+  crease: tone('#1f1f78'),
+  rim: tone('#7dffd8', 0.34),
+  zenith: tone('#060d30', 1),
+  middle: tone('#0c2f56', 1),
+  skyline: tone('#1b6470', 0.52),
+  halo: tone('#c8f0e0', 0.62),
+  below: tone('#0e3344', 1),
+  cloudTop: tone('#7fb0b8', 0.7),
+  cloudLow: tone('#182c66', 0.8),
+  vivid: 1.12,
+  lift: 0.66,
+  lamp: 1.05,
+  stars: 0.6,
+  haze: 0.0075,
+  hazeHeight: 30,
+  glow: 0.2,
+  contrast: 1.08,
+  vignette: 0.36
+}

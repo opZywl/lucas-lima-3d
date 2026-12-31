@@ -7,6 +7,7 @@ import { shared, uLamp, uOrbDirection, uSunColor, uSunDirection, uTime } from '.
 import { BIOMES, type BiomeId, type Climate, type Quality } from '../types'
 import { Ambient } from './ambient'
 import { MOODS, type Mood, type Tone } from './moods'
+import { Woods } from './woods'
 
 const TAU = Math.PI * 2
 const KEYS = Object.keys(MOODS.lucas) as (keyof Mood)[]
@@ -62,6 +63,7 @@ export class Sky {
   #ambient: Ambient
   #renderer: THREE.WebGPURenderer
   #generator: THREE.PMREMGenerator | null = null
+  #woods: Woods
 
   static async create(renderer: THREE.WebGPURenderer, _quality: Quality, layout: Layout, first: BiomeId) {
     const sky = new Sky(renderer, layout)
@@ -72,6 +74,8 @@ export class Sky {
   private constructor(renderer: THREE.WebGPURenderer, layout: Layout) {
     this.#renderer = renderer
     this.#suns = layout.suns
+    this.#woods = new Woods(layout.woods)
+    this.spells.push(this.#woods)
     directionOf(layout.suns.lucas.azimuth, layout.suns.lucas.elevation, this.sunDirection)
     uSunDirection.value.copy(this.sunDirection)
     this.#ambient = new Ambient(renderer)
@@ -205,6 +209,7 @@ export class Sky {
   }
 
   update(climate: Climate, eye: THREE.Vector3) {
+    this.#woods.update(eye.x, eye.z)
     const wanted = BIOMES.filter((id) => climate.weights[id] > 0.001)
     for (const id of wanted) if (!this.#lights.has(id)) void this.load(id)
     let first = true
