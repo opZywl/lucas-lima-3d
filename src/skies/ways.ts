@@ -9,6 +9,7 @@ interface Plan {
   perches: [string, number, number, number, number][]
   links: number[][]
   docks: Record<string, number[]>
+  letters?: number[][]
   rides: Record<string, { from: string; to: string; points: number[][]; drops: number[][]; gates: number[][] }>
 }
 

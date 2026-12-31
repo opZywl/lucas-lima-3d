@@ -23,7 +23,7 @@ export const DRAFTS = {
   down: {
     from: 'terrace',
     to: 'shore',
-    points: [[267.3, 50.2, 149.2, P], [266.6, 53.6, 150.4, P], [261, 56, 151.5], [248, 55, 148.5], [231, 48, 138], [213, 42.5, 126], [197, 38.5, 109], [188, 36, 88], [185.5, 32.5, 66], [187.5, 29.5, 44], [193, 29.5, 22], [202, 33, 2], [212, 38, -18], [222, 42, -38], [236, 43, -52], [252, 41, -49], [263, 37, -33], [265, 32, -13], [255, 28.2, 0], [240, 25.6, 4.6], [228, 23.6, 6], [222.6, 21.8, 11.4, P]]
+    points: [[267.3, 50.2, 149.2, P], [266.6, 53.6, 150.4, P], [261, 56, 151.5], [248, 55, 148.5], [231, 48, 138], [213, 42.5, 126], [197, 38.5, 109], [188, 36, 88], [185.5, 34.5, 66], [187.5, 34, 44], [193, 34.2, 22], [202, 35.4, 2], [212, 38, -18], [222, 42, -38], [236, 43, -52], [252, 41, -49], [263, 37, -33], [265, 32, -13], [255, 28.2, 0], [240, 25.6, 4.6], [228, 23.6, 6], [222.6, 21.8, 11.4, P]]
   },
   out: {
     from: 'ward',
@@ -81,7 +81,7 @@ export function weaveRide(id, air, say = () => {}) {
   if (!ports[from] || !ports[to]) return null
   const list = [[...ports[from].slice(0, 3), P], ...points.map((p) => [...p]), [ports[to][0], ports[to][1] + 3, ports[to][2], P], [...ports[to].slice(0, 3), P]]
   const make = () => new Course(id, { from, to, points: list.map((p) => p.slice(0, 3)), drops: [], gates: id === 'up' ? [[ARCH.x, ARCH.z]] : [] }, ports)
-  for (let round = 0; round < 8; round++) {
+  for (let round = 0; round < 14; round++) {
     const course = make()
     const bad = bumps(air, course)
     if (!bad.length) return { course, list, round }
@@ -102,7 +102,7 @@ export function weaveRide(id, air, say = () => {}) {
     for (const i of lift) list[i][1] += 0.4
   }
   const course = make()
-  return { course, list, round: 8, bad: bumps(air, course) }
+  return { course, list, round: 14, bad: bumps(air, course) }
 }
 
 export const drops = (air, course) => {
