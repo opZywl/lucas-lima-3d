@@ -108,6 +108,10 @@ class Road:
                 best = (dist, self.s[k] + size * t, (qx * -ez + qz * ex) / size)
         return float(best[1]), float(best[2])
 
+    def away(self, x, z):
+        px, pz = self.xz(self.locate(x, z)[0])
+        return math.hypot(px - x, pz - z)
+
     def crossing(self, x, z, radius, start=True):
         inside = np.hypot(self.p[:, 0] - x, self.p[:, 2] - z) < radius
         fine = np.linspace(0, self.length, int(self.length * 10) + 1)
@@ -150,6 +154,7 @@ class Net:
         soft = np.convolve(np.pad(widths, 6, mode='edge'), np.ones(13) / 13, mode='valid')
         self.roads['coast'] = Road('coast', points, soft, 'asphalt', terrain, spans.get('ring_sw', []) + spans.get('beach', []) + spans.get('ring_e', []))
         self.group = group
+        self.others = [Road(name, r['points'], [r['width']] * len(r['points']), r['surface'], terrain) for name, r in roads.items() if name in ('castle', 'row', 'grove', 'shore')]
         g = self.roads
         self.range = {
             'north': (g['north'].crossing(*HUB), g['north'].crossing(*NATAL, start=False)),
@@ -188,4 +193,4 @@ class Net:
 
     def free(self, x, z, margin=0.0):
         d, road, s, _ = self.near(x, z)
-        return d > road.half(s) + margin
+        return d > road.half(s) + margin and all(other.away(x, z) > other.half(0) + margin + 0.6 for other in self.others)

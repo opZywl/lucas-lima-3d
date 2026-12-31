@@ -3,7 +3,7 @@ from caminhos_props import *
 CREAM, INK = '#f6e7c6', '#2c1d10'
 PLACES = {
     'christmas': 'CHRISTMAS||NATAL', 'beach': 'BEACH||PRAIA', 'highlands': 'HIGHLANDS||SERRA', 'plaza': 'PLAZA||PRAÇA',
-    'lighthouse': 'LIGHTHOUSE||FAROL', 'summit': 'SUMMIT||TOPO', 'lookout': 'LOOKOUT||MIRANTE',
+    'lighthouse': 'LIGHTHOUSE||FAROL', 'summit': 'SUMMIT||TOPO', 'lookout': 'LOOKOUT||MIRANTE', 'mystic': 'MYSTIC||MÍSTICO',
 }
 
 
@@ -64,7 +64,7 @@ def signs(b, net, c):
     s, _ = coast.locate(22, 270)
     put(coast, s, 7.6, [('plaza', way(south, south.length, -1)), ('lighthouse', way(coast, s, 1)), ('highlands', way(coast, s, -1))])
     s, _ = coast.locate(383, 14)
-    put(coast, s - 13, -6.6, [('christmas', way(coast, s, 1)), ('plaza', way(east, east.length, -1)), ('lookout', heading(1, 0)), ('beach', way(coast, s, -1))])
+    put(coast, s - 13, -6.6, [('christmas', way(coast, s, 1)), ('mystic', way(east, east.length, -1)), ('plaza', way(east, east.length, -1)), ('beach', way(coast, s, -1))])
     s, _ = coast.locate(222, 267)
     put(coast, s - 9, 6.4, [('lighthouse', way(net['lighthouse'], 6, 1)), ('lookout', way(coast, s, 1)), ('beach', way(coast, s, -1))])
     s = net.range['ring_nw'][1]
@@ -79,9 +79,10 @@ def signs(b, net, c):
     put(nw, s + 8, 6.4, [('highlands', way(nw, s, 1)), ('christmas', way(nw, s + 14, -1))])
     s = net.range['coast'][1]
     put(coast, s - 8, 6.6, [('christmas', way(coast, s - 14, 1)), ('lookout', way(coast, s, -1))])
-    for road, place in ((north, 'christmas'), (south, 'beach'), (west, 'highlands'), (east, 'lookout')):
+    for road, place in ((north, 'christmas'), (south, 'beach'), (west, 'highlands'), (east, 'mystic')):
         s = net.range[road.name][0]
-        put(road, s + 7, road.half(s) + 2.6, [(place, way(road, s, 1))])
+        boards = [(place, way(road, s, 1))] + ([('lookout', way(road, s, 1))] if place == 'mystic' else [])
+        put(road, s + 7, road.half(s) + 2.6, boards)
 
 
 def milestones(b, net, c):

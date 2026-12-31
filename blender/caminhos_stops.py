@@ -343,5 +343,3 @@ def build(b, net, c):
     coast = net['coast']
     s, _ = coast.locate(352, 170)
     stop(c, b, net, 'coast', s, 1, 'praia', False)
-    s, _ = net['east'].locate(214, 7)
-    stop(c, b, net, 'east', s, 1, 'serra', False)
