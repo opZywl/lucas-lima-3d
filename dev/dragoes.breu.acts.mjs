@@ -34,6 +34,8 @@ export const sail = (points, n = 160) => {
   return Array.from({ length: n }, (_, i) => [...route.at((route.length * i) / (n - 1), [0, 0, 0])])
 }
 
+const mystic = ({ x, z }) => x > 109 && x < 397 && z > -241 && z < 233
+
 export const TRACKS = {
   ...Object.fromEntries(Object.entries(layout.roads).map(([name, { points }]) => [name, { points, speed: 13 }])),
   norte: { points: sail([[-60, 0, -500], [-150, 0, -520], [-260, 0, -500], [-360, 0, -450], [-430, 0, -380]]), speed: 12, afloat: true },
@@ -64,7 +66,7 @@ export function play(breu, name, track, { from = 0.3, seconds = 60, still = fals
   realm.update(DT, 10)
   breu.wait = 1e9
   breu.update(DT)
-  if (!breu.perform(name)) {
+  if (mystic(car.position) || !breu.perform(name)) {
     off?.()
     return stats
   }

@@ -7,6 +7,9 @@ export const LOWEST = 2.3
 export const SHUT = 255
 const BUCKET = 16
 const REACH = 9.5
+const FINE = 10
+const MOVED = 0.6
+const HEAD = 4
 
 interface Road {
   points: number[][]
@@ -14,8 +17,8 @@ interface Road {
 }
 
 export const strips = (roads: Record<string, Road>) => {
-  const out: number[][][] = []
-  for (const { points } of Object.values(roads)) {
+  const out: [string, number[][]][] = []
+  for (const [name, { points }] of Object.entries(roads)) {
     const line: number[][] = []
     let next = 0
     let run = 0
@@ -31,7 +34,40 @@ export const strips = (roads: Record<string, Road>) => {
       }
       run += long
     }
-    out.push(line)
+    out.push([name, line])
+  }
+  return out
+}
+
+const book = (table: Uint8Array) => {
+  const seats = new Map<string, readonly [number, number]>()
+  const view = new DataView(table.buffer, table.byteOffset, table.byteLength)
+  const size = table.length > HEAD ? view.getUint32(0, true) : Infinity
+  if (HEAD + size > table.length) return { seats, count: 0, row: 0, moved: () => true }
+  let count = 0
+  for (const [name, long] of JSON.parse(new TextDecoder().decode(table.subarray(HEAD, HEAD + size))) as [string, number][]) {
+    seats.set(name, [count, long])
+    count += long
+  }
+  const start = HEAD + size
+  const moved = (seat: number, at: readonly number[]) => [0, 1, 2].some((k) => Math.abs(view.getInt16(start + (count * k + seat) * 2, true) / FINE - at[k]) > MOVED)
+  return { seats, count, row: start + count * 6, moved }
+}
+
+export const pack = ({ count, roads, x, y, z, low, high, base }: Lanes) => {
+  const head = new TextEncoder().encode(JSON.stringify(roads))
+  const out = new Uint8Array(HEAD + head.length + count * (6 + BINS * 3))
+  const view = new DataView(out.buffer)
+  view.setUint32(0, head.length, true)
+  out.set(head, HEAD)
+  let at = HEAD + head.length
+  for (const axis of [x, y, z]) for (const value of axis) {
+    view.setInt16(at, Math.round(value * FINE), true)
+    at += 2
+  }
+  for (const rows of [low, high, base]) {
+    out.set(rows, at)
+    at += rows.length
   }
   return out
 }
@@ -44,6 +80,8 @@ export class Lanes {
   readonly first: Int32Array
   readonly last: Int32Array
   readonly count: number
+  readonly roads: readonly (readonly [string, number])[]
+  readonly strange = new Set<string>()
   low: Uint8Array
   high: Uint8Array
   base: Uint8Array
@@ -51,22 +89,31 @@ export class Lanes {
 
   constructor(roads: Record<string, Road>, table?: Uint8Array) {
     const lines = strips(roads)
-    const count = lines.reduce((sum, line) => sum + line.length, 0)
+    const count = lines.reduce((sum, [, line]) => sum + line.length, 0)
     this.count = count
+    this.roads = lines.map(([name, line]) => [name, line.length])
     this.x = new Float32Array(count)
     this.y = new Float32Array(count)
     this.z = new Float32Array(count)
     this.yaw = new Float32Array(count)
     this.first = new Int32Array(count)
     this.last = new Int32Array(count)
-    this.low = table ? table.slice(0, count * BINS) : new Uint8Array(count * BINS)
-    this.high = table ? table.slice(count * BINS, count * BINS * 2) : new Uint8Array(count * BINS).fill(SHUT)
+    this.low = new Uint8Array(count * BINS).fill(table ? SHUT : 0)
+    this.high = new Uint8Array(count * BINS).fill(SHUT)
     this.base = new Uint8Array(count * BINS)
-    if (table) this.base.set(table.subarray(count * BINS * 2, count * BINS * 3))
+    const known = table && book(table)
     let at = 0
-    for (const line of lines) {
+    for (const [name, line] of lines) {
       const from = at
-      for (const [x, y, z, yaw] of line) {
+      const [seat, long] = known?.seats.get(name) ?? [0, 0]
+      for (const [i, own] of line.entries()) {
+        const [x, y, z, yaw] = own
+        if (known && i < long && !known.moved(seat + i, own)) {
+          for (const [k, rows] of [this.low, this.high, this.base].entries()) {
+            const row = known.row + (known.count * k + seat + i) * BINS
+            rows.set(table.subarray(row, row + BINS), at * BINS)
+          }
+        } else if (known) this.strange.add(name)
         this.x[at] = x
         this.y[at] = y
         this.z[at] = z

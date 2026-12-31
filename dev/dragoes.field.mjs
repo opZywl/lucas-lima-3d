@@ -5,7 +5,7 @@ import { regionOf, triangles } from './fisica.glb.mjs'
 import { clearPeak } from '../src/lair/woods.ts'
 import { CELL, HALF, LAYERS, LOW_CELL, LOW_HALF, LOW_STEP, LOW_WIDE, WIDE } from '../src/wings/beasts/field.ts'
 import { HOME } from '../src/wings/beasts/ilheu.ts'
-import { BINS, Lanes, LOWEST, RISE, SHUT } from '../src/wings/beasts/lanes.ts'
+import { BINS, Lanes, LOWEST, RISE, SHUT, pack } from '../src/wings/beasts/lanes.ts'
 
 const root = new URL('../', import.meta.url)
 const start = performance.now()
@@ -190,14 +190,13 @@ for (let i = 0; i < lanes.count * BINS; i++) {
     if (over > 1) baseRow[i] = Math.max(baseRow[i], over)
   }
 }
-const raw = Buffer.concat([...planes, roof, lowRow, highRow, baseRow].map((plane) => Buffer.from(plane.buffer)))
+Object.assign(lanes, { low: lowRow, high: highRow, base: baseRow })
+const raw = Buffer.concat([...planes, roof, pack(lanes)])
 const packed = gzipSync(raw, { level: 9 })
 const aside = process.argv.indexOf('--out')
 writeFileSync(aside > 0 ? process.argv[aside + 1] : bare < 0 ? new URL('public/assets/sky/zoo.air.bin', root) : process.argv[bare + 1], packed)
 let full = 0
 for (const plane of planes) for (const byte of plane) for (let b = byte; b; b &= b - 1) full++
-lanes.low = lowRow
-lanes.high = highRow
 const names = Object.keys(layout.roads)
 let from = 0
 for (const name of names) {

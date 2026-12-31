@@ -123,11 +123,13 @@ test('the car never hides his face', () => {
         const breu = new Breu(realm)
         const eye = new Eye()
         let own = 0
+        let landed = 0
         play(breu, name, track, {
           from,
           still,
           watch: (_, { me, body, bolting }) => {
-            if (body.standing < 0.8 || bolting || me.clock < 1 || body.fade > 0.1) return
+            if (body.standing < 0.8) landed = me.clock
+            if (bolting || me.clock < landed + 1 || body.fade > 0.1) return
             eye.judge(realm, car, field, me.spot, true, DT)
             own += DT
             if (eye.masked) masked += DT
