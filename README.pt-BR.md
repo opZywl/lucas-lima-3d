@@ -65,7 +65,7 @@ A casa dele fica no meio da neve. Dá para subir de balão e entrar de carro pel
 - Pegar uma varinha. `sudo jump` e `git clone` fazem exatamente o que dizem.
 - Voar de tapete até o terraço do castelo.
 - Esperar as surpresas: uma tempestade, uma chuva de estrelas, um trenó, ovelhas perdidas que querem carona até o cercado.
-- Ir atrás das 119 conquistas e ganhar chapéus e pinturas para o carro.
+- Ir atrás das 120 conquistas e ganhar chapéus e pinturas para o carro.
 
 ## Controles
 | Tecla | O que faz |

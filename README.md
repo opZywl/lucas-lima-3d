@@ -65,7 +65,7 @@ His home is out in the snow. You can go up by balloon and drive in through the m
 - Pick up a wand. `sudo jump` and `git clone` do exactly what they say.
 - Fly on a carpet to the terrace of the castle.
 - Wait for the surprises: a storm, shooting stars, a sleigh, lost sheep that need a lift home.
-- Go after 119 achievements and earn hats and paint jobs for the car.
+- Go after 120 achievements and earn hats and paint jobs for the car.
 
 ## Controls
 | Key | What it does |
