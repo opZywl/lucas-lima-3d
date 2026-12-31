@@ -11,6 +11,7 @@ export const FINE = [[ARCH.x, ARCH.z, 16]]
 const TIGHT = 2.35
 const LOOSE = 3
 const TRUCK = 1.15
+const CHANCE = 1.6
 
 const P = 1
 export const DRAFTS = {
@@ -124,7 +125,8 @@ export const drops = (air, course) => {
     const good = fine(way)
     if (good && from === null) from = way
     if (!good && from !== null) {
-      if (way - from > 14) list.push([from, way - 1])
+      course.at((from + way) / 2, pose)
+      if ((way - 1 - from) / pose.speed > CHANCE) list.push([from, way - 1])
       from = null
     }
   }
