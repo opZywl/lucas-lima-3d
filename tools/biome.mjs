@@ -18,8 +18,10 @@ for (const name of names) {
   fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(data))
   console.log(`[bioma] ${name}.json ${Math.round(fs.statSync(`${source}.json`).size / 1024)} KB`)
 }
-const known = fs.readdirSync(out).filter((file) => file.endsWith('.json') && file !== 'index.json').map((file) => file.slice(0, -5))
-fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(known.sort()))
+const index = path.join(out, 'index.json')
+const known = fs.readdirSync(out).filter((file) => file.endsWith('.json') && file !== 'index.json').map((file) => file.slice(0, -5)).sort()
+const order = fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')).filter((id) => known.includes(id)) : []
+fs.writeFileSync(index, JSON.stringify([...order, ...known.filter((id) => !order.includes(id))]))
 const cut = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(root, 'tools/near.mjs'), ...names], { stdio: 'inherit' })
 if (cut.status) process.exit(cut.status)
 execFileSync('python', [path.join(root, 'tools/lightmap.py'), ...names], { stdio: 'inherit' })
