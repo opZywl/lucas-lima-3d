@@ -17,7 +17,7 @@ import { Floor } from './floor'
 import { makeCones, makeHalos } from './glow'
 import { Lamps, type Side } from './lamps'
 import { Load } from './load'
-import { readModel, stock, type Level, type Model } from './model'
+import { laden, readModel, stock, type Level, type Model } from './model'
 import { FACTORY } from './palette'
 import { makePieces, posePiece, type Piece } from './pieces'
 import { Rig } from './rig'
@@ -152,6 +152,10 @@ export class CarVisual {
 
   load(id: BiomeId) {
     this.#load.wanted = id
+  }
+
+  laden(id: BiomeId) {
+    return laden(this.#model.far, id)
   }
 
   paint(main: string = FACTORY.main, trim: string = FACTORY.trim, pattern?: string) {

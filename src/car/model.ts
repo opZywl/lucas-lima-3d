@@ -237,6 +237,19 @@ export const stock = ({ body, bare, loads }: Level, id: BiomeId | null) => {
   body.setDrawRange(0, bare + (load ? load.length : 0))
 }
 
+export const laden = ({ body, bare, loads }: Level, id: BiomeId) => {
+  const load = loads.get(id)!
+  const { array } = body.index!
+  const index = new (array.constructor as Uint32ArrayConstructor)(bare + load.length)
+  index.set(array.subarray(0, bare))
+  index.set(load, bare)
+  const made = new THREE.BufferGeometry()
+  for (const [name, attribute] of Object.entries(body.attributes)) made.setAttribute(name, attribute)
+  made.setIndex(new THREE.BufferAttribute(index, 1))
+  made.boundingSphere = body.boundingSphere
+  return made
+}
+
 export const readModel = (scene: THREE.Object3D): Model => {
   const sheet = scene.userData as Sheet
   const crates = new Map<string, Map<string, Chunk>>()
