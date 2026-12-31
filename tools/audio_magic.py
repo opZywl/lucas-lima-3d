@@ -11,7 +11,7 @@ from audio_score import ROOT
 from audio_voices import hiss, struck
 
 BOOK = ROOT / 'src' / 'audio' / 'magic.json'
-RECIPE = ['-c:a', 'aac', '-b:a', '25500', '-ar', '22050', '-cutoff', '10000']
+RECIPE = ['-c:a', 'aac', '-b:a', '25300', '-ar', '22050', '-cutoff', '10000']
 
 MOUTH = {
     'w': [(290, 80, 0), (640, 110, -8), (2100, 300, -26)],
@@ -288,6 +288,48 @@ def dog_snore(rng, _):
     puff = even(noise(size, rng, -3.6, 120, 1900)) * np.clip(s / 0.10, 0, 1) * np.exp(-np.maximum(0, s - 0.12) / 0.38) * lips
     pipe = np.sin(TAU * np.cumsum(np.interp(s, [0, 0.4, give], [690, 640, 470])) / SR) * np.clip((s - 0.18) / 0.2, 0, 1) * np.exp(-np.maximum(0, s - 0.3) / 0.33) * 0.10
     return join(draw + 0.18 + give, (inhale, 0, 1.0), (puff + pipe, draw + 0.18, 0.8))
+
+
+def planks(rng, slow, fast, seconds, base):
+    beat = np.cumsum(np.linspace(slow, fast, frames(seconds))) / SR
+    parts = []
+    for k in range(1, int(beat[-1]) + 1):
+        at = float(np.searchsorted(beat, k)) / SR
+        size = float(rng.uniform(0.55, 1.0)) * np.sin(np.pi * at / seconds) ** 0.8
+        pitch = base * float(rng.uniform(0.94, 1.07)) * (1.0, 1.19)[k % 2]
+        parts.append((modes(pitch * np.array([1, 2.13, 3.42, 5.6]), np.array([1, 0.6, 0.34, 0.14]) * size, [0.034, 0.021, 0.013, 0.007], frames(0.14), rng.uniform(0, 1, 4)), at, 1.0))
+    return join(seconds + 0.14, *parts), beat
+
+
+def house_snore(rng, _):
+    draw, give, rest = 1.55, 1.95, 0.22
+    boards, beat = planks(rng, 9, 17, draw, 212)
+    count = len(beat)
+    t = clock(count)
+    flap = np.exp(-(beat % 1) * 3.4) * (1 - np.exp(-(beat % 1) * 24)) * 1.5
+    breath = even(formant(even(noise(count, rng, -3.0, 80, 2600)), [(180, 60, 0), (440, 110, -3), (1020, 220, -9)])) * flap * np.sin(np.pi * t / draw) ** 0.8
+    creak = slips(rng, 0.6, [(0, 24), (0.34, 62), (0.6, 38)], [(620, 60, 0), (1130, 100, -3), (1760, 150, -8)], 0.25) * swell(frames(0.6), 0.2, 0.25)
+    size = frames(give)
+    s = clock(size)
+    pitch = curve([(0, 690), (0.15, 930), (0.5, 905), (1.1, 640), (1.4, 610), (1.72, 745), (give, 770)], size, 0.05) * (1 + 0.012 * np.sin(TAU * 5.4 * s) * np.clip((s - 0.3) / 0.3, 0, 1))
+    keyhole = (np.sin(TAU * np.cumsum(pitch) / SR) + 0.5 * veil(rng, pitch, 45)) * np.clip(s / 0.10, 0, 1) * np.interp(s, [0, 0.45, 1.15, 1.6, give], [0.7, 1.0, 0.45, 0.6, 0])
+    lips = 1 - 0.8 * np.clip(0.5 + 0.5 * np.sin(TAU * np.cumsum(np.interp(s, [0, give], [16, 7])) / SR), 0, 1) * np.clip(1 - s / 1.1, 0, 1)
+    puff = even(noise(size, rng, -3.4, 120, 2300)) * np.clip(s / 0.07, 0, 1) * np.exp(-np.maximum(0, s - 0.1) / 0.42) * lips
+    return join(draw + rest + give, (boards, 0, 0.75), (breath, 0, 0.8), (even(creak), draw - 0.52, 0.22), (puff, draw + rest, 0.62), (keyhole, draw + rest, 0.34))
+
+
+def house_huff(rng, _):
+    draw = 0.30
+    boards, beat = planks(rng, 24, 34, draw, 240)
+    count = len(beat)
+    t = clock(count)
+    flap = np.exp(-(beat % 1) * 2.6) * (1 - np.exp(-(beat % 1) * 20)) * 1.5
+    gasp = even(formant(even(noise(count, rng, -1.8, 160, 4200)), [(320, 90, 0), (900, 200, -2), (2100, 420, -6)])) * flap * np.clip(t / 0.03, 0, 1) * np.linspace(0.6, 1, count)
+    ask = bark(rng, [(0, 104), (0.07, 142), (0.17, 150), (0.34, 214)], ('n', 'ae', 'n'), (0, 0.10, 0.27), [(0, 0), (0.025, 1), (0.22, 0.85), (0.34, 0)], 0.6, 0.3, 0.74, 0.25)
+    chew = [bark(rng, [(0, 92 * drop), (0.09, 122 * drop), (0.25, 84 * drop)], ('n', 'a', 'n'), (0, 0.11, 0.22), [(0, 0), (0.03, 0.8), (0.13, 1), (0.25, 0)], 0.6, 0.22, 0.72, 0.25) for drop in (1.0, 0.9)]
+    clack = [modes(pitch * np.array([1, 2.13, 3.42, 5.6]), [1, 0.6, 0.34, 0.14], [0.05, 0.03, 0.018, 0.01], frames(0.24), rng.uniform(0, 1, 4)) + join(0.24, (burst(rng, 0.03, 600, 6000, 0.003), 0, 0.6)) for pitch in (265, 212)]
+    out = join(1.62, (boards, 0, 0.8), (gasp, 0, 0.9), (ask, 0.36, 1.15), (clack[0], 0.78, 0.9), (clack[1], 0.90, 0.75), (chew[0], 1.02, 0.6), (chew[1], 1.31, 0.45))
+    return yard(out, 0.15, 0.8, 0.14, 3200, 67)
 
 
 def dog_whimper(rng, _):
@@ -804,10 +846,17 @@ def pop(rng, index):
     return join(0.2, (pop_clip(rng, start, stop, 0.042), 0, 1.0), (burst(rng, 0.03, 1200, 8000, 0.0016), 0, 0.5))
 
 
+def drum_tap(rng, index):
+    skin = drum(262, 186, 0.012, 0.022, 0.11) + 0.4 * drum(420, 330, 0.01, 0.012, 0.11)
+    wires = (burst(rng, 0.11, 1500, 7800, 0.022, 0.0008), 0.002, (0.95, 1.1, 0.85)[index])
+    return join(0.12, (skin, 0, 0.8), wires, (burst(rng, 0.02, 2500, 9000, 0.0015), 0, 0.7))
+
+
 VOICE = {
     'hoot': (hoot, 3, -16, 1.5), 'hootFar': (hoot_far, 1, -18, 1.6), 'owlWings': (owl_wings, 2, -21, 1.0), 'letter': (letter, 2, -19, 1.0),
     'whistle': (whistle, 2, -13, 1.25), 'chuff': (chuff, 4, -16, 1.0), 'brakes': (brakes, 1, -18, 1.0), 'steam': (steam, 2, -19, 1.0), 'stationBell': (station_bell, 1, -16, 1.25), 'crossingBell': (crossing_bell, 1, -17, 1.0), 'railClack': (rail_clack, 3, -18, 1.0),
     'barkTry': (bark_try, 2, -12, 1.2), 'barkCatch': (bark_catch, 2, -12, 1.2), 'barkFinally': (bark_finally, 2, -12, 1.4), 'dogSnore': (dog_snore, 1, -18, 1.5), 'dogWhimper': (dog_whimper, 1, -15, 1.25), 'dogGrowl': (dog_growl, 1, -16, 1.5), 'chainClink': (chain_clink, 3, -19, 1.0), 'chainTaut': (chain_taut, 1, -14, 1.0),
+    'houseSnore': (house_snore, 1, -19, 1.6), 'houseHuff': (house_huff, 1, -15, 1.25),
     'howl': (howl, 3, -12.5, 1.6), 'howlFar': (howl_far, 1, -16, 2.0), 'wolfGrowl': (wolf_growl, 1, -15, 1.3), 'wolfBreath': (wolf_breath, 1, -20, 1.0), 'wolfSnap': (wolf_snap, 2, -13, 1.0),
     'aetherCall': (aether_call, 2, -13, 1.5), 'aetherStep': (aether_step, 3, -15, 1.25), 'starfall': (starfall, 2, -19, 1.0),
     'griffinCry': (griffin_cry, 2, -13, 1.2), 'griffinRoar': (griffin_roar, 1, -12.5, 1.3), 'griffinPurr': (griffin_purr, 1, -18, 1.6), 'wingBeat': (wing_beat, 3, -15, 1.4), 'claws': (claws, 2, -17, 1.0),
@@ -816,7 +865,7 @@ VOICE = {
     'mageVolt': (mage_volt, 1, -14, 1.0), 'mageFire': (mage_fire, 1, -14, 1.0), 'mageIce': (mage_ice, 1, -15, 1.0),
     'mirrorIn': (mirror_in, 1, -16, 1.0), 'mirrorOut': (mirror_out, 1, -16, 1.0), 'carpetFlap': (carpet_flap, 2, -18, 1.0), 'broomSwish': (broom_swish, 2, -19, 1.0),
     'domeChime': (dome_chime, 1, -15, 1.0), 'sheepBaa': (sheep_baa, 2, -18, 1.3), 'goatChuckle': (goat_chuckle, 2, -18, 1.2),
-    'bookFlutter': (book_flutter, 2, -21, 1.0), 'pageTurn': (page_turn, 2, -22, 1.0), 'frog': (frog, 3, -20, 1.4), 'bubbles': (bubbles, 1, -20, 1.3), 'pop': (pop, 3, -17, 1.0)
+    'bookFlutter': (book_flutter, 2, -21, 1.0), 'pageTurn': (page_turn, 2, -22, 1.0), 'frog': (frog, 3, -20, 1.4), 'bubbles': (bubbles, 1, -20, 1.3), 'pop': (pop, 3, -17, 1.0), 'drumTap': (drum_tap, 3, -21, 1.0)
 }
 
 

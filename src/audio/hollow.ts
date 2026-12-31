@@ -38,8 +38,8 @@ export const hallsOf = (places: Place[] = []): Hollow[] =>
     return { width, roof: height, room: true, points: [[x - dx, y, z - dz], [x + dx, y, z + dz]] }
   })
 
-const ease = (value: number, target: number, dt: number) => {
-  const next = value + (target - value) * (1 - Math.exp(-dt * EASE))
+export const ease = (value: number, target: number, dt: number, pace = EASE) => {
+  const next = value + (target - value) * (1 - Math.exp(-dt * pace))
   return target === 0 && next < FAINT ? 0 : next
 }
 

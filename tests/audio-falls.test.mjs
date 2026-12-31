@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Falls, poured } from '../src/audio/falls.ts'
+import { blown } from '../src/audio/gusts.ts'
 
 const param = (value = 0) => {
   const self = { value, setTargetAtTime: (next) => void (self.value = next), setValueAtTime: (next) => void (self.value = next) }
@@ -20,17 +21,46 @@ const fake = () => {
   })
 }
 const rms = (data) => Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length)
-const PLACES = [{ kind: 'wind', at: [0, 15, 0], radius: 90 }, { kind: 'waterfall', at: [0, 15, 0], radius: 24 }, { kind: 'waterfall', at: [30, 15, 0], radius: 24 }, { kind: 'waterfall', at: [-900, 24, 0], radius: 60 }]
+const PLACES = [{ kind: 'river', at: [0, 15, 0], radius: 90 }, { kind: 'waterfall', at: [0, 15, 0], radius: 24 }, { kind: 'waterfall', at: [30, 15, 0], radius: 24 }, { kind: 'waterfall', at: [-900, 24, 0], radius: 60 }]
 
-test('falls: the water loops without a seam, dark rather than hissing, and never clips', async () => {
-  const water = await poured()
-  assert.ok(water.every((x) => Number.isFinite(x) && Math.abs(x) < 1.2))
-  const steps = water.map((x, i) => x - water[(i + water.length - 1) % water.length])
-  assert.ok(rms(steps) / rms(water) < 0.55, `${(rms(steps) / rms(water)).toFixed(2)}`)
+const loops = async (make, hiss) => {
+  const loop = await make()
+  assert.ok(loop.every((x) => Number.isFinite(x) && Math.abs(x) < 1.2))
+  const steps = loop.map((x, i) => x - loop[(i + loop.length - 1) % loop.length])
+  assert.ok(rms(steps) / rms(loop) < hiss, `${(rms(steps) / rms(loop)).toFixed(2)}`)
   assert.ok(Math.abs(steps[0]) < 4 * rms(steps))
   const size = 2400
-  const levels = Array.from({ length: water.length / size }, (_, i) => rms(water.subarray(i * size, (i + 1) * size)))
-  assert.ok(Math.max(...levels) / Math.min(...levels) < 2.4)
+  const levels = Array.from({ length: loop.length / size }, (_, i) => rms(loop.subarray(i * size, (i + 1) * size)))
+  return Math.max(...levels) / Math.min(...levels)
+}
+
+test('falls: the water loops without a seam, dark rather than hissing, and never clips', async () => {
+  assert.ok((await loops(poured, 0.55)) < 2.4)
+})
+
+test('falls: the wind loops too, darker than the water, and comes in gusts', async () => {
+  const swing = await loops(blown, 0.2)
+  assert.ok(swing > 3 && swing < 9, `${swing}`)
+})
+
+test('falls: the wind of a tower stands on both sides and stays up there', async () => {
+  const context = fake()
+  const falls = new Falls(context, {}, [{ kind: 'wind', at: [100, 51, 0], radius: 26 }])
+  const levels = async (x, y) => {
+    falls.update({ x, y, z: 0 }, 1)
+    for (let i = 0; i < 400 && y > 40 && !context.sources.length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      falls.update({ x, y, z: 0 }, 1)
+    }
+    return context.gains.map(({ gain }) => gain.value)
+  }
+  assert.deepEqual(await levels(100, 15), [])
+  const [left, right] = await levels(105, 50)
+  assert.ok(left > 0.15 && left === right)
+  assert.deepEqual(context.places.map(({ positionX }) => Math.round(positionX.value)), [90, 110])
+  assert.ok(context.sources[0].playbackRate.value !== context.sources[1].playbackRate.value)
+  assert.deepEqual(await levels(100, 24), [0, 0])
+  falls.dispose()
 })
 
 test('falls: silent and free of cost far away, louder and brighter close by, over when left behind', async () => {

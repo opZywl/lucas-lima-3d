@@ -1,4 +1,5 @@
 import { rest } from '../core/rest.ts'
+import { blown } from './gusts.ts'
 import { createPlace, move, WALL, type Place } from './place.ts'
 import { clamp, Dice, TAU, wave } from './synth/parts.ts'
 import type { Point } from './voices.ts'
@@ -9,11 +10,8 @@ const WARM = 9600
 const SLICE = 12000
 const DROPS = 66
 const GRAND = 60
-const CARRY = 5
 const EASE = 0.18
 const LOOK = 0.2
-const LOUD = 0.5
-const BRIGHT = 9000
 
 export const poured = async () => {
   const count = RATE * SECONDS
@@ -56,6 +54,33 @@ export const poured = async () => {
   return out
 }
 
+interface Stream {
+  make: () => Promise<Float32Array<ArrayBuffer>>
+  loud: number
+  bright: number
+  carry: number
+  near: number
+  sides: readonly number[]
+}
+
+interface Flow {
+  stream: Stream
+  heart: Place['at']
+  at: Place['at']
+  radius: number
+}
+
+const STREAMS: Record<string, Stream> = {
+  waterfall: { make: poured, loud: 0.5, bright: 9000, carry: 5, near: 0.4, sides: [0] },
+  wind: { make: blown, loud: 0.26, bright: 16000, carry: 1, near: 1, sides: [-0.4, 0.4] }
+}
+
+const flowsOf = (places: Place[]): Flow[] =>
+  places.flatMap(({ at, kind, radius = GRAND }) => {
+    const stream = STREAMS[String(kind)]
+    return stream ? stream.sides.map((side) => ({ stream, heart: at, radius, at: [at[0] + side * radius, at[1], at[2]] as const })) : []
+  })
+
 class Curtain {
   #context: BaseAudioContext
   #tone: BiquadFilterNode
@@ -76,15 +101,15 @@ class Curtain {
     this.#tone.connect(this.#gain)
   }
 
-  flow(water: AudioBuffer, level: number, tone: number, turn: number) {
+  flow(loop: AudioBuffer, level: number, tone: number, turn: number) {
     const { currentTime: now } = this.#context
     if (!this.#source) {
       this.#source = this.#context.createBufferSource()
-      this.#source.buffer = water
+      this.#source.buffer = loop
       this.#source.loop = true
       this.#source.playbackRate.value = 0.94 + 0.12 * turn
       this.#source.connect(this.#tone)
-      this.#source.start(now, turn * water.duration)
+      this.#source.start(now, turn * loop.duration)
       this.#tone.frequency.setValueAtTime(tone, now)
     }
     this.#tone.frequency.setTargetAtTime(tone, now, EASE)
@@ -108,52 +133,54 @@ class Curtain {
 export class Falls {
   #context: BaseAudioContext
   #out: AudioNode
-  #falls: Place[]
+  #flows: Flow[]
   #curtains: (Curtain | null)[]
-  #water: AudioBuffer | null = null
-  #asked = false
+  #loops = new Map<Stream, AudioBuffer | null>()
   #clock = 0
 
   constructor(context: BaseAudioContext, out: AudioNode, places: Place[] = []) {
     this.#context = context
     this.#out = out
-    this.#falls = places.filter(({ kind }) => kind === 'waterfall')
-    this.#curtains = this.#falls.map(() => null)
+    this.#flows = flowsOf(places)
+    this.#curtains = this.#flows.map(() => null)
   }
 
   update({ x, y, z }: Point, dt: number, tunnel = 0) {
     this.#clock -= dt
     if (this.#clock > 0) return
     this.#clock = LOOK
-    for (let i = 0; i < this.#falls.length; i++) {
-      const { at, radius = GRAND } = this.#falls[i]
-      const away = Math.hypot(at[0] - x, at[1] - y, at[2] - z)
-      const left = 1 - away / (radius * CARRY)
+    for (let i = 0; i < this.#flows.length; i++) {
+      const { stream, heart, at, radius } = this.#flows[i]
+      const away = Math.hypot(heart[0] - x, heart[1] - y, heart[2] - z)
+      const left = 1 - away / (radius * stream.carry)
       if (left <= 0) {
         this.#curtains[i]?.stop()
         continue
       }
-      if (!this.#water) {
-        void this.#pour()
-        return
+      const loop = this.#loops.get(stream)
+      if (!loop) {
+        void this.#record(stream)
+        continue
       }
-      const curtain = (this.#curtains[i] ??= new Curtain(this.#context, this.#out, at, radius * 0.4))
-      const level = LOUD * (radius / GRAND) ** 0.25 * Math.min(1, left * 2.5) * (1 - WALL.level * tunnel)
-      curtain.flow(this.#water, level, (BRIGHT / (1 + (away / (radius * 1.6)) ** 1.3)) * (1 - WALL.tone * tunnel), (i * 0.37) % 1)
+      const curtain = (this.#curtains[i] ??= new Curtain(this.#context, this.#out, at, radius * stream.near))
+      const level = stream.loud * (radius / GRAND) ** 0.25 * Math.min(1, left * 2.5) * (1 - WALL.level * tunnel)
+      curtain.flow(loop, level, (stream.bright / (1 + (away / (radius * 1.6)) ** 1.3)) * (1 - WALL.tone * tunnel), (i * 0.37) % 1)
     }
   }
 
   dispose() {
     for (const curtain of this.#curtains) curtain?.dispose()
     this.#curtains.fill(null)
-    this.#falls = []
+    this.#flows = []
   }
 
-  async #pour() {
-    if (this.#asked) return
-    this.#asked = true
-    const data = await poured()
-    this.#water = this.#context.createBuffer(1, data.length, RATE)
-    this.#water.copyToChannel(data, 0)
+  async #record(stream: Stream) {
+    if (this.#loops.has(stream)) return
+    this.#loops.set(stream, null)
+    const data = await stream.make()
+    if (!this.#flows.length) return
+    const loop = this.#context.createBuffer(1, data.length, RATE)
+    loop.copyToChannel(data, 0)
+    this.#loops.set(stream, loop)
   }
 }

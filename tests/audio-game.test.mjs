@@ -281,7 +281,7 @@ test('the sounds of the mystic biome only come when somebody goes there', async 
   assert.equal(magic.play('hoot'), false)
 })
 
-test('the forest makes the music quieter and deeper, and gives it back outside', async () => {
+test('the forest makes the music quieter and deeper, a safe place only softer, and both give it back outside', async () => {
   const { audio, car, run, context } = await setup(undefined, [], (x) => (x > 100 ? 40 : -40))
   await run(0.5)
   const heard = () => {
@@ -299,6 +299,13 @@ test('the forest makes the music quieter and deeper, and gives it back outside',
   await run(6)
   const back = heard()
   assert.ok(back.tone > 18900 && back.level > 0.99, JSON.stringify(back))
+  audio.calm = 1
+  await run(4)
+  const safe = heard()
+  assert.ok(safe.tone > 5000 && safe.tone < 7500 && safe.level > 0.7 && safe.level < 0.85, JSON.stringify(safe))
+  audio.calm = 0
+  await run(6)
+  assert.ok(heard().level > 0.99)
   audio.dispose()
 })
 

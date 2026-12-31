@@ -37,9 +37,13 @@ const NIGHT: Call[] = [
   { name: 'hoot', wait: [15, 36], far: [24, 75], high: [7, 15], volume: [0.5, 0.95] },
   { name: 'hootFar', wait: [32, 80], far: [140, 260], high: [18, 45], volume: [0.6, 1] },
   { name: 'frog', wait: [2.4, 8], far: [4, 46], high: [0.1, 0.3], volume: [0.4, 0.9], ashore: true },
-  { name: 'bubbles', wait: [1.7, 3.4], far: [0, 32], high: [0.2, 0.5], volume: [0.6, 1], kind: 'cauldron' }
+  { name: 'bubbles', wait: [1.7, 3.4], far: [0, 32], high: [0.2, 0.5], volume: [0.6, 1], kind: 'cauldron' },
+  { name: 'houseSnore', wait: [5, 5.6], far: [0, 60], high: [0, 0], volume: [0.85, 1], kind: 'snore' }
 ]
 const HELD = 14
+const JOLT: Span = [0, 36]
+const FLAT: Span = [0, 0]
+const AWAKE = 9
 
 const pick = ([low, high]: Span) => low + (high - low) * Math.random()
 
@@ -47,6 +51,7 @@ export class Life {
   #left = HABITS.map(({ wait }) => pick(wait))
   #dark = NIGHT.map(({ wait }) => pick(wait))
   #spot: Point = { x: 0, y: 0, z: 0 }
+  #awake = 0
   #mere: Mere | undefined
   #places: Place[]
 
@@ -69,12 +74,20 @@ export class Life {
     this.#dusk(weights.mistico * (1 - shut), dt * (1 - 0.6 * woods), ear)
   }
 
+  startle(ear: Point) {
+    if (!this.#beside(ear, 'snore', JOLT, FLAT)) return
+    if (this.#awake <= 0) magic.play('houseHuff', { position: this.#spot })
+    this.#awake = AWAKE
+  }
+
   #dusk(presence: number, dt: number, ear: Point) {
+    this.#awake -= dt
     if (presence < 0.5 || Math.min(magic.since('howl'), magic.since('howlFar')) < HELD) return
     for (let i = 0; i < NIGHT.length; i++) {
       this.#dark[i] -= dt
       if (this.#dark[i] > 0) continue
       const { name, wait, far, high, volume, ashore, kind } = NIGHT[i]
+      if (kind === 'snore' && this.#awake > 0) continue
       this.#dark[i] = pick(wait)
       if (kind ? !this.#beside(ear, kind, far, high) : ashore ? !this.#bank(ear, far, high) : !this.#around(ear, far, high)) continue
       magic.play(name, { position: this.#spot, volume: pick(volume) * presence, rate: 0.94 + Math.random() * 0.12 })

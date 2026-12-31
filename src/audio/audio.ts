@@ -7,7 +7,7 @@ import { Decks } from './decks.ts'
 import { Falls } from './falls.ts'
 import { Life } from './life.ts'
 import { type Channel, Mixer } from './mixer.ts'
-import { hallsOf, type Hollow, Hollows } from './hollow.ts'
+import { ease, hallsOf, type Hollow, Hollows } from './hollow.ts'
 import { magic } from './magic.ts'
 import { face, type Place } from './place.ts'
 import { Reactions } from './reactions.ts'
@@ -44,6 +44,7 @@ const BARE = -1e3
 const EDGE = 8
 const DEEP = 24
 const SETTLE = 2
+const SOFT = 0.55
 
 const fetched: Load = async (file) => {
   const response = await fetch(`${import.meta.env.BASE_URL}assets/audio/${file}`)
@@ -74,6 +75,7 @@ const thrifty = () => typeof matchMedia === 'function' && matchMedia('(pointer: 
 
 export class GameAudio {
   tunnel = 0
+  calm = 0
   music = true
   #options: GameAudioOptions
   #rig: Rig | null = null
@@ -93,6 +95,7 @@ export class GameAudio {
   #offs: (() => void)[] = []
   #sheets = new Set<Sheet>()
   #woods = 0
+  #soft = 0
   #ear: Point = { x: 0, y: 0, z: 0 }
 
   constructor(options: GameAudioOptions) {
@@ -116,7 +119,8 @@ export class GameAudio {
       options.events.on('travel', ({ biome }) => {
         this.#rig?.decks.prepare(biome)
         if (biome === 'mistico') magic.fetch()
-      })
+      }),
+      options.events.on('horn', () => this.#car && this.#life.startle(this.#car.position))
     )
     magic.bind(this)
   }
@@ -249,10 +253,9 @@ export class GameAudio {
   }
 
   #hush(rig: Rig, { x, z }: Point, dt: number) {
-    const target = smooth((this.#options.woods?.(x, z) ?? BARE) + EDGE, EDGE + DEEP)
-    this.#woods += (target - this.#woods) * (1 - Math.exp(-dt * SETTLE))
-    if (target === 0 && this.#woods < 0.004) this.#woods = 0
-    rig.mixer.hush(this.#woods)
+    this.#woods = ease(this.#woods, smooth((this.#options.woods?.(x, z) ?? BARE) + EDGE, EDGE + DEEP), dt, SETTLE)
+    this.#soft = ease(this.#soft, this.calm * SOFT, dt, SETTLE)
+    rig.mixer.hush(Math.max(this.#woods, this.#soft))
   }
 
   #ignite(rig: Rig, dt: number) {

@@ -4,6 +4,7 @@ import { SURFACE_FEEL } from '../src/audio/surfaces.ts'
 import { CarSynth, DIALS } from '../src/audio/synth/car.ts'
 import { EngineSynth } from '../src/audio/synth/engine.ts'
 import { FEEL } from '../src/audio/synth/feel.ts'
+import { wave } from '../src/audio/synth/parts.ts'
 import { RoadSynth } from '../src/audio/synth/road.ts'
 
 const RATE = 48000
@@ -69,6 +70,10 @@ test('engine: a gear change dips and lifting off vents the turbo', () => {
   assert.ok(rms(shifted, 3.02 * RATE, 3.12 * RATE) < rms(shifted, 2.8 * RATE, 2.95 * RATE) * 0.65)
   const lifted = render(new EngineSynth(RATE), 4, 2, (s, t) => Object.assign(s, { power: 1, rpm: 5600 - Math.max(0, t - 3) * 900, load: t < 3 ? 1 : 0, throttle: t < 3 ? 1 : 0, gear: 4 }))[1]
   assert.ok(rms(lifted, 3.08 * RATE, 3.2 * RATE) > rms(lifted, 3.7 * RATE, 3.9 * RATE) * 4)
+})
+
+test('wave: a sine for any turn, also a hair below zero', () => {
+  for (const turns of [-1e-17, 0, 0.25, 0.9999999, 1, 7.5, -3.75]) assert.ok(Math.abs(wave(turns) - Math.sin(2 * Math.PI * turns)) < 1e-4, `${turns}`)
 })
 
 test('road: silent when parked, rising with speed, finite on every surface', () => {

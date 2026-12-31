@@ -8,7 +8,7 @@ const { meres } = JSON.parse(fs.readFileSync(new URL('../shared/layout.json', im
 const DAY = { lucas: 1, natal: 0, praia: 0, serra: 0, mistico: 0 }
 const NIGHT = { ...DAY, lucas: 0, mistico: 1 }
 
-const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunnel = 0, woods = 0, places = [], before = () => {} } = {}) => {
+const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunnel = 0, woods = 0, places = [], before = () => {}, during = () => {} } = {}) => {
   const heard = []
   const others = []
   let now = 0
@@ -22,6 +22,7 @@ const live = (seconds, { ear = { x: 193, y: 16, z: 5.4 }, weights = NIGHT, tunne
   for (const dt = 0.1; now < seconds; now += dt) {
     magic.update(ear, ear, weights, tunnel, woods, dt)
     life.update(weights, tunnel, tunnel, woods, ear, dt, (name) => others.push(name))
+    during(life, now, ear)
   }
   magic.leave(stage)
   return { heard, others, of: (name) => heard.filter((item) => item.name === name) }
@@ -63,4 +64,17 @@ test('life: a cauldron bubbles for whoever stands close to it', () => {
   assert.ok(of('bubbles').length > 25, `${of('bubbles').length}`)
   assert.ok(of('bubbles').every(({ x }) => x === 205))
   assert.equal(live(60, { places, ear: { x: 193, y: 16, z: 90 } }).of('bubbles').length, 0)
+})
+
+test('life: a house snores in its own rhythm, wakes up once at the horn and falls asleep again', () => {
+  const places = [{ kind: 'snore', at: [205, 20, 5] }]
+  const { of } = live(60, { places })
+  assert.ok(of('houseSnore').length >= 10 && of('houseSnore').length <= 13, `${of('houseSnore').length}`)
+  assert.ok(of('houseSnore').every(({ x, y }) => x === 205 && y === 20))
+  const honked = live(60, { places, during: (life, now, ear) => now > 20 && now < 21 && life.startle(ear) })
+  assert.equal(honked.of('houseHuff').length, 1)
+  assert.ok(!honked.of('houseSnore').some(({ now }) => now > 20 && now < 29))
+  assert.ok(honked.of('houseSnore').some(({ now }) => now > 29 && now < 36))
+  const away = live(60, { places, ear: { x: 193, y: 16, z: 90 }, during: (life, now, ear) => life.startle(ear) })
+  assert.equal(away.of('houseSnore').length + away.of('houseHuff').length, 0)
 })

@@ -7,7 +7,7 @@ export const between = (value: number, from: number, to: number) => clamp((value
 export const settle = (now: number, to: number, elapsed: number, time: number) => to + (now - to) * Math.exp(-elapsed / time)
 
 const QUIET = 1e-20
-const SINE = Float32Array.from({ length: 1025 }, (_, i) => Math.sin((TAU * i) / 1024))
+const SINE = Float32Array.from({ length: 1026 }, (_, i) => Math.sin((TAU * i) / 1024))
 
 export const wave = (turns: number) => {
   const at = (turns - Math.floor(turns)) * 1024

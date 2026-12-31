@@ -34,6 +34,8 @@ export const SOUNDS = {
   dogGrowl: { near: 16, reach: 90, volume: 0.8 },
   chainClink: { near: 8, reach: 50, volume: 0.55 },
   chainTaut: { near: 14, reach: 90, volume: 0.8 },
+  houseSnore: { near: 12, reach: 62, volume: 0.65, many: 1 },
+  houseHuff: { near: 14, reach: 80, volume: 0.85, many: 1 },
   howl: { near: 46, reach: 360, volume: 0.85, story: true },
   howlFar: { near: 90, reach: 600, volume: 0.6, story: true },
   wolfGrowl: { near: 12, reach: 70, volume: 0.8 },
@@ -71,7 +73,8 @@ export const SOUNDS = {
   pageTurn: { near: 5, reach: 20, volume: 0.5 },
   frog: { near: 9, reach: 60, volume: 0.5 },
   bubbles: { near: 7, reach: 35, volume: 0.5, many: 1 },
-  pop: { near: 8, reach: 45, volume: 0.6, many: 4 }
+  pop: { near: 8, reach: 45, volume: 0.6, many: 4 },
+  drumTap: { near: 9, reach: 50, volume: 0.7, many: 4, gap: 0.03 }
 } satisfies Record<string, Nature>
 
 export type MagicName = keyof typeof SOUNDS
