@@ -131,6 +131,7 @@ export const goals: Goal[] = [
 
   goal('ether', 'nighttrain', 'nighttrain', 1, ['MIND THE GAP.', 'Ride the night train all the way around.'], ['OLHE O VÃO.', 'Dê uma volta inteira no trem noturno.'], { icon: 'timer' }),
   goal('ether', 'carpettaxi', 'carpettaxi', 1, ['KEEP THE CHANGE.', 'Let the carpet taxi carry the car.'], ['PODE FICAR COM O TROCO.', 'Deixe o tapete-táxi levar o carro.'], { icon: 'locate' }),
+  goal('ether', 'griffinlift', 'griffinlift', 1, ['RIDE SHARE.', 'Get carried by the griffin.'], ['CARONA DE BICO.', 'Pegue carona com o grifo.'], { icon: 'wing' }),
   goal('ether', 'underaether', 'underaether', 1, ['MIND THE STARS.', 'Pass under the guardian of the ether.'], ['CÉU DE QUATRO PATAS.', 'Passe por baixo do guardião do éter.'], { icon: 'star' }),
   goal('ether', 'wands', 'wands', 6, ['READ THE MANUAL FIRST.', 'Try all six wands.'], ['LEIA O MANUAL ANTES.', 'Experimente as seis varinhas.'], { icon: 'wand', tell: [3] }),
   goal('ether', 'otherside', 'otherside', 1, ['THE OTHER SIDE.', 'Drive through a magic mirror.'], ['DO LADO DE LÁ.', 'Atravesse um espelho mágico.'], { icon: 'globe' }),
