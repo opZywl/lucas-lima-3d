@@ -42,7 +42,7 @@ export const parting = (spot: any, leafy: any) => {
   const gap = length(out.sub(sight.mul(along.clamp(0, 1))))
   const either = (bark: number, leaf: number): any => (mix as any)(float(bark), float(leaf), leafy)
   const close = (smoothstep as any)(either(2.2, 5), either(0.9, 2.2), length(out))
-  const between = (smoothstep as any)(either(2, 3.1), either(1.1, 1.5), gap).mul(smoothstep(1, 0.86, along)).mul((mix as any)(float(1), smoothstep(0.4, 1.6, spot.y.sub((uCar as any).y)), leafy))
+  const between = (smoothstep as any)(either(2, 3.1), either(1.1, 1.5), gap).mul(smoothstep(0, 1.2, along.oneMinus().mul(length(sight)))).mul((mix as any)(float(1), smoothstep(0, 0.8, spot.y.sub((uCar as any).y)), leafy))
   return max(close, between)
 }
 
